@@ -1,0 +1,1187 @@
+const fs = require('fs');
+const path = require('path');
+const bcrypt = require('bcryptjs');
+const mongoose = require('mongoose');
+const { getIsConnected } = require('../config/db');
+
+// Mongoose Models
+const UserModel = require('../models/User');
+const CategoryModel = require('../models/Category');
+const ProductModel = require('../models/Product');
+const NavbarModel = require('../models/NavbarSection');
+const OrderModel = require('../models/Order');
+const HeroSlideModel = require('../models/HeroSlide');
+const AboutContentModel = require('../models/AboutContent');
+const OnlyForYouModel = require('../models/OnlyForYou');
+const PolicyModel = require('../models/Policy');
+
+const DB_FILE = path.join(__dirname, '..', 'data', 'db_store.json');
+
+// Ensure data dir exists
+const dataDir = path.dirname(DB_FILE);
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+
+const initialSeedData = require('../data/seedData');
+
+// Load or initialize local file db
+function loadLocalDB() {
+  if (fs.existsSync(DB_FILE)) {
+    try {
+      const content = fs.readFileSync(DB_FILE, 'utf-8');
+      return JSON.parse(content);
+    } catch (err) {
+      console.error('Error reading db_store.json, reinitializing...', err);
+    }
+  }
+  const defaultData = initialSeedData();
+  saveLocalDB(defaultData);
+  return defaultData;
+}
+
+function saveLocalDB(data) {
+  fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
+}
+
+// Memory / JSON fallback store instance
+let localDB = loadLocalDB();
+
+// Storage Service Wrapper that seamlessly handles Mongoose OR Fallback
+const Storage = {
+  // ---- USERS ----
+  async getUsers() {
+    if (getIsConnected()) {
+      try {
+        return await UserModel.find().select('-password').sort({ createdAt: -1 });
+      } catch (e) {
+        console.warn('Fallback to local for getUsers:', e.message);
+      }
+    }
+    return localDB.users.map(({ password, ...u }) => u);
+  },
+
+  async getUserById(id) {
+    if (getIsConnected()) {
+      try {
+        return await UserModel.findById(id).select('-password');
+      } catch (e) {
+        console.warn('Fallback to local for getUserById');
+      }
+    }
+    const user = localDB.users.find(u => u._id === id || u.id === id);
+    if (!user) return null;
+    const { password, ...safeUser } = user;
+    return safeUser;
+  },
+
+  async getUserByEmail(email) {
+    if (getIsConnected()) {
+      try {
+        return await UserModel.findOne({ email: email.toLowerCase() });
+      } catch (e) {
+        console.warn('Fallback to local for getUserByEmail');
+      }
+    }
+    return localDB.users.find(u => u.email.toLowerCase() === email.toLowerCase());
+  },
+
+  async hasAdmin() {
+    if (getIsConnected()) {
+      try {
+        const count = await UserModel.countDocuments({ role: 'admin' });
+        return count > 0;
+      } catch (e) {
+        console.warn('Fallback to local for hasAdmin');
+      }
+    }
+    return (localDB.users || []).some(u => u.role === 'admin');
+  },
+
+  async setResetOtp(email) {
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+    if (getIsConnected()) {
+      try {
+        const user = await UserModel.findOne({ email: email.toLowerCase() });
+        if (!user) return null;
+        user.resetOtp = otp;
+        user.resetOtpExpires = expires;
+        await user.save();
+        return { user, otp };
+      } catch (e) {
+        console.warn('Fallback to local for setResetOtp');
+      }
+    }
+
+    const idx = (localDB.users || []).findIndex(u => u.email.toLowerCase() === email.toLowerCase());
+    if (idx === -1) return null;
+    localDB.users[idx].resetOtp = otp;
+    localDB.users[idx].resetOtpExpires = expires.toISOString();
+    saveLocalDB(localDB);
+    return { user: localDB.users[idx], otp };
+  },
+
+  async verifyOtpAndResetPassword(email, otp, newPassword) {
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(newPassword, salt);
+
+    if (getIsConnected()) {
+      try {
+        const user = await UserModel.findOne({ email: email.toLowerCase() });
+        if (!user) return { success: false, message: 'User not found' };
+        if (!user.resetOtp || user.resetOtp !== otp.trim()) {
+          return { success: false, message: 'Invalid OTP entered. Please check and try again.' };
+        }
+        if (new Date() > new Date(user.resetOtpExpires)) {
+          return { success: false, message: 'OTP has expired. Please request a new OTP.' };
+        }
+        user.password = String(newPassword);
+        user.resetOtp = null;
+        user.resetOtpExpires = null;
+        await user.save();
+        return { success: true, message: 'Password reset successful!' };
+      } catch (e) {
+        console.warn('Fallback to local for reset password');
+      }
+    }
+
+    const idx = (localDB.users || []).findIndex(u => u.email.toLowerCase() === email.toLowerCase());
+    if (idx === -1) return { success: false, message: 'User not found' };
+    const user = localDB.users[idx];
+    if (!user.resetOtp || user.resetOtp !== otp.trim()) {
+      return { success: false, message: 'Invalid OTP entered. Please check and try again.' };
+    }
+    if (new Date() > new Date(user.resetOtpExpires)) {
+      return { success: false, message: 'OTP has expired. Please request a new OTP.' };
+    }
+    user.password = hashedPassword;
+    user.resetOtp = null;
+    user.resetOtpExpires = null;
+    localDB.users[idx] = user;
+    saveLocalDB(localDB);
+    return { success: true, message: 'Password reset successful!' };
+  },
+
+  async verifyOtpAndGetUser(email, otp) {
+    if (!email || !otp) {
+      return { success: false, message: 'Email and 6-digit OTP are required.' };
+    }
+
+    const cleanOtp = String(otp).trim();
+
+    if (getIsConnected()) {
+      try {
+        const user = await UserModel.findOne({ email: email.toLowerCase() });
+        if (!user) return { success: false, message: 'User not found' };
+        if (!user.resetOtp || user.resetOtp !== cleanOtp) {
+          return { success: false, message: 'Invalid OTP entered. Please check your Gmail inbox and try again.' };
+        }
+        if (new Date() > new Date(user.resetOtpExpires)) {
+          return { success: false, message: 'OTP has expired. Please request a new OTP.' };
+        }
+        user.resetOtp = null;
+        user.resetOtpExpires = null;
+        await user.save();
+        return { success: true, user };
+      } catch (e) {
+        console.warn('Fallback to local for verifyOtpAndGetUser:', e.message);
+      }
+    }
+
+    const idx = (localDB.users || []).findIndex(u => u.email.toLowerCase() === email.toLowerCase());
+    if (idx === -1) return { success: false, message: 'User not found' };
+    const user = localDB.users[idx];
+    if (!user.resetOtp || user.resetOtp !== cleanOtp) {
+      return { success: false, message: 'Invalid OTP entered. Please check your Gmail inbox and try again.' };
+    }
+    if (new Date() > new Date(user.resetOtpExpires)) {
+      return { success: false, message: 'OTP has expired. Please request a new OTP.' };
+    }
+    user.resetOtp = null;
+    user.resetOtpExpires = null;
+    localDB.users[idx] = user;
+    saveLocalDB(localDB);
+    return { success: true, user };
+  },
+
+  async createUser(userData) {
+    if (getIsConnected()) {
+      try {
+        const user = new UserModel(userData);
+        await user.save();
+        const obj = user.toObject();
+        delete obj.password;
+        return obj;
+      } catch (e) {
+        console.warn('Fallback to local for createUser');
+      }
+    }
+    const hashedPassword = await bcrypt.hash(userData.password, 10);
+    const newUser = {
+      _id: 'user_' + Date.now() + Math.random().toString(36).substring(2, 7),
+      name: userData.name,
+      email: userData.email.toLowerCase(),
+      password: hashedPassword,
+      phone: userData.phone || '',
+      role: userData.role || 'user',
+      address: userData.address || { street: '', city: '', state: '', pincode: '', country: 'India' },
+      createdAt: new Date().toISOString()
+    };
+    localDB.users.push(newUser);
+    saveLocalDB(localDB);
+    const { password, ...safeUser } = newUser;
+    return safeUser;
+  },
+
+  async updateUserProfile(userId, { name, email, password, phone, address, addresses }) {
+    let hashedPassword = null;
+    if (password !== undefined && password !== null && String(password).length > 0) {
+      hashedPassword = await bcrypt.hash(String(password), 10);
+    }
+
+    if (getIsConnected()) {
+      try {
+        const user = await UserModel.findById(userId);
+        if (!user) return null;
+        if (name && name.trim()) user.name = name.trim();
+        if (email && email.trim()) user.email = email.trim().toLowerCase();
+        if (phone !== undefined) user.phone = phone;
+        if (Array.isArray(addresses)) {
+          user.addresses = addresses;
+          const defaultAddr = addresses.find(a => a.isDefault) || addresses[0];
+          if (defaultAddr) {
+            user.address = {
+              street: defaultAddr.street || '',
+              city: defaultAddr.city || '',
+              state: defaultAddr.state || '',
+              pincode: defaultAddr.pincode || '',
+              country: defaultAddr.country || 'India',
+            };
+          }
+        } else if (address) {
+          user.address = {
+            street: address.street !== undefined ? address.street : (user.address?.street || ''),
+            city: address.city !== undefined ? address.city : (user.address?.city || ''),
+            state: address.state !== undefined ? address.state : (user.address?.state || ''),
+            pincode: address.pincode !== undefined ? address.pincode : (user.address?.pincode || ''),
+            country: address.country !== undefined ? address.country : (user.address?.country || 'India'),
+          };
+        }
+        if (password !== undefined && password !== null && String(password).length > 0) {
+          user.password = String(password);
+        }
+        await user.save();
+        const obj = user.toObject();
+        delete obj.password;
+        return obj;
+      } catch (e) {
+        console.warn('Fallback to local for updateUserProfile:', e.message);
+      }
+    }
+
+    const idx = (localDB.users || []).findIndex(
+      (u) => (u._id && u._id.toString() === userId.toString()) || (u.id && u.id.toString() === userId.toString())
+    );
+    if (idx === -1) return null;
+    if (name && name.trim()) localDB.users[idx].name = name.trim();
+    if (email && email.trim()) localDB.users[idx].email = email.trim().toLowerCase();
+    if (phone !== undefined) localDB.users[idx].phone = phone;
+    if (Array.isArray(addresses)) {
+      localDB.users[idx].addresses = addresses;
+      const defaultAddr = addresses.find(a => a.isDefault) || addresses[0];
+      if (defaultAddr) {
+        localDB.users[idx].address = {
+          street: defaultAddr.street || '',
+          city: defaultAddr.city || '',
+          state: defaultAddr.state || '',
+          pincode: defaultAddr.pincode || '',
+          country: defaultAddr.country || 'India',
+        };
+      }
+    } else if (address) {
+      localDB.users[idx].address = {
+        street: address.street !== undefined ? address.street : (localDB.users[idx].address?.street || ''),
+        city: address.city !== undefined ? address.city : (localDB.users[idx].address?.city || ''),
+        state: address.state !== undefined ? address.state : (localDB.users[idx].address?.state || ''),
+        pincode: address.pincode !== undefined ? address.pincode : (localDB.users[idx].address?.pincode || ''),
+        country: address.country !== undefined ? address.country : (localDB.users[idx].address?.country || 'India'),
+      };
+    }
+    if (hashedPassword) localDB.users[idx].password = hashedPassword;
+    saveLocalDB(localDB);
+    const { password: pwd, ...safeUser } = localDB.users[idx];
+    return safeUser;
+  },
+
+  // ---- CATEGORIES ----
+  async getCategories() {
+    if (getIsConnected()) {
+      try {
+        return await CategoryModel.find().sort({ order: 1, createdAt: 1 });
+      } catch (e) {
+        console.warn('Fallback to local for getCategories');
+      }
+    }
+    return localDB.categories.sort((a, b) => (a.order || 0) - (b.order || 0));
+  },
+
+  async getCategoryById(id) {
+    if (getIsConnected()) {
+      try {
+        return await CategoryModel.findById(id);
+      } catch (e) {}
+    }
+    return localDB.categories.find(c => c._id === id || c.id === id);
+  },
+
+  async createCategory(catData) {
+    const slug = catData.slug || (catData.name || 'cat')
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+
+    if (getIsConnected()) {
+      try {
+        const cat = new CategoryModel({
+          ...catData,
+          slug,
+        });
+        return await cat.save();
+      } catch (e) {
+        console.warn('Fallback to local for createCategory:', e.message);
+      }
+    }
+    const newCat = {
+      _id: 'cat_' + Date.now() + Math.random().toString(36).substring(2, 6),
+      name: catData.name,
+      slug,
+      description: catData.description || '',
+      image: catData.image || '',
+      bannerImage: catData.bannerImage || '',
+      isActive: catData.isActive !== false,
+      order: Number(catData.order) || 0,
+      createdAt: new Date().toISOString()
+    };
+    localDB.categories.push(newCat);
+    saveLocalDB(localDB);
+    return newCat;
+  },
+
+  async updateCategory(id, updateData) {
+    if (getIsConnected()) {
+      try {
+        return await CategoryModel.findByIdAndUpdate(id, updateData, { new: true });
+      } catch (e) {}
+    }
+    const index = localDB.categories.findIndex(c => c._id === id || c.id === id);
+    if (index === -1) return null;
+    localDB.categories[index] = { ...localDB.categories[index], ...updateData };
+    saveLocalDB(localDB);
+    return localDB.categories[index];
+  },
+
+  async deleteCategory(id) {
+    if (getIsConnected()) {
+      try {
+        return await CategoryModel.findByIdAndDelete(id);
+      } catch (e) {}
+    }
+    const initialLen = localDB.categories.length;
+    localDB.categories = localDB.categories.filter(c => c._id !== id && c.id !== id);
+    saveLocalDB(localDB);
+    return localDB.categories.length < initialLen;
+  },
+
+  // ---- PRODUCTS ----
+  async getProducts(query = {}) {
+    if (getIsConnected()) {
+      try {
+        const filter = {};
+        if (query.category) filter.category = query.category;
+        if (query.featured) filter.featured = query.featured === 'true';
+        if (query.search) {
+          filter.$or = [
+            { name: { $regex: query.search, $options: 'i' } },
+            { description: { $regex: query.search, $options: 'i' } }
+          ];
+        }
+        return await ProductModel.find(filter).sort({ createdAt: -1 });
+      } catch (e) {
+        console.warn('Fallback to local for getProducts');
+      }
+    }
+    let list = [...localDB.products];
+    if (query.category) {
+      list = list.filter(p => p.category.toLowerCase() === query.category.toLowerCase());
+    }
+    if (query.featured === 'true') {
+      list = list.filter(p => p.featured === true);
+    }
+    if (query.search) {
+      const s = query.search.toLowerCase();
+      list = list.filter(p => p.name.toLowerCase().includes(s) || (p.description && p.description.toLowerCase().includes(s)));
+    }
+    return list.reverse();
+  },
+
+  async getProductById(id) {
+    if (getIsConnected()) {
+      try {
+        return await ProductModel.findById(id);
+      } catch (e) {}
+    }
+    return localDB.products.find(p => p._id === id || p.id === id || p.slug === id);
+  },
+
+  async createProduct(data) {
+    const originalPrice = Number(data.originalPrice) || 0;
+    const discountPercent = Number(data.discountPercent) || 0;
+    const taxPercent = Number(data.taxPercent) || 0;
+    let price = Number(data.price);
+    if (!price || isNaN(price) || price <= 0) {
+      const discounted = discountPercent > 0 ? (originalPrice - (originalPrice * discountPercent / 100)) : originalPrice;
+      price = Math.round(discounted + (discounted * taxPercent / 100));
+    }
+    const stock = Number(data.stock) || 0;
+
+    // Auto-sync Top Announcement Text when product has discount or sale
+    if (discountPercent > 0 || (data.badge && data.badge.toUpperCase().includes('SALE'))) {
+      try {
+        const SpecialOfferModel = require('../models/SpecialOffer');
+        SpecialOfferModel.findOne().then(async (settings) => {
+          let s = settings || new SpecialOfferModel();
+          const discText = discountPercent > 0 ? `${discountPercent}% OFF` : 'SPECIAL SALE';
+          s.topStripText = `🔥 Special Deal: ${data.name || 'Organic Harvest'} at ${discText}! • 100% Traditional Vedic Bilona Ghee, Stone-ground Flour & Spices`;
+          await s.save();
+        }).catch(() => {});
+      } catch (e) {}
+    }
+    const baseSlug = (data.slug || data.name || 'product')
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    const slug = `${baseSlug}-${Date.now().toString().slice(-4)}`;
+
+    const images = Array.isArray(data.images) && data.images.length > 0
+      ? data.images
+      : (data.image ? [data.image] : ['/logo.png']);
+
+    const benefits = Array.isArray(data.benefits)
+      ? data.benefits
+      : (data.benefits ? data.benefits.split(',').map(s => s.trim()).filter(Boolean) : []);
+
+    const badge = data.badge !== undefined && data.badge !== null
+      ? data.badge
+      : (discountPercent > 0 ? `${discountPercent}% OFF` : '');
+
+    const unit = data.unit || '1 Unit';
+    const origin = data.origin || 'Vedic Organic Certified Farms';
+    const ingredients = data.ingredients || '100% Pure, Zero Chemicals, No Preservatives';
+
+    const section = data.section || (data.isBestseller ? 'bestseller' : data.isNewArrival ? 'new_arrival' : 'standard');
+    const isBestseller = Boolean(data.isBestseller || section === 'bestseller' || section === 'both');
+    const isNewArrival = Boolean(data.isNewArrival || section === 'new_arrival' || section === 'both');
+    const featured = Boolean(data.featured || isBestseller);
+
+    if (getIsConnected()) {
+      try {
+        const prod = new ProductModel({
+          ...data,
+          slug,
+          originalPrice,
+          discountPercent,
+          price,
+          unit,
+          stock,
+          inStock: stock > 0,
+          images,
+          benefits,
+          badge,
+          origin,
+          ingredients,
+          section,
+          isBestseller,
+          isNewArrival,
+          featured,
+        });
+        return await prod.save();
+      } catch (e) {
+        console.warn('Fallback to local for createProduct:', e.message);
+      }
+    }
+
+    const newProd = {
+      ...data,
+      _id: 'prod_' + Date.now() + Math.random().toString(36).substring(2, 6),
+      name: data.name,
+      slug,
+      category: data.category,
+      description: data.description || '',
+      benefits,
+      origin,
+      ingredients,
+      originalPrice,
+      discountPercent,
+      price,
+      unit,
+      stock,
+      inStock: stock > 0,
+      stockStatus: (data.stockStatus || (stock > 0 ? 'In Stock' : 'Out of Stock')),
+      images,
+      section,
+      isBestseller,
+      isNewArrival,
+      featured,
+      badge,
+      rating: Number(data.rating) || 4.9,
+      numReviews: Number(data.numReviews) || 120,
+      createdAt: new Date().toISOString()
+    };
+    localDB.products.push(newProd);
+    saveLocalDB(localDB);
+    return newProd;
+  },
+
+  async updateProduct(id, data) {
+    if (data.price !== undefined && data.price !== null && !isNaN(Number(data.price)) && Number(data.price) > 0) {
+      data.price = Number(data.price);
+    } else if (data.originalPrice !== undefined || data.discountPercent !== undefined) {
+      const orig = Number(data.originalPrice);
+      const disc = Number(data.discountPercent) || 0;
+      const tax = Number(data.taxPercent) || 0;
+      if (orig) {
+        const discounted = disc > 0 ? (orig - (orig * disc / 100)) : orig;
+        data.price = Math.round(discounted + (discounted * tax / 100));
+      }
+    }
+
+    // Auto-sync Top Announcement Text when updated product has discount or sale
+    if (Number(data.discountPercent) > 0 || (data.badge && data.badge.toUpperCase().includes('SALE'))) {
+      try {
+        const SpecialOfferModel = require('../models/SpecialOffer');
+        SpecialOfferModel.findOne().then(async (settings) => {
+          let s = settings || new SpecialOfferModel();
+          const discText = Number(data.discountPercent) > 0 ? `${data.discountPercent}% OFF` : 'SPECIAL SALE';
+          const prodName = data.name || 'Organic Harvest';
+          s.topStripText = `🔥 Special Deal: ${prodName} at ${discText}! • 100% Traditional Vedic Bilona Ghee, Stone-ground Flour & Spices`;
+          await s.save();
+        }).catch(() => {});
+      } catch (e) {}
+    }
+    if (data.stock !== undefined) {
+      data.inStock = Number(data.stock) > 0;
+    }
+    if (data.section !== undefined || data.isBestseller !== undefined || data.isNewArrival !== undefined) {
+      const section = data.section || (data.isBestseller ? 'bestseller' : data.isNewArrival ? 'new_arrival' : 'standard');
+      data.section = section;
+      data.isBestseller = Boolean(data.isBestseller || section === 'bestseller' || section === 'both');
+      data.isNewArrival = Boolean(data.isNewArrival || section === 'new_arrival' || section === 'both');
+      if (data.isBestseller) data.featured = true;
+    }
+    if (data.benefits && typeof data.benefits === 'string') {
+      data.benefits = data.benefits.split(',').map(s => s.trim()).filter(Boolean);
+    }
+    if (data.images && !Array.isArray(data.images)) {
+      data.images = [data.images];
+    }
+
+    if (getIsConnected()) {
+      try {
+        return await ProductModel.findByIdAndUpdate(id, data, { new: true });
+      } catch (e) {
+        console.warn('Fallback to local for updateProduct:', e.message);
+      }
+    }
+    const index = localDB.products.findIndex(p => p._id === id || p.id === id);
+    if (index === -1) return null;
+    localDB.products[index] = { ...localDB.products[index], ...data };
+    saveLocalDB(localDB);
+    return localDB.products[index];
+  },
+
+  async deleteProduct(id) {
+    if (getIsConnected()) {
+      try {
+        return await ProductModel.findByIdAndDelete(id);
+      } catch (e) {}
+    }
+    const initialLen = localDB.products.length;
+    localDB.products = localDB.products.filter(p => p._id !== id && p.id !== id);
+    saveLocalDB(localDB);
+    return localDB.products.length < initialLen;
+  },
+
+  // ---- NAVBAR SECTIONS ----
+  async getNavbarSections() {
+    if (getIsConnected()) {
+      try {
+        return await NavbarModel.find().sort({ order: 1 });
+      } catch (e) {}
+    }
+    return (localDB.navbarSections || []).sort((a, b) => (a.order || 0) - (b.order || 0));
+  },
+
+  async createNavbarSection(data) {
+    if (getIsConnected()) {
+      try {
+        const item = new NavbarModel(data);
+        return await item.save();
+      } catch (e) {}
+    }
+    const newItem = {
+      _id: 'nav_' + Date.now() + Math.random().toString(36).substring(2, 6),
+      title: data.title,
+      url: data.url,
+      badge: data.badge || '',
+      order: Number(data.order) || (localDB.navbarSections ? localDB.navbarSections.length : 0),
+      isActive: data.isActive !== false,
+      highlight: Boolean(data.highlight),
+      createdAt: new Date().toISOString()
+    };
+    if (!localDB.navbarSections) localDB.navbarSections = [];
+    localDB.navbarSections.push(newItem);
+    saveLocalDB(localDB);
+    return newItem;
+  },
+
+  async updateNavbarSection(id, data) {
+    if (getIsConnected()) {
+      try {
+        return await NavbarModel.findByIdAndUpdate(id, data, { new: true });
+      } catch (e) {}
+    }
+    const index = (localDB.navbarSections || []).findIndex(n => n._id === id || n.id === id);
+    if (index === -1) return null;
+    localDB.navbarSections[index] = { ...localDB.navbarSections[index], ...data };
+    saveLocalDB(localDB);
+    return localDB.navbarSections[index];
+  },
+
+  async deleteNavbarSection(id) {
+    if (getIsConnected()) {
+      try {
+        return await NavbarModel.findByIdAndDelete(id);
+      } catch (e) {}
+    }
+    if (!localDB.navbarSections) return false;
+    const initialLen = localDB.navbarSections.length;
+    localDB.navbarSections = localDB.navbarSections.filter(n => n._id !== id && n.id !== id);
+    saveLocalDB(localDB);
+    return localDB.navbarSections.length < initialLen;
+  },
+
+  // ---- ORDERS & TRACKING ----
+  async getOrders(filter = {}) {
+    if (getIsConnected()) {
+      try {
+        const q = {};
+        if (filter.userId) q.user = filter.userId;
+        return await OrderModel.find(q).sort({ createdAt: -1 });
+      } catch (e) {}
+    }
+    let list = [...(localDB.orders || [])];
+    if (filter.userId) {
+      list = list.filter(o => o.user === filter.userId || (o.customerDetails && o.customerDetails.email === filter.userEmail));
+    }
+    return list.reverse();
+  },
+
+  async getOrderByNumber(orderNumber) {
+    if (getIsConnected()) {
+      try {
+        return await OrderModel.findOne({ orderNumber });
+      } catch (e) {}
+    }
+    return (localDB.orders || []).find(o => o.orderNumber === orderNumber || o._id === orderNumber);
+  },
+
+  async createOrder(data) {
+    const orderNumber = 'AGRI-' + Math.floor(100000 + Math.random() * 900000);
+    const trackingNumber = 'AGRITRK' + Math.floor(10000000 + Math.random() * 90000000);
+    
+    const initialTracking = [
+      {
+        status: 'Order Placed',
+        location: 'Agrivedam Quality Assurance Center, Jaipur',
+        note: 'Order confirmed and sent to packaging department.',
+        timestamp: new Date().toISOString(),
+        updatedBy: 'System'
+      }
+    ];
+
+    if (getIsConnected()) {
+      try {
+        const order = new OrderModel({
+          ...data,
+          orderNumber,
+          trackingNumber,
+          currentStatus: 'Order Placed',
+          trackingHistory: initialTracking,
+        });
+        const savedOrder = await order.save();
+
+        // Decrement product stock quantities & mark Out of Stock if 0
+        if (Array.isArray(data.items)) {
+          for (const item of data.items) {
+            const pid = item.productId || item.product || item._id || item.id;
+            const qty = Math.max(1, Number(item.quantity) || 1);
+            if (!pid) continue;
+            try {
+              const prod = await ProductModel.findById(pid);
+              if (prod) {
+                const newStock = Math.max(0, Number(prod.stock || 0) - qty);
+                prod.stock = newStock;
+                if (newStock <= 0) {
+                  prod.inStock = false;
+                  prod.stockStatus = 'Out of Stock';
+                }
+                await prod.save();
+              }
+            } catch (stockErr) {
+              console.warn('Stock decrement warning:', stockErr.message);
+            }
+          }
+        }
+
+        return savedOrder;
+      } catch (e) {}
+    }
+
+    const newOrder = {
+      _id: 'ord_' + Date.now() + Math.random().toString(36).substring(2, 6),
+      orderNumber,
+      trackingNumber,
+      user: data.user || 'guest',
+      customerDetails: data.customerDetails,
+      items: data.items,
+      subtotal: data.subtotal,
+      deliveryCharge: data.deliveryCharge || 0,
+      discountAmount: data.discountAmount || 0,
+      totalAmount: data.totalAmount,
+      paymentMethod: data.paymentMethod || 'COD',
+      paymentStatus: data.paymentStatus || (data.paymentMethod === 'COD' ? 'Pending' : 'Completed'),
+      currentStatus: 'Order Placed',
+      courierPartner: data.courierPartner || 'Agrivedam Express & Cold Chain',
+      estimatedDelivery: 'Within 3 - 5 Business Days',
+      trackingHistory: initialTracking,
+      createdAt: new Date().toISOString()
+    };
+    if (!localDB.orders) localDB.orders = [];
+    localDB.orders.push(newOrder);
+
+    if (Array.isArray(data.items) && Array.isArray(localDB.products)) {
+      for (const item of data.items) {
+        const pid = item.productId || item.product || item._id || item.id;
+        const qty = Math.max(1, Number(item.quantity) || 1);
+        if (!pid) continue;
+        const pIdx = localDB.products.findIndex(
+          (p) => (p._id && p._id.toString() === pid.toString()) || (p.id && p.id.toString() === pid.toString())
+        );
+        if (pIdx !== -1) {
+          const newStock = Math.max(0, Number(localDB.products[pIdx].stock || 0) - qty);
+          localDB.products[pIdx].stock = newStock;
+          if (newStock <= 0) {
+            localDB.products[pIdx].inStock = false;
+            localDB.products[pIdx].stockStatus = 'Out of Stock';
+          }
+        }
+      }
+    }
+
+    saveLocalDB(localDB);
+    return newOrder;
+  },
+
+  async updateOrderTracking(orderIdOrNumber, updateInfo) {
+    // updateInfo: { status, location, note, courierPartner, estimatedDelivery, paymentStatus }
+    const statusNote = updateInfo.note || `Status updated to ${updateInfo.status}`;
+    const location = updateInfo.location || 'Hub';
+    const timestamp = new Date().toISOString();
+
+    const newHistoryEntry = {
+      status: updateInfo.status,
+      location,
+      note: statusNote,
+      timestamp,
+      updatedBy: updateInfo.updatedBy || 'Admin'
+    };
+
+    if (getIsConnected()) {
+      try {
+        const order = await OrderModel.findOne({
+          $or: [{ _id: mongoose.isValidObjectId(orderIdOrNumber) ? orderIdOrNumber : null }, { orderNumber: orderIdOrNumber }]
+        });
+        if (order) {
+          order.currentStatus = updateInfo.status || order.currentStatus;
+          if (updateInfo.courierPartner) order.courierPartner = updateInfo.courierPartner;
+          if (updateInfo.estimatedDelivery) order.estimatedDelivery = updateInfo.estimatedDelivery;
+          if (updateInfo.paymentStatus) order.paymentStatus = updateInfo.paymentStatus;
+          order.trackingHistory.push(newHistoryEntry);
+          return await order.save();
+        }
+      } catch (e) {}
+    }
+
+    const index = (localDB.orders || []).findIndex(o => o._id === orderIdOrNumber || o.orderNumber === orderIdOrNumber);
+    if (index === -1) return null;
+
+    const order = localDB.orders[index];
+    order.currentStatus = updateInfo.status || order.currentStatus;
+    if (updateInfo.courierPartner) order.courierPartner = updateInfo.courierPartner;
+    if (updateInfo.estimatedDelivery) order.estimatedDelivery = updateInfo.estimatedDelivery;
+    if (updateInfo.paymentStatus) order.paymentStatus = updateInfo.paymentStatus;
+    if (!order.trackingHistory) order.trackingHistory = [];
+    order.trackingHistory.push(newHistoryEntry);
+
+    localDB.orders[index] = order;
+    saveLocalDB(localDB);
+    return order;
+  },
+
+  // ---- HERO SLIDES (CONFIGURED IN ADMIN) ----
+  async getHeroSlides() {
+    if (getIsConnected()) {
+      try {
+        const slides = await HeroSlideModel.find().sort({ slideNumber: 1 });
+        return slides || [];
+      } catch (e) {
+        console.warn('Hero slides DB error, falling back:', e.message);
+      }
+    }
+    return localDB.heroSlides || [];
+  },
+
+  async updateHeroSlide(slideNumber, updateData) {
+    const num = Number(slideNumber);
+    if (getIsConnected()) {
+      try {
+        const updated = await HeroSlideModel.findOneAndUpdate(
+          { slideNumber: num },
+          { $set: updateData },
+          { new: true, upsert: true }
+        );
+        return updated;
+      } catch (e) {
+        console.warn('Update hero slide DB error:', e.message);
+      }
+    }
+
+    if (!localDB.heroSlides) {
+      await this.getHeroSlides();
+    }
+    const idx = localDB.heroSlides.findIndex(s => s.slideNumber === num);
+    if (idx !== -1) {
+      localDB.heroSlides[idx] = { ...localDB.heroSlides[idx], ...updateData, slideNumber: num };
+    } else {
+      localDB.heroSlides.push({ ...updateData, slideNumber: num });
+    }
+    saveLocalDB(localDB);
+    return localDB.heroSlides.find(s => s.slideNumber === num);
+  },
+
+  // ---- ABOUT PAGE CONTENT ----
+  async getAboutContent() {
+    const defaultAbout = {
+      bannerTag: 'OUR ROOTS OF PURITY',
+      bannerTitle: 'Reviving Ancient Indian Vedic Staples with Sacred Integrity',
+      bannerSubtitle: 'Food is sacred vital energy. We eliminate industrial shortcuts and chemical adulterants to restore the golden standard of wholesome Indian nutrition.',
+      bannerImage: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80',
+      storyTitle: 'Handcrafted From Farm to Kitchen',
+      storyParagraph1: 'Agrivedam was born out of a deep reverence for classical Ayurvedic nutrition. Modern industrial processing strips grains of their germ, extracts essential oils from spices with chemical solvents, and adulterates cooking fats with palm oil.',
+      storyParagraph2: 'We partner directly with sustainable smallholder organic farmers in Sehore, Gir, and Meghalaya. Our methods respect centuries of Vedic wisdom—curd-churned bilona ghee, cold stone-milling at under 35°C, and sun-dried spice pounding.',
+      storyImage: 'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=1000&q=80',
+      pillar1Title: 'A2 Gir Cow Bilona Ghee',
+      pillar1Description: 'Slow-cooked from cultured A2 curd churned with wooden bilonas. Danedar texture, rich in butyric acid and fat-soluble vitamins.',
+      pillar1Image: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=800&q=80',
+      pillar2Title: 'Stone-Ground Chakki Aata',
+      pillar2Description: 'Cold milled on natural emery stones at ultra-low RPM. Preserves 100% of the wheat germ, bran fiber, and vital vitamins.',
+      pillar2Image: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80',
+      pillar3Title: 'Cold-Pounded Pure Masale',
+      pillar3Description: 'Sun-dried whole spices gently pounded in traditional mortars. Volatile essential oils and natural medicinal aromas are fully retained.',
+      pillar3Image: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80',
+      promiseTitle: 'Independent NABL Laboratory Verification on Every Batch',
+      promiseDescription: 'Radical transparency is our founding principle. Scan the QR code on any glass jar or grain pouch to view the third-party NABL chemical and microbiological purity certificate.',
+      promiseImage: 'https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=800&q=80'
+    };
+
+    if (getIsConnected()) {
+      try {
+        const content = await AboutContentModel.findOne();
+        return content || defaultAbout;
+      } catch (e) {
+        console.warn('About content DB error:', e.message);
+      }
+    }
+
+    if (!localDB.aboutContent) {
+      localDB.aboutContent = defaultAbout;
+      saveLocalDB(localDB);
+    }
+    return localDB.aboutContent;
+  },
+
+  async updateAboutContent(updateData) {
+    if (getIsConnected()) {
+      try {
+        let content = await AboutContentModel.findOne();
+        if (!content) {
+          content = await AboutContentModel.create(updateData);
+        } else {
+          content = await AboutContentModel.findOneAndUpdate({}, { $set: updateData }, { new: true });
+        }
+        return content;
+      } catch (e) {
+        console.warn('Update about content DB error:', e.message);
+      }
+    }
+
+    localDB.aboutContent = { ...(localDB.aboutContent || {}), ...updateData };
+    saveLocalDB(localDB);
+    return localDB.aboutContent;
+  },
+
+  // ---- ONLY FOR YOU (CONTROLLED BY ADMIN) ----
+  async getOnlyForYouItems() {
+    if (getIsConnected()) {
+      try {
+        const items = await OnlyForYouModel.find().sort({ order: 1, createdAt: -1 });
+        return items || [];
+      } catch (e) {
+        console.warn('Fallback to local for getOnlyForYouItems:', e.message);
+      }
+    }
+    return localDB.onlyForYou || [];
+  },
+
+  async createOnlyForYouItem(itemData) {
+    if (getIsConnected()) {
+      try {
+        return await OnlyForYouModel.create(itemData);
+      } catch (e) {
+        console.warn('Create only-for-you DB error:', e.message);
+      }
+    }
+
+    if (!localDB.onlyForYou) localDB.onlyForYou = [];
+    const newItem = {
+      _id: 'ofy_' + Date.now(),
+      ...itemData,
+      createdAt: new Date().toISOString()
+    };
+    localDB.onlyForYou.push(newItem);
+    saveLocalDB(localDB);
+    return newItem;
+  },
+
+  async updateOnlyForYouItem(id, updateData) {
+    if (getIsConnected()) {
+      try {
+        return await OnlyForYouModel.findByIdAndUpdate(id, { $set: updateData }, { new: true });
+      } catch (e) {
+        console.warn('Update only-for-you DB error:', e.message);
+      }
+    }
+
+    if (!localDB.onlyForYou) localDB.onlyForYou = [];
+    const index = localDB.onlyForYou.findIndex(i => i._id === id || i.id === id);
+    if (index === -1) return null;
+    localDB.onlyForYou[index] = { ...localDB.onlyForYou[index], ...updateData };
+    saveLocalDB(localDB);
+    return localDB.onlyForYou[index];
+  },
+
+  async deleteOnlyForYouItem(id) {
+    if (getIsConnected()) {
+      try {
+        await OnlyForYouModel.findByIdAndDelete(id);
+        return true;
+      } catch (e) {
+        console.warn('Delete only-for-you DB error:', e.message);
+      }
+    }
+
+    if (!localDB.onlyForYou) return true;
+    localDB.onlyForYou = localDB.onlyForYou.filter(i => i._id !== id && i.id !== id);
+    saveLocalDB(localDB);
+    return true;
+  },
+
+  // ---- POLICY MANAGEMENT (PRIVACY, TERMS, SHIPPING) ----
+  async getPolicies() {
+    const defaultPolicies = {
+      privacyPolicy: `At Agrivedam, we respect your privacy and are committed to protecting your personal information. When you place an order or create an account, we collect your name, phone number, email address, and delivery destination solely to process your orders and communicate delivery updates. We never sell, rent, or trade your personal details with third-party marketers. All payment transactions are encrypted using industry-standard SSL technology.`,
+      termsOfService: `Welcome to Agrivedam. By accessing or using our website, you agree to comply with our Terms of Service. All product descriptions, pricing, and availability are subject to change without notice. We reserve the right to refuse service or cancel orders in cases of pricing inaccuracies or suspected fraudulent activity. All proprietary content, trademarks, and imagery belong strictly to Agrivedam.`,
+      shippingPolicy: `Agrivedam delivers authentic farm-fresh Vedic staples across India. Orders are processed within 24 to 48 hours of confirmation. Standard delivery takes 3 to 6 business days depending on your pin code. We use tamper-evident, food-grade packaging to preserve the natural freshness and purity of your ghee, flours, and spices during transit. Free delivery is available on qualifying order values.`
+    };
+
+    if (getIsConnected()) {
+      try {
+        const policyDoc = await PolicyModel.findOne();
+        return policyDoc || defaultPolicies;
+      } catch (e) {
+        console.warn('Fallback to local for getPolicies:', e.message);
+      }
+    }
+
+    if (!localDB.policies) {
+      localDB.policies = defaultPolicies;
+      saveLocalDB(localDB);
+    }
+    return localDB.policies;
+  },
+
+  async updatePolicies(updateData) {
+    if (getIsConnected()) {
+      try {
+        let policyDoc = await PolicyModel.findOne();
+        if (!policyDoc) {
+          policyDoc = await PolicyModel.create(updateData);
+        } else {
+          policyDoc = await PolicyModel.findOneAndUpdate({}, { $set: updateData }, { new: true });
+        }
+        return policyDoc;
+      } catch (e) {
+        console.warn('Update policies DB error:', e.message);
+      }
+    }
+
+    localDB.policies = { ...(localDB.policies || {}), ...updateData };
+    saveLocalDB(localDB);
+    return localDB.policies;
+  },
+
+  // ---- ADMIN STATS ----
+  async getAdminStats() {
+    const products = await this.getProducts();
+    const categories = await this.getCategories();
+    const orders = await this.getOrders();
+    const users = await this.getUsers();
+
+    // Only count registered customers, never count Admin
+    const customerUsers = users.filter(u => u.role !== 'admin');
+
+    const totalSales = orders.reduce((sum, o) => sum + (o.paymentStatus === 'Completed' || o.paymentMethod === 'COD' ? Number(o.totalAmount || 0) : 0), 0);
+    const pendingOrders = orders.filter(o => o.currentStatus !== 'Delivered' && o.currentStatus !== 'Cancelled').length;
+    const deliveredOrders = orders.filter(o => o.currentStatus === 'Delivered').length;
+    const lowStockProducts = products.filter(p => Number(p.stock) > 0 && Number(p.stock) <= Number(p.minStockAlert ?? 10)).length;
+    const outOfStockProducts = products.filter(p => Number(p.stock) <= 0 || p.inStock === false || p.stockStatus === 'Out of Stock').length;
+
+    return {
+      totalProducts: products.length,
+      totalCategories: categories.length,
+      totalOrders: orders.length,
+      totalUsers: customerUsers.length,
+      totalSales,
+      pendingOrders,
+      deliveredOrders,
+      lowStockProducts,
+      outOfStockProducts,
+    };
+  },
+
+  // ---- DELIVERY SETTINGS ----
+  async getDeliverySettings() {
+    if (!localDB.deliverySettings) {
+      localDB.deliverySettings = {
+        freeDeliveryThreshold: 999,
+        standardDeliveryCharge: 70
+      };
+      saveLocalDB(localDB);
+    }
+    return localDB.deliverySettings;
+  },
+
+  async updateDeliverySettings(data) {
+    if (!localDB.deliverySettings) {
+      localDB.deliverySettings = {
+        freeDeliveryThreshold: 999,
+        standardDeliveryCharge: 70
+      };
+    }
+    if (data.freeDeliveryThreshold !== undefined) {
+      localDB.deliverySettings.freeDeliveryThreshold = Number(data.freeDeliveryThreshold) || 0;
+    }
+    if (data.standardDeliveryCharge !== undefined) {
+      localDB.deliverySettings.standardDeliveryCharge = Number(data.standardDeliveryCharge) || 0;
+    }
+    saveLocalDB(localDB);
+    return localDB.deliverySettings;
+  },
+
+  // ---- USER CART, WISHLIST & COUPON (DIRECT DATABASE PERSISTENCE) ----
+  async getUserCart(userId) {
+    if (getIsConnected()) {
+      try {
+        const user = await UserModel.findById(userId).select('cart');
+        return user ? (user.cart || []) : [];
+      } catch (e) {}
+    }
+    const user = (localDB.users || []).find(u => u._id === userId || u.id === userId);
+    return user ? (user.cart || []) : [];
+  },
+
+  async updateUserCart(userId, cart) {
+    if (getIsConnected()) {
+      try {
+        const user = await UserModel.findByIdAndUpdate(userId, { cart: Array.isArray(cart) ? cart : [] }, { new: true }).select('cart');
+        return user ? user.cart : [];
+      } catch (e) {}
+    }
+    const index = (localDB.users || []).findIndex(u => u._id === userId || u.id === userId);
+    if (index !== -1) {
+      localDB.users[index].cart = Array.isArray(cart) ? cart : [];
+      saveLocalDB(localDB);
+      return localDB.users[index].cart;
+    }
+    return [];
+  },
+
+  async getUserWishlist(userId) {
+    if (getIsConnected()) {
+      try {
+        const user = await UserModel.findById(userId).select('wishlist');
+        return user ? (user.wishlist || []) : [];
+      } catch (e) {}
+    }
+    const user = (localDB.users || []).find(u => u._id === userId || u.id === userId);
+    return user ? (user.wishlist || []) : [];
+  },
+
+  async updateUserWishlist(userId, wishlist) {
+    if (getIsConnected()) {
+      try {
+        const user = await UserModel.findByIdAndUpdate(userId, { wishlist: Array.isArray(wishlist) ? wishlist : [] }, { new: true }).select('wishlist');
+        return user ? user.wishlist : [];
+      } catch (e) {}
+    }
+    const index = (localDB.users || []).findIndex(u => u._id === userId || u.id === userId);
+    if (index !== -1) {
+      localDB.users[index].wishlist = Array.isArray(wishlist) ? wishlist : [];
+      saveLocalDB(localDB);
+      return localDB.users[index].wishlist;
+    }
+    return [];
+  },
+
+  async updateUserCoupon(userId, coupon) {
+    if (getIsConnected()) {
+      try {
+        const user = await UserModel.findByIdAndUpdate(userId, { appliedCoupon: coupon || null }, { new: true }).select('appliedCoupon');
+        return user ? user.appliedCoupon : null;
+      } catch (e) {}
+    }
+    const index = (localDB.users || []).findIndex(u => u._id === userId || u.id === userId);
+    if (index !== -1) {
+      localDB.users[index].appliedCoupon = coupon || null;
+      saveLocalDB(localDB);
+      return localDB.users[index].appliedCoupon;
+    }
+    return null;
+  }
+};
+
+module.exports = Storage;

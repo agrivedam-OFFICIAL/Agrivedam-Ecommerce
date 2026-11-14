@@ -1,0 +1,1371 @@
+"use client";
+
+import React, { useState, useEffect } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { api } from '../lib/api';
+import {
+  X,
+  Upload,
+  Plus,
+  Trash2,
+  Percent,
+  Sparkles,
+  Tag,
+  CheckCircle2,
+  Package,
+  Layers,
+  Leaf,
+  Scale,
+  AlertCircle,
+  ExternalLink,
+  ChevronRight,
+  ChevronLeft,
+  FileText,
+  DollarSign,
+  Sliders,
+  Boxes,
+  Calendar,
+  Truck,
+  ShieldCheck,
+  Barcode,
+  Award,
+  Info
+} from 'lucide-react';
+
+const DISCOUNT_PRESETS = [0, 10, 14, 15, 20, 25, 30, 40, 50];
+
+const BADGE_PRESETS = [
+  'SALE',
+  'MEGA SALE',
+  'BESTSELLER',
+  'ORGANIC PURITY',
+  'LIMITED HARVEST',
+  'FLAT 20% OFF',
+  '100% ORGANIC'
+];
+
+const QUANTITY_UNITS = [
+  'Gram (g)',
+  'Kilogram (kg)',
+  'Milligram (mg)',
+  'Litre (L)',
+  'Millilitre (ml)',
+  'Piece (pc)',
+  'Pack',
+  'Pouch',
+  'Bottle',
+  'Jar',
+  'Box',
+  'Set',
+  'Combo',
+  'Dozen',
+  'Sachet',
+  'Tablet',
+  'Capsule'
+];
+
+const PRODUCT_FORMS = [
+  'Solid',
+  'Liquid',
+  'Semi-Solid',
+  'Powder',
+  'Paste',
+  'Granules',
+  'Whole / Raw',
+  'Seeds',
+  'Flakes',
+  'Oil',
+  'Ghee',
+  'Crystals',
+  'Chunks / Pieces',
+  'Herbal Blend',
+  'Capsules / Tablets'
+];
+
+const PACKAGING_TYPES = [
+  'Jar',
+  'Glass Jar',
+  'PET Jar',
+  'Pouch',
+  'Stand-up Zip Pouch',
+  'Vacuum Pouch',
+  'Bottle',
+  'Glass Bottle',
+  'Tin / Canister',
+  'Box',
+  'Cardboard Box',
+  'Wooden Box',
+  'Sachet',
+  'Paper Bag',
+  'Eco-Friendly Pack'
+];
+
+export default function AdminProductModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  product = null,
+  categories = []
+}) {
+  const isEditing = Boolean(product);
+
+  const [activeTab, setActiveTab] = useState('basic');
+  const [liveCategories, setLiveCategories] = useState(categories || []);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  // 1. Basic Product Information
+  const [name, setName] = useState('');
+  const [sku, setSku] = useState('');
+  const [brand, setBrand] = useState('Agrivedam');
+  const [category, setCategory] = useState('');
+  const [subCategory, setSubCategory] = useState('');
+  const [description, setDescription] = useState('');
+  const [images, setImages] = useState([]);
+  const [tags, setTags] = useState('Premium, Organic, Fresh');
+
+  // 2. Pricing Information
+  const [originalPrice, setOriginalPrice] = useState('');
+  const [discountPercent, setDiscountPercent] = useState('0');
+  const [price, setPrice] = useState('');
+  const [taxPercent, setTaxPercent] = useState('5');
+  const [hsnCode, setHsnCode] = useState('04059020');
+  const [costPrice, setCostPrice] = useState('');
+
+  // 3. Product Specifications (Crucial)
+  const [netQuantity, setNetQuantity] = useState('500');
+  const [quantityUnit, setQuantityUnit] = useState('Gram (g)');
+  const [productType, setProductType] = useState('Premium');
+  const [productForm, setProductForm] = useState('Solid');
+  const [packagingType, setPackagingType] = useState('Jar');
+  const [ingredients, setIngredients] = useState('100% Pure & Traditional, Zero Chemicals');
+  const [countryOfOrigin, setCountryOfOrigin] = useState('India');
+  const [manufacturerName, setManufacturerName] = useState('Agrivedam Organics Pvt Ltd');
+  const [shelfLife, setShelfLife] = useState('12 Months');
+  const [storageInstructions, setStorageInstructions] = useState('Store in a cool, dry place away from direct sunlight');
+
+  // 4. Inventory Information
+  const [stock, setStock] = useState('100');
+  const [stockStatus, setStockStatus] = useState('In Stock');
+  const [minStockAlert, setMinStockAlert] = useState('10');
+  const [barcode, setBarcode] = useState('');
+  const [batchNumber, setBatchNumber] = useState('');
+
+  // 5. Manufacturing & Expiry Information
+  const [manufacturingDate, setManufacturingDate] = useState('');
+  const [expiryDate, setExpiryDate] = useState('');
+  const [bestBefore, setBestBefore] = useState('12 Months');
+  const [fssaiLicense, setFssaiLicense] = useState('10020011000123');
+
+  // 6. Shipping Information
+  const [productWeight, setProductWeight] = useState('600g');
+  const [packageLength, setPackageLength] = useState('15');
+  const [packageWidth, setPackageWidth] = useState('10');
+  const [packageHeight, setPackageHeight] = useState('12');
+  const [shippingClass, setShippingClass] = useState('Standard');
+  const [freeShipping, setFreeShipping] = useState(false);
+  const [shippingCharge, setShippingCharge] = useState('0');
+
+  // Section Placement & Promo
+  const [section, setSection] = useState('bestseller');
+  const [featured, setFeatured] = useState(true);
+  const [badge, setBadge] = useState('');
+  const [benefits, setBenefits] = useState('A2 Beta-Casein, 100% Bilona Churned, No Preservatives, Lab Tested');
+  const [origin, setOrigin] = useState('Certified Vedic Gaushala & Organic Farms');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    async function loadFreshCategories() {
+      try {
+        const res = await api.getCategories();
+        if (res.success && Array.isArray(res.categories)) {
+          setLiveCategories(res.categories);
+          if (!isEditing && res.categories.length > 0 && !category) {
+            setCategory(res.categories[0].name);
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching categories in modal:', err);
+      }
+    }
+    loadFreshCategories();
+  }, [isOpen, isEditing]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    if (product) {
+      setName(product.name || '');
+      setSku(product.sku || '');
+      setBrand(product.brand || 'Agrivedam');
+      setCategory(product.category || (categories[0]?.name || ''));
+      setSubCategory(product.subCategory || '');
+      setDescription(product.description || '');
+
+      const imgArr = Array.isArray(product.images) && product.images.length > 0
+        ? product.images
+        : (product.image ? [product.image] : ['/logo.png']);
+      setImages(imgArr);
+
+      setTags(Array.isArray(product.tags) ? product.tags.join(', ') : (product.tags || 'Premium, Organic, Fresh'));
+
+      setOriginalPrice(product.originalPrice !== undefined ? String(product.originalPrice) : '');
+      setDiscountPercent(product.discountPercent !== undefined ? String(product.discountPercent) : '0');
+      setPrice(product.price !== undefined ? String(product.price) : '');
+      setTaxPercent(product.taxPercent !== undefined ? String(product.taxPercent) : '5');
+      setHsnCode(product.hsnCode || '04059020');
+      setCostPrice(product.costPrice !== undefined ? String(product.costPrice) : '');
+
+      setNetQuantity(product.netQuantity || '500');
+      setQuantityUnit(product.quantityUnit || (product.unit ? product.unit : 'Gram (g)'));
+      setProductType(product.productType || 'Premium');
+      setProductForm(product.productForm || 'Solid');
+      setPackagingType(product.packagingType || 'Jar');
+      setIngredients(product.ingredients || '100% Pure & Traditional, Zero Chemicals');
+      setCountryOfOrigin(product.countryOfOrigin || 'India');
+      setManufacturerName(product.manufacturerName || 'Agrivedam Organics Pvt Ltd');
+      setShelfLife(product.shelfLife || '12 Months');
+      setStorageInstructions(product.storageInstructions || 'Store in a cool, dry place away from direct sunlight');
+
+      setStock(product.stock !== undefined ? String(product.stock) : '100');
+      setStockStatus(product.stockStatus || (product.stock > 0 ? 'In Stock' : 'Out of Stock'));
+      setMinStockAlert(product.minStockAlert !== undefined ? String(product.minStockAlert) : '10');
+      setBarcode(product.barcode || '');
+      setBatchNumber(product.batchNumber || '');
+
+      setManufacturingDate(product.manufacturingDate || '');
+      setExpiryDate(product.expiryDate || '');
+      setBestBefore(product.bestBefore || '12 Months');
+      setFssaiLicense(product.fssaiLicense || '10020011000123');
+
+      setProductWeight(product.productWeight || '600g');
+      setPackageLength(product.packageLength || '15');
+      setPackageWidth(product.packageWidth || '10');
+      setPackageHeight(product.packageHeight || '12');
+      setShippingClass(product.shippingClass || 'Standard');
+      setFreeShipping(Boolean(product.freeShipping));
+      setShippingCharge(product.shippingCharge !== undefined ? String(product.shippingCharge) : '0');
+
+      const currentSec = product.section || (
+        product.isBestseller && product.isNewArrival
+          ? 'both'
+          : product.isBestseller
+          ? 'bestseller'
+          : product.isNewArrival
+          ? 'new_arrival'
+          : 'standard'
+      );
+      setSection(currentSec);
+      setFeatured(Boolean(product.featured || currentSec === 'bestseller' || currentSec === 'both'));
+      setBadge(product.badge || '');
+      setBenefits(Array.isArray(product.benefits) ? product.benefits.join(', ') : (product.benefits || ''));
+      setOrigin(product.origin || 'Certified Vedic Gaushala & Organic Farms');
+    } else {
+      setName('');
+      setSku('');
+      setBrand('Agrivedam');
+      setCategory(categories[0]?.name || (liveCategories[0]?.name || ''));
+      setSubCategory('');
+      setDescription('');
+      setImages(['/logo.png']);
+      setTags('Premium, Organic, Fresh');
+
+      setOriginalPrice('');
+      setDiscountPercent('0');
+      setPrice('');
+      setTaxPercent('5');
+      setHsnCode('04059020');
+      setCostPrice('');
+
+      setNetQuantity('500');
+      setQuantityUnit('Gram (g)');
+      setProductType('Premium');
+      setProductForm('Solid');
+      setPackagingType('Jar');
+      setIngredients('100% Pure & Traditional, Zero Chemicals');
+      setCountryOfOrigin('India');
+      setManufacturerName('Agrivedam Organics Pvt Ltd');
+      setShelfLife('12 Months');
+      setStorageInstructions('Store in a cool, dry place away from direct sunlight');
+
+      setStock('100');
+      setStockStatus('In Stock');
+      setMinStockAlert('10');
+      setBarcode('');
+      setBatchNumber('BATCH-' + Date.now().toString().slice(-4));
+
+      setManufacturingDate('');
+      setExpiryDate('');
+      setBestBefore('12 Months');
+      setFssaiLicense('10020011000123');
+
+      setProductWeight('600g');
+      setPackageLength('15');
+      setPackageWidth('10');
+      setPackageHeight('12');
+      setShippingClass('Standard');
+      setFreeShipping(false);
+      setShippingCharge('0');
+
+      setSection('bestseller');
+      setFeatured(true);
+      setBadge('');
+      setBenefits('A2 Beta-Casein, 100% Bilona Churned, No Preservatives, Lab Tested');
+      setOrigin('Certified Traditional Gaushala & Organic Farms');
+    }
+    setActiveTab('basic');
+    setErrorMsg('');
+  }, [isOpen, product, categories]);
+
+  useEffect(() => {
+    if (liveCategories.length > 0 && !category) {
+      setCategory(liveCategories[0].name);
+    }
+  }, [liveCategories, category]);
+
+  useEffect(() => {
+    const orig = parseFloat(originalPrice) || 0;
+    const disc = parseFloat(discountPercent) || 0;
+    const gst = parseFloat(taxPercent) || 0;
+    if (orig > 0) {
+      const discounted = disc > 0 ? (orig - (orig * disc / 100)) : orig;
+      const withGst = gst > 0 ? (discounted + (discounted * gst / 100)) : discounted;
+      setPrice(String(Math.round(withGst)));
+    }
+  }, [originalPrice, discountPercent, taxPercent]);
+
+  if (!isOpen) return null;
+
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    setErrorMsg('');
+    try {
+      const res = await api.uploadFile(file);
+      if (res.success && res.url) {
+        const clean = images.filter((img) => img !== '/logo.png');
+        setImages([...clean, res.url]);
+      } else {
+        setErrorMsg(res.message || 'Image upload failed. Please try again.');
+      }
+    } catch (err) {
+      setErrorMsg('Failed to upload image file.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleRemoveImage = (index) => {
+    const updated = images.filter((_, i) => i !== index);
+    setImages(updated.length > 0 ? updated : ['/logo.png']);
+  };
+
+  const handleDiscountPreset = (pct) => {
+    setDiscountPercent(String(pct));
+    if (pct > 0 && !badge) {
+      setBadge(`Flat ${pct}% Off`);
+    } else if (pct === 0 && badge.includes('Off')) {
+      setBadge('');
+    }
+  };
+
+  const handleSectionSelect = (secKey) => {
+    setSection(secKey);
+    setFeatured(secKey === 'bestseller' || secKey === 'both');
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      setActiveTab('basic');
+      setErrorMsg('Please enter a product name.');
+      return;
+    }
+    if (!category.trim() || liveCategories.length === 0) {
+      setActiveTab('basic');
+      setErrorMsg('Please select a valid category from Category Division. If none exist, create a category first.');
+      return;
+    }
+    const orig = parseFloat(originalPrice);
+    if (isNaN(orig) || orig <= 0) {
+      setActiveTab('pricing');
+      setErrorMsg('Please enter a valid original price (MRP).');
+      return;
+    }
+    if (!description.trim()) {
+      setActiveTab('basic');
+      setErrorMsg('Please enter a short product description.');
+      return;
+    }
+
+    setSaving(true);
+    setErrorMsg('');
+
+    const isBestseller = section === 'bestseller' || section === 'both';
+    const isNewArrival = section === 'new_arrival' || section === 'both';
+    const isFeaturedFinal = Boolean(featured || isBestseller);
+
+    const payload = {
+      name: name.trim(),
+      sku: sku.trim(),
+      brand: brand.trim() || 'Agrivedam',
+      category: category.trim(),
+      subCategory: subCategory.trim(),
+      description: description.trim(),
+      images: images.length > 0 ? images : ['/logo.png'],
+      tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
+
+      originalPrice: orig,
+      discountPercent: parseFloat(discountPercent) || 0,
+      price: parseFloat(price) || orig,
+      taxPercent: parseFloat(taxPercent) || 5,
+      hsnCode: hsnCode.trim(),
+      costPrice: parseFloat(costPrice) || 0,
+
+      netQuantity: netQuantity.trim(),
+      quantityUnit: quantityUnit.trim(),
+      unit: `${netQuantity.trim()} ${quantityUnit.trim()}`,
+      productType: productType.trim(),
+      productForm: productForm.trim(),
+      packagingType: packagingType.trim(),
+      ingredients: ingredients.trim(),
+      countryOfOrigin: countryOfOrigin.trim() || 'India',
+      manufacturerName: manufacturerName.trim(),
+      shelfLife: shelfLife.trim(),
+      storageInstructions: storageInstructions.trim(),
+
+      stock: parseInt(stock, 10) || 0,
+      stockStatus: parseInt(stock, 10) > 0 ? stockStatus : 'Out of Stock',
+      inStock: parseInt(stock, 10) > 0,
+      minStockAlert: parseInt(minStockAlert, 10) || 10,
+      barcode: barcode.trim(),
+      batchNumber: batchNumber.trim(),
+
+      manufacturingDate: manufacturingDate.trim(),
+      expiryDate: expiryDate.trim(),
+      bestBefore: bestBefore.trim(),
+      fssaiLicense: fssaiLicense.trim(),
+
+      productWeight: productWeight.trim(),
+      packageLength: packageLength.trim(),
+      packageWidth: packageWidth.trim(),
+      packageHeight: packageHeight.trim(),
+      shippingClass: shippingClass.trim(),
+      freeShipping: Boolean(freeShipping),
+      shippingCharge: freeShipping ? 0 : (parseFloat(shippingCharge) || 0),
+
+      section,
+      isBestseller,
+      isNewArrival,
+      featured: isFeaturedFinal,
+      badge: badge.trim(),
+      benefits: benefits.split(',').map((s) => s.trim()).filter(Boolean),
+      origin: origin.trim()
+    };
+
+    try {
+      let res;
+      if (isEditing) {
+        res = await api.updateProduct(product._id || product.id, payload);
+      } else {
+        res = await api.createProduct(payload);
+      }
+
+      if (res.success) {
+        onSuccess(isEditing ? 'Product specifications updated successfully!' : 'New product created with full specifications!');
+        onClose();
+      } else {
+        setErrorMsg(res.message || 'Error saving product details.');
+      }
+    } catch (err) {
+      setErrorMsg('Server connection failed. Please check backend status.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const origNum = parseFloat(originalPrice) || 0;
+  const priceNum = parseFloat(price) || 0;
+  const discNum = parseFloat(discountPercent) || 0;
+  const costNum = parseFloat(costPrice) || 0;
+  const savings = discNum > 0 ? Math.round(origNum * discNum / 100) : (origNum > priceNum ? origNum - priceNum : 0);
+  const sellerProfit = (priceNum > 0 && costNum > 0) ? (priceNum - costNum) : null;
+
+  const TABS = [
+    { id: 'basic', label: '1. Basic Info', icon: FileText },
+    { id: 'pricing', label: '2. Pricing & GST', icon: DollarSign },
+    { id: 'specs', label: '3. Specifications', icon: Sliders, badge: 'Crucial' },
+    { id: 'inventory', label: '4. Inventory', icon: Boxes },
+    { id: 'mfg', label: '5. Mfg & Expiry', icon: Calendar },
+    { id: 'shipping', label: '6. Shipping', icon: Truck },
+    { id: 'placement', label: '7. Placement', icon: Sparkles }
+  ];
+
+  return (
+    <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/60 backdrop-blur-xs animate-fade-in overflow-y-auto">
+      <div className="bg-white rounded-2xl sm:rounded-3xl w-full max-w-5xl max-h-[94vh] flex flex-col shadow-2xl border border-gray-200 overflow-hidden my-auto">
+        
+        {/* Header */}
+        <div className="p-4 sm:p-6 bg-gradient-to-r from-[#01422e] to-[#015239] text-white flex items-center justify-between flex-shrink-0 gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-agri-gold/20 text-agri-gold flex items-center justify-center border border-agri-gold/30">
+              <Package className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-serif text-lg sm:text-xl font-bold tracking-tight text-agri-gold">
+                {isEditing ? 'Edit Full Product Details' : 'Add New Product (Full Specifications)'}
+              </h2>
+              <p className="text-xs text-white/80">
+                Comprehensive Multi-Attribute Catalog Management
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-full transition cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Tab Navigation */}
+        <div className="flex items-center gap-1 p-2 bg-[#f5efe6] border-b border-[#dfcbba] overflow-x-auto no-scrollbar flex-shrink-0">
+          {TABS.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                  isActive
+                    ? 'bg-[#01422e] text-agri-gold shadow-xs'
+                    : 'text-gray-700 hover:text-[#01422e] hover:bg-white/60'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+                {tab.badge && (
+                  <span className="ml-1 text-[9px] px-1.5 py-0.2 rounded-full bg-amber-200 text-amber-900 font-extrabold">
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Form Body */}
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-6">
+          
+          {errorMsg && (
+            <div className="p-3.5 rounded-xl bg-red-50 text-red-700 border border-red-200 flex items-center gap-2 text-xs font-semibold">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {/* TAB 1: BASIC INFORMATION */}
+          {activeTab === 'basic' && (
+            <div className="space-y-4 animate-fade-in">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Product Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Premium Desi Ghee"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs focus:outline-hidden focus:border-[#01422e]"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Product SKU
+                  </label>
+                  <input
+                    type="text"
+                    value={sku}
+                    onChange={(e) => setSku(e.target.value)}
+                    placeholder="e.g. GHEE-001"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs focus:outline-hidden focus:border-[#01422e] font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Brand Name
+                  </label>
+                  <input
+                    type="text"
+                    value={brand}
+                    onChange={(e) => setBrand(e.target.value)}
+                    placeholder="e.g. Alorra Foods / Agrivedam"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs focus:outline-hidden focus:border-[#01422e]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Category Division <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs focus:outline-hidden focus:border-[#01422e] bg-white"
+                    required
+                  >
+                    {liveCategories.map((c) => (
+                      <option key={c._id || c.id || c.name} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-800 mb-1">
+                  Product Description <span className="text-red-500">*</span>
+                </label>
+                <textarea
+                  rows="3"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="e.g. Traditional Bilona churned A2 Ghee made using sacred Gir cow milk with authentic aroma and golden granular texture."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs focus:outline-hidden focus:border-[#01422e]"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-800 mb-1">
+                  Product Tags
+                </label>
+                <input
+                  type="text"
+                  value={tags}
+                  onChange={(e) => setTags(e.target.value)}
+                  placeholder="e.g. Premium, Organic, Fresh, Traditional Bilona"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs focus:outline-hidden focus:border-[#01422e]"
+                />
+              </div>
+
+              {/* Multiple Images Upload & Gallery */}
+              <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+                    <Upload className="w-4 h-4 text-[#01422e]" />
+                    Product Images Gallery (Multiple Images)
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#01422e] text-agri-gold rounded-lg text-xs font-bold cursor-pointer hover:bg-[#025a3f] transition">
+                    <span>Upload New Photo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageUpload}
+                      disabled={uploadingImage}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                {uploadingImage && (
+                  <p className="text-xs text-amber-700 font-medium animate-pulse">Uploading image to media store...</p>
+                )}
+
+                {/* Thumbnails preview */}
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  {images.map((imgUrl, idx) => (
+                    <div key={idx} className="relative w-20 h-20 rounded-xl overflow-hidden border border-gray-300 bg-white group shadow-2xs">
+                      <img src={imgUrl} alt="Preview" className="object-cover w-full h-full" />
+                      {idx === 0 && (
+                        <span className="absolute bottom-0 inset-x-0 bg-[#01422e] text-[9px] text-agri-gold text-center font-bold py-0.5">
+                          Cover Photo
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveImage(idx)}
+                        className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-md opacity-0 group-hover:opacity-100 transition"
+                        title="Remove image"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: PRICING & GST */}
+          {activeTab === 'pricing' && (
+            <div className="space-y-4 animate-fade-in">
+              {/* Row 1: Product Cost (Seller Price), MRP, Discount, GST */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-gray-800">
+                      Product Cost (₹)
+                    </label>
+                    <span className="text-[10px] text-gray-500 font-semibold bg-gray-100 px-1.5 py-0.5 rounded">Admin Only</span>
+                  </div>
+                  <input
+                    type="number"
+                    value={costPrice}
+                    onChange={(e) => setCostPrice(e.target.value)}
+                    placeholder="e.g. 200 (Cost to Seller)"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-bold focus:border-agri-gold focus:ring-1 focus:ring-agri-gold"
+                  />
+                  <p className="text-[10px] text-gray-500 mt-0.5">Saman kitne me pda / khareed price</p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    MRP (Original Price ₹) <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    value={originalPrice}
+                    onChange={(e) => setOriginalPrice(e.target.value)}
+                    placeholder="e.g. 299"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-bold"
+                    required
+                  />
+                  <p className="text-[10px] text-gray-500 mt-0.5">Printed package price</p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Discount (%)
+                  </label>
+                  <input
+                    type="number"
+                    value={discountPercent}
+                    onChange={(e) => setDiscountPercent(e.target.value)}
+                    placeholder="e.g. 10"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                  />
+                  <p className="text-[10px] text-gray-500 mt-0.5">Offer discount on MRP</p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Tax / GST (%)
+                  </label>
+                  <input
+                    type="number"
+                    value={taxPercent}
+                    onChange={(e) => setTaxPercent(e.target.value)}
+                    placeholder="e.g. 18"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                  />
+                  <p className="text-[10px] text-gray-500 mt-0.5">Applicable GST rate</p>
+                </div>
+              </div>
+
+              {/* Row 2: Final Selling Price & HSN Code */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-emerald-800">
+                      Final Selling Price (₹) <span className="text-red-500">*</span>
+                    </label>
+                    <span className="text-[10px] text-emerald-700 bg-emerald-100 font-bold px-2 py-0.5 rounded-md">
+                      Auto-Calculated: (MRP - Disc) + GST
+                    </span>
+                  </div>
+                  <input
+                    type="number"
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    placeholder="e.g. 269"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-400 bg-emerald-50/50 text-xs font-black text-emerald-900"
+                    required
+                  />
+                  <p className="text-[10px] text-emerald-700 mt-0.5 font-medium">Customer final checkout price</p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    HSN Code
+                  </label>
+                  <input
+                    type="text"
+                    value={hsnCode}
+                    onChange={(e) => setHsnCode(e.target.value)}
+                    placeholder="e.g. 04059020"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-mono"
+                  />
+                  <p className="text-[10px] text-gray-500 mt-0.5">Harmonized System of Nomenclature</p>
+                </div>
+              </div>
+
+              {/* Customer Savings Alert */}
+              {savings > 0 && (
+                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-bold flex items-center justify-between shadow-2xs">
+                  <span className="flex items-center gap-1.5">
+                    <span>🎉</span> Customer Saves: ₹{savings} ({discountPercent}% OFF)
+                  </span>
+                  <span className="text-emerald-700 text-[11px] font-semibold">Inclusive of all taxes</span>
+                </div>
+              )}
+
+              {/* Admin Profit & Cost Reference Card */}
+              {costPrice && price && (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 flex items-center justify-between">
+                  <span className="font-semibold text-gray-600">
+                    Admin Margin: <strong className="text-gray-900">Product Cost ₹{costPrice}</strong> → <strong className="text-emerald-700">Selling Price ₹{price}</strong>
+                  </span>
+                  <span className={`font-bold px-2.5 py-0.5 rounded-md text-[11px] ${sellerProfit && sellerProfit > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>
+                    {sellerProfit !== null && sellerProfit >= 0 ? `+₹${sellerProfit} Profit / Unit` : `${sellerProfit} Loss / Unit`}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: PRODUCT SPECIFICATIONS (CRUCIAL) */}
+          {activeTab === 'specs' && (
+            <div className="space-y-4 animate-fade-in">
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-amber-700 flex-shrink-0" />
+                <span>Product Specifications: Detailed attributes shown on product view page.</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Net Quantity <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={netQuantity}
+                    onChange={(e) => setNetQuantity(e.target.value)}
+                    placeholder="e.g. 500"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-semibold"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Quantity Unit
+                  </label>
+                  <select
+                    value={quantityUnit}
+                    onChange={(e) => setQuantityUnit(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs bg-white"
+                  >
+                    {QUANTITY_UNITS.map((u) => (
+                      <option key={u} value={u}>{u}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Product Type
+                  </label>
+                  <input
+                    type="text"
+                    value={productType}
+                    onChange={(e) => setProductType(e.target.value)}
+                    placeholder="e.g. Premium / Traditional A2"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Product Form
+                  </label>
+                  <select
+                    value={productForm}
+                    onChange={(e) => setProductForm(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs bg-white"
+                  >
+                    {PRODUCT_FORMS.map((f) => (
+                      <option key={f} value={f}>{f}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Packaging Type
+                  </label>
+                  <select
+                    value={packagingType}
+                    onChange={(e) => setPackagingType(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs bg-white"
+                  >
+                    {PACKAGING_TYPES.map((pt) => (
+                      <option key={pt} value={pt}>{pt}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-800 mb-1">
+                  Ingredients
+                </label>
+                <textarea
+                  rows="2"
+                  value={ingredients}
+                  onChange={(e) => setIngredients(e.target.value)}
+                  placeholder="e.g. 100% Pure A2 Gir Cow Curd Churned Butterfat (No Preservatives, No Additives)"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Country of Origin
+                  </label>
+                  <input
+                    type="text"
+                    value={countryOfOrigin}
+                    onChange={(e) => setCountryOfOrigin(e.target.value)}
+                    placeholder="e.g. India"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Manufacturer Name
+                  </label>
+                  <input
+                    type="text"
+                    value={manufacturerName}
+                    onChange={(e) => setManufacturerName(e.target.value)}
+                    placeholder="e.g. Agrivedam Organics Pvt Ltd"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Shelf Life
+                  </label>
+                  <input
+                    type="text"
+                    value={shelfLife}
+                    onChange={(e) => setShelfLife(e.target.value)}
+                    placeholder="e.g. 12 Months"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Storage Instructions
+                  </label>
+                  <input
+                    type="text"
+                    value={storageInstructions}
+                    onChange={(e) => setStorageInstructions(e.target.value)}
+                    placeholder="e.g. Store in a cool, dry place away from direct sunlight"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: INVENTORY INFORMATION */}
+          {activeTab === 'inventory' && (
+            <div className="space-y-4 animate-fade-in">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Stock Quantity <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    value={stock}
+                    onChange={(e) => setStock(e.target.value)}
+                    placeholder="e.g. 100"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-bold"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Stock Status
+                  </label>
+                  <select
+                    value={stockStatus}
+                    onChange={(e) => setStockStatus(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs bg-white"
+                  >
+                    <option value="In Stock">In Stock</option>
+                    <option value="Out of Stock">Out of Stock</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Minimum Stock Alert
+                  </label>
+                  <input
+                    type="number"
+                    value={minStockAlert}
+                    onChange={(e) => setMinStockAlert(e.target.value)}
+                    placeholder="e.g. 10"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Barcode
+                  </label>
+                  <input
+                    type="text"
+                    value={barcode}
+                    onChange={(e) => setBarcode(e.target.value)}
+                    placeholder="e.g. 8901234567890"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Batch Number
+                  </label>
+                  <input
+                    type="text"
+                    value={batchNumber}
+                    onChange={(e) => setBatchNumber(e.target.value)}
+                    placeholder="e.g. BATCH-001"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: MANUFACTURING & EXPIRY */}
+          {activeTab === 'mfg' && (
+            <div className="space-y-4 animate-fade-in">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Manufacturing Date
+                  </label>
+                  <input
+                    type="text"
+                    value={manufacturingDate}
+                    onChange={(e) => setManufacturingDate(e.target.value)}
+                    placeholder="e.g. 01-11-2026"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Expiry Date
+                  </label>
+                  <input
+                    type="text"
+                    value={expiryDate}
+                    onChange={(e) => setExpiryDate(e.target.value)}
+                    placeholder="e.g. 01-11-2027"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Best Before
+                  </label>
+                  <input
+                    type="text"
+                    value={bestBefore}
+                    onChange={(e) => setBestBefore(e.target.value)}
+                    placeholder="e.g. 12 Months from packaging"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-800 mb-1">
+                  FSSAI License Number
+                </label>
+                <input
+                  type="text"
+                  value={fssaiLicense}
+                  onChange={(e) => setFssaiLicense(e.target.value)}
+                  placeholder="e.g. 10020011000123"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-mono"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* TAB 6: SHIPPING INFORMATION */}
+          {activeTab === 'shipping' && (
+            <div className="space-y-4 animate-fade-in">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Product Gross Weight
+                  </label>
+                  <input
+                    type="text"
+                    value={productWeight}
+                    onChange={(e) => setProductWeight(e.target.value)}
+                    placeholder="e.g. 600g"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">
+                    Shipping Class
+                  </label>
+                  <select
+                    value={shippingClass}
+                    onChange={(e) => setShippingClass(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs bg-white"
+                  >
+                    <option value="Standard">Standard Dispatch</option>
+                    <option value="Express">Express Priority</option>
+                    <option value="Same Day / Local">Same Day / Local Delivery</option>
+                    <option value="Fragile (Glass)">Fragile (Glass Protection)</option>
+                    <option value="Cold Chain">Cold Chain / Temperature Controlled</option>
+                    <option value="Heavy / Bulk">Heavy / Bulk Freight</option>
+                    <option value="Eco Parcel">Eco-Friendly Parcel</option>
+                    <option value="Air Cargo">Air Cargo Fast</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <label className="block text-xs font-bold text-gray-800 mb-1.5">
+                  Package Dimensions (Length x Width x Height in cm)
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input
+                    type="text"
+                    value={packageLength}
+                    onChange={(e) => setPackageLength(e.target.value)}
+                    placeholder="Length (cm)"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={packageWidth}
+                    onChange={(e) => setPackageWidth(e.target.value)}
+                    placeholder="Width (cm)"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={packageHeight}
+                    onChange={(e) => setPackageHeight(e.target.value)}
+                    placeholder="Height (cm)"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center bg-[#f9f6f0] p-4 rounded-2xl border border-[#dfcbba]">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={freeShipping}
+                    onChange={(e) => setFreeShipping(e.target.checked)}
+                    className="rounded text-[#01422e] focus:ring-[#01422e] w-4 h-4"
+                  />
+                  <span className="text-xs font-bold text-gray-800">Free Shipping Available for this Product</span>
+                </label>
+
+                {!freeShipping ? (
+                  <div>
+                    <label className="block text-xs font-bold text-gray-800 mb-1">
+                      Delivery / Shipping Charge (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={shippingCharge}
+                      onChange={(e) => setShippingCharge(e.target.value)}
+                      placeholder="e.g. 50"
+                      className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs bg-white focus:outline-hidden focus:border-[#01422e]"
+                    />
+                  </div>
+                ) : (
+                  <div className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
+                    ✓ Free Delivery Enabled (₹0 Shipping Charge)
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 7: WEBSITE PLACEMENT & BADGES */}
+          {activeTab === 'placement' && (
+            <div className="space-y-4 animate-fade-in">
+              <div>
+                <label className="block text-xs font-bold text-gray-800 mb-2">
+                  Website Placement Section
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {[
+                    { key: 'bestseller', label: 'Featured Bestseller', icon: '🏆' },
+                    { key: 'new_arrival', label: 'New Harvest Arrival', icon: '🌾' },
+                    { key: 'both', label: 'Both Showcase Sections', icon: '⚡' }
+                  ].map((sec) => (
+                    <button
+                      key={sec.key}
+                      type="button"
+                      onClick={() => handleSectionSelect(sec.key)}
+                      className={`p-3 rounded-2xl border text-left transition flex flex-col justify-between cursor-pointer ${
+                        section === sec.key
+                          ? 'border-[#01422e] bg-[#f5efe6] ring-1 ring-[#01422e]'
+                          : 'border-gray-200 hover:border-gray-300 bg-white'
+                      }`}
+                    >
+                      <span className="text-xl mb-1">{sec.icon}</span>
+                      <span className="text-xs font-bold text-gray-900">{sec.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-800 mb-1">
+                  Promo Badge / Tag
+                </label>
+                <input
+                  type="text"
+                  value={badge}
+                  onChange={(e) => setBadge(e.target.value)}
+                  placeholder="e.g. SALE, BESTSELLER, 100% ORGANIC"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-bold"
+                />
+                <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                  {BADGE_PRESETS.map((bp) => (
+                    <button
+                      key={bp}
+                      type="button"
+                      onClick={() => setBadge(bp)}
+                      className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-gray-100 hover:bg-gray-200 text-gray-700 cursor-pointer"
+                    >
+                      +{bp}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-800 mb-1">
+                  Ayurvedic & Health Benefits (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  value={benefits}
+                  onChange={(e) => setBenefits(e.target.value)}
+                  placeholder="A2 Beta-Casein, 100% Bilona Churned, Boosts Digestion, Lab Tested"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-800 mb-1">
+                  Farm Origin / Gaushala
+                </label>
+                <input
+                  type="text"
+                  value={origin}
+                  onChange={(e) => setOrigin(e.target.value)}
+                  placeholder="Vedic Organic Gaushala, Gujarat"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Modal Footer Actions */}
+          <div className="pt-5 border-t border-gray-200 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 justify-between sm:justify-start">
+              {activeTab !== 'basic' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const currentIndex = TABS.findIndex((t) => t.id === activeTab);
+                    if (currentIndex > 0) setActiveTab(TABS[currentIndex - 1].id);
+                  }}
+                  className="px-3.5 py-2 rounded-xl border border-gray-300 text-gray-700 text-xs font-bold hover:bg-gray-50 flex items-center gap-1 cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Previous</span>
+                </button>
+              )}
+              {activeTab !== 'placement' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const currentIndex = TABS.findIndex((t) => t.id === activeTab);
+                    if (currentIndex < TABS.length - 1) setActiveTab(TABS[currentIndex + 1].id);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-[#01422e] text-agri-gold text-xs font-bold hover:bg-[#025a3f] flex items-center gap-1 cursor-pointer shadow-xs"
+                >
+                  <span>Next Section</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={saving}
+                className="px-4 py-2.5 rounded-xl border border-gray-300 text-gray-700 text-xs font-bold hover:bg-gray-100 transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              {activeTab === 'placement' && (
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-6 py-2.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold text-xs shadow-md hover:shadow-lg transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <CheckCircle2 className="w-4 h-4 text-agri-gold" />
+                  <span>{saving ? 'Saving...' : (isEditing ? 'Update Product' : 'Add Product')}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+        </form>
+
+      </div>
+    </div>
+  );
+}

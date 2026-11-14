@@ -1,0 +1,70 @@
+{
+  "users": [],
+  "categories": [
+    {
+      "_id": "cat_17940287085131ha6",
+      "name": "Pure Desi Ghee",
+      "slug": "pure-desi-ghee",
+      "description": "Traditional Vedic Bilona Churned Cow and Buffalo Ghee",
+      "image": "",
+      "bannerImage": "",
+      "isActive": true,
+      "order": 1,
+      "createdAt": "2026-11-07T05:18:28.513Z"
+    }
+  ],
+  "products": [],
+  "orders": [],
+  "navbarSections": [
+    {
+      "title": "Home",
+      "url": "/",
+      "badge": "",
+      "order": 1,
+      "isActive": true,
+      "highlight": false,
+      "_id": "6aeb0667cf622f780b08099e",
+      "createdAt": "2026-11-04T10:18:15.759Z",
+      "__v": 0
+    },
+    {
+      "title": "All Products",
+      "url": "/products",
+      "badge": "",
+      "order": 2,
+      "isActive": true,
+      "highlight": false,
+      "_id": "6aeb0667cf622f780b0809a0",
+      "createdAt": "2026-11-04T10:18:15.790Z",
+      "__v": 0
+    },
+    {
+      "title": "Track Order",
+      "url": "/track",
+      "badge": "Live",
+      "order": 3,
+      "isActive": true,
+      "highlight": false,
+      "_id": "6aeb0667cf622f780b0809a2",
+      "createdAt": "2026-11-04T10:18:15.793Z",
+      "__v": 0
+    },
+    {
+      "title": "About Agrivedam",
+      "url": "/about",
+      "badge": "",
+      "order": 4,
+      "isActive": true,
+      "highlight": false,
+      "_id": "6aeb0667cf622f780b0809a4",
+      "createdAt": "2026-11-04T10:18:15.795Z",
+      "__v": 0
+    }
+  ],
+  "onlyForYou": [],
+  "heroSlides": [],
+  "deliverySettings": {
+    "freeDeliveryThreshold": 999,
+    "standardDeliveryCharge": 70
+  }
+}

@@ -1,0 +1,154 @@
+import { getCookie } from './cookieHelper';
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+
+export async function fetchAPI(endpoint, options = {}) {
+  let token = null;
+  if (typeof window !== 'undefined') {
+    if (window.location.pathname.startsWith('/admin')) {
+      token = getCookie('agrivedam_admin_token') || getCookie('agrivedam_token');
+    } else {
+      token = getCookie('agrivedam_token') || getCookie('agrivedam_admin_token');
+    }
+  }
+  
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers,
+  };
+
+  const config = {
+    ...options,
+    headers,
+  };
+
+  try {
+    const res = await fetch(`${API_BASE}${endpoint}`, config);
+    const data = await res.json();
+    return data;
+  } catch (error) {
+    console.error(`API Error on ${endpoint}:`, error);
+    return { success: false, message: error.message || 'Network request failed' };
+  }
+}
+
+export const api = {
+  // Auth
+  login: (credentials) => fetchAPI('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
+  adminLogin: (credentials) => fetchAPI('/auth/admin-login', { method: 'POST', body: JSON.stringify(credentials) }),
+  register: (userData) => fetchAPI('/auth/register', { method: 'POST', body: JSON.stringify(userData) }),
+  adminRegister: (adminData) => fetchAPI('/auth/admin-register', { method: 'POST', body: JSON.stringify(adminData) }),
+  getAdminStatus: () => fetchAPI('/auth/admin-status'),
+  forgotPassword: (email) => fetchAPI('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  verifyOtpLogin: (payload) => fetchAPI('/auth/verify-otp-login', { method: 'POST', body: JSON.stringify(payload) }),
+  resetPassword: (payload) => fetchAPI('/auth/reset-password', { method: 'POST', body: JSON.stringify(payload) }),
+  getMe: () => fetchAPI('/auth/me'),
+  updateProfile: (data) => fetchAPI('/auth/profile', { method: 'PUT', body: JSON.stringify(data) }),
+  getUsers: () => fetchAPI('/auth/users'),
+  getCart: () => fetchAPI('/auth/cart'),
+  updateCart: (cart) => fetchAPI('/auth/cart', { method: 'PUT', body: JSON.stringify({ cart }) }),
+  getWishlist: () => fetchAPI('/auth/wishlist'),
+  updateWishlist: (wishlist) => fetchAPI('/auth/wishlist', { method: 'PUT', body: JSON.stringify({ wishlist }) }),
+  updateAppliedCoupon: (coupon) => fetchAPI('/auth/coupon', { method: 'PUT', body: JSON.stringify({ coupon }) }),
+
+  // Products
+  getProducts: (params = '') => fetchAPI(`/products${params}`),
+  getProduct: (id) => fetchAPI(`/products/${id}`),
+  createProduct: (data) => fetchAPI('/products', { method: 'POST', body: JSON.stringify(data) }),
+  updateProduct: (id, data) => fetchAPI(`/products/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteProduct: (id) => fetchAPI(`/products/${id}`, { method: 'DELETE' }),
+
+  // Categories
+  getCategories: () => fetchAPI('/categories'),
+  createCategory: (data) => fetchAPI('/categories', { method: 'POST', body: JSON.stringify(data) }),
+  updateCategory: (id, data) => fetchAPI(`/categories/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteCategory: (id) => fetchAPI(`/categories/${id}`, { method: 'DELETE' }),
+
+  // Navbar sections
+  getNavbarSections: () => fetchAPI('/navbar'),
+  createNavbarSection: (data) => fetchAPI('/navbar', { method: 'POST', body: JSON.stringify(data) }),
+  updateNavbarSection: (id, data) => fetchAPI(`/navbar/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteNavbarSection: (id) => fetchAPI(`/navbar/${id}`, { method: 'DELETE' }),
+
+  // Orders & Tracking
+  getOrders: () => fetchAPI('/orders'),
+  trackOrder: (orderNumber) => fetchAPI(`/orders/track/${orderNumber}`),
+  createOrder: (orderData) => fetchAPI('/orders', { method: 'POST', body: JSON.stringify(orderData) }),
+  updateOrderTracking: (id, updateInfo) => fetchAPI(`/orders/${id}/tracking`, { method: 'PUT', body: JSON.stringify(updateInfo) }),
+
+  // Admin Stats
+  getAdminStats: () => fetchAPI('/admin/stats'),
+  getDeliverySettings: () => fetchAPI('/admin/delivery-settings'),
+  updateDeliverySettings: (data) => fetchAPI('/admin/delivery-settings', { method: 'PUT', body: JSON.stringify(data) }),
+
+  // Hero Slider
+  getHeroSlides: () => fetchAPI('/hero'),
+  updateHeroSlide: (slideNumber, data) => fetchAPI(`/hero/${slideNumber}`, { method: 'PUT', body: JSON.stringify(data) }),
+
+  // About Content
+  getAboutContent: () => fetchAPI('/about'),
+  updateAboutContent: (data) => fetchAPI('/about', { method: 'PUT', body: JSON.stringify(data) }),
+
+  // Policy Documents (Privacy, Terms, Shipping)
+  getPolicies: () => fetchAPI('/policies'),
+  updatePolicies: (data) => fetchAPI('/policies', { method: 'PUT', body: JSON.stringify(data) }),
+
+  // Only For You Section (Admin Controlled)
+  getOnlyForYou: () => fetchAPI('/only-for-you'),
+  createOnlyForYou: (data) => fetchAPI('/only-for-you', { method: 'POST', body: JSON.stringify(data) }),
+  updateOnlyForYou: (id, data) => fetchAPI(`/only-for-you/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteOnlyForYou: (id) => fetchAPI(`/only-for-you/${id}`, { method: 'DELETE' }),
+
+  // File / Media Upload (Photos and Videos)
+  uploadFile: async (file) => {
+    let token = null;
+    if (typeof window !== 'undefined') {
+      token = getCookie('agrivedam_admin_token') || getCookie('agrivedam_token');
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    try {
+      const res = await fetch(`${API_BASE}/upload`, {
+        method: 'POST',
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: formData
+      });
+      return await res.json();
+    } catch (err) {
+      console.error('File upload error:', err);
+      return { success: false, message: err.message || 'Upload failed' };
+    }
+  },
+
+  // Delivery Settings (Free delivery minimum & standard delivery charge)
+  getDeliverySettings: () => fetchAPI('/admin/delivery-settings'),
+  updateDeliverySettings: (data) => fetchAPI('/admin/delivery-settings', { method: 'PUT', body: JSON.stringify(data) }),
+
+  // Special Offers & Top Strip
+  getOfferSettings: () => fetchAPI('/offers'),
+  updateOfferSettings: (data) => fetchAPI('/offers', { method: 'PUT', body: JSON.stringify(data) }),
+
+  // Discount Coupons
+  getCoupons: () => fetchAPI('/coupons'),
+  getMyCoupons: (email) => fetchAPI(`/coupons/my-coupons${email ? `?email=${encodeURIComponent(email)}` : ''}`),
+  applyCoupon: (data) => fetchAPI('/coupons/apply', { method: 'POST', body: JSON.stringify(data) }),
+  createCoupon: (data) => fetchAPI('/coupons', { method: 'POST', body: JSON.stringify(data) }),
+  updateCoupon: (id, data) => fetchAPI(`/coupons/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteCoupon: (id) => fetchAPI(`/coupons/${id}`, { method: 'DELETE' }),
+
+  // Customer Feedback & Reviews
+  getHomeReviews: () => fetchAPI('/feedback/home'),
+  getFeedback: () => fetchAPI('/feedback'),
+  submitFeedback: (data) => fetchAPI('/feedback', { method: 'POST', body: JSON.stringify(data) }),
+  updateFeedback: (id, data) => fetchAPI(`/feedback/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteFeedback: (id) => fetchAPI(`/feedback/${id}`, { method: 'DELETE' }),
+
+  // Sales & Accounts Management
+  getSalesReport: (params = '') => fetchAPI(`/sales/report${params}`),
+  getAccountTransactions: () => fetchAPI('/sales/transactions'),
+  createAccountTransaction: (data) => fetchAPI('/sales/transactions', { method: 'POST', body: JSON.stringify(data) }),
+  deleteAccountTransaction: (id) => fetchAPI(`/sales/transactions/${id}`, { method: 'DELETE' })
+};

@@ -1,0 +1,173 @@
+const express = require('express');
+const router = express.Router();
+const Feedback = require('../models/Feedback');
+const SpecialOffer = require('../models/SpecialOffer');
+const { protect, adminOnly } = require('../middleware/authMiddleware');
+
+// @route GET /api/feedback/home
+// @desc  Get exactly 3 customer reviews for home page showcase
+router.get('/home', async (req, res) => {
+  try {
+    const offerSettings = await SpecialOffer.findOne() || { feedbackSectionVisible: true, feedbackMode: 'auto' };
+    
+    if (offerSettings.feedbackSectionVisible === false) {
+      return res.json({
+        success: true,
+        visible: false,
+        reviews: []
+      });
+    }
+
+    let reviews = [];
+    if (offerSettings.feedbackMode === 'fixed') {
+      // Pinned / fixed reviews
+      reviews = await Feedback.find({ status: 'approved', isPinned: true }).limit(3);
+      if (reviews.length < 3) {
+        // Fallback to recent approved if less than 3 pinned
+        const more = await Feedback.find({
+          status: 'approved',
+          _id: { $nin: reviews.map(r => r._id) }
+        }).sort({ createdAt: -1 }).limit(3 - reviews.length);
+        reviews = [...reviews, ...more];
+      }
+    } else {
+      // Auto: latest 3 approved reviews
+      reviews = await Feedback.find({ status: 'approved' }).sort({ createdAt: -1 }).limit(3);
+    }
+
+    // Default authentic seed reviews if DB is empty so site looks stunning immediately
+    if (!reviews || reviews.length === 0) {
+      reviews = [
+        {
+          _id: 'seed-1',
+          userName: 'Sunita Sharma',
+          productName: 'A2 Vedic Bilona Ghee',
+          rating: 5,
+          comment: 'Authentic aroma and golden grainy texture just like my grandmother used to make in the village. 100% pure!',
+          createdAt: new Date().toISOString()
+        },
+        {
+          _id: 'seed-2',
+          userName: 'Dr. Rajesh Verma',
+          productName: 'Stone Ground Sharbati Aata',
+          rating: 5,
+          comment: 'Chakki grounded without heating the grain. Chapatis stay soft for 12 hours. Best quality organic wheat.',
+          createdAt: new Date().toISOString()
+        },
+        {
+          _id: 'seed-3',
+          userName: 'Ananya Deshmukh',
+          productName: 'Cold Pounded Haldi Powder',
+          rating: 5,
+          comment: 'Natural yellow color and high curcumin aroma. Very happy to find pure chemical-free farm spices.',
+          createdAt: new Date().toISOString()
+        }
+      ];
+    }
+
+    return res.json({
+      success: true,
+      visible: true,
+      mode: offerSettings.feedbackMode || 'auto',
+      reviews
+    });
+  } catch (err) {
+    console.error('Error fetching home reviews:', err);
+    return res.status(500).json({ success: false, message: 'Server error fetching customer reviews' });
+  }
+});
+
+// @route GET /api/feedback
+// @desc  Get all reviews (Admin)
+router.get('/', protect, adminOnly, async (req, res) => {
+  try {
+    const feedbackList = await Feedback.find().sort({ createdAt: -1 });
+    return res.json({ success: true, feedback: feedbackList });
+  } catch (err) {
+    console.error('Error fetching feedback list:', err);
+    return res.status(500).json({ success: false, message: 'Server error fetching feedback' });
+  }
+});
+
+// @route POST /api/feedback
+// @desc  Submit product review/feedback from My Orders page
+router.post('/', async (req, res) => {
+  try {
+    const {
+      userName,
+      userEmail,
+      orderId,
+      orderNumber,
+      productId,
+      productName,
+      productImage,
+      rating,
+      comment
+    } = req.body;
+
+    if (!userName || !productName || !rating || !comment) {
+      return res.status(400).json({ success: false, message: 'Name, product, rating, and feedback comment are required' });
+    }
+
+    const review = new Feedback({
+      userName: userName.trim(),
+      userEmail: (userEmail || 'guest@agrivedam.com').trim().toLowerCase(),
+      orderId: orderId || '',
+      orderNumber: orderNumber || '',
+      productId: productId || '',
+      productName: productName.trim(),
+      productImage: productImage || '',
+      rating: Math.min(5, Math.max(1, Number(rating) || 5)),
+      comment: comment.trim(),
+      status: 'approved'
+    });
+
+    await review.save();
+
+    return res.status(201).json({
+      success: true,
+      message: 'Thank you! Your feedback has been recorded and will reflect on our customer experience showcase.',
+      feedback: review
+    });
+  } catch (err) {
+    console.error('Error submitting feedback:', err);
+    return res.status(500).json({ success: false, message: 'Server error submitting feedback' });
+  }
+});
+
+// @route PUT /api/feedback/:id
+// @desc  Update status or pin review (Admin)
+router.put('/:id', protect, adminOnly, async (req, res) => {
+  try {
+    const review = await Feedback.findById(req.params.id);
+    if (!review) {
+      return res.status(404).json({ success: false, message: 'Feedback not found' });
+    }
+
+    if (req.body.status) review.status = req.body.status;
+    if (req.body.isPinned !== undefined) review.isPinned = Boolean(req.body.isPinned);
+
+    await review.save();
+    return res.json({ success: true, message: 'Feedback updated successfully', feedback: review });
+  } catch (err) {
+    console.error('Error updating feedback:', err);
+    return res.status(500).json({ success: false, message: 'Server error updating feedback' });
+  }
+});
+
+// @route DELETE /api/feedback/:id
+// @desc  Delete feedback (Admin)
+router.delete('/:id', protect, adminOnly, async (req, res) => {
+  try {
+    const review = await Feedback.findByIdAndDelete(req.params.id);
+    if (!review) {
+      return res.status(404).json({ success: false, message: 'Feedback not found' });
+    }
+    return res.json({ success: true, message: 'Feedback deleted successfully' });
+  } catch (err) {
+    console.error('Error deleting feedback:', err);
+    return res.status(500).json({ success: false, message: 'Server error deleting feedback' });
+  }
+});
+
+module.exports = router;
