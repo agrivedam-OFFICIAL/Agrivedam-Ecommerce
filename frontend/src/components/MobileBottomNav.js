@@ -16,7 +16,7 @@ import {
 
 export default function MobileBottomNav() {
   const pathname = usePathname();
-  const { user, setAuthModalOpen } = useAuth();
+  const { user, setAuthModalOpen, setAuthModalMessage } = useAuth();
   const { cartCount, wishlist } = useCart();
 
   // Do not show on Admin dashboard
@@ -56,7 +56,10 @@ export default function MobileBottomNav() {
     {
       title: isCustomer ? 'Account' : 'Sign In',
       url: isCustomer ? '/profile' : null,
-      action: isCustomer ? null : () => setAuthModalOpen(true),
+      action: isCustomer ? null : () => {
+        if (setAuthModalMessage) setAuthModalMessage('');
+        setAuthModalOpen(true);
+      },
       icon: User,
       exact: false
     }

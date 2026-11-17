@@ -14,6 +14,7 @@ const HeroSlideModel = require('../models/HeroSlide');
 const AboutContentModel = require('../models/AboutContent');
 const OnlyForYouModel = require('../models/OnlyForYou');
 const PolicyModel = require('../models/Policy');
+const BlogModel = require('../models/Blog');
 
 const DB_FILE = path.join(__dirname, '..', 'data', 'db_store.json');
 
@@ -75,15 +76,70 @@ const Storage = {
     return safeUser;
   },
 
-  async getUserByEmail(email) {
+  async toggleBlockUser(id) {
     if (getIsConnected()) {
       try {
-        return await UserModel.findOne({ email: email.toLowerCase() });
+        const user = await UserModel.findById(id);
+        if (!user) return null;
+        if (user.role === 'admin') throw new Error('Cannot block admin account');
+        const nextBlocked = !Boolean(user.isBlocked);
+        // Direct atomic update without calling save() to ensure password is NEVER touched or modified
+        const updated = await UserModel.findByIdAndUpdate(
+          id,
+          { $set: { isBlocked: nextBlocked } },
+          { new: true, runValidators: false }
+        ).select('-password');
+        return updated ? (updated.toObject ? updated.toObject() : updated) : null;
+      } catch (e) {
+        console.warn('Fallback to local for toggleBlockUser:', e.message);
+      }
+    }
+    const idx = localDB.users.findIndex(u => u._id === id || u.id === id);
+    if (idx !== -1) {
+      if (localDB.users[idx].role === 'admin') throw new Error('Cannot block admin account');
+      localDB.users[idx].isBlocked = !localDB.users[idx].isBlocked;
+      saveLocalDB(localDB);
+      const { password, ...safe } = localDB.users[idx];
+      return safe;
+    }
+    return null;
+  },
+
+  async deleteUser(id) {
+    let deleted = false;
+    if (getIsConnected()) {
+      try {
+        const user = await UserModel.findById(id);
+        if (user) {
+          if (user.role === 'admin') throw new Error('Cannot delete admin account');
+          await UserModel.findByIdAndDelete(id);
+          deleted = true;
+        }
+      } catch (e) {
+        console.warn('Fallback or error in deleteUser:', e.message);
+      }
+    }
+    const idx = localDB.users.findIndex(u => String(u._id) === String(id) || String(u.id) === String(id));
+    if (idx !== -1) {
+      if (localDB.users[idx].role === 'admin') throw new Error('Cannot delete admin account');
+      localDB.users.splice(idx, 1);
+      saveLocalDB(localDB);
+      deleted = true;
+    }
+    return deleted;
+  },
+
+  async getUserByEmail(email) {
+    if (!email) return null;
+    const cleanEmail = String(email).trim().toLowerCase();
+    if (getIsConnected()) {
+      try {
+        return await UserModel.findOne({ email: cleanEmail });
       } catch (e) {
         console.warn('Fallback to local for getUserByEmail');
       }
     }
-    return localDB.users.find(u => u.email.toLowerCase() === email.toLowerCase());
+    return localDB.users.find(u => u.email.toLowerCase() === cleanEmail);
   },
 
   async hasAdmin() {
@@ -249,8 +305,19 @@ const Storage = {
         if (email && email.trim()) user.email = email.trim().toLowerCase();
         if (phone !== undefined) user.phone = phone;
         if (Array.isArray(addresses)) {
-          user.addresses = addresses;
-          const defaultAddr = addresses.find(a => a.isDefault) || addresses[0];
+          user.addresses = addresses.map(a => ({
+            _id: a._id ? String(a._id) : (a.id ? String(a.id) : new mongoose.Types.ObjectId().toString()),
+            fullName: a.fullName || user.name || '',
+            phone: a.phone || user.phone || '',
+            street: a.street || '',
+            city: a.city || '',
+            state: a.state || '',
+            pincode: a.pincode || '',
+            country: a.country || 'India',
+            tag: a.tag || 'Home',
+            isDefault: Boolean(a.isDefault)
+          }));
+          const defaultAddr = user.addresses.find(a => a.isDefault) || user.addresses[0];
           if (defaultAddr) {
             user.address = {
               street: defaultAddr.street || '',
@@ -258,6 +325,14 @@ const Storage = {
               state: defaultAddr.state || '',
               pincode: defaultAddr.pincode || '',
               country: defaultAddr.country || 'India',
+            };
+          } else {
+            user.address = {
+              street: '',
+              city: '',
+              state: '',
+              pincode: '',
+              country: 'India',
             };
           }
         } else if (address) {
@@ -298,6 +373,14 @@ const Storage = {
           state: defaultAddr.state || '',
           pincode: defaultAddr.pincode || '',
           country: defaultAddr.country || 'India',
+        };
+      } else {
+        localDB.users[idx].address = {
+          street: '',
+          city: '',
+          state: '',
+          pincode: '',
+          country: 'India',
         };
       }
     } else if (address) {
@@ -699,9 +782,47 @@ const Storage = {
     return (localDB.orders || []).find(o => o.orderNumber === orderNumber || o._id === orderNumber);
   },
 
+  async generateUniqueOrderNumber() {
+    while (true) {
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      const timePart = Date.now().toString().slice(-6);
+      const candidate = `AGRI-${timePart}${rand}`;
+      let exists = false;
+      if (getIsConnected()) {
+        try {
+          const found = await OrderModel.findOne({ orderNumber: candidate });
+          if (found) exists = true;
+        } catch (e) {}
+      }
+      if (!exists && Array.isArray(localDB.orders)) {
+        exists = localDB.orders.some(o => o.orderNumber === candidate);
+      }
+      if (!exists) return candidate;
+    }
+  },
+
+  async generateUniqueTrackingNumber() {
+    while (true) {
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      const timePart = Date.now().toString().slice(-6);
+      const candidate = `AGRITRK${timePart}${rand}`;
+      let exists = false;
+      if (getIsConnected()) {
+        try {
+          const found = await OrderModel.findOne({ trackingNumber: candidate });
+          if (found) exists = true;
+        } catch (e) {}
+      }
+      if (!exists && Array.isArray(localDB.orders)) {
+        exists = localDB.orders.some(o => o.trackingNumber === candidate);
+      }
+      if (!exists) return candidate;
+    }
+  },
+
   async createOrder(data) {
-    const orderNumber = 'AGRI-' + Math.floor(100000 + Math.random() * 900000);
-    const trackingNumber = 'AGRITRK' + Math.floor(10000000 + Math.random() * 90000000);
+    const orderNumber = data.orderNumber || await this.generateUniqueOrderNumber();
+    const trackingNumber = data.trackingNumber || await this.generateUniqueTrackingNumber();
     
     const initialTracking = [
       {
@@ -840,6 +961,26 @@ const Storage = {
     localDB.orders[index] = order;
     saveLocalDB(localDB);
     return order;
+  },
+
+  async deleteOrder(id) {
+    let deleted = false;
+    if (getIsConnected()) {
+      try {
+        const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { orderNumber: id };
+        const res = await OrderModel.findOneAndDelete(query);
+        if (res) deleted = true;
+      } catch (e) {
+        console.warn('Error deleting order in DB:', e.message);
+      }
+    }
+    const idx = (localDB.orders || []).findIndex(o => String(o._id) === String(id) || String(o.orderNumber) === String(id));
+    if (idx !== -1) {
+      localDB.orders.splice(idx, 1);
+      saveLocalDB(localDB);
+      deleted = true;
+    }
+    return deleted;
   },
 
   // ---- HERO SLIDES (CONFIGURED IN ADMIN) ----
@@ -1181,6 +1322,113 @@ const Storage = {
       return localDB.users[index].appliedCoupon;
     }
     return null;
+  },
+
+  // ---- BLOGS ----
+  async getBlogs({ publishedOnly = false } = {}) {
+    if (getIsConnected()) {
+      try {
+        const query = publishedOnly ? { isPublished: true } : {};
+        return await BlogModel.find(query).sort({ createdAt: -1 });
+      } catch (e) {
+        console.warn('Fallback to local for getBlogs:', e.message);
+      }
+    }
+    const list = localDB.blogs || [];
+    const filtered = publishedOnly ? list.filter(b => b.isPublished !== false) : list;
+    return filtered.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  },
+
+  async getBlogById(idOrSlug) {
+    if (getIsConnected()) {
+      try {
+        if (mongoose.Types.ObjectId.isValid(idOrSlug)) {
+          const blog = await BlogModel.findById(idOrSlug);
+          if (blog) return blog;
+        }
+        return await BlogModel.findOne({ slug: idOrSlug });
+      } catch (e) {
+        console.warn('Fallback to local for getBlogById:', e.message);
+      }
+    }
+    return (localDB.blogs || []).find(b => b._id === idOrSlug || b.id === idOrSlug || b.slug === idOrSlug) || null;
+  },
+
+  async createBlog(data) {
+    let slug = (data.title || 'blog')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    const uniqueSuffix = Date.now().toString().slice(-4);
+    slug = `${slug}-${uniqueSuffix}`;
+
+    const blogData = {
+      ...data,
+      slug: data.slug || slug,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    if (getIsConnected()) {
+      try {
+        const blog = new BlogModel(blogData);
+        return await blog.save();
+      } catch (e) {
+        console.warn('Fallback to local for createBlog:', e.message);
+      }
+    }
+
+    if (!localDB.blogs) localDB.blogs = [];
+    const newBlog = { _id: 'blog_' + Date.now(), ...blogData };
+    localDB.blogs.unshift(newBlog);
+    saveLocalDB(localDB);
+    return newBlog;
+  },
+
+  async updateBlog(id, data) {
+    if (getIsConnected()) {
+      try {
+        const updated = await BlogModel.findByIdAndUpdate(
+          id,
+          { ...data, updatedAt: Date.now() },
+          { new: true }
+        );
+        if (updated) return updated;
+      } catch (e) {
+        console.warn('Fallback to local for updateBlog:', e.message);
+      }
+    }
+    if (!localDB.blogs) localDB.blogs = [];
+    const idx = localDB.blogs.findIndex(b => b._id === id || b.id === id);
+    if (idx !== -1) {
+      localDB.blogs[idx] = {
+        ...localDB.blogs[idx],
+        ...data,
+        updatedAt: new Date().toISOString()
+      };
+      saveLocalDB(localDB);
+      return localDB.blogs[idx];
+    }
+    return null;
+  },
+
+  async deleteBlog(id) {
+    if (getIsConnected()) {
+      try {
+        const res = await BlogModel.findByIdAndDelete(id);
+        if (res) return true;
+      } catch (e) {
+        console.warn('Fallback to local for deleteBlog:', e.message);
+      }
+    }
+    if (!localDB.blogs) localDB.blogs = [];
+    const initialLen = localDB.blogs.length;
+    localDB.blogs = localDB.blogs.filter(b => b._id !== id && b.id !== id);
+    if (localDB.blogs.length !== initialLen) {
+      saveLocalDB(localDB);
+      return true;
+    }
+    return false;
   }
 };
 

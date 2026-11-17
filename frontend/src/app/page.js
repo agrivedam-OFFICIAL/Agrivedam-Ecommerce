@@ -52,6 +52,10 @@ export default function HomePage() {
   const [popularIndex, setPopularIndex] = useState(0);
 
   useEffect(() => {
+    const safetyTimer = setTimeout(() => {
+      setLoading(false);
+    }, 1500);
+
     async function loadData() {
       try {
         const [catRes, prodRes, ofyRes] = await Promise.all([
@@ -71,10 +75,13 @@ export default function HomePage() {
       } catch (err) {
         console.error('Home load error:', err);
       } finally {
+        clearTimeout(safetyTimer);
         setLoading(false);
       }
     }
     loadData();
+
+    return () => clearTimeout(safetyTimer);
   }, []);
 
   // Compute 1 representative most popular product per category
@@ -253,7 +260,7 @@ export default function HomePage() {
           <div className="mt-12 sm:mt-14 text-center">
             <Link
               href="/categories"
-              className="relative inline-flex items-center justify-center gap-3 w-full max-w-xs sm:max-w-none sm:w-auto px-8 py-3.5 sm:px-10 sm:py-4 rounded-none border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
+              className="relative inline-flex items-center justify-center gap-3 w-full max-w-xs sm:max-w-none sm:w-auto px-8 py-3.5 sm:px-10 sm:py-4 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
             >
               {/* Left-to-right background fill on hover */}
               <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-500 ease-out group-hover:w-full" />
@@ -311,7 +318,7 @@ export default function HomePage() {
             <div className="mt-12 sm:mt-14 text-center">
               <Link
                 href="/products"
-                className="relative inline-flex items-center justify-center gap-3 w-full max-w-xs sm:max-w-none sm:w-auto px-8 py-3.5 sm:px-10 sm:py-4 rounded-none border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
+                className="relative inline-flex items-center justify-center gap-3 w-full max-w-xs sm:max-w-none sm:w-auto px-8 py-3.5 sm:px-10 sm:py-4 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
               >
                 {/* Left-to-right background fill on hover */}
                 <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-500 ease-out group-hover:w-full" />
@@ -372,7 +379,7 @@ export default function HomePage() {
             <div className="mt-12 sm:mt-14 text-center">
               <Link
                 href="/products"
-                className="relative inline-flex items-center justify-center gap-3 w-full max-w-xs sm:max-w-none sm:w-auto px-8 py-3.5 sm:px-10 sm:py-4 rounded-none border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
+                className="relative inline-flex items-center justify-center gap-3 w-full max-w-xs sm:max-w-none sm:w-auto px-8 py-3.5 sm:px-10 sm:py-4 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
               >
                 {/* Left-to-right background fill on hover */}
                 <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-500 ease-out group-hover:w-full" />
@@ -483,7 +490,7 @@ export default function HomePage() {
                 {showcaseList.length > 1 && (
                   <button
                     onClick={handlePrevPopular}
-                    className="hidden md:flex absolute -left-4 lg:-left-6 top-1/2 -translate-y-1/2 z-20 w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-white hover:bg-agri-gold text-[#01422e] border-2 border-[#dfcbba] shadow-xl items-center justify-center transition active:scale-90 cursor-pointer group"
+                    className="hidden md:flex absolute -left-4 lg:-left-6 top-1/2 -translate-y-1/2 z-20 w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-amber-50 hover:bg-agri-gold text-[#01422e] border-2 border-[#dfcbba] hover:border-agri-gold shadow-xl items-center justify-center transition active:scale-90 cursor-pointer group"
                     title="Previous Selection"
                     aria-label="Previous Item"
                   >
@@ -495,7 +502,7 @@ export default function HomePage() {
                 {showcaseList.length > 1 && (
                   <button
                     onClick={handleNextPopular}
-                    className="hidden md:flex absolute -right-4 lg:-right-6 top-1/2 -translate-y-1/2 z-20 w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-white hover:bg-agri-gold text-[#01422e] border-2 border-[#dfcbba] shadow-xl items-center justify-center transition active:scale-90 cursor-pointer group"
+                    className="hidden md:flex absolute -right-4 lg:-right-6 top-1/2 -translate-y-1/2 z-20 w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-amber-50 hover:bg-agri-gold text-[#01422e] border-2 border-[#dfcbba] hover:border-agri-gold shadow-xl items-center justify-center transition active:scale-90 cursor-pointer group"
                     title="Next Selection"
                     aria-label="Next Item"
                   >
@@ -614,7 +621,7 @@ export default function HomePage() {
                       <div className="pt-3 flex items-center gap-3 flex-wrap">
                         <button
                           onClick={() => handleBuyNow(currentPopularItem.product)}
-                          className="relative overflow-hidden group w-full sm:w-auto px-8 py-3.5 bg-agri-gold md:bg-white border-2 border-agri-gold text-[#01422e] text-xs sm:text-sm font-bold rounded-none shadow-sm transition-colors duration-300 flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+                          className="relative overflow-hidden group w-full sm:w-auto px-8 py-3.5 bg-amber-50 md:bg-amber-50 active:bg-agri-gold border-2 border-agri-gold text-[#01422e] text-xs sm:text-sm font-bold rounded-none shadow-sm transition-colors duration-300 flex items-center justify-center gap-2 cursor-pointer active:scale-95"
                         >
                           <span className="hidden md:block absolute inset-0 w-0 bg-agri-gold transition-all duration-300 ease-out group-hover:w-full" />
                           <Zap className="relative z-10 w-4 h-4 fill-[#01422e] text-[#01422e] transition-colors" />
@@ -625,7 +632,7 @@ export default function HomePage() {
 
                         <Link
                           href={currentPopularItem.product.buttonLink || `/products/${currentPopularItem.product._id || currentPopularItem.product.id || currentPopularItem.product.slug}`}
-                          className="relative overflow-hidden group w-full sm:w-auto px-6 py-3.5 bg-[#01422e] md:bg-white border-2 border-[#01422e] text-white md:text-[#01422e] text-xs sm:text-sm font-bold rounded-none shadow-xs transition-colors duration-300 flex items-center justify-center gap-2 active:scale-95"
+                          className="relative overflow-hidden group w-full sm:w-auto px-6 py-3.5 bg-[#01422e] md:bg-[#eef5f1] border-2 border-[#01422e] text-white md:text-[#01422e] text-xs sm:text-sm font-bold rounded-none shadow-xs transition-colors duration-300 flex items-center justify-center gap-2 active:scale-95"
                         >
                           <span className="hidden md:block absolute inset-0 w-0 bg-[#01422e] transition-all duration-300 ease-out group-hover:w-full" />
                           <ShoppingBag className="relative z-10 w-4 h-4 text-white md:text-[#01422e] md:group-hover:text-white transition-colors" />

@@ -161,7 +161,7 @@ export default function HeroSlider() {
               <div className="pt-2">
                 <Link
                   href={currentSlide.buttonLink || '/products'}
-                  className="relative overflow-hidden inline-flex items-center gap-2.5 px-7 sm:px-8 py-3.5 bg-agri-gold md:bg-white border-2 border-agri-gold text-[#01422e] font-bold text-xs sm:text-sm rounded-none shadow-xl transition-colors duration-300 cursor-pointer group"
+                  className="relative overflow-hidden inline-flex items-center gap-2.5 px-7 sm:px-8 py-3.5 bg-amber-50 md:bg-amber-50 active:bg-agri-gold border-2 border-agri-gold text-[#01422e] font-bold text-xs sm:text-sm rounded-none shadow-xl transition-colors duration-300 cursor-pointer group"
                 >
                   <span className="hidden md:block absolute inset-0 w-0 bg-agri-gold transition-all duration-300 ease-out group-hover:w-full" />
                   <span className="relative z-10 font-bold text-[#01422e] transition-colors">{currentSlide.buttonText}</span>

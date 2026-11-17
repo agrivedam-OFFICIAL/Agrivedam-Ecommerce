@@ -43,16 +43,39 @@ export function AuthProvider({ children }) {
   };
 
   useEffect(() => {
-    // 1. Wipe ANY leftover legacy keys from browser localStorage (Zero localStorage policy)
+    // 1. Immediately restore existing session from localStorage/cookies to prevent logout on page refresh
     try {
-      localStorage.clear();
+      const savedUserStr = localStorage.getItem('agrivedam_user');
+      const savedToken = localStorage.getItem('agrivedam_token') || getCookie('agrivedam_token');
+      if (savedUserStr && savedToken) {
+        const parsed = JSON.parse(savedUserStr);
+        if (parsed && parsed.role !== 'admin') {
+          setUser(parsed);
+          setToken(savedToken);
+        }
+      }
+
+      const savedAdminStr = localStorage.getItem('agrivedam_admin_user');
+      const savedAdminTok = localStorage.getItem('agrivedam_admin_token') || getCookie('agrivedam_admin_token');
+      if (savedAdminStr && savedAdminTok) {
+        const parsedAdmin = JSON.parse(savedAdminStr);
+        if (parsedAdmin && parsedAdmin.role === 'admin') {
+          setAdminUser(parsedAdmin);
+          setAdminToken(savedAdminTok);
+        }
+      }
     } catch (e) {}
 
-    // 2. Authenticate directly against MongoDB Database
+    // 2. Validate session against MongoDB Database in the background
+    const safetyTimer = setTimeout(() => {
+      setCheckingAdmin(false);
+      setLoading(false);
+    }, 2000);
+
     async function initAuth() {
       try {
-        const adminTok = getCookie('agrivedam_admin_token');
-        const userTok = getCookie('agrivedam_token');
+        const adminTok = getCookie('agrivedam_admin_token') || (typeof window !== 'undefined' ? localStorage.getItem('agrivedam_admin_token') : null);
+        const userTok = getCookie('agrivedam_token') || (typeof window !== 'undefined' ? localStorage.getItem('agrivedam_token') : null);
 
         // Check if admin exists in DB
         const statusRes = await api.getAdminStatus();
@@ -61,55 +84,141 @@ export function AuthProvider({ children }) {
 
         if (!exists) {
           deleteCookie('agrivedam_admin_token');
+          try {
+            localStorage.removeItem('agrivedam_admin_token');
+            localStorage.removeItem('agrivedam_admin_user');
+          } catch (e) {}
           setAdminToken(null);
           setAdminUser(null);
         } else if (adminTok) {
-          // Validate Admin in MongoDB
+          // Validate Admin in MongoDB with explicit admin token
           try {
-            const meRes = await api.getMe();
+            const meRes = await api.getMe(adminTok);
             if (meRes && meRes.success && meRes.user && meRes.user.role === 'admin') {
               setAdminToken(adminTok);
               setAdminUser(meRes.user);
-            } else {
+              try {
+                localStorage.setItem('agrivedam_admin_token', adminTok);
+                localStorage.setItem('agrivedam_admin_user', JSON.stringify(meRes.user));
+              } catch (e) {}
+            } else if (meRes && meRes.message === 'User not found') {
               deleteCookie('agrivedam_admin_token');
+              try {
+                localStorage.removeItem('agrivedam_admin_token');
+                localStorage.removeItem('agrivedam_admin_user');
+              } catch (e) {}
               setAdminToken(null);
               setAdminUser(null);
             }
-          } catch (e) {
-            deleteCookie('agrivedam_admin_token');
-            setAdminToken(null);
-            setAdminUser(null);
-          }
+          } catch (e) {}
         }
 
         if (userTok) {
-          // Validate Customer User in MongoDB
+          // Validate Customer User in MongoDB with explicit user token
           try {
-            const meRes = await api.getMe();
+            const meRes = await api.getMe(userTok);
             if (meRes && meRes.success && meRes.user && meRes.user.role !== 'admin') {
-              setToken(userTok);
-              setUser(meRes.user);
-            } else {
+              if (meRes.user.isBlocked) {
+                deleteCookie('agrivedam_token');
+                try {
+                  localStorage.removeItem('agrivedam_token');
+                  localStorage.removeItem('agrivedam_user');
+                } catch (e) {}
+                setToken(null);
+                setUser(null);
+                setAuthModalMessage('Your account is temporary blocked');
+                setAuthModalOpen(true);
+              } else {
+                setToken(userTok);
+                setUser(meRes.user);
+                try {
+                  localStorage.setItem('agrivedam_token', userTok);
+                  localStorage.setItem('agrivedam_user', JSON.stringify(meRes.user));
+                } catch (e) {}
+              }
+            } else if (meRes && (meRes.message === 'User not found' || meRes.status === 401)) {
+              // Only remove session if user was actually deleted from database
               deleteCookie('agrivedam_token');
+              try {
+                localStorage.removeItem('agrivedam_token');
+                localStorage.removeItem('agrivedam_user');
+              } catch (e) {}
               setToken(null);
               setUser(null);
+              setAuthModalMessage('');
             }
           } catch (e) {
-            deleteCookie('agrivedam_token');
-            setToken(null);
-            setUser(null);
+            // Network failure or temporary delay - DO NOT log out customer
+            console.warn('Session verification delayed, keeping cached login session');
           }
         }
       } catch (err) {
         console.error('Auth initialization error:', err);
       } finally {
+        clearTimeout(safetyTimer);
         setCheckingAdmin(false);
         setLoading(false);
       }
     }
 
     initAuth();
+
+    return () => clearTimeout(safetyTimer);
   }, []);
+
+  // Proactive block check for active customer sessions (logs out instantly if blocked by admin)
+  useEffect(() => {
+    if (!token || !user) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const meRes = await api.getMe(token);
+        
+        // 1. Account is explicitly BLOCKED by admin
+        if (meRes && (meRes.isBlocked || meRes.user?.isBlocked || (meRes.message && String(meRes.message).toLowerCase().includes('blocked')))) {
+          deleteCookie('agrivedam_token');
+          try {
+            localStorage.removeItem('agrivedam_token');
+            localStorage.removeItem('agrivedam_user');
+          } catch (e) {}
+          setToken(null);
+          setUser(null);
+          setAuthModalMessage('Your account is temporary blocked');
+          setAuthModalOpen(true);
+          return;
+        }
+
+        // 2. Account was explicitly DELETED from database
+        if (meRes && meRes.message === 'User not found') {
+          deleteCookie('agrivedam_token');
+          try {
+            localStorage.removeItem('agrivedam_token');
+            localStorage.removeItem('agrivedam_user');
+          } catch (e) {}
+          setToken(null);
+          setUser(null);
+          setAuthModalMessage('');
+          setAuthModalOpen(false);
+          return;
+        }
+      } catch (err) {
+        if (err?.message?.toLowerCase().includes('blocked') || (err?.status === 403 && err?.isBlocked)) {
+          deleteCookie('agrivedam_token');
+          try {
+            localStorage.removeItem('agrivedam_token');
+            localStorage.removeItem('agrivedam_user');
+          } catch (e) {}
+          setToken(null);
+          setUser(null);
+          setAuthModalMessage('Your account is temporary blocked');
+          setAuthModalOpen(true);
+        }
+        // If transient network issue, keep user logged in - do not log out
+      }
+    }, 15000);
+
+    return () => clearInterval(interval);
+  }, [token, user]);
 
   // Customer Login (Website Store - Strictly for regular customers)
   const login = async (email, password) => {
@@ -124,6 +233,10 @@ export function AuthProvider({ children }) {
       }
 
       setCookie('agrivedam_token', res.token);
+      try {
+        localStorage.setItem('agrivedam_token', res.token);
+        localStorage.setItem('agrivedam_user', JSON.stringify(userData));
+      } catch (e) {}
       setToken(res.token);
       setUser(userData);
       setAuthModalOpen(false);
@@ -132,12 +245,16 @@ export function AuthProvider({ children }) {
     return { success: false, message: res?.message || 'Invalid email or password' };
   };
 
-  // Customer Register (Website Store - 100% In-Memory State & DB)
+  // Customer Register (Website Store)
   const register = async (userData) => {
     const res = await api.register(userData);
     if (res && res.success && res.token) {
       const userObj = res.user?._doc || res.user;
       setCookie('agrivedam_token', res.token);
+      try {
+        localStorage.setItem('agrivedam_token', res.token);
+        localStorage.setItem('agrivedam_user', JSON.stringify(userObj));
+      } catch (e) {}
       setToken(res.token);
       setUser(userObj);
       setAuthModalOpen(false);
@@ -155,6 +272,10 @@ export function AuthProvider({ children }) {
         return { success: false, message: 'Access Denied: This account does not possess Admin privileges.' };
       }
       setCookie('agrivedam_admin_token', res.token);
+      try {
+        localStorage.setItem('agrivedam_admin_token', res.token);
+        localStorage.setItem('agrivedam_admin_user', JSON.stringify(adminData));
+      } catch (e) {}
       setAdminToken(res.token);
       setAdminUser(adminData);
       return { success: true, user: adminData };
@@ -167,6 +288,10 @@ export function AuthProvider({ children }) {
     const res = await api.adminRegister(adminData);
     if (res && res.success && res.token) {
       setCookie('agrivedam_admin_token', res.token);
+      try {
+        localStorage.setItem('agrivedam_admin_token', res.token);
+        localStorage.setItem('agrivedam_admin_user', JSON.stringify(res.user));
+      } catch (e) {}
       setAdminToken(res.token);
       setAdminUser(res.user);
       setAdminExists(true);
@@ -185,14 +310,21 @@ export function AuthProvider({ children }) {
       const userData = res.user?._doc || res.user;
       if (userData?.role === 'admin') {
         setCookie('agrivedam_admin_token', res.token);
+        try {
+          localStorage.setItem('agrivedam_admin_token', res.token);
+          localStorage.setItem('agrivedam_admin_user', JSON.stringify(userData));
+        } catch (e) {}
         setAdminToken(res.token);
         setAdminUser(userData);
       } else {
         setCookie('agrivedam_token', res.token);
+        try {
+          localStorage.setItem('agrivedam_token', res.token);
+          localStorage.setItem('agrivedam_user', JSON.stringify(userData));
+        } catch (e) {}
         setToken(res.token);
         setUser(userData);
       }
-      try { localStorage.clear(); } catch (e) {}
       return { success: true, user: userData, token: res.token, message: res.message };
     }
     return { success: false, message: res?.message || 'OTP verification failed' };
@@ -205,17 +337,30 @@ export function AuthProvider({ children }) {
   // Customer Logout (Website Store)
   const logout = () => {
     deleteCookie('agrivedam_token');
+    try {
+      localStorage.removeItem('agrivedam_token');
+      localStorage.removeItem('agrivedam_user');
+    } catch (e) {}
     setToken(null);
     setUser(null);
-    try { localStorage.clear(); } catch (e) {}
+    setAuthModalMessage('');
+    setAuthModalOpen(false);
   };
 
   // Admin Logout (Admin Dashboard)
   const adminLogout = () => {
     deleteCookie('agrivedam_admin_token');
+    try {
+      localStorage.removeItem('agrivedam_admin_token');
+      localStorage.removeItem('agrivedam_admin_user');
+    } catch (e) {}
     setAdminToken(null);
     setAdminUser(null);
-    try { localStorage.clear(); } catch (e) {}
+  };
+
+  const openAuthModal = (reason = '') => {
+    setAuthModalMessage(reason);
+    setAuthModalOpen(true);
   };
 
   const requireAuth = (callback, reason = 'Please login first to continue!') => {
@@ -289,6 +434,8 @@ export function AuthProvider({ children }) {
         authModalOpen,
         setAuthModalOpen,
         authModalMessage,
+        setAuthModalMessage,
+        openAuthModal,
       }}
     >
       {children}

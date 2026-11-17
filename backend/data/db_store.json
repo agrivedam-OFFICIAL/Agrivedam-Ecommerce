@@ -14,7 +14,100 @@
     }
   ],
   "products": [],
-  "orders": [],
+  "orders": [
+    {
+      "_id": "ord_17947533519926kak",
+      "orderNumber": "AGRI-240674",
+      "trackingNumber": "AGRITRK14215212",
+      "user": "6af9b37908c7ad4f467179df",
+      "customerDetails": {
+        "name": "Rahul Sharma (Home)",
+        "email": "coderhiverahul@gmail.com",
+        "phone": "9876543210",
+        "address": {
+          "street": "House 12, Rose Villa (EDITED)",
+          "city": "Jaipur",
+          "state": "Rajasthan",
+          "pincode": "302001"
+        }
+      },
+      "items": [
+        {
+          "productId": "6af5ae758d1378f03ff8070c",
+          "name": "Red Chilli Powder",
+          "price": 269,
+          "quantity": 4,
+          "unit": "500 Gram (g)",
+          "image": "/uploads/file-1794483769122-829189.jpg",
+          "category": "Red Chilli Powder"
+        }
+      ],
+      "subtotal": 1076,
+      "deliveryCharge": 0,
+      "discountAmount": 0,
+      "totalAmount": 1076,
+      "paymentMethod": "Online",
+      "paymentStatus": "Completed",
+      "currentStatus": "Order Placed",
+      "courierPartner": "Agrivedam Express & Cold Chain",
+      "estimatedDelivery": "Within 3 - 5 Business Days",
+      "trackingHistory": [
+        {
+          "status": "Order Placed",
+          "location": "Agrivedam Quality Assurance Center, Jaipur",
+          "note": "Order confirmed and sent to packaging department.",
+          "timestamp": "2026-11-15T14:35:51.981Z",
+          "updatedBy": "System"
+        }
+      ],
+      "createdAt": "2026-11-15T14:35:51.992Z"
+    },
+    {
+      "_id": "ord_1794754313615tnwm",
+      "orderNumber": "AGRI-178758",
+      "trackingNumber": "AGRITRK48547960",
+      "user": "user_17947543136066dbci",
+      "customerDetails": {
+        "name": "Test Patron",
+        "email": "test@agrivedam.com",
+        "phone": "9876543210",
+        "address": {
+          "street": "123 Farm House",
+          "city": "Jaipur",
+          "state": "Rajasthan",
+          "pincode": "302001"
+        }
+      },
+      "items": [
+        {
+          "productId": "p_1",
+          "name": "Pure Desi Cow Ghee",
+          "price": 1200,
+          "quantity": 1,
+          "unit": "1 Litre"
+        }
+      ],
+      "subtotal": 1200,
+      "deliveryCharge": 0,
+      "discountAmount": 0,
+      "totalAmount": 1200,
+      "paymentMethod": "Online (Razorpay Simulation)",
+      "paymentStatus": "Completed",
+      "currentStatus": "Order Placed",
+      "courierPartner": "Agrivedam Express & Cold Chain",
+      "estimatedDelivery": "Within 3 - 5 Business Days",
+      "trackingHistory": [
+        {
+          "status": "Order Placed",
+          "location": "Agrivedam Quality Assurance Center, Jaipur",
+          "note": "Order confirmed and sent to packaging department.",
+          "timestamp": "2026-11-15T14:51:53.615Z",
+          "updatedBy": "System"
+        }
+      ],
+      "createdAt": "2026-11-15T14:51:53.615Z"
+    }
+  ],
   "navbarSections": [
     {
       "title": "Home",

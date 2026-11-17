@@ -102,6 +102,7 @@ const productSchema = new mongoose.Schema({
   taxPercent: { type: Number, default: 5, min: 0 },
   hsnCode: { type: String, default: '', trim: true },
   costPrice: { type: Number, default: 0, min: 0 },
+  isCodAvailable: { type: Boolean, default: true },
 
   // 3. Product Specifications (Crucial)
   netQuantity: { type: String, default: '', trim: true },

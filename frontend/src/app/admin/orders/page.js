@@ -4,7 +4,10 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import AdminHeader from '../../../components/AdminHeader';
 import FeedbackBanner from '../../../components/FeedbackBanner';
+import InvoiceModal from '../../../components/InvoiceModal';
+import ConfirmModal from '../../../components/ConfirmModal';
 import { api } from '../../../lib/api';
+import * as XLSX from 'xlsx';
 import {
   Truck,
   CheckCircle2,
@@ -18,7 +21,12 @@ import {
   AlertCircle,
   Sparkles,
   Phone,
-  Mail
+  Mail,
+  Download,
+  Printer,
+  FileText,
+  Trash2,
+  Filter
 } from 'lucide-react';
 
 const TRACKING_STATUS_OPTIONS = [
@@ -39,10 +47,39 @@ function OrdersAdminContent() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState(preselectNumber);
+  const [statusFilter, setStatusFilter] = useState('all');
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
+
+  // Invoice & Delete Order States
+  const [invoiceOrder, setInvoiceOrder] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteOrder = async () => {
+    if (!deleteTarget) return;
+    const id = deleteTarget._id || deleteTarget.orderNumber;
+    setDeleting(true);
+    try {
+      // Instant UI removal
+      setOrders(prev => prev.filter(o => o._id !== id && o.orderNumber !== deleteTarget.orderNumber));
+      const res = await api.deleteOrder(id);
+      if (res.success) {
+        setFeedback({ text: `Order #${deleteTarget.orderNumber} permanently removed from database!`, type: 'success' });
+      } else {
+        loadOrders();
+        setFeedback({ text: res.message || 'Failed to delete order', type: 'error' });
+      }
+    } catch (err) {
+      loadOrders();
+      setFeedback({ text: 'Error connecting to database to delete order', type: 'error' });
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
+    }
+  };
 
   // Tracking form states
   const [status, setStatus] = useState('Confirmed');
@@ -123,13 +160,133 @@ function OrdersAdminContent() {
 
   const filteredOrders = orders.filter((o) => {
     const q = search.toLowerCase();
-    return (
+    const matchesSearch = !q || (
       o.orderNumber?.toLowerCase().includes(q) ||
       o.trackingNumber?.toLowerCase().includes(q) ||
       o.customerDetails?.name?.toLowerCase().includes(q) ||
       o.customerDetails?.phone?.toLowerCase().includes(q)
     );
+    const matchesStatus = statusFilter === 'all' || (o.currentStatus || o.status || 'Order Placed') === statusFilter;
+    return matchesSearch && matchesStatus;
   });
+
+  const handleDownloadExcel = () => {
+    if (!filteredOrders.length) {
+      alert('No orders data found for the selected delivery status filter.');
+      return;
+    }
+
+    const orderRows = filteredOrders.map((o, index) => {
+      const addrObj = o.customerDetails?.address || o.shippingAddress?.address;
+      const street = addrObj?.street || (typeof o.customerDetails?.address === 'string' ? o.customerDetails.address : '');
+      const city = addrObj?.city || '';
+      const state = addrObj?.state || '';
+      const pincode = addrObj?.pincode || '';
+      const fullAddr = [street, city, state, pincode].filter(Boolean).join(', ');
+
+      const itemsDesc = (o.items || []).map((it) => `${it.name || 'Item'} (${it.quantity || 1}x ${it.unit || ''})${it.sku ? ` [SKU: ${it.sku}]` : ''}`).join('; ');
+      const skusDesc = (o.items || []).map((it) => it.sku || '-').filter(s => s !== '-').join(', ') || '-';
+      const totalQty = (o.items || []).reduce((sum, it) => sum + (Number(it.quantity) || 1), 0);
+
+      return {
+        "S.No.": index + 1,
+        "Order Number": String(o.orderNumber || '').replace(/^#/, ''),
+        "Tracking Number (AWB)": o.trackingNumber || 'Pending Allocation',
+        "Order Date": new Date(o.createdAt).toLocaleDateString('en-IN'),
+        "Order Date & Time": new Date(o.createdAt).toLocaleString('en-IN'),
+        "Customer Name": o.customerDetails?.name || o.shippingAddress?.fullName || 'Customer',
+        "Customer Phone": o.customerDetails?.phone || o.shippingAddress?.phone || '-',
+        "Customer Email": o.customerDetails?.email || '-',
+        "Delivery Address": fullAddr || 'N/A',
+        "Consignment Items": itemsDesc,
+        "Product SKU(s)": skusDesc,
+        "Total Quantity": totalQty,
+        "Subtotal (₹)": Number(o.subtotal || o.totalAmount || 0),
+        "Discount Amount (₹)": Number(o.discountAmount || 0),
+        "Delivery Fee (₹)": Number(o.deliveryCharge || 0),
+        "Grand Total Bill (₹)": Number(o.totalAmount || 0),
+        "Payment Method": o.paymentMethod || 'COD',
+        "Payment Status": o.paymentStatus || 'Pending',
+        "Live Delivery Status": o.currentStatus || o.status || 'Order Placed',
+        "Carrier": o.courierPartner || 'Agrivedam Express'
+      };
+    });
+
+    const wb = XLSX.utils.book_new();
+    const sheetTitle = statusFilter !== 'all' ? `Orders (${statusFilter})` : 'Orders Ledger';
+    const ws = XLSX.utils.json_to_sheet(orderRows);
+    XLSX.utils.book_append_sheet(wb, ws, sheetTitle);
+    const statusSlug = statusFilter !== 'all' ? `_${statusFilter.toLowerCase().replace(/\s+/g, '_')}` : '';
+    XLSX.writeFile(wb, `agrivedam_orders${statusSlug}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
+  const handleDownloadCSV = () => {
+    if (!filteredOrders.length) {
+      alert('No orders data found for the selected delivery status filter.');
+      return;
+    }
+
+    const headers = [
+      'S.No.',
+      'Order Number',
+      'Tracking Number (AWB)',
+      'Order Date',
+      'Customer Name',
+      'Customer Phone',
+      'Customer Email',
+      'Delivery Address',
+      'Consignment Items Description',
+      'Total Quantity',
+      'Total Amount (₹)',
+      'Payment Method',
+      'Payment Status',
+      'Live Status',
+      'Carrier'
+    ];
+
+    const rows = filteredOrders.map((o, index) => {
+      const itemsDesc = (o.items || []).map((it) => `${it.name || 'Item'} (${it.quantity || 1}x ${it.unit || ''})`).join('; ');
+      const totalQty = (o.items || []).reduce((sum, it) => sum + (Number(it.quantity) || 1), 0);
+      const addrObj = o.customerDetails?.address || o.shippingAddress?.address;
+      const street = addrObj?.street || (typeof o.customerDetails?.address === 'string' ? o.customerDetails.address : '');
+      const city = addrObj?.city || '';
+      const state = addrObj?.state || '';
+      const pincode = addrObj?.pincode || '';
+      const fullAddr = [street, city, state, pincode].filter(Boolean).join(', ');
+
+      return [
+        index + 1,
+        `"${String(o.orderNumber || '').replace(/^#/, '')}"`,
+        `"${o.trackingNumber || 'Pending'}"`,
+        `"${new Date(o.createdAt).toLocaleDateString('en-IN')}"`,
+        `"${(o.customerDetails?.name || o.shippingAddress?.fullName || '').replace(/"/g, '""')}"`,
+        `"${(o.customerDetails?.phone || o.shippingAddress?.phone || '').replace(/"/g, '""')}"`,
+        `"${(o.customerDetails?.email || '').replace(/"/g, '""')}"`,
+        `"${String(fullAddr || 'N/A').replace(/"/g, '""')}"`,
+        `"${itemsDesc.replace(/"/g, '""')}"`,
+        totalQty,
+        Number(o.totalAmount || 0),
+        `"${o.paymentMethod || 'COD'}"`,
+        `"${o.paymentStatus || 'Pending'}"`,
+        `"${o.currentStatus || o.status || 'Order Placed'}"`,
+        `"${(o.courierPartner || 'Agrivedam Express').replace(/"/g, '""')}"`
+      ];
+    });
+
+    const statusTitle = statusFilter !== 'all' ? ` - ${statusFilter.toUpperCase()}` : '';
+    const titleRow = `"AGRIVEDAM - CUSTOMER ORDERS REPORT${statusTitle} (Exported on ${new Date().toLocaleDateString('en-IN')})"`;
+    const csvContent = '\uFEFF' + [titleRow, '', headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    const statusSlug = statusFilter !== 'all' ? `_${statusFilter.toLowerCase().replace(/\s+/g, '_')}` : '';
+    link.setAttribute('download', `agrivedam_orders${statusSlug}_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <>
@@ -145,7 +302,7 @@ function OrdersAdminContent() {
         />
 
         {/* Filter bar */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-agri-cream-dark shadow-xs">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-agri-cream-dark shadow-xs print:hidden">
           <div className="relative flex-1 max-w-md">
             <input
               type="text"
@@ -157,26 +314,67 @@ function OrdersAdminContent() {
             <Search className="w-4 h-4 absolute left-3 top-2.5 text-gray-400" />
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-bold text-gray-500">
-            <span>Total Orders:</span>
-            <span className="text-agri-green font-mono">{orders.length}</span>
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-between lg:justify-end">
+            {/* Delivery Status Filter Dropdown */}
+            <div className="flex items-center gap-1.5 bg-[#fcfbf9] px-3 py-1.5 rounded-xl border border-[#dfcbba]">
+              <Filter className="w-3.5 h-3.5 text-gray-500" />
+              <span className="text-[11px] font-semibold text-gray-600">Delivery Status:</span>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="text-xs font-bold text-[#01422e] bg-transparent focus:outline-none cursor-pointer"
+              >
+                <option value="all">All Delivery Statuses ({orders.length})</option>
+                {TRACKING_STATUS_OPTIONS.map((st) => (
+                  <option key={st} value={st}>{st}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs font-bold text-gray-500 mr-1">
+              <span>Showing:</span>
+              <span className="text-agri-green font-mono">{filteredOrders.length}</span>
+            </div>
+
+            {/* Download Excel (XLSX) */}
+            <button
+              onClick={handleDownloadExcel}
+              className="p-2 sm:px-3 sm:py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              title={`Download ${statusFilter === 'all' ? 'All' : statusFilter} Orders in Excel (.xlsx)`}
+            >
+              <Download className="w-3.5 h-3.5 text-emerald-700" />
+              <span className="hidden sm:inline">Download Excel</span>
+            </button>
+
+            {/* Download CSV */}
+            <button
+              onClick={handleDownloadCSV}
+              className="p-2 sm:px-3 sm:py-2 bg-[#f5efe6] hover:bg-[#ece3d4] text-[#01422e] border border-[#dfcbba] rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              title={`Download ${statusFilter === 'all' ? 'All' : statusFilter} Orders in CSV`}
+            >
+              <Download className="w-3.5 h-3.5 text-agri-gold-dark" />
+              <span className="hidden sm:inline">CSV</span>
+            </button>
           </div>
         </div>
 
         {/* Orders Table */}
-        <div className="bg-white rounded-3xl border border-agri-cream-dark overflow-hidden shadow-xs">
+        <div className="bg-white rounded-2xl border border-[#dfcbba] overflow-hidden shadow-xs">
           {/* Mobile Swipe Hint */}
-          <div className="sm:hidden flex items-center justify-between px-4 py-2 bg-[#fbf8f5] text-[10px] text-stone-500 border-b border-[#dfcbba]/40">
+          <div className="sm:hidden flex items-center justify-between px-4 py-2 bg-[#fbf8f5] text-[10px] text-stone-500 border-b border-[#dfcbba]/40 print:hidden">
             <span>Swipe sideways to view full orders table</span>
             <span className="font-mono text-xs text-agri-gold">⟷</span>
           </div>
 
-          <div className="overflow-x-auto scrollbar-thin">
-            <table className="w-full text-left text-xs min-w-[850px] whitespace-nowrap">
-              <thead>
-                <tr className="bg-agri-cream/30 text-gray-600 border-b border-agri-cream-dark">
+          {/* Table Container: Auto vertical scroll after ~10 rows (580px) with sticky header */}
+          <div className="overflow-x-auto max-h-[580px] overflow-y-auto scrollbar-thin">
+            <table className="w-full text-left text-xs min-w-[1250px] border-collapse">
+              <thead className="sticky top-0 z-10 bg-[#f5efe6] text-gray-700 border-b border-agri-cream-dark shadow-2xs">
+                <tr>
+                  <th className="py-3 px-3 font-bold w-12 text-center">S.No.</th>
                   <th className="py-3 px-4 font-bold">Order Details</th>
                   <th className="py-3 px-4 font-bold">Customer Info</th>
+                  <th className="py-3 px-4 font-bold">Delivery Address</th>
                   <th className="py-3 px-4 font-bold">Consignment Items</th>
                   <th className="py-3 px-4 font-bold">Amount & Pay Mode</th>
                   <th className="py-3 px-4 font-bold">Live Status</th>
@@ -186,81 +384,152 @@ function OrdersAdminContent() {
               <tbody className="divide-y divide-gray-100">
                 {loading ? (
                   <tr>
-                    <td colSpan="6" className="py-12 text-center text-gray-500">Loading orders...</td>
+                    <td colSpan="8" className="py-12 text-center text-gray-500">Loading orders...</td>
                   </tr>
                 ) : filteredOrders.length === 0 ? (
                   <tr>
-                    <td colSpan="6" className="py-12 text-center text-gray-500">No orders found.</td>
+                    <td colSpan="8" className="py-12 text-center text-gray-500">No orders found.</td>
                   </tr>
                 ) : (
-                  filteredOrders.map((ord) => (
-                    <tr key={ord._id || ord.orderNumber} className="hover:bg-agri-cream/10 transition">
-                      <td className="py-3 px-4">
-                        <span className="font-mono font-bold text-agri-green text-sm block">
-                          #{ord.orderNumber}
-                        </span>
-                        <span className="text-[10px] text-gray-400 font-mono">
-                          Trk: {ord.trackingNumber || 'Pending'}
-                        </span>
-                        <p className="text-[10px] text-gray-400 mt-0.5">
-                          {new Date(ord.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
-                        </p>
-                      </td>
+                  filteredOrders.map((ord, index) => {
+                    const addrObj = ord.customerDetails?.address || ord.shippingAddress?.address;
+                    const street = addrObj?.street || (typeof ord.customerDetails?.address === 'string' ? ord.customerDetails.address : '');
+                    const city = addrObj?.city || '';
+                    const state = addrObj?.state || '';
+                    const pincode = addrObj?.pincode || '';
+                    const fullAddrTooltip = [street, city, state, pincode].filter(Boolean).join(', ');
+                    const cleanOrderNumber = String(ord.orderNumber || '').replace(/^#/, '');
 
-                      <td className="py-3 px-4 max-w-[200px]">
-                        <p className="font-bold text-gray-900 truncate">{ord.customerDetails?.name || 'Customer'}</p>
-                        <p className="text-[11px] text-gray-500 truncate">{ord.customerDetails?.phone || ''}</p>
-                        <p className="text-[10px] text-gray-400 truncate">
-                          {ord.customerDetails?.address?.city}, {ord.customerDetails?.address?.state}
-                        </p>
-                      </td>
+                    return (
+                      <tr key={ord._id || ord.orderNumber} className="hover:bg-agri-cream/10 transition">
+                        <td className="py-3 px-3 text-center font-bold text-gray-600 font-mono text-xs">
+                          {index + 1}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="font-mono font-bold text-agri-green text-sm block">
+                            {cleanOrderNumber}
+                          </span>
+                          <span className="text-[10px] text-gray-400 font-mono">
+                            Trk: {ord.trackingNumber || 'Pending'}
+                          </span>
+                          <p className="text-[10px] text-gray-400 mt-0.5">
+                            {new Date(ord.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
+                          </p>
+                        </td>
 
-                      <td className="py-3 px-4">
-                        <div className="space-y-1 max-w-[220px]">
-                          {(ord.items || []).map((it, i) => (
-                            <p key={i} className="text-[11px] text-gray-800 truncate">
-                              • <span className="font-semibold">{it.name}</span> ({it.quantity}x)
+                        <td className="py-3 px-4 max-w-[180px]">
+                          <p className="font-bold text-gray-900 truncate">{ord.customerDetails?.name || 'Customer'}</p>
+                          <p className="text-[11px] text-gray-500 truncate">{ord.customerDetails?.phone || ''}</p>
+                          <p className="text-[10px] text-gray-400 truncate">{ord.customerDetails?.email || ''}</p>
+                        </td>
+
+                        {/* Dedicated Delivery Address Column */}
+                        <td className="py-3 px-4 max-w-[240px]">
+                          <div className="space-y-0.5">
+                            <p className="font-semibold text-gray-900 text-xs leading-snug line-clamp-2" title={fullAddrTooltip}>
+                              {street || 'Address on record'}
                             </p>
-                          ))}
-                        </div>
-                      </td>
+                            <p className="text-[11px] text-gray-600 font-medium">
+                              {[city, state].filter(Boolean).join(', ')} {pincode ? `- ${pincode}` : ''}
+                            </p>
+                            {ord.customerDetails?.phone && (
+                              <p className="text-[10px] text-gray-400 font-mono">
+                                Contact: {ord.customerDetails.phone}
+                              </p>
+                            )}
+                          </div>
+                        </td>
 
-                      <td className="py-3 px-4">
-                        <span className="font-serif font-bold text-sm text-gray-900 block">
-                          ₹{ord.totalAmount}
-                        </span>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="text-[10px] font-semibold text-gray-500 uppercase">
-                            {ord.paymentMethod}
+                        <td className="py-3 px-4 min-w-[240px]">
+                          <div className="space-y-1.5 max-w-[260px]">
+                            {(ord.items || []).map((it, i) => (
+                              <div key={i} className="text-[11px] text-gray-800 leading-snug">
+                                <div className="font-semibold text-gray-900 flex items-center gap-1.5 flex-wrap">
+                                  <span>• {it.name}</span>
+                                  <span className="font-bold text-[#01422e]">({it.quantity || 1}x {it.unit || ''})</span>
+                                </div>
+                                <div className="text-[10px] text-gray-500 flex items-center gap-2 pl-2 mt-0.5">
+                                  {it.sku ? (
+                                    <span className="font-mono bg-gray-100 px-1 rounded text-gray-700">SKU: {it.sku}</span>
+                                  ) : (
+                                    <span className="font-mono text-gray-400">SKU: -</span>
+                                  )}
+                                  {it.discountPercent > 0 && (
+                                    <span className="text-emerald-700 font-bold">({it.discountPercent}% Off)</span>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-4 min-w-[160px]">
+                          <span className="font-serif font-black text-sm text-[#01422e] block">
+                            ₹{ord.totalAmount}
                           </span>
-                          <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${
-                            ord.paymentStatus === 'Completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                          }`}>
-                            {ord.paymentStatus}
+                          <div className="text-[10px] text-gray-500 space-y-0.5 mt-0.5">
+                            <div>Subtotal: ₹{ord.subtotal || ord.totalAmount}</div>
+                            {ord.discountAmount > 0 && (
+                              <div className="text-emerald-700 font-bold">
+                                Save: ₹{ord.discountAmount}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <span className="text-[10px] font-semibold text-gray-500 uppercase">
+                              {ord.paymentMethod}
+                            </span>
+                            <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${
+                              ord.paymentStatus === 'Completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                            }`}>
+                              {ord.paymentStatus}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-4">
+                          <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-200">
+                            {ord.currentStatus}
                           </span>
-                        </div>
-                      </td>
+                          <p className="text-[10px] text-gray-400 mt-1">
+                            Carrier: {ord.courierPartner?.split('/')[0] || 'Agrivedam'}
+                          </p>
+                        </td>
 
-                      <td className="py-3 px-4">
-                        <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-200">
-                          {ord.currentStatus}
-                        </span>
-                        <p className="text-[10px] text-gray-400 mt-1">
-                          Carrier: {ord.courierPartner?.split('/')[0] || 'Agrivedam'}
-                        </p>
-                      </td>
+                        {/* Action Icons: View Invoice, Update Status (ONLY TRUCK ICON), Delete Order */}
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {/* View & Print Invoice */}
+                            <button
+                              onClick={() => setInvoiceOrder(ord)}
+                              className="p-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl transition shadow-2xs cursor-pointer flex items-center justify-center group"
+                              title="View & Print Official Tax Invoice"
+                            >
+                              <FileText className="w-4 h-4 text-blue-700 group-hover:scale-110 transition-transform" />
+                            </button>
 
-                      <td className="py-3 px-4 text-right">
-                        <button
-                          onClick={() => openTrackingModal(ord)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-agri-green hover:bg-agri-green-light text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer"
-                        >
-                          <Truck className="w-3.5 h-3.5 text-agri-gold" />
-                          <span>Update Status</span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))
+                            {/* Update Tracking Status: ONLY TRUCK ICON */}
+                            <button
+                              onClick={() => openTrackingModal(ord)}
+                              className="p-2 bg-[#01422e] hover:bg-[#025a3f] text-agri-gold rounded-xl shadow-2xs transition flex items-center justify-center cursor-pointer group"
+                              title="Update Live Tracking Status"
+                            >
+                              <Truck className="w-4 h-4 text-agri-gold group-hover:scale-110 transition-transform" />
+                            </button>
+
+                            {/* Permanently Delete Order */}
+                            <button
+                              onClick={() => setDeleteTarget(ord)}
+                              className="p-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl transition shadow-2xs cursor-pointer flex items-center justify-center group"
+                              title="Delete Order Permanently"
+                            >
+                              <Trash2 className="w-4 h-4 text-red-600 group-hover:scale-110 transition-transform" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -278,7 +547,7 @@ function OrdersAdminContent() {
                   <Truck className="w-5 h-5 text-agri-gold" />
                   <div>
                     <h3 className="font-serif font-bold text-base">
-                      Manual Tracking Control: #{selectedOrder.orderNumber}
+                      Manual Tracking Control: {String(selectedOrder.orderNumber || '').replace(/^#/, '')}
                     </h3>
                     <p className="text-[10px] text-agri-cream/80">
                       Customer: {selectedOrder.customerDetails?.name} ({selectedOrder.customerDetails?.phone})
@@ -426,6 +695,25 @@ function OrdersAdminContent() {
             </div>
           </div>
         )}
+        {/* Official Tax Invoice Modal */}
+        <InvoiceModal
+          isOpen={!!invoiceOrder}
+          onClose={() => setInvoiceOrder(null)}
+          order={invoiceOrder}
+        />
+
+        {/* Delete Order Confirmation Modal */}
+        <ConfirmModal
+          isOpen={!!deleteTarget}
+          title="Delete Order Consignment"
+          message={`Are you sure you want to permanently delete Order #${deleteTarget?.orderNumber}? This will remove all items, delivery records, and tracking history from the database.`}
+          confirmText={deleting ? "Deleting..." : "Delete Permanently"}
+          cancelText="Cancel"
+          type="danger"
+          loading={deleting}
+          onConfirm={handleDeleteOrder}
+          onCancel={() => setDeleteTarget(null)}
+        />
       </main>
     </>
   );

@@ -41,6 +41,7 @@ app.use('/api/coupons', require('./routes/couponRoutes'));
 app.use('/api/feedback', require('./routes/feedbackRoutes'));
 app.use('/api/offers', require('./routes/offerRoutes'));
 app.use('/api/sales', require('./routes/salesRoutes'));
+app.use('/api/blogs', require('./routes/blogRoutes'));
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

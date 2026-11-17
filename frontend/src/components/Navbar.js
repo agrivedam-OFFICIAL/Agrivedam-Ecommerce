@@ -24,15 +24,39 @@ import {
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, adminUser, isAdmin, logout, setAuthModalOpen } = useAuth();
+  const { user, adminUser, isAdmin, logout, setAuthModalOpen, setAuthModalMessage } = useAuth();
   const { cartCount, wishlist } = useCart();
 
-  const [navbarSections, setNavbarSections] = useState([
-    { title: 'Home', url: '/' },
+  const defaultNavSections = [
+    { title: 'Aata', url: '/products?category=Aata' },
+    { title: 'Ghee', url: '/products?category=Ghee' },
     { title: 'All Products', url: '/products' },
+    { title: 'Blogs', url: '/blogs' },
     { title: 'About Agrivedam', url: '/about' },
     { title: 'Track Order', url: '/track' }
-  ]);
+  ];
+
+  const [navbarSections, setNavbarSections] = useState(defaultNavSections);
+  const [currentUrl, setCurrentUrl] = useState('');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setCurrentUrl(window.location.pathname + window.location.search);
+    }
+  }, [pathname]);
+
+  const isLinkActive = (secUrl) => {
+    if (!secUrl) return false;
+    if (secUrl === '/blogs') return pathname.startsWith('/blogs');
+    if (secUrl === '/about') return pathname === '/about';
+    if (secUrl === '/track') return pathname === '/track';
+    if (secUrl === '/products') return pathname === '/products' && !currentUrl.includes('category=');
+    if (secUrl.includes('category=')) {
+      const cat = secUrl.split('category=')[1]?.toLowerCase();
+      return pathname === '/products' && currentUrl.toLowerCase().includes(`category=${cat}`);
+    }
+    return pathname === secUrl;
+  };
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -86,27 +110,38 @@ export default function Navbar() {
         const res = await api.getNavbarSections();
         if (res.success && res.sections && res.sections.length > 0) {
           const excludedUrls = [
+            '/',
             '/categories',
             '/products?category=Pure%20Desi%20Ghee',
             '/products?category=Chakki%20Fresh%20Aata',
             '/products?category=Organic%20Masale'
           ];
           const sorted = res.sections
-            .filter((s) => s.isActive !== false && !excludedUrls.includes(s.url))
+            .filter((s) => s.isActive !== false && s.title?.toLowerCase() !== 'home' && !excludedUrls.includes(s.url))
             .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
 
-          const hasTrack = sorted.some((s) => s.url === '/track');
-          if (!hasTrack) {
-            sorted.push({ title: 'Track Order', url: '/track' });
+          const finalNav = [];
+          finalNav.push({ title: 'Aata', url: '/products?category=Aata' });
+          finalNav.push({ title: 'Ghee', url: '/products?category=Ghee' });
+          finalNav.push({ title: 'All Products', url: '/products' });
+          finalNav.push({ title: 'Blogs', url: '/blogs' });
+
+          sorted.forEach((s) => {
+            if (!finalNav.some(n => n.url === s.url || n.title?.toLowerCase() === s.title?.toLowerCase())) {
+              finalNav.push(s);
+            }
+          });
+
+          if (!finalNav.some(s => s.url === '/about')) {
+            finalNav.push({ title: 'About Agrivedam', url: '/about' });
           }
-          setNavbarSections(sorted);
+          if (!finalNav.some(s => s.url === '/track')) {
+            finalNav.push({ title: 'Track Order', url: '/track' });
+          }
+
+          setNavbarSections(finalNav);
         } else {
-          setNavbarSections([
-            { title: 'Home', url: '/' },
-            { title: 'All Products', url: '/products' },
-            { title: 'About Agrivedam', url: '/about' },
-            { title: 'Track Order', url: '/track' }
-          ]);
+          setNavbarSections(defaultNavSections);
         }
       } catch (err) {
         console.error('Error loading navbar:', err);
@@ -208,7 +243,7 @@ export default function Navbar() {
           {/* Desktop Navigation Links (Prominent font size) */}
           <nav className="hidden xl:flex items-center gap-7 text-[15px] font-bold">
             {navbarSections.map((sec) => {
-              const isActive = pathname === sec.url;
+              const isActive = isLinkActive(sec.url);
               return (
                 <Link
                   key={sec._id || sec.id || sec.title}
@@ -342,10 +377,10 @@ export default function Navbar() {
               )}
             </Link>
 
-            {/* Cart Button (Desktop Only - Mobile accesses via bottom nav) */}
+            {/* Cart Button (Always Visible across Desktop & Mobile) */}
             <Link
               href="/cart"
-              className="relative hidden md:flex p-2 rounded-full text-[#01422e] bg-[#f5efe6] hover:bg-[#ece3d4] border border-[#dfcbba] hover:border-agri-gold transition shadow-2xs flex-shrink-0 items-center justify-center"
+              className="relative flex p-2 rounded-full text-[#01422e] bg-[#f5efe6] hover:bg-[#ece3d4] border border-[#dfcbba] hover:border-agri-gold transition shadow-2xs flex-shrink-0 items-center justify-center"
               title="Shopping Cart"
             >
               <ShoppingCart className="w-5 h-5" />
@@ -416,7 +451,10 @@ export default function Navbar() {
               </div>
             ) : (
               <button
-                onClick={() => setAuthModalOpen(true)}
+                onClick={() => {
+                  if (setAuthModalMessage) setAuthModalMessage('');
+                  setAuthModalOpen(true);
+                }}
                 className="hidden md:flex items-center gap-2 py-2 sm:py-2.5 px-4 sm:px-6 bg-[#f5efe6] hover:bg-[#ece3d4] border border-[#dfcbba] text-[#01422e] text-sm sm:text-[15px] font-extrabold rounded-full shadow-2xs hover:shadow-xs transition cursor-pointer flex-shrink-0 whitespace-nowrap"
                 title="Sign In"
               >
@@ -501,21 +539,28 @@ export default function Navbar() {
           <div className="pb-2 border-b border-gray-100">
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Navigation</p>
             <div className="flex flex-col space-y-1">
-              {navbarSections.map((sec) => (
-                <Link
-                  key={sec._id || sec.id || sec.title}
-                  href={sec.url}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2 rounded-xl text-xs font-semibold text-gray-800 hover:bg-agri-cream/40 flex items-center justify-between"
-                >
-                  <span>{sec.title}</span>
-                  {sec.badge && (
-                    <span className="text-[9px] px-2 py-0.5 rounded-full font-bold uppercase bg-agri-gold/20 text-agri-gold-dark">
-                      {sec.badge}
-                    </span>
-                  )}
-                </Link>
-              ))}
+              {navbarSections.map((sec) => {
+                const isActive = isLinkActive(sec.url);
+                return (
+                  <Link
+                    key={sec._id || sec.id || sec.title}
+                    href={sec.url}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
+                      isActive ? 'bg-[#01422e] text-white' : 'text-gray-800 hover:bg-agri-cream/40'
+                    }`}
+                  >
+                    <span>{sec.title}</span>
+                    {sec.badge && (
+                      <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                        isActive ? 'bg-white/20 text-white' : 'bg-agri-gold/20 text-agri-gold-dark'
+                      }`}>
+                        {sec.badge}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
             </div>
           </div>
 

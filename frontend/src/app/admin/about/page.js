@@ -17,7 +17,8 @@ import {
   ShieldCheck,
   Award,
   Layers,
-  Clock
+  Clock,
+  Leaf
 } from 'lucide-react';
 
 export default function AdminAboutPage() {
@@ -169,7 +170,7 @@ export default function AdminAboutPage() {
         subtitle="Manage story, mission, purity metrics, Vedic process steps, and imagery for /about"
       />
 
-      <main className="p-4 sm:p-6 lg:p-8 max-w-5xl space-y-8">
+      <main className="p-4 sm:p-6 lg:p-8 space-y-6">
         <FeedbackBanner
           feedback={feedback}
           onClose={() => setFeedback({ text: '', type: '' })}

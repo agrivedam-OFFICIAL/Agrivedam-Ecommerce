@@ -133,6 +133,7 @@ export default function AdminProductModal({
   const [taxPercent, setTaxPercent] = useState('5');
   const [hsnCode, setHsnCode] = useState('04059020');
   const [costPrice, setCostPrice] = useState('');
+  const [isCodAvailable, setIsCodAvailable] = useState(true);
 
   // 3. Product Specifications (Crucial)
   const [netQuantity, setNetQuantity] = useState('500');
@@ -217,6 +218,7 @@ export default function AdminProductModal({
       setTaxPercent(product.taxPercent !== undefined ? String(product.taxPercent) : '5');
       setHsnCode(product.hsnCode || '04059020');
       setCostPrice(product.costPrice !== undefined ? String(product.costPrice) : '');
+      setIsCodAvailable(product.isCodAvailable !== undefined ? Boolean(product.isCodAvailable) : true);
 
       setNetQuantity(product.netQuantity || '500');
       setQuantityUnit(product.quantityUnit || (product.unit ? product.unit : 'Gram (g)'));
@@ -278,6 +280,7 @@ export default function AdminProductModal({
       setTaxPercent('5');
       setHsnCode('04059020');
       setCostPrice('');
+      setIsCodAvailable(true);
 
       setNetQuantity('500');
       setQuantityUnit('Gram (g)');
@@ -424,6 +427,7 @@ export default function AdminProductModal({
       taxPercent: parseFloat(taxPercent) || 5,
       hsnCode: hsnCode.trim(),
       costPrice: parseFloat(costPrice) || 0,
+      isCodAvailable: Boolean(isCodAvailable),
 
       netQuantity: netQuantity.trim(),
       quantityUnit: quantityUnit.trim(),
@@ -810,6 +814,30 @@ export default function AdminProductModal({
                   />
                   <p className="text-[10px] text-gray-500 mt-0.5">Harmonized System of Nomenclature</p>
                 </div>
+              </div>
+
+              {/* Cash on Delivery (COD) Availability Toggle */}
+              <div className="p-4 rounded-2xl bg-[#fcfbf9] border border-[#dfcbba] flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  id="modalIsCodAvailable"
+                  checked={isCodAvailable}
+                  onChange={(e) => setIsCodAvailable(e.target.checked)}
+                  className="w-4 h-4 mt-0.5 rounded text-[#01422e] focus:ring-[#01422e] cursor-pointer"
+                />
+                <label htmlFor="modalIsCodAvailable" className="cursor-pointer select-none flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-gray-900">
+                      Cash on Delivery (COD) Available
+                    </span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isCodAvailable ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-amber-100 text-amber-900 border border-amber-300'}`}>
+                      {isCodAvailable ? 'COD Available' : 'Prepaid Only'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-gray-500 mt-0.5 leading-snug">
+                    Enable to allow customers to pay via Cash on Delivery for this staple. If unchecked, customers must pay online before consignment dispatch.
+                  </p>
+                </label>
               </div>
 
               {/* Customer Savings Alert */}

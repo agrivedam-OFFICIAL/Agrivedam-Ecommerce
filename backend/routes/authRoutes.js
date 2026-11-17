@@ -126,7 +126,8 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Please enter registered email and password.' });
     }
 
-    const user = await Storage.getUserByEmail(email);
+    const cleanEmail = String(email).trim().toLowerCase();
+    const user = await Storage.getUserByEmail(cleanEmail);
     if (!user) {
       return res.status(401).json({ success: false, message: 'Invalid email or password. Please check your credentials and try again.' });
     }
@@ -136,7 +137,16 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ success: false, message: 'Invalid email or password. Please check your credentials and try again.' });
     }
 
-    const isMatch = await bcrypt.compare(password, user.password);
+    if (user.isBlocked) {
+      return res.status(403).json({ success: false, message: 'Your account is temporary blocked' });
+    }
+
+    const rawPassword = String(password);
+    let isMatch = await bcrypt.compare(rawPassword, user.password);
+    if (!isMatch && rawPassword.trim() !== rawPassword) {
+      isMatch = await bcrypt.compare(rawPassword.trim(), user.password);
+    }
+
     if (!isMatch) {
       return res.status(401).json({ success: false, message: 'Invalid email or password. Please check your credentials and try again.' });
     }
@@ -396,25 +406,96 @@ router.put('/profile', protect, async (req, res) => {
   }
 });
 
-// @route GET /api/auth/users (Admin only - to view users info)
+// @route GET /api/auth/users (Admin only - to view customer list only, excluding admin)
 router.get('/users', protect, adminOnly, async (req, res) => {
   try {
-    const users = await Storage.getUsers();
+    const allUsers = await Storage.getUsers();
+    // STRICT FILTER: Only show users whose role is strictly 'user'
+    const customers = allUsers.filter(u => u.role === 'user');
     const orders = await Storage.getOrders();
 
-    const enrichedUsers = users.map(user => {
-      const userOrders = orders.filter(o => o.user === user._id || (o.customerDetails && o.customerDetails.email === user.email));
-      const totalSpent = userOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+    const enrichedUsers = customers.map(user => {
+      const uObj = typeof user.toObject === 'function' ? user.toObject() : { ...user };
+      delete uObj.password;
+
+      // Find user orders (sorted newest first)
+      const userOrders = orders
+        .filter(o => String(o.user) === String(user._id) || (o.customerDetails && o.customerDetails.email && o.customerDetails.email.toLowerCase() === user.email.toLowerCase()))
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+      // Resolve Delivery Address:
+      let deliveryAddress = null;
+      if (Array.isArray(user.addresses) && user.addresses.length > 0) {
+        const defaultAddr = user.addresses.find(a => a.isDefault) || user.addresses[0];
+        if (defaultAddr && (defaultAddr.street || defaultAddr.city || defaultAddr.pincode)) {
+          deliveryAddress = [defaultAddr.street, defaultAddr.city, defaultAddr.state, defaultAddr.pincode].filter(Boolean).join(', ');
+        }
+      }
+
+      if (!deliveryAddress && user.address && (user.address.street || user.address.city || user.address.pincode)) {
+        deliveryAddress = [user.address.street, user.address.city, user.address.state, user.address.pincode].filter(Boolean).join(', ');
+      }
+
+      if (!deliveryAddress && userOrders.length > 0) {
+        const latestOrder = userOrders[0];
+        if (latestOrder.shippingAddress && latestOrder.shippingAddress.address) {
+          const addr = latestOrder.shippingAddress.address;
+          deliveryAddress = [addr.street, addr.city, addr.state, addr.pincode].filter(Boolean).join(', ');
+        } else if (latestOrder.customerDetails && latestOrder.customerDetails.address) {
+          const addr = latestOrder.customerDetails.address;
+          if (typeof addr === 'string') {
+            deliveryAddress = addr;
+          } else if (typeof addr === 'object') {
+            deliveryAddress = [addr.street, addr.city, addr.state, addr.pincode].filter(Boolean).join(', ');
+          }
+        }
+      }
+
       return {
-        ...user,
-        totalOrders: userOrders.length,
-        totalSpent,
+        ...uObj,
+        deliveryAddress: deliveryAddress || null,
+        isBlocked: Boolean(user.isBlocked),
+        createdAt: user.createdAt || new Date(),
+        totalOrders: userOrders.length
       };
     });
 
     return res.json({ success: true, count: enrichedUsers.length, users: enrichedUsers });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route PUT /api/auth/users/:id/toggle-block (Admin only - toggle block/unblock)
+router.put('/users/:id/toggle-block', protect, adminOnly, async (req, res) => {
+  try {
+    const updatedUser = await Storage.toggleBlockUser(req.params.id);
+    if (!updatedUser) {
+      return res.status(404).json({ success: false, message: 'Customer not found' });
+    }
+    return res.json({
+      success: true,
+      message: updatedUser.isBlocked ? 'Customer blocked successfully' : 'Customer activated successfully',
+      user: updatedUser
+    });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// @route DELETE /api/auth/users/:id (Admin only - permanent delete)
+router.delete('/users/:id', protect, adminOnly, async (req, res) => {
+  try {
+    const success = await Storage.deleteUser(req.params.id);
+    if (!success) {
+      return res.status(404).json({ success: false, message: 'Customer not found or cannot be deleted' });
+    }
+    return res.json({
+      success: true,
+      message: 'Customer account permanently deleted'
+    });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message });
   }
 });
 

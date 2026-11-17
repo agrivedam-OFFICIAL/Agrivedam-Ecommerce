@@ -416,58 +416,107 @@ export default function ProductDetailPage() {
 
               {/* Quantity Stepper & Action Buttons */}
               <div className="space-y-3 pt-2">
-                {/* Quantity, Wishlist & Add to Cart Container:
-                    - Mobile: Quantity & Wishlist in line 1 (order-1 & order-2), Add to Cart full-width on line 2 (order-3 w-full)
-                    - Desktop (sm+): Quantity on left (sm:order-1), Add to Cart in middle (sm:order-2 sm:flex-1), Wishlist on right (sm:order-3)
-                */}
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3">
+                {/* Desktop View (sm+): Quantity, Add to Cart (middle), Wishlist (right) all in 1 line */}
+                <div className="hidden sm:flex items-center gap-3">
                   {/* Quantity Stepper */}
-                  <div className="order-1 sm:order-1 flex items-center border border-[#dfcbba] rounded-none bg-white overflow-hidden shadow-2xs flex-shrink-0">
+                  <div className="flex items-center border border-[#dfcbba] rounded-none bg-white overflow-hidden shadow-2xs flex-shrink-0">
                     <button
                       type="button"
                       onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                      className="px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
+                      className="px-4 py-3 text-xs sm:text-sm font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
                     >
                       -
                     </button>
-                    <span className="px-3 sm:px-4 py-2.5 sm:py-3 text-xs font-bold text-gray-900 min-w-[32px] sm:min-w-[36px] text-center">
+                    <span className="px-4 py-3 text-xs font-bold text-gray-900 min-w-[36px] text-center">
                       {quantity}
                     </span>
                     <button
                       type="button"
                       onClick={() => setQuantity(quantity + 1)}
-                      className="px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
+                      className="px-4 py-3 text-xs sm:text-sm font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
                     >
                       +
                     </button>
                   </div>
 
-                  {/* Wishlist Button: Order 2 on mobile (next to quantity), Order 3 on desktop (right of Add to Cart) */}
-                  <button
-                    type="button"
-                    onClick={() => toggleWishlist(product)}
-                    className="order-2 sm:order-3 relative overflow-hidden group py-2.5 sm:py-3 px-3.5 sm:px-4 rounded-none border border-[#dfcbba] bg-[#f5efe6] md:bg-white transition-colors duration-300 cursor-pointer shadow-2xs flex items-center justify-center gap-2 flex-shrink-0"
-                    title="Add to Wishlist"
-                  >
-                    <span className="hidden md:block absolute inset-0 w-0 bg-[#01422e] transition-all duration-300 ease-out group-hover:w-full" />
-                    <Heart className={`relative z-10 w-4 h-4 sm:w-5 sm:h-5 transition-colors md:group-hover:text-white ${
-                      isWish ? 'fill-red-500 text-red-500' : 'text-[#01422e]'
-                    }`} />
-                    <span className="relative z-10 text-xs font-bold text-[#01422e] md:group-hover:text-white">
-                      {isWish ? 'Wishlisted' : 'Wishlist'}
-                    </span>
-                  </button>
-
-                  {/* Add to Cart Button: Order 3 w-full on mobile (drops below), Order 2 sm:flex-1 on desktop (in the same line) */}
+                  {/* Add to Cart Button (Middle, takes remaining width) */}
                   <button
                     type="button"
                     onClick={() => addToCart(product, quantity)}
                     disabled={product.stock <= 0}
-                    className="order-3 sm:order-2 relative overflow-hidden group w-full sm:w-auto sm:flex-1 py-3 sm:py-3.5 px-4 sm:px-6 bg-agri-gold md:bg-white border-2 border-agri-gold text-[#01422e] font-black text-xs sm:text-sm rounded-none shadow-md transition-colors duration-300 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-98"
+                    className="relative overflow-hidden group flex-1 py-3 sm:py-3.5 px-4 sm:px-6 bg-amber-50 border-2 border-agri-gold text-[#01422e] font-black text-xs sm:text-sm rounded-none shadow-md transition-colors duration-300 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-98"
                   >
-                    <span className="hidden md:block absolute inset-0 w-0 bg-agri-gold transition-all duration-300 ease-out group-hover:w-full" />
+                    <span className="absolute inset-0 w-0 bg-agri-gold transition-all duration-300 ease-out group-hover:w-full" />
                     <ShoppingCart className="relative z-10 w-4 h-4 text-[#01422e] transition-colors flex-shrink-0" />
                     <span className="relative z-10 transition-colors text-[#01422e]">Add To Cart • ₹{sellPrice * quantity}</span>
+                  </button>
+
+                  {/* Wishlist Button (Right) */}
+                  <button
+                    type="button"
+                    onClick={() => toggleWishlist(product)}
+                    className="relative overflow-hidden group py-3 px-4 rounded-none border border-[#dfcbba] bg-[#fbf7f2] transition-colors duration-300 cursor-pointer shadow-2xs flex items-center justify-center gap-2 flex-shrink-0"
+                    title="Add to Wishlist"
+                  >
+                    <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-300 ease-out group-hover:w-full" />
+                    <Heart className={`relative z-10 w-4 h-4 sm:w-5 sm:h-5 transition-colors group-hover:text-white ${
+                      isWish ? 'fill-red-500 text-red-500' : 'text-[#01422e]'
+                    }`} />
+                    <span className="relative z-10 text-xs font-bold text-[#01422e] group-hover:text-white">
+                      {isWish ? 'Wishlisted' : 'Wishlist'}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Mobile View (< sm): Row 1 has Quantity & Wishlist side by side; Row 2 has Add to Cart full width */}
+                <div className="flex sm:hidden flex-col gap-2.5">
+                  <div className="flex items-center gap-2">
+                    {/* Quantity Stepper */}
+                    <div className="flex items-center border border-[#dfcbba] rounded-none bg-white overflow-hidden shadow-2xs flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                        className="px-3.5 py-2.5 text-xs font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
+                      >
+                        -
+                      </button>
+                      <span className="px-3 py-2.5 text-xs font-bold text-gray-900 min-w-[32px] text-center">
+                        {quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setQuantity(quantity + 1)}
+                        className="px-3.5 py-2.5 text-xs font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    {/* Wishlist Button (Next to Quantity on line 1) */}
+                    <button
+                      type="button"
+                      onClick={() => toggleWishlist(product)}
+                      className="flex-1 py-2.5 px-3 rounded-none border border-[#dfcbba] bg-[#f5efe6] active:bg-[#dfcbba] transition cursor-pointer shadow-2xs flex items-center justify-center gap-2"
+                      title="Add to Wishlist"
+                    >
+                      <Heart className={`w-4 h-4 ${
+                        isWish ? 'fill-red-500 text-red-500' : 'text-[#01422e]'
+                      }`} />
+                      <span className="text-xs font-bold text-[#01422e]">
+                        {isWish ? 'Wishlisted' : 'Wishlist'}
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Add to Cart Button (Line 2 on mobile: full width, text will NEVER cut off!) */}
+                  <button
+                    type="button"
+                    onClick={() => addToCart(product, quantity)}
+                    disabled={product.stock <= 0}
+                    className="w-full py-3 px-4 bg-amber-50 active:bg-agri-gold border-2 border-agri-gold text-[#01422e] font-black text-xs rounded-none shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98"
+                  >
+                    <ShoppingCart className="w-4 h-4 text-[#01422e] flex-shrink-0" />
+                    <span className="text-[#01422e] font-black">Add To Cart • ₹{sellPrice * quantity}</span>
                   </button>
                 </div>
 
@@ -476,11 +525,11 @@ export default function ProductDetailPage() {
                   type="button"
                   onClick={handleBuyNow}
                   disabled={product.stock <= 0}
-                  className="relative overflow-hidden group w-full py-3 sm:py-3.5 px-4 sm:px-6 bg-[#01422e] md:bg-white border-2 border-[#01422e] text-agri-gold md:text-[#01422e] font-bold text-xs sm:text-sm rounded-none shadow-md transition-colors duration-300 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-98"
+                  className="relative overflow-hidden group w-full py-3 sm:py-3.5 px-4 sm:px-6 bg-[#01422e] sm:bg-[#eef5f1] border-2 border-[#01422e] text-agri-gold sm:text-[#01422e] font-bold text-xs sm:text-sm rounded-none shadow-md transition-colors duration-300 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-98"
                 >
-                  <span className="hidden md:block absolute inset-0 w-0 bg-[#01422e] transition-all duration-300 ease-out group-hover:w-full" />
-                  <span className="relative z-10 transition-colors md:group-hover:text-agri-gold">Instant Checkout (Buy Now)</span>
-                  <ArrowRight className="relative z-10 w-4 h-4 transition-transform duration-300 md:group-hover:translate-x-1 md:group-hover:text-agri-gold" />
+                  <span className="hidden sm:block absolute inset-0 w-0 bg-[#01422e] transition-all duration-300 ease-out group-hover:w-full" />
+                  <span className="relative z-10 transition-colors sm:group-hover:text-agri-gold">Instant Checkout (Buy Now)</span>
+                  <ArrowRight className="relative z-10 w-4 h-4 transition-transform duration-300 sm:group-hover:translate-x-1 sm:group-hover:text-agri-gold" />
                 </button>
               </div>
 

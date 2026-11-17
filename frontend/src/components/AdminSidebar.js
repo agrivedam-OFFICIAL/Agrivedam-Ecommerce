@@ -27,7 +27,8 @@ import {
   Tag,
   MessageSquare,
   TrendingUp,
-  BarChart3
+  BarChart3,
+  BookOpen
 } from 'lucide-react';
 
 export default function AdminSidebar() {
@@ -79,6 +80,12 @@ export default function AdminSidebar() {
       url: '/admin/about',
       icon: Info,
       desc: 'Edit story, text & imagery'
+    },
+    {
+      title: 'Blog Management',
+      url: '/admin/blogs',
+      icon: BookOpen,
+      desc: 'Articles, videos, photos & stories'
     },
     {
       title: 'Policies & Legal',
@@ -281,7 +288,7 @@ export default function AdminSidebar() {
   return (
     <>
       {/* Mobile Top Header Toggle button for Admin - Compact Icon Controls */}
-      <div className="lg:hidden bg-[#01422e] px-3.5 py-2.5 flex items-center justify-between text-white border-b border-[#013525] sticky top-0 z-30 shadow-sm">
+      <div className="lg:hidden bg-[#01422e] px-3.5 py-2.5 flex items-center justify-between text-white border-b border-[#013525] sticky top-0 z-30 shadow-sm print:hidden">
         <button
           onClick={() => setIsOpenMobile(true)}
           className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center border border-white/20 transition cursor-pointer"
@@ -311,7 +318,7 @@ export default function AdminSidebar() {
 
       {/* Mobile Slide-over Drawer */}
       {isOpenMobile && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="fixed inset-0 z-50 lg:hidden flex print:hidden">
           <div className="fixed inset-0 bg-black/60 backdrop-blur-xs" onClick={() => setIsOpenMobile(false)} />
           <div className="relative w-72 max-w-[85vw] h-full shadow-2xl z-10 animate-fade-in bg-[#01422e]">
             {sidebarInner(false)}
@@ -320,7 +327,7 @@ export default function AdminSidebar() {
       )}
 
       {/* Desktop Static Sidebar (with Collapse/Expand toggle) */}
-      <aside className={`hidden lg:flex flex-col ${isCollapsed ? 'w-20' : 'w-64 xl:w-72'} transition-all duration-300 flex-shrink-0 h-screen sticky top-0`}>
+      <aside className={`hidden lg:flex flex-col ${isCollapsed ? 'w-20' : 'w-64 xl:w-72'} transition-all duration-300 flex-shrink-0 h-screen sticky top-0 print:hidden`}>
         {sidebarInner(isCollapsed)}
       </aside>
     </>

@@ -66,7 +66,21 @@ function ProductsCatalogContent() {
   // 100% Accurate Filter & Sort
   const filtered = products.filter((p) => {
     const matchesCategory = selectedCategory
-      ? p.category?.toLowerCase().trim() === selectedCategory.toLowerCase().trim()
+      ? (
+          p.category?.toLowerCase().trim() === selectedCategory.toLowerCase().trim() ||
+          p.category?.toLowerCase().includes(selectedCategory.toLowerCase().trim()) ||
+          (selectedCategory.toLowerCase().trim() === 'aata' && (
+            p.category?.toLowerCase().includes('aata') ||
+            p.category?.toLowerCase().includes('atta') ||
+            p.name?.toLowerCase().includes('aata') ||
+            p.name?.toLowerCase().includes('atta') ||
+            p.name?.toLowerCase().includes('flour')
+          )) ||
+          (selectedCategory.toLowerCase().trim() === 'ghee' && (
+            p.category?.toLowerCase().includes('ghee') ||
+            p.name?.toLowerCase().includes('ghee')
+          ))
+        )
       : true;
 
     if (!searchTerm || !searchTerm.trim()) return matchesCategory;

@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
+import FireworksCelebration from '../../components/FireworksCelebration';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
@@ -63,6 +64,26 @@ export default function CartPage() {
   const finalTotal = discountedSubtotal + deliveryCharge;
   const amountNeededForFreeDelivery = Math.max(0, deliveryThreshold - cartSubtotal);
 
+  const totalDirectSavings = cart.reduce((acc, item) => {
+    const orig = Number(item.originalPrice) || Number(item.price);
+    const cur = Number(item.price);
+    return acc + (orig > cur ? (orig - cur) * item.quantity : 0);
+  }, 0);
+
+  // Fireworks Patakha celebration when free delivery unlocks!
+  const [showCelebration, setShowCelebration] = useState(false);
+  const prevFreeDeliveryRef = useRef(null);
+
+  useEffect(() => {
+    // Only fire when cart has items and free delivery switches from false to true
+    if (cart.length > 0 && isFreeDelivery) {
+      if (prevFreeDeliveryRef.current === false) {
+        setShowCelebration(true);
+      }
+    }
+    prevFreeDeliveryRef.current = Boolean(isFreeDelivery && cart.length > 0);
+  }, [isFreeDelivery, cart.length]);
+
   const handleApplyCoupon = async (e) => {
     e.preventDefault();
     if (!couponCode.trim()) return;
@@ -97,22 +118,25 @@ export default function CartPage() {
     <>
       <Navbar />
 
-      <main className="min-h-[70vh] max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-8 sm:py-14">
-        {/* Cart Header - aligned left matching Home page heading style */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10 sm:mb-12 gap-4 pb-6 border-b border-[#dfcbba]">
-          <div className="text-left">
-            <span className="inline-block text-[11px] sm:text-xs font-bold text-emerald-900 uppercase tracking-widest bg-emerald-100 px-4 py-1 rounded-full border border-emerald-200">
-              Doorstep Consignment Cart
-            </span>
-            <h1 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e] mt-3">
-              Your Shopping Cart ({cartCount} {cartCount === 1 ? 'item' : 'items'})
-            </h1>
-            <p className="text-xs sm:text-sm text-gray-600 mt-1">
-              Review your fresh, unadulterated organic farm staples before safe checkout.
-            </p>
-          </div>
+      <main className="min-h-screen bg-[#fcfbf9] relative">
+        {/* Celebration Fireworks & Crackers Burst on Free Delivery Unlock */}
+        <FireworksCelebration
+          active={showCelebration}
+          onComplete={() => setShowCelebration(false)}
+        />
 
-          <div className="flex items-center gap-4 self-start sm:self-auto">
+        {/* HERO BANNER */}
+        <div className="bg-[#f7f2ea] border-b border-[#dfcbba] py-2.5 sm:py-3.5">
+          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 flex items-center justify-between">
+            <div>
+              <h1 className="font-serif text-xl sm:text-2xl font-bold text-[#01422e]">
+                Your Shopping Cart ({cartCount} {cartCount === 1 ? 'item' : 'items'})
+              </h1>
+              <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
+                Review your fresh, unadulterated organic farm staples before safe checkout.
+              </p>
+            </div>
+
             {cart.length > 0 && (
               <button
                 type="button"
@@ -127,31 +151,25 @@ export default function CartPage() {
                 <span>Clear Entire Cart</span>
               </button>
             )}
-
-            <Link
-              href="/products"
-              className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-agri-gold-dark hover:text-[#01422e] transition underline underline-offset-4"
-            >
-              <span>Continue Shopping</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
           </div>
         </div>
 
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-8 sm:py-12">
+
         {cart.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-[#dfcbba] p-10 sm:p-16 text-center max-w-2xl mx-auto shadow-sm my-8">
-            <div className="w-20 h-20 mx-auto rounded-full bg-[#f5efe6] flex items-center justify-center text-[#01422e] mb-4 border border-[#dfcbba]">
-              <ShoppingBag className="w-10 h-10 text-agri-gold-dark" />
+          <div className="bg-white rounded-3xl border border-[#dfcbba] p-8 sm:p-12 text-center max-w-xl mx-auto shadow-xs my-8 sm:my-12 flex flex-col items-center justify-center">
+            <div className="w-16 h-16 rounded-2xl bg-[#f5efe6] flex items-center justify-center text-[#01422e] mb-4 border border-[#dfcbba]">
+              <ShoppingBag className="w-8 h-8 text-agri-gold-dark" />
             </div>
-            <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#01422e] mb-2">
+            <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#01422e] mb-2 text-center">
               Your Cart is Empty!
             </h3>
-            <p className="text-xs sm:text-sm text-gray-600 mb-6 leading-relaxed max-w-md mx-auto">
+            <p className="text-xs sm:text-sm text-gray-600 mb-6 leading-relaxed max-w-md text-center">
               Explore our fresh batches of A2 Gir cow bilona ghee, cold stone-milled flours, and organic spices. Click &quot;Add to Cart&quot; on any product to start filling your consignment.
             </p>
             <Link
               href="/products"
-              className="inline-flex items-center gap-2 px-8 py-3.5 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] text-xs sm:text-sm font-bold rounded-full shadow-md hover:shadow-lg transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-7 py-3 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] text-xs sm:text-sm font-bold rounded-full shadow-md hover:shadow-lg transition cursor-pointer"
             >
               <span>Explore Pure Store</span>
               <ArrowRight className="w-4 h-4 text-[#01422e]" />
@@ -162,42 +180,17 @@ export default function CartPage() {
             
             {/* Left Column: Cart items table (8 cols) */}
             <div className="lg:col-span-8 space-y-4">
-              
-              {/* Dynamic Free Delivery Threshold Progress Banner */}
-              <div className="bg-[#f5efe6] border border-[#dfcbba] p-4 sm:p-5 rounded-2xl">
-                <div className="flex items-center justify-between text-xs font-bold mb-2">
-                  <span className="flex items-center gap-2 text-[#01422e]">
-                    <Truck className="w-4 h-4 text-agri-gold-dark" />
-                    {isFreeDelivery ? (
-                      <span>Congratulations! You qualify for <strong>FREE EXPRESS DELIVERY</strong></span>
-                    ) : (
-                      <span>Add ₹{amountNeededForFreeDelivery} more of pure staples to qualify for <strong>FREE DELIVERY!</strong></span>
-                    )}
-                  </span>
-                  <span className="text-[11px] text-gray-600">
-                    {Math.min(100, Math.round((cartSubtotal / deliveryThreshold) * 100))}%
-                  </span>
-                </div>
-                
-                {/* Progress bar */}
-                <div className="w-full bg-[#dfcbba] h-2 rounded-full overflow-hidden">
-                  <div
-                    className="bg-[#01422e] h-full rounded-full transition-all duration-500"
-                    style={{ width: `${Math.min(100, (cartSubtotal / deliveryThreshold) * 100)}%` }}
-                  />
-                </div>
-                
-                <div className="flex justify-between items-center text-[10px] text-gray-500 mt-2 font-medium">
-                  <span>Current Subtotal: ₹{cartSubtotal}</span>
-                  <span>Free Delivery Threshold: ₹{deliveryThreshold}</span>
-                </div>
-              </div>
-
               {/* Items List */}
               <div className="bg-white rounded-3xl border border-[#dfcbba] overflow-hidden shadow-xs divide-y divide-gray-100">
                 {cart.map((item) => {
                   const itemId = item._id || item.id;
                   const itemImg = item.images?.[0] || item.image || '/logo.png';
+                  const origPrice = Number(item.originalPrice) || 0;
+                  const currPrice = Number(item.price) || origPrice;
+                  const discountPct = Number(item.discountPercent) || (origPrice > currPrice ? Math.round(((origPrice - currPrice) / origPrice) * 100) : 0);
+                  const savingsPerUnit = origPrice > currPrice ? (origPrice - currPrice) : 0;
+                  const itemTotalSavings = savingsPerUnit * item.quantity;
+                  const hasSaleBadge = item.isSale || (item.badge && item.badge.toUpperCase().includes('SALE')) || discountPct >= 15;
 
                   return (
                     <div
@@ -215,31 +208,55 @@ export default function CartPage() {
                           fill
                           className="object-cover"
                         />
+                        {discountPct > 0 && (
+                          <span className="absolute top-1 left-1 z-10 bg-emerald-600 text-white text-[8px] sm:text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs uppercase">
+                            {discountPct}% OFF
+                          </span>
+                        )}
+                        {hasSaleBadge && (
+                          <span className="absolute bottom-1 left-1 z-10 bg-yellow-400 text-slate-950 text-[8px] sm:text-[9px] font-black px-1.5 py-0.5 rounded shadow-xs uppercase">
+                            ⚡ SALE
+                          </span>
+                        )}
                       </Link>
 
                       {/* Info */}
-                      <div className="flex-1 text-center sm:text-left min-w-0">
-                        {item.category && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-agri-gold-dark block mb-0.5">
-                            {item.category}
-                          </span>
-                        )}
+                      <div className="flex-1 text-left min-w-0">
+                        <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                          {item.category && (
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-agri-gold-dark truncate">
+                              {item.category}
+                            </span>
+                          )}
+                          {discountPct > 0 && (
+                            <span className="hidden sm:inline-block bg-emerald-50 text-emerald-800 border border-emerald-200 text-[9px] font-bold px-1.5 py-0.2 rounded uppercase">
+                              Save ₹{savingsPerUnit}/unit
+                            </span>
+                          )}
+                        </div>
                         <Link
                           href={`/products/${itemId}`}
                           className="font-serif font-bold text-sm sm:text-base text-gray-900 hover:text-[#01422e] transition block truncate"
                         >
                           {item.name}
                         </Link>
-                        {item.weight && (
-                          <span className="text-xs text-gray-500 block mt-0.5">
-                            {item.weight}
+                        {(item.weight || item.unit) && (
+                          <span className="text-xs text-gray-500 block mt-0.5 font-medium">
+                            Pack: {item.weight || item.unit}
                           </span>
                         )}
-                        <div className="text-xs text-gray-700 font-bold mt-1">
-                          ₹{item.price}
-                          {item.originalPrice && item.originalPrice > item.price && (
-                            <span className="text-gray-400 line-through text-[11px] ml-2 font-normal">
-                              ₹{item.originalPrice}
+                        <div className="flex items-baseline gap-2 mt-1.5 flex-wrap">
+                          <span className="text-sm sm:text-base font-bold text-[#01422e]">
+                            ₹{currPrice}
+                          </span>
+                          {origPrice > currPrice && (
+                            <span className="text-gray-400 line-through text-xs font-normal">
+                              ₹{origPrice}
+                            </span>
+                          )}
+                          {savingsPerUnit > 0 && (
+                            <span className="text-[11px] font-semibold text-emerald-700">
+                              Save ₹{savingsPerUnit} ({discountPct}% OFF)
                             </span>
                           )}
                         </div>
@@ -268,9 +285,16 @@ export default function CartPage() {
                         </div>
 
                         <div className="flex items-center gap-3">
-                          <span className="text-sm font-bold text-gray-900">
-                            ₹{item.price * item.quantity}
-                          </span>
+                          <div className="text-right">
+                            <span className="text-sm font-bold text-gray-900 block">
+                              ₹{currPrice * item.quantity}
+                            </span>
+                            {itemTotalSavings > 0 && (
+                              <span className="text-[10px] text-emerald-700 font-semibold block">
+                                Saved ₹{itemTotalSavings}
+                              </span>
+                            )}
+                          </div>
                           <button
                             type="button"
                             onClick={() => removeFromCart(itemId)}
@@ -299,10 +323,46 @@ export default function CartPage() {
 
             {/* Right Column: Order Summary Card (4 cols) */}
             <div className="lg:col-span-4">
-              <div className="bg-white rounded-3xl border border-[#dfcbba] p-6 shadow-sm sticky top-24 space-y-5">
+              <div className="bg-white rounded-3xl border border-[#dfcbba] p-6 shadow-sm sticky top-24 space-y-4">
                 <h3 className="font-serif font-bold text-lg text-[#01422e] border-b border-gray-100 pb-3">
                   Consignment Summary
                 </h3>
+
+                {/* Free Delivery Threshold Progress Section (Integrated into Consignment Summary) */}
+                <div className="bg-[#f5efe6] border border-[#dfcbba] p-3.5 sm:p-4 rounded-2xl">
+                  <div className="flex items-center justify-between text-xs font-bold mb-2">
+                    <span className="flex items-center gap-1.5 text-[#01422e] text-[11px] sm:text-xs">
+                      <Truck className="w-4 h-4 text-agri-gold-dark flex-shrink-0" />
+                      {isFreeDelivery ? (
+                        <span className="text-emerald-800 font-extrabold flex items-center gap-1">
+                          🎉 FREE EXPRESS DELIVERY!
+                        </span>
+                      ) : (
+                        <span>
+                          Add <strong>₹{amountNeededForFreeDelivery}</strong> for <strong>FREE DELIVERY!</strong>
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-[11px] font-mono text-gray-700 font-bold ml-1">
+                      {Math.min(100, Math.round((cartSubtotal / deliveryThreshold) * 100))}%
+                    </span>
+                  </div>
+
+                  {/* Progress bar */}
+                  <div className="w-full bg-[#dfcbba] h-2 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        isFreeDelivery ? 'bg-emerald-600' : 'bg-[#01422e]'
+                      }`}
+                      style={{ width: `${Math.min(100, (cartSubtotal / deliveryThreshold) * 100)}%` }}
+                    />
+                  </div>
+
+                  <div className="flex justify-between items-center text-[10px] text-gray-500 mt-2 font-medium">
+                    <span>Subtotal: ₹{cartSubtotal}</span>
+                    <span>Free Threshold: ₹{deliveryThreshold}</span>
+                  </div>
+                </div>
 
                 {/* Coupon Code Section */}
                 <div className="bg-[#fcfbf9] border border-[#dfcbba] rounded-2xl p-3.5 space-y-2">
@@ -361,6 +421,13 @@ export default function CartPage() {
                     <span className="font-semibold text-gray-900">₹{cartSubtotal}</span>
                   </div>
 
+                  {totalDirectSavings > 0 && (
+                    <div className="flex justify-between text-emerald-700 font-bold">
+                      <span>Total Product Savings</span>
+                      <span>Save ₹{totalDirectSavings}</span>
+                    </div>
+                  )}
+
                   {appliedCoupon && (
                     <div className="flex justify-between text-emerald-700 font-bold">
                       <span>Coupon Discount ({appliedCoupon.code})</span>
@@ -415,6 +482,7 @@ export default function CartPage() {
 
           </div>
         )}
+        </div>
       </main>
 
       <Footer />

@@ -54,9 +54,14 @@ export default function AdminLayout({ children }) {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [timedOut, setTimedOut] = useState(false);
 
   useEffect(() => {
     checkAdminStatus();
+    const timer = setTimeout(() => {
+      setTimedOut(true);
+    }, 1200);
+    return () => clearTimeout(timer);
   }, []);
 
   // If no admin exists in DB yet, default to first-time setup registration view
@@ -199,7 +204,7 @@ export default function AdminLayout({ children }) {
     }
   };
 
-  if (loading || checkingAdmin) {
+  if ((loading || checkingAdmin) && !timedOut) {
     return (
       <div className="min-h-screen bg-[#fcfbf9] flex flex-col items-center justify-center p-6 text-center">
         <div className="w-12 h-12 rounded-2xl bg-white p-2 shadow-md border border-agri-cream-dark mb-3 animate-pulse">

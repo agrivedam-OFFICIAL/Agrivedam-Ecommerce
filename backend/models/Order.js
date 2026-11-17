@@ -46,8 +46,11 @@ const orderSchema = new mongoose.Schema({
   },
   items: [{
     productId: { type: String, required: true },
+    sku: { type: String, default: '' },
     name: { type: String, required: true },
     price: { type: Number, required: true },
+    originalPrice: { type: Number, default: 0 },
+    discountPercent: { type: Number, default: 0 },
     quantity: { type: Number, required: true },
     unit: { type: String, default: '1 Unit' },
     image: { type: String, default: '' },
@@ -71,13 +74,27 @@ const orderSchema = new mongoose.Schema({
   },
   paymentMethod: {
     type: String,
-    enum: ['COD', 'UPI', 'Card', 'NetBanking'],
     default: 'COD',
   },
   paymentStatus: {
     type: String,
-    enum: ['Pending', 'Completed', 'Refunded', 'Failed'],
     default: 'Pending',
+  },
+  razorpayOrderId: {
+    type: String,
+    default: '',
+  },
+  razorpayPaymentId: {
+    type: String,
+    default: '',
+  },
+  razorpaySignature: {
+    type: String,
+    default: '',
+  },
+  couponCode: {
+    type: String,
+    default: '',
   },
   currentStatus: {
     type: String,
