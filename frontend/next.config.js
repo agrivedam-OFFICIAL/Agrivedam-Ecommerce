@@ -4,7 +4,7 @@ const backendBaseUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:500
 const nextConfig = {
   reactStrictMode: false,
   images: {
-    domains: ['images.unsplash.com', 'localhost', 'server.agrivedam.com'],
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: 'https',
@@ -13,7 +13,7 @@ const nextConfig = {
       {
         protocol: 'http',
         hostname: 'localhost',
-      }
+      },
     ],
   },
   async rewrites() {
