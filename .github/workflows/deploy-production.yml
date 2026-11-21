@@ -103,11 +103,16 @@ jobs:
             echo "✅ Backend deployed & healthy!"
           ENDSSH
 
-      - name: Fetch Backend Logs on Failure
-        if: failure()
+      - name: Show Backend PM2 Status & Live Logs (Success & Failure)
+        if: always()
         run: |
-          ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.BACKEND_HOST }} \
-            "pm2 logs agrivedam-backend --lines 50 --nostream || true"
+          ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.BACKEND_HOST }} << 'ENDSSH'
+            export PATH=$PATH:/usr/local/bin:/usr/bin:/bin
+            echo "=== PM2 Process Status ==="
+            pm2 status agrivedam-backend || true
+            echo "=== Recent Backend Logs (Last 50 lines) ==="
+            pm2 logs agrivedam-backend --lines 50 --nostream || true
+          ENDSSH
 
   deploy-frontend:
     name: Build & Deploy Frontend (Agrivedam-Front)
@@ -151,7 +156,6 @@ jobs:
 
       - name: Sync Build, Overwrite .env & Restart Frontend with Auto-Rollback
         run: |
-          # Backup existing .next and pull latest code
           ssh -o StrictHostKeyChecking=yes ubuntu@${{ secrets.FRONTEND_HOST }} << 'ENDSSH'
             set -e
             cd /home/ubuntu/Agrivedam-Ecommerce
@@ -165,11 +169,9 @@ jobs:
             rm -f frontend/.env frontend/.env.local frontend/.env.production
           ENDSSH
 
-          # Sync fresh .env.production and newly built .next
           rsync -az frontend/.env.production ubuntu@${{ secrets.FRONTEND_HOST }}:/home/ubuntu/Agrivedam-Ecommerce/frontend/.env.production
           rsync -az --delete frontend/.next/ ubuntu@${{ secrets.FRONTEND_HOST }}:/home/ubuntu/Agrivedam-Ecommerce/frontend/.next/
 
-          # Install prod deps, restart PM2, and verify health (with rollback)
           ssh -o StrictHostKeyChecking=yes ubuntu@${{ secrets.FRONTEND_HOST }} << 'ENDSSH'
             set -e
             export PATH=$PATH:/usr/local/bin:/usr/bin:/bin
@@ -198,8 +200,13 @@ jobs:
             echo "✅ Frontend deployed & healthy!"
           ENDSSH
 
-      - name: Fetch Frontend Logs on Failure
-        if: failure()
+      - name: Show Frontend PM2 Status & Live Logs (Success & Failure)
+        if: always()
         run: |
-          ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.FRONTEND_HOST }} \
-            "pm2 logs agrivedam-frontend --lines 50 --nostream || true"
+          ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.FRONTEND_HOST }} << 'ENDSSH'
+            export PATH=$PATH:/usr/local/bin:/usr/bin:/bin
+            echo "=== PM2 Process Status ==="
+            pm2 status agrivedam-frontend || true
+            echo "=== Recent Frontend Logs (Last 50 lines) ==="
+            pm2 logs agrivedam-frontend --lines 50 --nostream || true
+          ENDSSH
