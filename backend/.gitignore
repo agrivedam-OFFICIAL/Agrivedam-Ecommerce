@@ -16,4 +16,10 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+#Pm2 config
 ecosystem.config.js
+
+# Uploaded Media Files
+uploads/*
+!uploads/.gitkeep
