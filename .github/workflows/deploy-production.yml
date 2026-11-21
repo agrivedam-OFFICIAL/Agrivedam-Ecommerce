@@ -88,9 +88,11 @@ jobs:
             git checkout production
             git reset --hard origin/production
 
-            echo "=== 2. Installing production dependencies ==="
+            echo "=== 2. Installing production dependencies & enforcing upload permissions ==="
             cd /home/ubuntu/Agrivedam-Ecommerce/backend
             mkdir -p uploads
+            chmod o+x /home/ubuntu /home/ubuntu/Agrivedam-Ecommerce /home/ubuntu/Agrivedam-Ecommerce/backend
+            chmod -R 755 /home/ubuntu/Agrivedam-Ecommerce/backend/uploads
             npm ci --omit=dev
 
             echo "=== 3. Reloading PM2 Backend ==="
