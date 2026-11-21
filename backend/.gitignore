@@ -16,3 +16,4 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+ecosystem.config.js
