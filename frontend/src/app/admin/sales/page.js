@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import AdminHeader from '../../../components/AdminHeader';
+import ConfirmModal from '../../../components/ConfirmModal';
 import { api } from '../../../lib/api';
 import * as XLSX from 'xlsx';
 import {
@@ -41,12 +42,54 @@ export default function SalesManagementPage() {
   });
   const [endDate, setEndDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [statusFilter, setStatusFilter] = useState('all');
+  const [ledgerStatusFilter, setLedgerStatusFilter] = useState('all');
 
   const [loading, setLoading] = useState(true);
   const [report, setReport] = useState(null);
   const [transactions, setTransactions] = useState([]);
+  const [allProducts, setAllProducts] = useState([]);
   const [chartType, setChartType] = useState('both'); // 'bar' | 'line' | 'both'
   const [hoveredPoint, setHoveredPoint] = useState(null);
+
+  // Helper to reliably retrieve or compute SKU and Product Discount for any item
+  const getItemDetails = (it) => {
+    const matched = allProducts.find(p => 
+      (p._id || p.id) === it.productId || 
+      p.name?.toLowerCase().trim() === it.name?.toLowerCase().trim()
+    );
+
+    const cleanName = (it.name || 'ITEM').replace(/[^a-zA-Z0-9]/g, '').substring(0, 6).toUpperCase();
+    const cleanUnit = (it.unit || '1U').replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase();
+    const fallbackSku = `AGRI-${cleanName}-${cleanUnit}`;
+    const sku = it.sku || matched?.sku || fallbackSku;
+
+    let discountPct = Number(it.discountPercent) || 0;
+    if (!discountPct && it.originalPrice && it.price && it.originalPrice > it.price) {
+      discountPct = Math.round(((it.originalPrice - it.price) / it.originalPrice) * 100);
+    }
+    if (!discountPct && matched) {
+      discountPct = Number(matched.discountPercent) || 0;
+      if (!discountPct && matched.originalPrice && matched.price && matched.originalPrice > matched.price) {
+        discountPct = Math.round(((matched.originalPrice - matched.price) / matched.originalPrice) * 100);
+      }
+    }
+
+    return { sku, discountPct, matched };
+  };
+
+  // Delivery-status filtered orders for Detailed Order Transactions Ledger & Excel Export
+  const filteredLedgerOrders = useMemo(() => {
+    const list = [...(report?.orders || [])].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    if (ledgerStatusFilter === 'all') return list;
+    return list.filter(o => (o.currentStatus || o.status || 'Order Placed') === ledgerStatusFilter);
+  }, [report?.orders, ledgerStatusFilter]);
+
+  // Custom Delete Confirm Modal State
+  const [deleteConfirm, setDeleteConfirm] = useState({
+    isOpen: false,
+    id: null,
+    loading: false
+  });
 
   // New Transaction Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -77,10 +120,15 @@ export default function SalesManagementPage() {
         query += `&status=${statusFilter}`;
       }
 
-      const [repRes, txnRes] = await Promise.all([
+      const [repRes, txnRes, prodRes] = await Promise.all([
         api.getSalesReport(query),
-        api.getAccountTransactions()
+        api.getAccountTransactions(),
+        api.getProducts().catch(() => ({ success: false }))
       ]);
+
+      if (prodRes && prodRes.success && Array.isArray(prodRes.products)) {
+        setAllProducts(prodRes.products);
+      }
 
       if (repRes.success) {
         setReport(repRes);
@@ -89,7 +137,7 @@ export default function SalesManagementPage() {
       }
 
       if (txnRes.success) {
-        setTransactions(txnRes.transactions || []);
+        setTransactions((txnRes.transactions || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
       }
     } catch (err) {
       console.error('Error fetching sales data:', err);
@@ -147,32 +195,98 @@ export default function SalesManagementPage() {
     }
   };
 
-  const handleDeleteTransaction = async (id) => {
-    if (!confirm('Are you sure you want to delete this transaction record?')) return;
+  const handleDeleteTransaction = (id) => {
+    setDeleteConfirm({
+      isOpen: true,
+      id,
+      loading: false
+    });
+  };
+
+  const confirmDeleteTransaction = async () => {
+    if (!deleteConfirm.id) return;
     try {
-      const res = await api.deleteAccountTransaction(id);
-      if (res.success) {
+      setDeleteConfirm((prev) => ({ ...prev, loading: true }));
+      const res = await api.deleteAccountTransaction(deleteConfirm.id);
+      if (res && res.success) {
         fetchReport();
-      } else {
-        alert(res.message || 'Delete failed');
       }
     } catch (err) {
-      alert(err.message || 'Error deleting transaction');
+      console.error('Error deleting transaction:', err);
+    } finally {
+      setDeleteConfirm({ isOpen: false, id: null, loading: false });
     }
   };
 
-  // Excel Export Handler
-  const handleExportExcel = () => {
+  // Helper to map order object to standardized 22-column Excel row
+  const formatOrderForExcel = (o, index) => {
+    const addrObj = o.customerDetails?.address || o.shippingAddress?.address;
+    const street = addrObj?.street || (typeof o.customerDetails?.address === 'string' ? o.customerDetails.address : '');
+    const city = addrObj?.city || '';
+    const state = addrObj?.state || '';
+    const pincode = addrObj?.pincode || '';
+    const fullAddr = [street, city, state, pincode].filter(Boolean).join(', ');
+
+    const itemsSummary = Array.isArray(o.items)
+      ? o.items.map(it => {
+          const { sku, discountPct } = getItemDetails(it);
+          return `${it.name} (${it.quantity || 1}x ${it.unit || ''}) [SKU: ${sku}]${discountPct > 0 ? ` [${discountPct}% Off]` : ''}`;
+        }).join('; ')
+      : '';
+
+    const skusSummary = Array.isArray(o.items)
+      ? o.items.map(it => getItemDetails(it).sku).filter(Boolean).join(', ')
+      : '-';
+
+    const discountsSummary = Array.isArray(o.items)
+      ? o.items.map(it => {
+          const { discountPct } = getItemDetails(it);
+          return discountPct > 0 ? `${it.name}: ${discountPct}% Off` : null;
+        }).filter(Boolean).join('; ') || (o.discountAmount > 0 ? `Order Discount: ₹${o.discountAmount}` : 'None')
+      : (o.discountAmount > 0 ? `Order Discount: ₹${o.discountAmount}` : 'None');
+
+    const totalQty = Array.isArray(o.items)
+      ? o.items.reduce((sum, it) => sum + (Number(it.quantity) || 1), 0)
+      : 0;
+
+    return {
+      "S.No.": index + 1,
+      "Order Number": String(o.orderNumber || o._id).replace(/^#/, ''),
+      "Tracking Number (AWB)": o.trackingNumber || "Pending Allocation",
+      "Order Date": new Date(o.createdAt).toLocaleDateString('en-IN'),
+      "Order Date & Time": new Date(o.createdAt).toLocaleString('en-IN'),
+      "Customer Name": o.customerDetails?.name || o.shippingAddress?.fullName || o.customerName || "Customer",
+      "Customer Phone": o.customerDetails?.phone || o.shippingAddress?.phone || o.customerPhone || "-",
+      "Customer Email": o.customerDetails?.email || o.customerEmail || "-",
+      "Delivery Address": fullAddr || "N/A",
+      "Consignment Items": itemsSummary,
+      "Product SKU(s)": skusSummary,
+      "Product Discount": discountsSummary,
+      "Total Quantity": totalQty,
+      "Items Subtotal (₹)": Number(o.subtotal || o.totalAmount || 0),
+      "Coupon Code": o.couponCode || "None",
+      "Total Discount Amount (₹)": Number(o.discountAmount || 0),
+      "Delivery Fee (₹)": Number(o.deliveryCharge || 0),
+      "Grand Total Bill (₹)": Number(o.totalAmount || 0),
+      "Payment Method": o.paymentMethod || "COD",
+      "Payment Status": o.paymentStatus || "Pending",
+      "Live Delivery Status": o.currentStatus || o.status || "Order Placed",
+      "Courier Partner": o.courierPartner || "Agrivedam Express"
+    };
+  };
+
+  // 1. FULL PAGE EXCEL EXPORT (Triggered by top header button)
+  const handleExportFullPageExcel = () => {
     if (!report) return;
 
     try {
       const wb = XLSX.utils.book_new();
 
-      // 1. Summary sheet
+      // Sheet 1: Financial Overview KPIs
       const summaryRows = [
         { "Metric": "Report Timeframe", "Value": range.toUpperCase() },
-        { "Metric": "Start Date", "Value": report.filter?.startDate || "-" },
-        { "Metric": "End Date", "Value": report.filter?.endDate || "-" },
+        { "Metric": "Start Date", "Value": report.filter?.startDate || startDate || "-" },
+        { "Metric": "End Date", "Value": report.filter?.endDate || endDate || "-" },
         { "Metric": "Total Gross Revenue (₹)", "Value": report.summary?.totalRevenue || 0 },
         { "Metric": "Net Products Sales (₹)", "Value": report.summary?.netSales || 0 },
         { "Metric": "Total Orders Placed", "Value": report.summary?.totalOrders || 0 },
@@ -192,31 +306,15 @@ export default function SalesManagementPage() {
       const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
       XLSX.utils.book_append_sheet(wb, wsSummary, "Overview KPIs");
 
-      // 2. Orders Sheet
-      if (report.orders && report.orders.length > 0) {
-        const orderRows = report.orders.map(o => ({
-          "Order ID": o.orderNumber || o._id,
-          "Date & Time": new Date(o.createdAt).toLocaleString('en-IN'),
-          "Customer Name": o.shippingAddress?.fullName || o.customerName || "Customer",
-          "Customer Phone": o.shippingAddress?.phone || o.customerPhone || "-",
-          "Customer Email": o.customerEmail || "-",
-          "Total Items": Array.isArray(o.items) ? o.items.length : 0,
-          "Purchased Items Summary": Array.isArray(o.items)
-            ? o.items.map(it => `${it.name} (Qty: ${it.quantity})`).join(", ")
-            : "",
-          "Subtotal (₹)": o.subtotal || 0,
-          "Discount (₹)": o.discountAmount || 0,
-          "Delivery Fee (₹)": o.deliveryCharge || 0,
-          "Grand Total (₹)": o.totalAmount || 0,
-          "Payment Method": o.paymentMethod || "COD",
-          "Payment Status": o.paymentStatus || "Pending",
-          "Order Status": o.currentStatus || "Order Placed"
-        }));
+      // Sheet 2: All Orders in selected Date Range
+      const allOrders = report.orders || [];
+      if (allOrders.length > 0) {
+        const orderRows = allOrders.map((o, idx) => formatOrderForExcel(o, idx));
         const wsOrders = XLSX.utils.json_to_sheet(orderRows);
-        XLSX.utils.book_append_sheet(wb, wsOrders, "Orders Ledger");
+        XLSX.utils.book_append_sheet(wb, wsOrders, `Orders (${range.toUpperCase()})`);
       }
 
-      // 3. Products Performance Sheet
+      // Sheet 3: Products Performance
       if (report.topProducts && report.topProducts.length > 0) {
         const prodRows = report.topProducts.map(p => ({
           "Product Title": p.name,
@@ -229,7 +327,7 @@ export default function SalesManagementPage() {
         XLSX.utils.book_append_sheet(wb, wsProducts, "Product Sales");
       }
 
-      // 4. Accounts & Expenses Sheet
+      // Sheet 4: Accounts Ledger
       if (transactions && transactions.length > 0) {
         const txnRows = transactions.map(t => ({
           "Date": new Date(t.date).toLocaleDateString('en-IN'),
@@ -245,11 +343,34 @@ export default function SalesManagementPage() {
         XLSX.utils.book_append_sheet(wb, wsTxns, "Accounts Ledger");
       }
 
-      const filename = `Agrivedam_Sales_Report_${range}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      const filename = `Agrivedam_Sales_Comprehensive_${range}_${new Date().toISOString().split('T')[0]}.xlsx`;
       XLSX.writeFile(wb, filename);
     } catch (err) {
-      console.error('Error exporting excel:', err);
+      console.error('Error exporting full sales excel:', err);
       alert('Failed to generate Excel file: ' + err.message);
+    }
+  };
+
+  // 2. LEDGER-ONLY EXCEL EXPORT (Triggered by button right above the Detailed Order Transactions Ledger table)
+  const handleExportLedgerOnlyExcel = () => {
+    if (!filteredLedgerOrders || filteredLedgerOrders.length === 0) {
+      alert('No orders found matching the current filter.');
+      return;
+    }
+
+    try {
+      const wb = XLSX.utils.book_new();
+      const orderRows = filteredLedgerOrders.map((o, idx) => formatOrderForExcel(o, idx));
+      const sheetTitle = ledgerStatusFilter !== 'all' ? `Orders (${ledgerStatusFilter})` : "Orders Ledger";
+      const wsOrders = XLSX.utils.json_to_sheet(orderRows);
+      XLSX.utils.book_append_sheet(wb, wsOrders, sheetTitle);
+
+      const statusSlug = ledgerStatusFilter !== 'all' ? `_${ledgerStatusFilter.toLowerCase().replace(/\s+/g, '_')}` : '';
+      const filename = `Agrivedam_Detailed_Ledger${statusSlug}_${range}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      XLSX.writeFile(wb, filename);
+    } catch (err) {
+      console.error('Error exporting ledger excel:', err);
+      alert('Failed to export table Excel: ' + err.message);
     }
   };
 
@@ -297,7 +418,7 @@ export default function SalesManagementPage() {
             </button>
 
             <button
-              onClick={handleExportExcel}
+              onClick={handleExportFullPageExcel}
               disabled={loading || !report}
               className="flex items-center gap-2 px-5 py-2 bg-[#01422e] hover:bg-[#025a3f] text-[#dfcbba] rounded-xl font-bold text-xs transition shadow-xs hover:shadow-md disabled:opacity-50 cursor-pointer"
             >
@@ -844,9 +965,9 @@ export default function SalesManagementPage() {
               </button>
             </div>
 
-            <div className="overflow-x-auto max-h-[300px]">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-gray-50 text-gray-600 uppercase font-semibold sticky top-0">
+            <div className="overflow-x-auto max-h-[580px] overflow-y-auto scrollbar-thin">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="bg-[#f5efe6] text-gray-700 uppercase font-semibold sticky top-0 z-10 shadow-2xs">
                   <tr>
                     <th className="p-2.5 rounded-l-xl">Details</th>
                     <th className="p-2.5 text-center">Category</th>
@@ -862,7 +983,7 @@ export default function SalesManagementPage() {
                       </td>
                     </tr>
                   ) : (
-                    transactions.slice(0, 10).map((t) => (
+                    transactions.map((t) => (
                       <tr key={t._id} className="hover:bg-gray-50/80">
                         <td className="p-2.5">
                           <div className="font-semibold text-gray-900">{t.title}</div>
@@ -902,91 +1023,206 @@ export default function SalesManagementPage() {
         <div className="bg-white rounded-3xl p-5 md:p-6 border border-[#dfcbba] shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-base md:text-lg font-bold text-[#01422e]">
-                Detailed Order Transactions Ledger ({report?.orders?.length || 0})
-              </h3>
-              <p className="text-xs text-gray-500">Every order recorded in MongoDB with full financial breakdown</p>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base md:text-lg font-bold text-[#01422e]">
+                  Detailed Order Transactions Ledger ({filteredLedgerOrders.length})
+                </h3>
+                {ledgerStatusFilter !== 'all' && (
+                  <span className="px-2 py-0.5 text-[11px] font-bold bg-[#01422e] text-white rounded-full">
+                    {ledgerStatusFilter}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-gray-500">Every order recorded in MongoDB with full financial &amp; shipping breakdown</p>
             </div>
-            <button
-              onClick={handleExportExcel}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold hover:bg-emerald-100 transition cursor-pointer self-start"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Download XLSX
-            </button>
+
+            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+              {/* Delivery Status Filter Dropdown */}
+              <div className="flex items-center gap-1.5 bg-[#fcfbf9] px-3 py-1.5 rounded-xl border border-[#dfcbba]">
+                <Filter className="w-3.5 h-3.5 text-gray-500" />
+                <span className="text-[11px] font-semibold text-gray-600">Delivery Status:</span>
+                <select
+                  value={ledgerStatusFilter}
+                  onChange={(e) => setLedgerStatusFilter(e.target.value)}
+                  className="text-xs font-bold text-[#01422e] bg-transparent focus:outline-none cursor-pointer"
+                >
+                  <option value="all">All Delivery Statuses ({report?.orders?.length || 0})</option>
+                  <option value="Order Placed">Order Placed</option>
+                  <option value="Confirmed">Confirmed</option>
+                  <option value="Packed">Packed</option>
+                  <option value="Shipped">Shipped</option>
+                  <option value="In Transit">In Transit</option>
+                  <option value="Out for Delivery">Out for Delivery</option>
+                  <option value="Delivered">Delivered</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </div>
+
+              {/* Download XLSX Button */}
+              <button
+                onClick={handleExportLedgerOnlyExcel}
+                className="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 text-emerald-900 border border-emerald-300 rounded-xl text-xs font-bold hover:bg-emerald-100 transition cursor-pointer shadow-2xs"
+                title={`Download ${ledgerStatusFilter === 'all' ? 'All' : ledgerStatusFilter} Orders Table Excel (.xlsx)`}
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Download XLSX ({filteredLedgerOrders.length})</span>
+              </button>
+            </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#01422e]/5 text-[#01422e] uppercase font-bold">
+          <div className="overflow-x-auto max-h-[600px] overflow-y-auto scrollbar-thin">
+            <table className="w-full text-left text-xs min-w-[1250px] border-collapse">
+              <thead className="sticky top-0 z-10 bg-[#f5efe6] text-gray-700 border-b border-[#dfcbba] shadow-2xs">
                 <tr>
-                  <th className="p-3 rounded-l-xl">Order #</th>
-                  <th className="p-3">Date</th>
-                  <th className="p-3">Customer</th>
-                  <th className="p-3 text-center">Items</th>
-                  <th className="p-3 text-right">Subtotal</th>
-                  <th className="p-3 text-right">Discount</th>
-                  <th className="p-3 text-right">Total (₹)</th>
-                  <th className="p-3 text-center">Payment</th>
-                  <th className="p-3 text-center rounded-r-xl">Status</th>
+                  <th className="py-3 px-3 font-bold w-12 text-center">S.No.</th>
+                  <th className="py-3 px-4 font-bold">Order Details</th>
+                  <th className="py-3 px-4 font-bold">Customer Info</th>
+                  <th className="py-3 px-4 font-bold">Delivery Address</th>
+                  <th className="py-3 px-4 font-bold">Consignment Items &amp; SKU</th>
+                  <th className="py-3 px-4 font-bold">Amount &amp; Discounts</th>
+                  <th className="py-3 px-4 font-bold">Live Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {!report?.orders || report.orders.length === 0 ? (
+                {!filteredLedgerOrders || filteredLedgerOrders.length === 0 ? (
                   <tr>
-                    <td colSpan="9" className="text-center py-10 text-gray-400">
-                      No orders found for the selected filter.
+                    <td colSpan="7" className="text-center py-10 text-gray-400">
+                      No orders found for the selected delivery status filter ({ledgerStatusFilter}).
                     </td>
                   </tr>
                 ) : (
-                  report.orders.slice(0, 50).map((ord) => (
-                    <tr key={ord._id} className="hover:bg-gray-50/80 transition-colors">
-                      <td className="p-3 font-mono font-bold text-[#01422e]">
-                        {ord.orderNumber || ord._id.slice(-6).toUpperCase()}
-                      </td>
-                      <td className="p-3 text-gray-500">
-                        {new Date(ord.createdAt).toLocaleDateString('en-IN')}
-                      </td>
-                      <td className="p-3">
-                        <div className="font-semibold text-gray-900">
-                          {ord.shippingAddress?.fullName || ord.customerName || 'Customer'}
-                        </div>
-                        <div className="text-[10px] text-gray-400">
-                          {ord.shippingAddress?.phone || ord.customerPhone || ''}
-                        </div>
-                      </td>
-                      <td className="p-3 text-center font-semibold text-gray-700">
-                        {Array.isArray(ord.items) ? ord.items.reduce((s, it) => s + (it.quantity || 1), 0) : 0}
-                      </td>
-                      <td className="p-3 text-right text-gray-600">
-                        ₹{(ord.subtotal || ord.totalAmount || 0).toLocaleString('en-IN')}
-                      </td>
-                      <td className="p-3 text-right text-purple-700 font-medium">
-                        {ord.discountAmount ? `-₹${ord.discountAmount}` : '₹0'}
-                      </td>
-                      <td className="p-3 text-right font-black text-[#01422e]">
-                        ₹{(ord.totalAmount || 0).toLocaleString('en-IN')}
-                      </td>
-                      <td className="p-3 text-center">
-                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
-                          ord.paymentMethod === 'COD' ? 'bg-amber-50 text-amber-800' : 'bg-blue-50 text-blue-800'
-                        }`}>
-                          {ord.paymentMethod || 'COD'}
-                        </span>
-                      </td>
-                      <td className="p-3 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                          ord.currentStatus === 'Delivered'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : ord.currentStatus === 'Cancelled'
-                            ? 'bg-red-100 text-red-800'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}>
-                          {ord.currentStatus || 'Processing'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
+                  filteredLedgerOrders.map((ord, index) => {
+                    const addrObj = ord.customerDetails?.address || ord.shippingAddress?.address;
+                    const street = addrObj?.street || (typeof ord.customerDetails?.address === 'string' ? ord.customerDetails.address : '');
+                    const city = addrObj?.city || '';
+                    const state = addrObj?.state || '';
+                    const pincode = addrObj?.pincode || '';
+                    const fullAddrTooltip = [street, city, state, pincode].filter(Boolean).join(', ');
+                    const cleanOrderNumber = String(ord.orderNumber || ord._id?.slice(-6) || '').replace(/^#/, '');
+
+                    return (
+                      <tr key={ord._id || index} className="hover:bg-amber-50/20 transition">
+                        <td className="py-3 px-3 text-center font-bold text-gray-600 font-mono text-xs">
+                          {index + 1}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="font-mono font-bold text-[#01422e] text-sm block">
+                            {cleanOrderNumber}
+                          </span>
+                          <span className="text-[10px] text-gray-400 font-mono">
+                            Trk: {ord.trackingNumber || 'Pending'}
+                          </span>
+                          <p className="text-[10px] text-gray-400 mt-0.5">
+                            {new Date(ord.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
+                          </p>
+                        </td>
+
+                        <td className="py-3 px-4 max-w-[180px]">
+                          <p className="font-bold text-gray-900 truncate">
+                            {ord.customerDetails?.name || ord.shippingAddress?.fullName || ord.customerName || 'Customer'}
+                          </p>
+                          <p className="text-[11px] text-gray-500 truncate">
+                            {ord.customerDetails?.phone || ord.shippingAddress?.phone || ord.customerPhone || ''}
+                          </p>
+                          <p className="text-[10px] text-gray-400 truncate">
+                            {ord.customerDetails?.email || ord.customerEmail || ''}
+                          </p>
+                        </td>
+
+                        {/* Dedicated Delivery Address Column */}
+                        <td className="py-3 px-4 max-w-[240px]">
+                          <div className="space-y-0.5">
+                            <p className="font-semibold text-gray-900 text-xs leading-snug line-clamp-2" title={fullAddrTooltip}>
+                              {street || 'Address on record'}
+                            </p>
+                            <p className="text-[11px] text-gray-600 font-medium">
+                              {[city, state].filter(Boolean).join(', ')} {pincode ? `- ${pincode}` : ''}
+                            </p>
+                            {(ord.customerDetails?.phone || ord.shippingAddress?.phone) && (
+                              <p className="text-[10px] text-gray-400 font-mono">
+                                Contact: {ord.customerDetails?.phone || ord.shippingAddress?.phone}
+                              </p>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-4 min-w-[260px]">
+                          <div className="space-y-2">
+                            {(ord.items || []).map((it, i) => {
+                              const { sku, discountPct } = getItemDetails(it);
+                              return (
+                                <div key={i} className="text-[11px] text-gray-800 leading-snug bg-gray-50/70 p-2 rounded-xl border border-gray-100">
+                                  <div className="font-semibold text-gray-900 flex items-center gap-1.5 flex-wrap">
+                                    <span>• {it.name}</span>
+                                    <span className="font-bold text-[#01422e]">({it.quantity || 1}x {it.unit || ''})</span>
+                                  </div>
+                                  <div className="text-[10px] flex items-center gap-2 mt-1 flex-wrap">
+                                    <span className="font-mono bg-white px-1.5 py-0.5 rounded border border-gray-200 text-gray-800 font-bold">
+                                      SKU: {sku}
+                                    </span>
+                                    {discountPct > 0 ? (
+                                      <span className="text-emerald-800 font-bold bg-emerald-100/80 px-1.5 py-0.5 rounded border border-emerald-300">
+                                        {discountPct}% Product Off
+                                      </span>
+                                    ) : (
+                                      <span className="text-gray-500 font-medium bg-gray-100 px-1.5 py-0.5 rounded">
+                                        Pure Fresh
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-4 min-w-[180px]">
+                          <span className="font-serif font-black text-sm text-[#01422e] block">
+                            ₹{(ord.totalAmount || 0).toLocaleString('en-IN')}
+                          </span>
+                          <div className="text-[10px] text-gray-500 space-y-0.5 mt-0.5">
+                            <div>Subtotal: ₹{(ord.subtotal || ord.totalAmount || 0).toLocaleString('en-IN')}</div>
+                            {ord.discountAmount > 0 && (
+                              <div className="text-emerald-700 font-bold">
+                                Discount: -₹{ord.discountAmount.toLocaleString('en-IN')}
+                                {ord.couponCode ? ` (${ord.couponCode})` : ''}
+                              </div>
+                            )}
+                            {ord.deliveryCharge > 0 && (
+                              <div className="text-gray-500">
+                                Delivery: ₹{ord.deliveryCharge}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 bg-gray-100 rounded text-gray-700 uppercase">
+                              {ord.paymentMethod || 'COD'}
+                            </span>
+                            <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                              ord.paymentStatus === 'Completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                            }`}>
+                              {ord.paymentStatus || 'Pending'}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-4">
+                          <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                            ord.currentStatus === 'Delivered'
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                              : ord.currentStatus === 'Cancelled'
+                              ? 'bg-red-100 text-red-800 border border-red-300'
+                              : 'bg-amber-50 text-amber-900 border border-amber-200'
+                          }`}>
+                            {ord.currentStatus || ord.status || 'Order Placed'}
+                          </span>
+                          <p className="text-[10px] text-gray-400 mt-1">
+                            Carrier: {ord.courierPartner?.split('/')[0] || 'Agrivedam Express'}
+                          </p>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -1133,6 +1369,18 @@ export default function SalesManagementPage() {
             </div>
           </div>
         )}
+        {/* Custom Confirmation Modal for Transaction Delete */}
+        <ConfirmModal
+          isOpen={deleteConfirm.isOpen}
+          title="Delete Transaction Record?"
+          message="Are you sure you want to delete this ledger transaction? This will update profit and expense calculations immediately."
+          confirmText="Delete Record"
+          cancelText="Cancel"
+          type="danger"
+          loading={deleteConfirm.loading}
+          onConfirm={confirmDeleteTransaction}
+          onCancel={() => setDeleteConfirm({ isOpen: false, id: null, loading: false })}
+        />
       </main>
     </>
   );

@@ -1,7 +1,7 @@
 // Lightweight client-side cookie helper
 // Stores only session authentication tokens in browser cookies (Zero business data in localStorage)
 
-export function setCookie(name, value, days = 1) {
+export function setCookie(name, value, days = 365) {
   if (typeof document === 'undefined') return;
   const expires = new Date(Date.now() + days * 864e5).toUTCString();
   document.cookie = name + '=' + encodeURIComponent(value) + '; expires=' + expires + '; path=/; SameSite=Lax';

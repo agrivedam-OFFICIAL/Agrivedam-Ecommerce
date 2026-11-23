@@ -30,7 +30,7 @@ import {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { user, updateUserProfile, setAuthModalOpen } = useAuth();
+  const { user, updateUserProfile, setAuthModalOpen, setAuthModalMessage } = useAuth();
   const { cart, cartSubtotal, clearCart, appliedCoupon, removeCoupon } = useCart();
 
   // Saved Addresses & Selection State
@@ -188,7 +188,10 @@ export default function CheckoutPage() {
             Please log in to your account to place an order and track your pure consignments.
           </p>
           <button
-            onClick={() => setAuthModalOpen(true)}
+            onClick={() => {
+              if (setAuthModalMessage) setAuthModalMessage('');
+              setAuthModalOpen(true);
+            }}
             className="px-6 py-2.5 bg-[#01422e] text-agri-gold text-xs font-bold rounded-none shadow-md cursor-pointer hover:bg-[#025a3f] transition"
           >
             Sign In / Register
@@ -265,15 +268,23 @@ export default function CheckoutPage() {
             pincode: pincode.trim()
           }
         },
-        items: cart.map(item => ({
-          productId: item._id || item.id,
-          name: item.name,
-          price: item.price,
-          quantity: item.quantity,
-          unit: item.unit || '1 Unit',
-          image: item.images?.[0] || item.image || '/logo.png',
-          category: item.category || ''
-        })),
+        items: cart.map(item => {
+          const itemPrice = Number(item.price) || 0;
+          const origPrice = Number(item.originalPrice) || (item.discountPercent ? Math.round(itemPrice / (1 - item.discountPercent / 100)) : itemPrice);
+          const discPct = Number(item.discountPercent) || (origPrice > itemPrice ? Math.round(((origPrice - itemPrice) / origPrice) * 100) : 0);
+          return {
+            productId: item._id || item.id,
+            sku: item.sku || '',
+            name: item.name,
+            price: itemPrice,
+            originalPrice: origPrice,
+            discountPercent: discPct,
+            quantity: item.quantity,
+            unit: item.unit || '1 Unit',
+            image: item.images?.[0] || item.image || '/logo.png',
+            category: item.category || ''
+          };
+        }),
         subtotal: cartSubtotal,
         discountAmount,
         couponCode: appliedCoupon ? appliedCoupon.code : '',
@@ -749,10 +760,10 @@ export default function CheckoutPage() {
                       <div>
                         <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900">
                           <CreditCard className="w-4 h-4 text-blue-600" />
-                          <span>Online Payment / UPI</span>
+                          <span>Online Payment / UPI / Razorpay</span>
                         </div>
                         <p className="text-[11px] text-gray-500 mt-0.5 leading-snug">
-                          Instant UPI, NetBanking, GPay, PhonePe, Cards.
+                          Instant UPI, NetBanking, GPay, PhonePe, Debit/Credit Cards.
                         </p>
                       </div>
                     </label>
@@ -770,10 +781,10 @@ export default function CheckoutPage() {
                   {/* Items Mini List */}
                   <div className="max-h-60 overflow-y-auto space-y-2 pr-1 divide-y divide-[#dfcbba]/40">
                     {cart.map((item) => (
-                      <div key={item._id || item.id} className="pt-2 first:pt-0 flex items-center justify-between text-xs">
+                      <div key={item.cartItemId || item._id || item.id} className="pt-2 first:pt-0 flex items-center justify-between text-xs">
                         <div className="min-w-0 pr-2">
                           <p className="font-bold text-gray-800 truncate">{item.name}</p>
-                          <p className="text-[10px] text-gray-500">Qty: {item.quantity} × ₹{item.price}</p>
+                          <p className="text-[10px] text-gray-500">Qty: {item.quantity} × ₹{item.price} {item.unit || item.weight ? `(${item.unit || item.weight})` : ''}</p>
                         </div>
                         <span className="font-bold text-[#01422e] shrink-0">
                           ₹{item.price * item.quantity}

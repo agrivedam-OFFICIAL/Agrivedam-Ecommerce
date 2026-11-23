@@ -19,7 +19,7 @@ import {
 import Image from 'next/image';
 
 export default function AuthModal() {
-  const { authModalOpen, setAuthModalOpen, authModalMessage, login, register, forgotPassword, verifyOtpLogin, resetPassword } = useAuth();
+  const { authModalOpen, setAuthModalOpen, authModalMessage, setAuthModalMessage, login, register, forgotPassword, verifyOtpLogin, resetPassword } = useAuth();
   
   // View: 'login' | 'register' | 'forgot' | 'otp'
   const [view, setView] = useState('login');
@@ -39,9 +39,28 @@ export default function AuthModal() {
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const handleClose = () => {
+    setAuthModalOpen(false);
+    if (setAuthModalMessage) setAuthModalMessage('');
+    setError('');
+    setSuccess('');
+  };
+
+  useEffect(() => {
+    if (authModalOpen) {
+      setError('');
+      setSuccess('');
+    }
+  }, [authModalOpen]);
+
   useEffect(() => {
     if (view === 'otp') {
       setOtp('');
+    }
+    if (error) setError('');
+    if (success) setSuccess('');
+    if (authModalMessage && authModalMessage.toLowerCase().includes('blocked')) {
+      if (setAuthModalMessage) setAuthModalMessage('');
     }
   }, [view]);
 
@@ -51,6 +70,7 @@ export default function AuthModal() {
     e.preventDefault();
     setError('');
     setSuccess('');
+    if (setAuthModalMessage) setAuthModalMessage('');
     setLoading(true);
 
     try {
@@ -149,14 +169,14 @@ export default function AuthModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in" onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}>
       <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-agri-cream-dark">
         
         {/* Header with deep green background */}
         <div className="bg-agri-green p-6 text-white text-center relative border-b border-agri-green-light">
           <button
-            onClick={() => setAuthModalOpen(false)}
-            className="absolute top-4 right-4 p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition"
+            onClick={handleClose}
+            className="absolute top-4 right-4 p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -166,7 +186,7 @@ export default function AuthModal() {
           </div>
 
           <h3 className="text-xl font-bold font-serif tracking-wide">
-            {view === 'register' ? 'Create Customer Account' : view === 'forgot' || view === 'otp' ? 'Reset Account Password' : 'Sign In to Agrivedam'}
+            {view === 'register' ? 'Create Account' : view === 'forgot' || view === 'otp' ? 'Reset Account Password' : 'Sign In to Agrivedam'}
           </h3>
           <p className="text-[11px] text-agri-cream mt-0.5 font-sans">
             100% Pure Desi Ghee, Stone-ground Flour & Natural Spices
@@ -208,7 +228,13 @@ export default function AuthModal() {
                   <input
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (error) setError('');
+                      if (authModalMessage && authModalMessage.toLowerCase().includes('blocked')) {
+                        if (setAuthModalMessage) setAuthModalMessage('');
+                      }
+                    }}
                     placeholder="name@example.com"
                     className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-gray-300 focus:outline-none focus:ring-1 focus:ring-agri-green"
                     required
@@ -223,7 +249,13 @@ export default function AuthModal() {
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (error) setError('');
+                      if (authModalMessage && authModalMessage.toLowerCase().includes('blocked')) {
+                        if (setAuthModalMessage) setAuthModalMessage('');
+                      }
+                    }}
                     placeholder="••••••••"
                     className="w-full pl-9 pr-10 py-2 text-xs rounded-xl border border-gray-300 focus:outline-none focus:ring-1 focus:ring-agri-green"
                     required
@@ -335,10 +367,17 @@ export default function AuthModal() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Minimum 6 characters"
-                    className="w-full pl-9 pr-10 py-2 text-xs rounded-xl border border-gray-300"
+                    className="w-full pl-9 pr-10 py-2 text-xs rounded-xl border border-gray-300 focus:outline-none focus:ring-1 focus:ring-agri-green"
                     required
                     minLength={6}
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-600 cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
                 <p className="text-[10px] text-gray-500 mt-1">Minimum 6 characters (digits, letters, or symbols).</p>
               </div>
@@ -348,7 +387,7 @@ export default function AuthModal() {
                 disabled={loading}
                 className="w-full py-2.5 px-4 bg-agri-green hover:bg-agri-green-light active:scale-[0.98] text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
-                {loading ? 'Creating account...' : 'Create Customer Account'}
+                {loading ? 'Creating account...' : 'Create Account'}
                 <ArrowRight className="w-4 h-4 text-agri-gold" />
               </button>
 

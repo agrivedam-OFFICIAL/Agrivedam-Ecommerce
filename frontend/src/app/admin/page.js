@@ -282,7 +282,7 @@ export default function AdminDashboardPage() {
                 {recentOrders.map((ord) => (
                   <tr key={ord._id || ord.orderNumber} className="hover:bg-agri-cream/10">
                     <td className="py-3 px-3 font-mono font-bold text-agri-green">
-                      #{ord.orderNumber}
+                      {String(ord.orderNumber || '').replace(/^#/, '')}
                     </td>
                     <td className="py-3 px-3">
                       <p className="font-semibold text-gray-900">{ord.customerDetails?.name || 'Customer'}</p>

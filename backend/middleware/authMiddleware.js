@@ -11,6 +11,9 @@ const protect = async (req, res, next) => {
       if (!user) {
         return res.status(401).json({ success: false, message: 'User not found' });
       }
+      if (user.isBlocked) {
+        return res.status(403).json({ success: false, message: 'Your account is temporary blocked', isBlocked: true });
+      }
       req.user = user;
       return next();
     } catch (error) {
@@ -24,7 +27,7 @@ const protect = async (req, res, next) => {
 };
 
 const adminOnly = (req, res, next) => {
-  if (req.user && req.user.role === 'admin') {
+  if (req.user && (req.user.role === 'admin' || String(req.user.role).toLowerCase() === 'admin')) {
     return next();
   }
   return res.status(403).json({ success: false, message: 'Access denied: Admin privileges required' });

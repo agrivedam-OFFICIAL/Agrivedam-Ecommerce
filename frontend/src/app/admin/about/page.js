@@ -12,87 +12,141 @@ import {
   Save,
   Image as ImageIcon,
   Sparkles,
-  Compass,
-  Sun,
-  ShieldCheck,
-  Award,
-  Layers,
-  Clock
+  Video,
+  Plus,
+  Trash2,
+  Eye,
+  RefreshCw
 } from 'lucide-react';
 
 export default function AdminAboutPage() {
+  const [activeTab, setActiveTab] = useState('about_us');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [uploadingField, setUploadingField] = useState(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
 
-  const [formData, setFormData] = useState({
-    bannerTag: 'OUR ROOTS OF PURITY',
-    bannerTitle: 'Reviving Ancient Indian Pure Staples with Sacred Integrity',
-    bannerSubtitle: 'Food is sacred vital energy. We eliminate industrial shortcuts and chemical adulterants to restore the golden standard of wholesome Indian nutrition.',
-    bannerImage: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80',
+  // Section 1: About Us (Company) Form Fields
+  const [aboutTag, setAboutTag] = useState('ABOUT AGRIVEDAM');
+  const [aboutTitle, setAboutTitle] = useState('Pure Farm-to-Kitchen Vedic Staples');
+  const [aboutSubtitle, setAboutSubtitle] = useState('Reviving traditional unadulterated staples, prepared with sacred integrity and delivered fresh to conscious homes.');
+  const [aboutStory, setAboutStory] = useState('Agrivedam was born with a single mission: to eliminate industrial shortcuts, chemical preservatives, and adulterants from everyday Indian kitchens. We bring back authentic single-origin Vedic Bilona Ghee, natural stone-ground chakki flours, and cold-pounded aromatic spices, directly connecting conscious families with certified organic farms.');
+  const [aboutValuesText, setAboutValuesText] = useState('100% Unadulterated & Natural Purity, Direct Sourcing from Organic Farms, Zero Synthetic Additives & Preservatives, Traditional Vedic Preparation Methods');
+  const [aboutGallery, setAboutGallery] = useState([
+    {
+      url: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80',
+      caption: 'Farm-Fresh Harvest'
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=800&q=80',
+      caption: 'Pure Organic Farming'
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=800&q=80',
+      caption: 'Handcrafted Packaging'
+    },
+    {
+      url: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80',
+      caption: 'Natural Indian Spices'
+    }
+  ]);
 
-    // Mission & Vision
-    missionTitle: 'Our Sacred Mission',
-    missionText: 'To revive the uncompromised purity of traditional Indian agriculture, ensuring every home receives genuine traditional nourishment free from modern industrial contaminants.',
-    visionTitle: 'Our Vision for Tomorrow',
-    visionText: 'A world where ancient food wisdom and organic farming empower local agricultural families and nourish generations with vibrant, natural health.',
+  // Section 2: Farm Life (Farm Life & Processing with Images and Videos)
+  const [farmLifeTag, setFarmLifeTag] = useState('OUR SACRED FARMS');
+  const [farmLifeTitle, setFarmLifeTitle] = useState('Farm Life & Traditional Processing');
+  const [farmLifeSubtitle, setFarmLifeSubtitle] = useState('Step into our natural gaushalas and organic fields where traditional Indian wisdom comes alive daily.');
+  const [farmLifeStory, setFarmLifeStory] = useState('Our farm life is rooted in reverence for nature. Native Gir cows graze freely on lush green herb-rich pastures with calves fed first. Milk is naturally cultured in earthen clay pots and churned with wooden bilonas at sunrise. Grains are cold-milled on slow emery stones below 35°C to preserve vital nutrition, and sun-dried spices are hand-pounded without losing essential volatile oils.');
+  const [farmLifeMedia, setFarmLifeMedia] = useState([
+    {
+      type: 'image',
+      url: 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=800&q=80',
+      title: 'Free-Range Indigenous Grazing'
+    },
+    {
+      type: 'video',
+      url: 'https://assets.mixkit.co/videos/preview/mixkit-pouring-fresh-milk-into-a-glass-42994-large.mp4',
+      title: 'Traditional Pure Milk Processing'
+    },
+    {
+      type: 'image',
+      url: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80',
+      title: 'Stone Ground Emery Chakki Milling'
+    },
+    {
+      type: 'video',
+      url: 'https://assets.mixkit.co/videos/preview/mixkit-hands-of-a-baker-kneading-dough-42993-large.mp4',
+      title: 'Fresh Traditional Farm Life'
+    }
+  ]);
 
-    // Stats Grid
-    stat1Value: '100%',
-    stat1Label: 'Unadulterated & Natural',
-    stat2Value: '0%',
-    stat2Label: 'Synthetic Preservatives',
-    stat3Value: '1,400+',
-    stat3Label: 'Organic Farming Families',
-    stat4Value: 'NABL Certified',
-    stat4Label: 'Batch-Wise Lab Verified',
+  const [farmLifeRoutine, setFarmLifeRoutine] = useState([
+    {
+      badge: 'Ahimsa Care',
+      title: 'Native Gir Pasture Grazing & Gaushala Care',
+      description: 'Our indigenous Gir cows graze freely on lush green herb-rich pastures with calves drinking their fill first. Treated with sacred love and herbal nutrition.'
+    },
+    {
+      badge: 'Sunrise Churning',
+      title: 'Clay Pot Culturing & Wooden Bilona',
+      description: 'A2 milk is naturally set into curd in earthen handis overnight. Churned bi-directionally with wooden bilonas at dawn to extract fresh, aromatic makkhan.'
+    },
+    {
+      badge: 'Cold Milling',
+      title: 'Slow Emery Stone Chakki Milling (<35°C)',
+      description: 'Whole wheat and heritage grains are milled on natural stone wheels at ultra-low RPM. Low temperatures ensure the germ, fiber, and vital vitamins stay intact.'
+    },
+    {
+      badge: 'Pure Masale',
+      title: 'Natural Sun-Drying & Gentle Masala Pounding',
+      description: 'Organic whole spices are solar-dried naturally and pounded in slow pestle mortars, locking in pure volatile essential oils and rich culinary aromas.'
+    }
+  ]);
 
-    // Story Section
-    storyTitle: 'Handcrafted From Sacred Farms to Your Kitchen',
-    storyParagraph1: 'Agrivedam was born out of a deep reverence for classical Ayurvedic nutrition. Modern industrial processing strips grains of their germ, extracts essential oils from spices with chemical solvents, and adulterates cooking fats with palm oil.',
-    storyParagraph2: 'We partner directly with sustainable smallholder organic farmers in Sehore, Gir, and Meghalaya. Our methods respect centuries of traditional wisdom—curd-churned bilona ghee, cold stone-milling at under 35°C, and sun-dried spice pounding.',
-    storyImage: 'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=1000&q=80',
+  const [farmLifeHighlightsText, setFarmLifeHighlightsText] = useState(
+    '100% Free-Range Indigenous Cows, Zero Synthetic Fertilizers or Pesticides, Slow Wooden Bilona Churned Butterfat, Direct Doorstep Consignment from Organic Farms'
+  );
 
-    // 4-Step Cycle
-    process1Title: 'Free-Range Indigenous Grazing',
-    process1Desc: 'Native Gir cows graze freely on open pastures rich in indigenous herbs, with calves nourished first.',
-    process2Title: 'Earthen Pot Curd Culturing',
-    process2Desc: 'Fresh milk is boiled gently over wood fire and naturally cultured into dahi using traditional starter cultures.',
-    process3Title: 'Bi-Directional Wooden Bilona',
-    process3Desc: 'Cultured curd is churned at sunrise with hand-carved wooden bilonas to separate pure butter without friction heat.',
-    process4Title: 'Slow Wood-Fire Clarification',
-    process4Desc: 'Makkhan is slowly clarified in brass vessels on mild fire, producing golden, aromatic danedar ghee.',
+  // Add Item Temporary inputs
+  const [newGalleryUrl, setNewGalleryUrl] = useState('');
+  const [newGalleryCaption, setNewGalleryCaption] = useState('');
 
-    // Pillars
-    pillar1Title: 'A2 Gir Cow Bilona Ghee',
-    pillar1Description: 'Slow-cooked from cultured A2 curd churned with wooden bilonas. Danedar texture, rich in butyric acid.',
-    pillar1Image: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=800&q=80',
-    pillar2Title: 'Stone-Ground Chakki Aata',
-    pillar2Description: 'Cold milled on natural emery stones at ultra-low RPM. Preserves 100% of the wheat germ and bran fiber.',
-    pillar2Image: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80',
-    pillar3Title: 'Cold-Pounded Pure Masale',
-    pillar3Description: 'Sun-dried whole spices gently pounded in traditional mortars. Volatile essential oils fully retained.',
-    pillar3Image: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80',
-
-    // Lab & Transparency
-    promiseTitle: 'Independent NABL Laboratory Verification on Every Batch',
-    promiseDescription: 'Radical transparency is our founding principle. Scan the QR code on any glass jar or grain pouch to view the third-party NABL chemical and microbiological purity certificate.',
-    promiseImage: 'https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=800&q=80',
-
-    // Founder Pledge
-    founderNoteTitle: 'Our Solemn Pledge of Uncompromising Purity',
-    founderNoteText: 'When you bring Agrivedam into your home, you are receiving food prepared exactly as our ancestors intended—untouched by shortcuts, chemicals, or greed. What we offer your family is what we proudly feed our own.',
-    founderName: 'Agrivedam Custodians',
-    founderRole: 'Guardians of Traditional Nutrition'
-  });
+  const [newMediaType, setNewMediaType] = useState('image');
+  const [newMediaUrl, setNewMediaUrl] = useState('');
+  const [newMediaTitle, setNewMediaTitle] = useState('');
 
   const loadContent = async () => {
     try {
       setLoading(true);
       const res = await api.getAboutContent();
       if (res.success && res.content) {
-        setFormData(prev => ({ ...prev, ...res.content }));
+        const c = res.content;
+        if (c.aboutTag) setAboutTag(c.aboutTag);
+        if (c.aboutTitle) setAboutTitle(c.aboutTitle);
+        if (c.aboutSubtitle) setAboutSubtitle(c.aboutSubtitle);
+        if (c.aboutStory) setAboutStory(c.aboutStory);
+        if (c.aboutValues) {
+          setAboutValuesText(Array.isArray(c.aboutValues) ? c.aboutValues.join(', ') : c.aboutValues);
+        }
+        if (Array.isArray(c.aboutGallery) && c.aboutGallery.length > 0) {
+          setAboutGallery(c.aboutGallery);
+        }
+
+        if (c.farmLifeTag) setFarmLifeTag(c.farmLifeTag);
+        if (c.farmLifeTitle) setFarmLifeTitle(c.farmLifeTitle);
+        if (c.farmLifeSubtitle) setFarmLifeSubtitle(c.farmLifeSubtitle);
+        if (c.farmLifeStory) setFarmLifeStory(c.farmLifeStory);
+        if (Array.isArray(c.farmLifeMedia) && c.farmLifeMedia.length > 0) {
+          setFarmLifeMedia(c.farmLifeMedia);
+        }
+        if (Array.isArray(c.farmLifeRoutine) && c.farmLifeRoutine.length > 0) {
+          setFarmLifeRoutine(c.farmLifeRoutine);
+        }
+        if (c.farmLifeHighlights) {
+          setFarmLifeHighlightsText(
+            Array.isArray(c.farmLifeHighlights) ? c.farmLifeHighlights.join(', ') : c.farmLifeHighlights
+          );
+        }
       }
     } catch (err) {
       console.error('Error loading about content:', err);
@@ -105,568 +159,641 @@ export default function AdminAboutPage() {
     loadContent();
   }, []);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleImageUpload = async (fieldName, e) => {
+  // Handle Image Upload for Company Gallery
+  const handleUploadGalleryImage = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    setUploadingField(fieldName);
-    setFeedback({ text: '', type: '' });
-
     try {
+      setUploadingImage(true);
       const res = await api.uploadFile(file);
       if (res.success && res.url) {
-        setFormData(prev => ({ ...prev, [fieldName]: res.url }));
-        setFeedback({ text: 'Image uploaded successfully!', type: 'success' });
+        setNewGalleryUrl(res.url);
       } else {
-        setFeedback({ text: res.message || 'Image upload failed', type: 'error' });
+        setFeedback({ text: 'Failed to upload photo.', type: 'error' });
       }
     } catch (err) {
-      setFeedback({ text: 'Error uploading image', type: 'error' });
+      setFeedback({ text: 'Upload failed: ' + err.message, type: 'error' });
     } finally {
-      setUploadingField(null);
+      setUploadingImage(false);
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    setFeedback({ text: '', type: '' });
+  const handleAddGalleryItem = () => {
+    if (!newGalleryUrl.trim()) {
+      setFeedback({ text: 'Please enter image URL or upload a photo first.', type: 'error' });
+      return;
+    }
+    setAboutGallery(prev => [
+      ...prev,
+      {
+        url: newGalleryUrl.trim(),
+        caption: newGalleryCaption.trim() || 'Agrivedam Harvest'
+      }
+    ]);
+    setNewGalleryUrl('');
+    setNewGalleryCaption('');
+    setFeedback({ text: 'Photo added to company gallery!', type: 'success' });
+  };
 
+  const handleRemoveGalleryItem = (index) => {
+    setAboutGallery(prev => prev.filter((_, i) => i !== index));
+  };
+
+  // Handle Media Upload for Farm Life (Photo or Video)
+  const handleUploadFarmLifeMedia = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
     try {
-      const res = await api.updateAboutContent(formData);
-      if (res.success) {
-        setFeedback({
-          text: 'About Page content and imagery updated successfully!',
-          type: 'success'
-        });
+      setUploadingMedia(true);
+      const res = await api.uploadFile(file);
+      if (res.success && res.url) {
+        setNewMediaUrl(res.url);
+        if (file.type.startsWith('video/')) {
+          setNewMediaType('video');
+        }
       } else {
-        setFeedback({ text: res.message || 'Failed to update about content', type: 'error' });
+        setFeedback({ text: 'Failed to upload media file.', type: 'error' });
       }
     } catch (err) {
-      setFeedback({ text: 'Error connecting to server', type: 'error' });
+      setFeedback({ text: 'Upload failed: ' + err.message, type: 'error' });
+    } finally {
+      setUploadingMedia(false);
+    }
+  };
+
+  const handleAddFarmLifeMedia = () => {
+    if (!newMediaUrl.trim()) {
+      setFeedback({ text: 'Please enter media URL or upload an image/video file.', type: 'error' });
+      return;
+    }
+    setFarmLifeMedia(prev => [
+      ...prev,
+      {
+        type: newMediaType,
+        url: newMediaUrl.trim(),
+        title: newMediaTitle.trim() || (newMediaType === 'video' ? 'Traditional Farm Video' : 'Farm Life Photo')
+      }
+    ]);
+    setNewMediaUrl('');
+    setNewMediaTitle('');
+    setFeedback({ text: `New ${newMediaType} added to Farm Life showcase!`, type: 'success' });
+  };
+
+  const handleRemoveFarmLifeMedia = (index) => {
+    setFarmLifeMedia(prev => prev.filter((_, i) => i !== index));
+  };
+
+  // Save All Changes
+  const handleSaveAll = async (e) => {
+    if (e) e.preventDefault();
+    try {
+      setSaving(true);
+      setFeedback({ text: '', type: '' });
+
+      const valuesArray = aboutValuesText.split(',').map(s => s.trim()).filter(Boolean);
+
+      const payload = {
+        aboutTag: aboutTag.trim(),
+        aboutTitle: aboutTitle.trim(),
+        aboutSubtitle: aboutSubtitle.trim(),
+        aboutStory: aboutStory.trim(),
+        aboutValues: valuesArray,
+        aboutGallery,
+
+        farmLifeTag: farmLifeTag.trim(),
+        farmLifeTitle: farmLifeTitle.trim(),
+        farmLifeSubtitle: farmLifeSubtitle.trim(),
+        farmLifeStory: farmLifeStory.trim(),
+        farmLifeMedia,
+        farmLifeRoutine,
+        farmLifeHighlights: farmLifeHighlightsText.split(',').map(s => s.trim()).filter(Boolean)
+      };
+
+      const res = await api.updateAboutContent(payload);
+      if (res.success) {
+        setFeedback({ text: 'About Us & Farm Life sections updated successfully!', type: 'success' });
+      } else {
+        setFeedback({ text: res.message || 'Failed to save changes.', type: 'error' });
+      }
+    } catch (err) {
+      console.error('Error saving about content:', err);
+      setFeedback({ text: 'Failed to save: ' + err.message, type: 'error' });
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="p-10 text-center text-xs text-gray-500">
-        Loading About Page Editor...
-      </div>
-    );
-  }
-
   return (
-    <>
+    <div className="min-h-screen bg-[#fcfbf9] pb-24">
       <AdminHeader
-        title="About Page Content & Heritage Editor"
-        subtitle="Manage story, mission, purity metrics, Vedic process steps, and imagery for /about"
+        title="About Us &amp; Farm Life Editor"
+        subtitle="Manage the 2 separate customer-facing pages: About Us (/about) and Farm Life (/farm-life). All headings and text are fully editable."
       />
 
-      <main className="p-4 sm:p-6 lg:p-8 max-w-5xl space-y-8">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        
+        {/* Top Feedback Banner */}
         <FeedbackBanner
-          feedback={feedback}
+          message={feedback.text}
+          type={feedback.type}
           onClose={() => setFeedback({ text: '', type: '' })}
         />
 
-        <form onSubmit={handleSubmit} className="space-y-8">
-          
-          {/* SECTION 1: HERO BANNER */}
-          <div className="bg-white rounded-3xl border border-[#dfcbba] p-6 sm:p-8 shadow-xs space-y-5">
-            <h3 className="font-serif font-bold text-lg text-[#01422e] flex items-center gap-2 pb-3 border-b border-gray-100">
-              <Sparkles className="w-5 h-5 text-agri-gold-dark" />
-              <span>1. Main Hero Headline & Tagline</span>
-            </h3>
+        {/* Tab Switcher & Save Button Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-agri-cream-dark shadow-xs">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setActiveTab('about_us')}
+              className={`px-5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
+                activeTab === 'about_us'
+                  ? 'bg-[#01422e] text-white shadow-md'
+                  : 'bg-[#f5efe6] text-gray-700 hover:bg-[#eedccd]'
+              }`}
+            >
+              <Info className="w-3.5 h-3.5" />
+              <span>Page 1: About Us (/about)</span>
+            </button>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Banner Tag</label>
-                <input
-                  type="text"
-                  name="bannerTag"
-                  value={formData.bannerTag || ''}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2.5 rounded-xl border border-gray-300 text-xs"
-                />
-              </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('farm_life')}
+              className={`px-5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
+                activeTab === 'farm_life'
+                  ? 'bg-[#01422e] text-white shadow-md'
+                  : 'bg-[#f5efe6] text-gray-700 hover:bg-[#eedccd]'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-agri-gold" />
+              <span>Page 2: Farm Life (/farm-life)</span>
+            </button>
 
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Banner Title</label>
-                <input
-                  type="text"
-                  name="bannerTitle"
-                  value={formData.bannerTitle || ''}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2.5 rounded-xl border border-gray-300 text-xs font-bold"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Banner Subtitle / Description</label>
-              <textarea
-                rows={3}
-                name="bannerSubtitle"
-                value={formData.bannerSubtitle || ''}
-                onChange={handleChange}
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-300 text-xs"
-              />
-            </div>
+            <a
+              href={activeTab === 'about_us' ? '/about' : '/farm-life'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[11px] font-bold text-[#01422e] hover:underline flex items-center gap-1 px-3 py-2"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>View Live Page ↗</span>
+            </a>
           </div>
 
-          {/* SECTION 2: 4 PURITY STATS */}
-          <div className="bg-white rounded-3xl border border-[#dfcbba] p-6 sm:p-8 shadow-xs space-y-5">
-            <h3 className="font-serif font-bold text-lg text-[#01422e] flex items-center gap-2 pb-3 border-b border-gray-100">
-              <Award className="w-5 h-5 text-agri-gold-dark" />
-              <span>2. Key Purity Metrics Strip (4 Counters)</span>
-            </h3>
+          <button
+            type="button"
+            onClick={handleSaveAll}
+            disabled={saving}
+            className="px-6 py-2.5 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] text-xs font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            <span>Save All Changes</span>
+          </button>
+        </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="p-3.5 bg-[#fcfaf7] rounded-xl border border-[#dfcbba]/70 space-y-2">
-                <label className="block text-[11px] font-bold text-gray-700 uppercase">Stat 1</label>
-                <input
-                  type="text"
-                  name="stat1Value"
-                  value={formData.stat1Value || ''}
-                  onChange={handleChange}
-                  placeholder="100%"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs font-bold text-[#01422e]"
-                />
-                <input
-                  type="text"
-                  name="stat1Label"
-                  value={formData.stat1Label || ''}
-                  onChange={handleChange}
-                  placeholder="Unadulterated & Natural"
-                  className="w-full px-3 py-1.5 rounded-lg border text-[11px] text-gray-600"
-                />
-              </div>
-
-              <div className="p-3.5 bg-[#fcfaf7] rounded-xl border border-[#dfcbba]/70 space-y-2">
-                <label className="block text-[11px] font-bold text-gray-700 uppercase">Stat 2</label>
-                <input
-                  type="text"
-                  name="stat2Value"
-                  value={formData.stat2Value || ''}
-                  onChange={handleChange}
-                  placeholder="0%"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs font-bold text-emerald-800"
-                />
-                <input
-                  type="text"
-                  name="stat2Label"
-                  value={formData.stat2Label || ''}
-                  onChange={handleChange}
-                  placeholder="Synthetic Preservatives"
-                  className="w-full px-3 py-1.5 rounded-lg border text-[11px] text-gray-600"
-                />
-              </div>
-
-              <div className="p-3.5 bg-[#fcfaf7] rounded-xl border border-[#dfcbba]/70 space-y-2">
-                <label className="block text-[11px] font-bold text-gray-700 uppercase">Stat 3</label>
-                <input
-                  type="text"
-                  name="stat3Value"
-                  value={formData.stat3Value || ''}
-                  onChange={handleChange}
-                  placeholder="1,400+"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs font-bold text-[#01422e]"
-                />
-                <input
-                  type="text"
-                  name="stat3Label"
-                  value={formData.stat3Label || ''}
-                  onChange={handleChange}
-                  placeholder="Organic Farming Families"
-                  className="w-full px-3 py-1.5 rounded-lg border text-[11px] text-gray-600"
-                />
-              </div>
-
-              <div className="p-3.5 bg-[#fcfaf7] rounded-xl border border-[#dfcbba]/70 space-y-2">
-                <label className="block text-[11px] font-bold text-gray-700 uppercase">Stat 4</label>
-                <input
-                  type="text"
-                  name="stat4Value"
-                  value={formData.stat4Value || ''}
-                  onChange={handleChange}
-                  placeholder="NABL"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs font-bold text-agri-gold-dark"
-                />
-                <input
-                  type="text"
-                  name="stat4Label"
-                  value={formData.stat4Label || ''}
-                  onChange={handleChange}
-                  placeholder="Batch-Wise Lab Verified"
-                  className="w-full px-3 py-1.5 rounded-lg border text-[11px] text-gray-600"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* SECTION 3: MISSION & VISION */}
-          <div className="bg-white rounded-3xl border border-[#dfcbba] p-6 sm:p-8 shadow-xs space-y-5">
-            <h3 className="font-serif font-bold text-lg text-[#01422e] flex items-center gap-2 pb-3 border-b border-gray-100">
-              <Compass className="w-5 h-5 text-agri-gold-dark" />
-              <span>3. Mission & Vision Statements</span>
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="p-4 bg-[#fcfaf7] rounded-2xl border border-[#dfcbba]/60 space-y-3">
-                <label className="block text-xs font-bold text-[#01422e]">Mission Title</label>
-                <input
-                  type="text"
-                  name="missionTitle"
-                  value={formData.missionTitle || ''}
-                  onChange={handleChange}
-                  className="w-full px-3 py-2 rounded-xl border text-xs font-bold"
-                />
-                <label className="block text-xs font-bold text-gray-700">Mission Description</label>
-                <textarea
-                  rows={3}
-                  name="missionText"
-                  value={formData.missionText || ''}
-                  onChange={handleChange}
-                  className="w-full px-3 py-2 rounded-xl border text-xs"
-                />
-              </div>
-
-              <div className="p-4 bg-[#fcfaf7] rounded-2xl border border-[#dfcbba]/60 space-y-3">
-                <label className="block text-xs font-bold text-[#01422e]">Vision Title</label>
-                <input
-                  type="text"
-                  name="visionTitle"
-                  value={formData.visionTitle || ''}
-                  onChange={handleChange}
-                  className="w-full px-3 py-2 rounded-xl border text-xs font-bold"
-                />
-                <label className="block text-xs font-bold text-gray-700">Vision Description</label>
-                <textarea
-                  rows={3}
-                  name="visionText"
-                  value={formData.visionText || ''}
-                  onChange={handleChange}
-                  className="w-full px-3 py-2 rounded-xl border text-xs"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* SECTION 4: STORY & FARMERS */}
-          <div className="bg-white rounded-3xl border border-[#dfcbba] p-6 sm:p-8 shadow-xs space-y-5">
-            <h3 className="font-serif font-bold text-lg text-[#01422e] flex items-center gap-2 pb-3 border-b border-gray-100">
-              <Leaf className="w-5 h-5 text-emerald-600" />
-              <span>4. Farm-to-Kitchen Story & Farmers Network</span>
-            </h3>
-
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Story Headline</label>
-              <input
-                type="text"
-                name="storyTitle"
-                value={formData.storyTitle || ''}
-                onChange={handleChange}
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-300 text-xs font-bold"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Story Paragraph 1</label>
-                <textarea
-                  rows={4}
-                  name="storyParagraph1"
-                  value={formData.storyParagraph1 || ''}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2.5 rounded-xl border border-gray-300 text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Story Paragraph 2</label>
-                <textarea
-                  rows={4}
-                  name="storyParagraph2"
-                  value={formData.storyParagraph2 || ''}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2.5 rounded-xl border border-gray-300 text-xs"
-                />
-              </div>
-            </div>
-
-            {/* Story Image Upload */}
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Story Photo</label>
-              <div className="flex items-center gap-4">
-                {formData.storyImage && (
-                  <div className="w-20 h-16 rounded-xl overflow-hidden border border-[#dfcbba] relative shrink-0">
-                    <img src={formData.storyImage} alt="Story Preview" className="w-full h-full object-cover" />
-                  </div>
-                )}
-                <div className="flex-1">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => handleImageUpload('storyImage', e)}
-                    className="text-xs file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#f5efe6] file:text-[#01422e] hover:file:bg-agri-gold cursor-pointer"
-                  />
-                  {uploadingField === 'storyImage' && (
-                    <span className="text-[11px] text-gray-500 ml-2">Uploading image...</span>
-                  )}
+        {/* =========================================================
+            TAB 1: ABOUT US (COMPANY STORY & PHOTO GALLERY)
+            ========================================================= */}
+        {activeTab === 'about_us' && (
+          <div className="space-y-6 animate-fade-in">
+            {/* Story & Headings Card */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-5">
+              <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                  <h3 className="font-serif font-bold text-base text-[#01422e]">
+                    Company Information &amp; Story
+                  </h3>
+                  <p className="text-xs text-gray-500">Only the company story, ethos, and core values.</p>
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* SECTION 5: 4-STEP VEDIC PREPARATION PROCESS */}
-          <div className="bg-white rounded-3xl border border-[#dfcbba] p-6 sm:p-8 shadow-xs space-y-5">
-            <h3 className="font-serif font-bold text-lg text-[#01422e] flex items-center gap-2 pb-3 border-b border-gray-100">
-              <Clock className="w-5 h-5 text-agri-gold-dark" />
-              <span>5. Traditional 4-Step Preparation Cycle</span>
-            </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Section Tag / Badge</label>
+                  <input
+                    type="text"
+                    value={aboutTag}
+                    onChange={(e) => setAboutTag(e.target.value)}
+                    placeholder="e.g. ABOUT AGRIVEDAM"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-4 bg-[#fcfaf7] rounded-xl border border-[#dfcbba]/70 space-y-2">
-                <span className="text-[10px] font-bold text-[#01422e] uppercase block">Step 01</span>
-                <input
-                  type="text"
-                  name="process1Title"
-                  value={formData.process1Title || ''}
-                  onChange={handleChange}
-                  placeholder="Step 1 Title"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs font-bold"
-                />
-                <textarea
-                  rows={2}
-                  name="process1Desc"
-                  value={formData.process1Desc || ''}
-                  onChange={handleChange}
-                  placeholder="Step 1 Description"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs"
-                />
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Main Heading / Title</label>
+                  <input
+                    type="text"
+                    value={aboutTitle}
+                    onChange={(e) => setAboutTitle(e.target.value)}
+                    placeholder="e.g. Pure Farm-to-Kitchen Vedic Nutrition"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
               </div>
 
-              <div className="p-4 bg-[#fcfaf7] rounded-xl border border-[#dfcbba]/70 space-y-2">
-                <span className="text-[10px] font-bold text-[#01422e] uppercase block">Step 02</span>
-                <input
-                  type="text"
-                  name="process2Title"
-                  value={formData.process2Title || ''}
-                  onChange={handleChange}
-                  placeholder="Step 2 Title"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs font-bold"
-                />
-                <textarea
-                  rows={2}
-                  name="process2Desc"
-                  value={formData.process2Desc || ''}
-                  onChange={handleChange}
-                  placeholder="Step 2 Description"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs"
-                />
-              </div>
-
-              <div className="p-4 bg-[#fcfaf7] rounded-xl border border-[#dfcbba]/70 space-y-2">
-                <span className="text-[10px] font-bold text-[#01422e] uppercase block">Step 03</span>
-                <input
-                  type="text"
-                  name="process3Title"
-                  value={formData.process3Title || ''}
-                  onChange={handleChange}
-                  placeholder="Step 3 Title"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs font-bold"
-                />
-                <textarea
-                  rows={2}
-                  name="process3Desc"
-                  value={formData.process3Desc || ''}
-                  onChange={handleChange}
-                  placeholder="Step 3 Description"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs"
-                />
-              </div>
-
-              <div className="p-4 bg-[#fcfaf7] rounded-xl border border-[#dfcbba]/70 space-y-2">
-                <span className="text-[10px] font-bold text-[#01422e] uppercase block">Step 04</span>
-                <input
-                  type="text"
-                  name="process4Title"
-                  value={formData.process4Title || ''}
-                  onChange={handleChange}
-                  placeholder="Step 4 Title"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs font-bold"
-                />
-                <textarea
-                  rows={2}
-                  name="process4Desc"
-                  value={formData.process4Desc || ''}
-                  onChange={handleChange}
-                  placeholder="Step 4 Description"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* SECTION 6: 3 PRODUCT PILLARS */}
-          <div className="bg-white rounded-3xl border border-[#dfcbba] p-6 sm:p-8 shadow-xs space-y-5">
-            <h3 className="font-serif font-bold text-lg text-[#01422e] flex items-center gap-2 pb-3 border-b border-gray-100">
-              <Layers className="w-5 h-5 text-agri-gold-dark" />
-              <span>6. The Three Core Foundations (Ghee, Flour, Masale)</span>
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Pillar 1 */}
-              <div className="p-4 bg-[#fcfaf7] rounded-2xl border border-[#dfcbba]/70 space-y-3">
-                <span className="text-xs font-bold text-[#01422e] block">Pillar 1 (Ghee)</span>
-                <input
-                  type="text"
-                  name="pillar1Title"
-                  value={formData.pillar1Title || ''}
-                  onChange={handleChange}
-                  placeholder="Pillar 1 Title"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs font-bold"
-                />
-                <textarea
-                  rows={3}
-                  name="pillar1Description"
-                  value={formData.pillar1Description || ''}
-                  onChange={handleChange}
-                  placeholder="Pillar 1 Description"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs"
-                />
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleImageUpload('pillar1Image', e)}
-                  className="text-xs file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:bg-[#f5efe6] file:text-[#01422e] cursor-pointer"
-                />
-              </div>
-
-              {/* Pillar 2 */}
-              <div className="p-4 bg-[#fcfaf7] rounded-2xl border border-[#dfcbba]/70 space-y-3">
-                <span className="text-xs font-bold text-[#01422e] block">Pillar 2 (Aata)</span>
-                <input
-                  type="text"
-                  name="pillar2Title"
-                  value={formData.pillar2Title || ''}
-                  onChange={handleChange}
-                  placeholder="Pillar 2 Title"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs font-bold"
-                />
-                <textarea
-                  rows={3}
-                  name="pillar2Description"
-                  value={formData.pillar2Description || ''}
-                  onChange={handleChange}
-                  placeholder="Pillar 2 Description"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs"
-                />
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleImageUpload('pillar2Image', e)}
-                  className="text-xs file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:bg-[#f5efe6] file:text-[#01422e] cursor-pointer"
-                />
-              </div>
-
-              {/* Pillar 3 */}
-              <div className="p-4 bg-[#fcfaf7] rounded-2xl border border-[#dfcbba]/70 space-y-3">
-                <span className="text-xs font-bold text-[#01422e] block">Pillar 3 (Masale)</span>
-                <input
-                  type="text"
-                  name="pillar3Title"
-                  value={formData.pillar3Title || ''}
-                  onChange={handleChange}
-                  placeholder="Pillar 3 Title"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs font-bold"
-                />
-                <textarea
-                  rows={3}
-                  name="pillar3Description"
-                  value={formData.pillar3Description || ''}
-                  onChange={handleChange}
-                  placeholder="Pillar 3 Description"
-                  className="w-full px-3 py-1.5 rounded-lg border text-xs"
-                />
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleImageUpload('pillar3Image', e)}
-                  className="text-xs file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:bg-[#f5efe6] file:text-[#01422e] cursor-pointer"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* SECTION 7: NABL LAB VERIFICATION & FOUNDER PLEDGE */}
-          <div className="bg-white rounded-3xl border border-[#dfcbba] p-6 sm:p-8 shadow-xs space-y-5">
-            <h3 className="font-serif font-bold text-lg text-[#01422e] flex items-center gap-2 pb-3 border-b border-gray-100">
-              <ShieldCheck className="w-5 h-5 text-emerald-600" />
-              <span>7. Lab Verification Promise & Founder Pledge</span>
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Lab Promise Title</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Subtitle / Tagline Line</label>
                 <input
                   type="text"
-                  name="promiseTitle"
-                  value={formData.promiseTitle || ''}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2.5 rounded-xl border text-xs font-bold"
-                />
-                <label className="block text-xs font-bold text-gray-700 mt-3 mb-1">Lab Promise Description</label>
-                <textarea
-                  rows={3}
-                  name="promiseDescription"
-                  value={formData.promiseDescription || ''}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2.5 rounded-xl border text-xs"
+                  value={aboutSubtitle}
+                  onChange={(e) => setAboutSubtitle(e.target.value)}
+                  placeholder="Short tagline shown below the title"
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Founder Pledge Headline</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Company Story &amp; Ethos</label>
+                <textarea
+                  rows="4"
+                  value={aboutStory}
+                  onChange={(e) => setAboutStory(e.target.value)}
+                  placeholder="Tell customers about the company, why it was founded, and why purity matters..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs leading-relaxed"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Core Principles / Highlights (Comma-Separated)
+                </label>
                 <input
                   type="text"
-                  name="founderNoteTitle"
-                  value={formData.founderNoteTitle || ''}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2.5 rounded-xl border text-xs font-bold"
-                />
-                <label className="block text-xs font-bold text-gray-700 mt-3 mb-1">Founder Pledge Quote</label>
-                <textarea
-                  rows={3}
-                  name="founderNoteText"
-                  value={formData.founderNoteText || ''}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2.5 rounded-xl border text-xs"
+                  value={aboutValuesText}
+                  onChange={(e) => setAboutValuesText(e.target.value)}
+                  placeholder="e.g. 100% Pure &amp; Natural, Zero Chemicals, Direct Farm Sourcing"
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
                 />
               </div>
             </div>
-          </div>
 
-          {/* SAVE BUTTON */}
-          <div className="pt-2 flex justify-end">
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 px-8 py-3.5 bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold text-xs sm:text-sm rounded-2xl shadow-md transition disabled:opacity-50 cursor-pointer"
-            >
-              <Save className="w-4 h-4" />
-              <span>{saving ? 'Saving Changes...' : 'Save All About Page Updates'}</span>
-            </button>
-          </div>
+            {/* Photo Gallery Manager Card */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-6">
+              <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                  <h3 className="font-serif font-bold text-base text-[#01422e]">
+                    Company Image Gallery ({aboutGallery.length} Photos)
+                  </h3>
+                  <p className="text-xs text-gray-500">Upload or add photos showcasing the farm, packaging, and store.</p>
+                </div>
+              </div>
 
-        </form>
-      </main>
-    </>
+              {/* Add New Photo Form */}
+              <div className="p-4 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-3">
+                <span className="text-xs font-bold text-[#01422e] block">Add New Gallery Photo:</span>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                  <div className="sm:col-span-5">
+                    <label className="block text-[11px] font-bold text-gray-600 mb-1">Image URL or Upload File</label>
+                    <input
+                      type="text"
+                      value={newGalleryUrl}
+                      onChange={(e) => setNewGalleryUrl(e.target.value)}
+                      placeholder="https://... or upload below"
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-4">
+                    <label className="block text-[11px] font-bold text-gray-600 mb-1">Caption / Label</label>
+                    <input
+                      type="text"
+                      value={newGalleryCaption}
+                      onChange={(e) => setNewGalleryCaption(e.target.value)}
+                      placeholder="e.g. Organic Farm Harvest"
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3 flex items-center gap-2">
+                    <label className="flex-1 py-2 px-3 rounded-lg border border-dashed border-[#01422e] bg-white text-[#01422e] text-xs font-bold text-center cursor-pointer hover:bg-gray-50 transition truncate">
+                      <span>{uploadingImage ? 'Uploading...' : '📁 Upload'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleUploadGalleryImage}
+                        disabled={uploadingImage}
+                        className="hidden"
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={handleAddGalleryItem}
+                      className="py-2 px-4 bg-[#01422e] text-white rounded-lg text-xs font-bold hover:bg-[#025a3f] transition cursor-pointer flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Photos List Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                {aboutGallery.map((img, idx) => (
+                  <div key={idx} className="relative aspect-square rounded-2xl overflow-hidden bg-gray-100 border border-gray-200 group">
+                    <img src={img.url} alt={img.caption || 'Gallery Photo'} className="w-full h-full object-cover" />
+                    <div className="absolute inset-x-0 bottom-0 bg-black/70 p-2 text-white text-[10px] font-semibold truncate">
+                      {img.caption || 'No caption'}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveGalleryItem(idx)}
+                      className="absolute top-2 right-2 p-1.5 bg-red-600 text-white rounded-full opacity-90 hover:opacity-100 shadow-md cursor-pointer transition hover:scale-110"
+                      title="Remove Photo"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* =========================================================
+            TAB 2: FARM LIFE (PHOTOS & PLAYABLE VIDEOS)
+            ========================================================= */}
+        {activeTab === 'farm_life' && (
+          <div className="space-y-6 animate-fade-in">
+            {/* Farm Life Story Card */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-5">
+              <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                  <h3 className="font-serif font-bold text-base text-[#01422e]">
+                    Farm Life &amp; Processing Details
+                  </h3>
+                  <p className="text-xs text-gray-500">Describe daily life on sacred farms and traditional processing methods.</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Section Tag / Badge</label>
+                  <input
+                    type="text"
+                    value={farmLifeTag}
+                    onChange={(e) => setFarmLifeTag(e.target.value)}
+                    placeholder="e.g. OUR SACRED FARMS"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Main Heading / Title</label>
+                  <input
+                    type="text"
+                    value={farmLifeTitle}
+                    onChange={(e) => setFarmLifeTitle(e.target.value)}
+                    placeholder="e.g. Farm Life &amp; Traditional Processing"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Subtitle / Tagline Line</label>
+                <input
+                  type="text"
+                  value={farmLifeSubtitle}
+                  onChange={(e) => setFarmLifeSubtitle(e.target.value)}
+                  placeholder="Short description of the sacred farms"
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Farm Life &amp; Processing Story</label>
+                <textarea
+                  rows="4"
+                  value={farmLifeStory}
+                  onChange={(e) => setFarmLifeStory(e.target.value)}
+                  placeholder="Describe the Gir cows, open pastures, stone chakki milling, and bilona churning..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs leading-relaxed"
+                />
+              </div>
+
+              {/* Farm Purity Commitments Tags */}
+              <div className="pt-3 border-t border-gray-100">
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Farm Purity Commitments (Comma-separated)
+                </label>
+                <input
+                  type="text"
+                  value={farmLifeHighlightsText}
+                  onChange={(e) => setFarmLifeHighlightsText(e.target.value)}
+                  placeholder="100% Free-Range Indigenous Cows, Zero Synthetic Fertilizers, Slow Wooden Bilona, Direct Farm Delivery"
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                />
+                <p className="text-[10px] text-gray-400 mt-1">Separate multiple commitments with commas</p>
+              </div>
+            </div>
+
+            {/* Sacred Daily Practices & Processing Pillars Editor */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-5">
+              <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                  <h3 className="font-serif font-bold text-base text-[#01422e]">
+                    Sacred Daily Practices &amp; Processing Pillars ({farmLifeRoutine.length} Practices)
+                  </h3>
+                  <p className="text-xs text-gray-500">Edit the cornerstone methods: gaushala care, earthen bilona, stone chakki, and spice pounding.</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {farmLifeRoutine.map((item, idx) => (
+                  <div key={idx} className="p-4 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-[#01422e] uppercase tracking-wide">
+                        Practice #{idx + 1}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div className="sm:col-span-1">
+                        <label className="block text-[10px] font-bold text-gray-600 mb-1">Badge Tag</label>
+                        <input
+                          type="text"
+                          value={item.badge || ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setFarmLifeRoutine(prev => {
+                              const updated = [...prev];
+                              updated[idx] = { ...updated[idx], badge: val };
+                              return updated;
+                            });
+                          }}
+                          placeholder="e.g. Ahimsa Care"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-[10px] font-bold text-gray-600 mb-1">Title</label>
+                        <input
+                          type="text"
+                          value={item.title || ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setFarmLifeRoutine(prev => {
+                              const updated = [...prev];
+                              updated[idx] = { ...updated[idx], title: val };
+                              return updated;
+                            });
+                          }}
+                          placeholder="Title"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-gray-600 mb-1">Detailed Description</label>
+                      <textarea
+                        rows="2"
+                        value={item.description || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setFarmLifeRoutine(prev => {
+                            const updated = [...prev];
+                            updated[idx] = { ...updated[idx], description: val };
+                            return updated;
+                          });
+                        }}
+                        placeholder="Explain the traditional method..."
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 text-xs leading-relaxed"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Farm Life Media Showcase (Images & Videos) */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-6">
+              <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                  <h3 className="font-serif font-bold text-base text-[#01422e]">
+                    Farm Life Media Showcase ({farmLifeMedia.length} Items: Photos &amp; Videos)
+                  </h3>
+                  <p className="text-xs text-gray-500">Add authentic photos and real videos of gaushalas and traditional processing.</p>
+                </div>
+              </div>
+
+              {/* Add Media Item Box */}
+              <div className="p-4 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-3">
+                <span className="text-xs font-bold text-[#01422e] block">Add Photo or Video to Farm Life:</span>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                  
+                  {/* Type Selector */}
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-bold text-gray-600 mb-1">Media Type</label>
+                    <select
+                      value={newMediaType}
+                      onChange={(e) => setNewMediaType(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs bg-white font-semibold"
+                    >
+                      <option value="image">Photo / Image</option>
+                      <option value="video">Video (MP4/WebM)</option>
+                    </select>
+                  </div>
+
+                  {/* URL */}
+                  <div className="sm:col-span-4">
+                    <label className="block text-[11px] font-bold text-gray-600 mb-1">Media URL or Upload</label>
+                    <input
+                      type="text"
+                      value={newMediaUrl}
+                      onChange={(e) => setNewMediaUrl(e.target.value)}
+                      placeholder="https://... or upload file"
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs"
+                    />
+                  </div>
+
+                  {/* Title / Caption */}
+                  <div className="sm:col-span-3">
+                    <label className="block text-[11px] font-bold text-gray-600 mb-1">Title / Caption</label>
+                    <input
+                      type="text"
+                      value={newMediaTitle}
+                      onChange={(e) => setNewMediaTitle(e.target.value)}
+                      placeholder="e.g. Slow Woodfire Churning"
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs"
+                    />
+                  </div>
+
+                  {/* Upload button & Add button */}
+                  <div className="sm:col-span-3 flex items-center gap-2">
+                    <label className="flex-1 py-2 px-3 rounded-lg border border-dashed border-[#01422e] bg-white text-[#01422e] text-xs font-bold text-center cursor-pointer hover:bg-gray-50 transition truncate">
+                      <span>{uploadingMedia ? 'Uploading...' : '📁 Upload'}</span>
+                      <input
+                        type="file"
+                        accept="image/*,video/*"
+                        onChange={handleUploadFarmLifeMedia}
+                        disabled={uploadingMedia}
+                        className="hidden"
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={handleAddFarmLifeMedia}
+                      className="py-2 px-4 bg-[#01422e] text-white rounded-lg text-xs font-bold hover:bg-[#025a3f] transition cursor-pointer flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Current Media Items Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {farmLifeMedia.map((item, idx) => {
+                  const isVid = item.type === 'video' || (typeof item.url === 'string' && (item.url.endsWith('.mp4') || item.url.includes('video')));
+
+                  return (
+                    <div key={idx} className="relative bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-xs flex flex-col group">
+                      <div className="relative aspect-[4/3] bg-black">
+                        {isVid ? (
+                          <video
+                            src={item.url}
+                            controls
+                            playsInline
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <img src={item.url} alt={item.title || 'Farm Media'} className="w-full h-full object-cover" />
+                        )}
+
+                        <span className="absolute top-2 left-2 bg-black/60 text-white text-[9px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                          {isVid ? <Video className="w-3 h-3 text-amber-300" /> : <ImageIcon className="w-3 h-3 text-emerald-300" />}
+                          <span>{isVid ? 'Video' : 'Photo'}</span>
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveFarmLifeMedia(idx)}
+                          className="absolute top-2 right-2 p-1.5 bg-red-600 text-white rounded-full opacity-90 hover:opacity-100 shadow-md cursor-pointer transition hover:scale-110"
+                          title="Remove Media"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      {item.title && (
+                        <div className="p-3 bg-white text-xs font-bold text-[#01422e] truncate border-t border-gray-100">
+                          {item.title}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+      </div>
+    </div>
   );
 }

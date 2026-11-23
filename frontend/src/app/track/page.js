@@ -89,8 +89,10 @@ function TrackOrderContent() {
       : 0
     : 0;
 
+  const cleanOrderNumber = String(orderData?.orderNumber || '').replace(/^#/, '');
+
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-14 space-y-8">
+    <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-14 space-y-8">
       
       {/* Header Section */}
       <div className="text-center max-w-xl mx-auto">
@@ -146,7 +148,7 @@ function TrackOrderContent() {
 
       {/* Tracking Results Card */}
       {orderData && (
-        <div className="bg-white rounded-3xl border border-[#dfcbba] p-5 sm:p-8 shadow-sm space-y-6 animate-fade-in">
+        <div className="bg-white rounded-3xl border border-[#dfcbba] p-5 sm:p-8 shadow-sm space-y-6 animate-fade-in w-full">
           
           {/* Top Order Meta Row */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-stone-100">
@@ -156,18 +158,18 @@ function TrackOrderContent() {
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
                   <span>{orderData.currentStatus}</span>
                 </span>
-                <span className="text-[11px] text-stone-500">
+                <span className="text-[11px] text-stone-500 font-medium">
                   {new Date(orderData.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
                 </span>
               </div>
 
               <div className="flex items-center gap-2 mt-2">
                 <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#01422e]">
-                  Order #{orderData.orderNumber}
+                  Order {cleanOrderNumber}
                 </h2>
                 <button
                   type="button"
-                  onClick={() => copyToClipboard(orderData.orderNumber)}
+                  onClick={() => copyToClipboard(cleanOrderNumber)}
                   className="p-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 transition cursor-pointer text-[10px] flex items-center gap-1 font-semibold"
                   title="Copy Order ID"
                 >
@@ -190,15 +192,53 @@ function TrackOrderContent() {
               <p className="font-serif text-sm sm:text-base font-bold text-[#01422e] mt-0.5">
                 {orderData.estimatedDelivery || '3 - 5 Business Days'}
               </p>
-              <p className="text-[10px] text-stone-500 mt-0.5 flex items-center sm:justify-end gap-1">
-                <Truck className="w-3 h-3 text-agri-gold-dark" />
+              <p className="text-[10px] text-stone-600 font-medium mt-0.5 flex items-center sm:justify-end gap-1">
+                <Truck className="w-3.5 h-3.5 text-agri-gold-dark" />
                 <span>Carrier: {orderData.courierPartner || 'Agrivedam Express'}</span>
               </p>
             </div>
           </div>
 
-          {/* Stepper Timeline */}
-          <div className="py-4">
+          {/* Consignment Items (SHOWN JUST ABOVE SHIPMENT PROGRESS) */}
+          {orderData.items && orderData.items.length > 0 && (
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#fcfbf9] border border-[#dfcbba]">
+              <div className="flex items-center justify-between mb-3 pb-2 border-b border-[#dfcbba]/60">
+                <div className="flex items-center gap-2">
+                  <Package className="w-4 h-4 text-[#01422e]" />
+                  <h4 className="font-serif font-bold text-xs sm:text-sm text-[#01422e]">
+                    Items in Shipment ({orderData.items.length})
+                  </h4>
+                </div>
+                <span className="text-xs font-bold text-[#01422e] font-mono">Total Value: ₹{orderData.totalAmount}</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                {orderData.items.map((item, i) => (
+                  <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-white border border-[#dfcbba] text-xs shadow-2xs">
+                    <div className="w-12 h-12 rounded-lg bg-stone-50 overflow-hidden relative border border-stone-200 shrink-0 flex items-center justify-center p-1">
+                      <img
+                        src={item.image || '/logo.png'}
+                        alt={item.name}
+                        className="object-contain w-full h-full"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-stone-900 truncate text-xs">{item.name}</p>
+                      <p className="text-stone-500 text-[11px] mt-0.5">
+                        Qty: {item.quantity} {item.unit ? `• ${item.unit}` : ''}
+                      </p>
+                    </div>
+                    <span className="font-bold text-[#01422e] text-xs font-mono">
+                      ₹{item.price * item.quantity}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Stepper Timeline (Shipment Progress) */}
+          <div className="py-4 border-t border-stone-100">
             <h3 className="font-serif font-bold text-xs sm:text-sm text-[#01422e] mb-5">
               Shipment Progress
             </h3>
@@ -280,7 +320,7 @@ function TrackOrderContent() {
             </div>
           </div>
 
-          {/* Activity Log */}
+          {/* Activity Log (Tracking History with clear visible date/time styling) */}
           {orderData.trackingHistory && orderData.trackingHistory.length > 0 && (
             <div className="pt-5 border-t border-stone-100">
               <h3 className="font-serif font-bold text-xs sm:text-sm text-[#01422e] mb-3 flex items-center gap-1.5">
@@ -290,61 +330,26 @@ function TrackOrderContent() {
 
               <div className="space-y-2.5">
                 {orderData.trackingHistory.slice().reverse().map((hist, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-stone-50 border border-stone-200/70 text-xs">
-                    <div className="w-2 h-2 rounded-full bg-[#01422e] mt-1.5 shrink-0" />
+                  <div key={idx} className="flex items-start gap-3 p-3.5 rounded-xl bg-stone-50 border border-stone-200 text-xs shadow-2xs">
+                    <div className="w-2.5 h-2.5 rounded-full bg-[#01422e] mt-1 shrink-0" />
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-stone-900">{hist.status}</span>
-                        <span className="text-[10px] text-stone-400 font-mono">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="font-bold text-stone-900 text-xs sm:text-sm">{hist.status}</span>
+                        <span className="text-xs text-stone-900 font-bold font-mono bg-white px-2.5 py-0.5 rounded-md border border-stone-300 shadow-2xs">
                           {new Date(hist.timestamp).toLocaleString('en-IN', {
                             dateStyle: 'medium',
                             timeStyle: 'short'
                           })}
                         </span>
                       </div>
-                      <p className="text-stone-600 mt-0.5">{hist.note}</p>
+                      <p className="text-stone-800 font-medium mt-1 leading-relaxed">{hist.note}</p>
                       {hist.location && (
-                        <p className="text-[10px] text-stone-400 mt-1 flex items-center gap-1">
-                          <MapPin className="w-3 h-3 text-agri-gold-dark" />
+                        <p className="text-[11px] text-stone-700 font-medium mt-1.5 flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-agri-gold-dark" />
                           <span>{hist.location}</span>
                         </p>
                       )}
                     </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Consignment Items */}
-          {orderData.items && orderData.items.length > 0 && (
-            <div className="pt-5 border-t border-stone-100">
-              <div className="flex items-center justify-between mb-3">
-                <h4 className="font-serif font-bold text-xs sm:text-sm text-[#01422e]">
-                  Items in Shipment ({orderData.items.length})
-                </h4>
-                <span className="text-xs font-bold text-[#01422e]">Total: ₹{orderData.totalAmount}</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {orderData.items.map((item, i) => (
-                  <div key={i} className="flex items-center gap-3 p-2.5 rounded-xl bg-white border border-[#dfcbba] text-xs">
-                    <div className="w-10 h-10 rounded-lg bg-stone-50 overflow-hidden relative border border-stone-200 shrink-0 flex items-center justify-center p-1">
-                      <img
-                        src={item.image || '/logo.png'}
-                        alt={item.name}
-                        className="object-contain w-full h-full"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-stone-900 truncate">{item.name}</p>
-                      <p className="text-stone-500 text-[10px]">
-                        Qty: {item.quantity} {item.unit ? `• ${item.unit}` : ''}
-                      </p>
-                    </div>
-                    <span className="font-bold text-[#01422e] text-xs">
-                      ₹{item.price * item.quantity}
-                    </span>
                   </div>
                 ))}
               </div>

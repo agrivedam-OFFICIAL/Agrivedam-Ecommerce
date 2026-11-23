@@ -1,6 +1,6 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '../context/AuthContext';
@@ -11,13 +11,23 @@ import {
   Heart,
   ShoppingCart,
   User,
-  ShieldCheck
+  ShieldCheck,
+  PackageCheck,
+  LogOut,
+  X,
+  ChevronRight
 } from 'lucide-react';
 
 export default function MobileBottomNav() {
   const pathname = usePathname();
-  const { user, setAuthModalOpen } = useAuth();
+  const { user, logout, setAuthModalOpen, setAuthModalMessage } = useAuth();
   const { cartCount, wishlist } = useCart();
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+
+  // Close account menu on route change
+  useEffect(() => {
+    setAccountMenuOpen(false);
+  }, [pathname]);
 
   // Do not show on Admin dashboard
   if (pathname.startsWith('/admin')) {
@@ -55,71 +65,168 @@ export default function MobileBottomNav() {
     },
     {
       title: isCustomer ? 'Account' : 'Sign In',
-      url: isCustomer ? '/profile' : null,
-      action: isCustomer ? null : () => setAuthModalOpen(true),
+      url: null,
+      action: isCustomer ? () => setAccountMenuOpen(!accountMenuOpen) : () => {
+        if (setAuthModalMessage) setAuthModalMessage('');
+        setAuthModalOpen(true);
+      },
       icon: User,
-      exact: false
+      exact: false,
+      isAccount: true
     }
   ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-white/95 backdrop-blur-xl border-t border-[#dfcbba] shadow-[0_-4px_25px_rgba(0,0,0,0.08)] px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] transition-all">
-      <div className="flex items-center justify-around max-w-md mx-auto">
-        {navTabs.map((tab) => {
-          const isActive = tab.exact ? pathname === tab.url : pathname.startsWith(tab.url) && tab.url !== '/';
-          const Icon = tab.icon;
+    <>
+      {/* Mobile Account Options Popup Sheet (Desktop dropdown equivalent) */}
+      {accountMenuOpen && isCustomer && (
+        <div className="fixed inset-0 z-50 md:hidden flex flex-col justify-end">
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
+            onClick={() => setAccountMenuOpen(false)}
+          />
 
-          const content = (
-            <div className={`relative flex flex-col items-center justify-center py-1 px-3 rounded-2xl transition-all active:scale-90 select-none ${
-              isActive
-                ? 'text-[#01422e] font-bold'
-                : 'text-gray-500 hover:text-[#01422e]'
-            }`}>
-              {/* Active Pill Glow */}
-              {isActive && (
-                <span className="absolute top-0 w-8 h-1 bg-agri-gold rounded-full" />
-              )}
-
-              <div className="relative">
-                <Icon className={`w-5 h-5 transition-transform ${isActive ? 'scale-110 text-agri-gold-dark stroke-[2.2]' : 'stroke-[1.8]'}`} />
-                {tab.badge > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 bg-agri-gold text-[#01422e] font-bold text-[9px] px-1 flex items-center justify-center rounded-full shadow-xs border border-white">
-                    {tab.badge}
-                  </span>
-                )}
+          {/* Action Sheet */}
+          <div className="relative bg-white rounded-t-3xl border-t border-[#dfcbba] shadow-2xl p-5 pb-8 space-y-4 animate-fade-in z-10 max-w-md mx-auto w-full">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-10 h-10 rounded-full bg-[#01422e] text-agri-gold font-bold flex items-center justify-center font-serif text-base flex-shrink-0">
+                  {(user?.name || user?.email || 'U')[0].toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-gray-900 truncate">
+                    {user?.name || 'Customer Account'}
+                  </p>
+                  <p className="text-[11px] text-gray-500 truncate">
+                    {user?.email}
+                  </p>
+                </div>
               </div>
-
-              <span className={`text-[10px] mt-0.5 tracking-tight ${isActive ? 'font-bold text-[#01422e]' : 'font-medium'}`}>
-                {tab.title}
-              </span>
-            </div>
-          );
-
-          if (tab.action) {
-            return (
               <button
+                type="button"
+                onClick={() => setAccountMenuOpen(false)}
+                className="p-1.5 text-gray-400 hover:text-gray-600 rounded-full bg-gray-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <Link
+                href="/profile"
+                onClick={() => setAccountMenuOpen(false)}
+                className="flex items-center justify-between p-3 rounded-2xl bg-[#fcfbf9] hover:bg-[#f5efe6] border border-[#dfcbba]/50 transition"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-[#01422e]/10 text-[#01422e] flex items-center justify-center">
+                    <User className="w-4 h-4 text-[#01422e]" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-gray-900 block">My Profile</span>
+                    <span className="text-[10px] text-gray-500 block">View & edit personal info and addresses</span>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-gray-400" />
+              </Link>
+
+              <Link
+                href="/orders"
+                onClick={() => setAccountMenuOpen(false)}
+                className="flex items-center justify-between p-3 rounded-2xl bg-[#fcfbf9] hover:bg-[#f5efe6] border border-[#dfcbba]/50 transition"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-700 flex items-center justify-center">
+                    <PackageCheck className="w-4 h-4 text-agri-gold-dark" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-gray-900 block">My Orders</span>
+                    <span className="text-[10px] text-gray-500 block">Track shipments, invoices & order history</span>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-gray-400" />
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  setAccountMenuOpen(false);
+                }}
+                className="w-full flex items-center justify-between p-3 rounded-2xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-100 transition cursor-pointer text-left"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-red-100 flex items-center justify-center">
+                    <LogOut className="w-4 h-4 text-red-600" />
+                  </div>
+                  <span className="text-xs font-bold">Sign Out</span>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-white/95 backdrop-blur-xl border-t border-[#dfcbba] shadow-[0_-4px_25px_rgba(0,0,0,0.08)] px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] transition-all">
+        <div className="flex items-center justify-around max-w-md mx-auto">
+          {navTabs.map((tab) => {
+            const isActive = tab.isAccount
+              ? (accountMenuOpen || pathname === '/profile' || pathname === '/orders')
+              : (tab.exact ? pathname === tab.url : pathname.startsWith(tab.url) && tab.url !== '/');
+            const Icon = tab.icon;
+
+            const content = (
+              <div className={`relative flex flex-col items-center justify-center py-1 px-3 rounded-2xl transition-all active:scale-90 select-none ${
+                isActive
+                  ? 'text-[#01422e] font-bold'
+                  : 'text-gray-500 hover:text-[#01422e]'
+              }`}>
+                {/* Active Pill Glow */}
+                {isActive && (
+                  <span className="absolute top-0 w-8 h-1 bg-agri-gold rounded-full" />
+                )}
+
+                <div className="relative">
+                  <Icon className={`w-5 h-5 transition-transform ${isActive ? 'scale-110 text-agri-gold-dark stroke-[2.2]' : 'stroke-[1.8]'}`} />
+                  {tab.badge > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 bg-agri-gold text-[#01422e] font-bold text-[9px] px-1 flex items-center justify-center rounded-full shadow-xs border border-white">
+                      {tab.badge}
+                    </span>
+                  )}
+                </div>
+
+                <span className={`text-[10px] mt-0.5 tracking-tight ${isActive ? 'font-bold text-[#01422e]' : 'font-medium'}`}>
+                  {tab.title}
+                </span>
+              </div>
+            );
+
+            if (tab.action) {
+              return (
+                <button
+                  key={tab.title}
+                  onClick={tab.action}
+                  className="focus:outline-none cursor-pointer"
+                  aria-label={tab.title}
+                >
+                  {content}
+                </button>
+              );
+            }
+
+            return (
+              <Link
                 key={tab.title}
-                onClick={tab.action}
+                href={tab.url}
                 className="focus:outline-none cursor-pointer"
                 aria-label={tab.title}
               >
                 {content}
-              </button>
+              </Link>
             );
-          }
-
-          return (
-            <Link
-              key={tab.title}
-              href={tab.url}
-              className="focus:outline-none cursor-pointer"
-              aria-label={tab.title}
-            >
-              {content}
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+          })}
+        </div>
+      </nav>
+    </>
   );
 }

@@ -102,19 +102,22 @@ export function CartProvider({ children }) {
     );
     if (!isAllowed) return false;
 
+    const variantTag = product.selectedVariant || product.unit || product.netQuantity || '';
+    const cartItemId = variantTag ? `${product._id || product.id}_${variantTag}` : `${product._id || product.id}`;
+
     setCart((prev) => {
-      const existing = prev.find((item) => (item._id || item.id) === (product._id || product.id));
+      const existing = prev.find((item) => (item.cartItemId || item._id || item.id) === cartItemId || (!item.cartItemId && (item._id || item.id) === (product._id || product.id)));
       let nextCart;
+      const displayLabel = product.selectedVariant ? `${product.name} (${product.selectedVariant})` : product.name;
       if (existing) {
-        showNotification(`Updated ${product.name} quantity to ${existing.quantity + qty}!`);
-        nextCart = prev.map((item) =>
-          (item._id || item.id) === (product._id || product.id)
-            ? { ...item, quantity: item.quantity + qty }
-            : item
-        );
+        showNotification(`Updated ${displayLabel} quantity to ${existing.quantity + qty}!`);
+        nextCart = prev.map((item) => {
+          const isMatch = (item.cartItemId || item._id || item.id) === cartItemId || (!item.cartItemId && (item._id || item.id) === (product._id || product.id));
+          return isMatch ? { ...item, quantity: item.quantity + qty } : item;
+        });
       } else {
-        showNotification(`Added ${product.name} to Cart!`);
-        nextCart = [...prev, { ...product, quantity: qty }];
+        showNotification(`Added ${displayLabel} to Cart!`);
+        nextCart = [...prev, { ...product, cartItemId, quantity: qty }];
       }
       syncCartToDB(nextCart);
       return nextCart;
@@ -122,24 +125,25 @@ export function CartProvider({ children }) {
     return true;
   };
 
-  const removeFromCart = (productId) => {
+  const removeFromCart = (identifier) => {
     setCart((prev) => {
-      const nextCart = prev.filter((item) => (item._id || item.id) !== productId);
+      const nextCart = prev.filter((item) => (item.cartItemId || item._id || item.id) !== identifier && (item._id || item.id) !== identifier);
       syncCartToDB(nextCart);
       return nextCart;
     });
     showNotification('Item removed from cart');
   };
 
-  const updateQuantity = (productId, newQty) => {
+  const updateQuantity = (identifier, newQty) => {
     if (newQty <= 0) {
-      removeFromCart(productId);
+      removeFromCart(identifier);
       return;
     }
     setCart((prev) => {
-      const nextCart = prev.map((item) =>
-        (item._id || item.id) === productId ? { ...item, quantity: newQty } : item
-      );
+      const nextCart = prev.map((item) => {
+        const isMatch = (item.cartItemId || item._id || item.id) === identifier || (item._id || item.id) === identifier;
+        return isMatch ? { ...item, quantity: newQty } : item;
+      });
       syncCartToDB(nextCart);
       return nextCart;
     });

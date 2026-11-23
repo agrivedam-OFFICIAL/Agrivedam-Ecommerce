@@ -14,6 +14,7 @@ const HeroSlideModel = require('../models/HeroSlide');
 const AboutContentModel = require('../models/AboutContent');
 const OnlyForYouModel = require('../models/OnlyForYou');
 const PolicyModel = require('../models/Policy');
+const BlogModel = require('../models/Blog');
 
 const DB_FILE = path.join(__dirname, '..', 'data', 'db_store.json');
 
@@ -75,15 +76,70 @@ const Storage = {
     return safeUser;
   },
 
-  async getUserByEmail(email) {
+  async toggleBlockUser(id) {
     if (getIsConnected()) {
       try {
-        return await UserModel.findOne({ email: email.toLowerCase() });
+        const user = await UserModel.findById(id);
+        if (!user) return null;
+        if (user.role === 'admin') throw new Error('Cannot block admin account');
+        const nextBlocked = !Boolean(user.isBlocked);
+        // Direct atomic update without calling save() to ensure password is NEVER touched or modified
+        const updated = await UserModel.findByIdAndUpdate(
+          id,
+          { $set: { isBlocked: nextBlocked } },
+          { new: true, runValidators: false }
+        ).select('-password');
+        return updated ? (updated.toObject ? updated.toObject() : updated) : null;
+      } catch (e) {
+        console.warn('Fallback to local for toggleBlockUser:', e.message);
+      }
+    }
+    const idx = localDB.users.findIndex(u => u._id === id || u.id === id);
+    if (idx !== -1) {
+      if (localDB.users[idx].role === 'admin') throw new Error('Cannot block admin account');
+      localDB.users[idx].isBlocked = !localDB.users[idx].isBlocked;
+      saveLocalDB(localDB);
+      const { password, ...safe } = localDB.users[idx];
+      return safe;
+    }
+    return null;
+  },
+
+  async deleteUser(id) {
+    let deleted = false;
+    if (getIsConnected()) {
+      try {
+        const user = await UserModel.findById(id);
+        if (user) {
+          if (user.role === 'admin') throw new Error('Cannot delete admin account');
+          await UserModel.findByIdAndDelete(id);
+          deleted = true;
+        }
+      } catch (e) {
+        console.warn('Fallback or error in deleteUser:', e.message);
+      }
+    }
+    const idx = localDB.users.findIndex(u => String(u._id) === String(id) || String(u.id) === String(id));
+    if (idx !== -1) {
+      if (localDB.users[idx].role === 'admin') throw new Error('Cannot delete admin account');
+      localDB.users.splice(idx, 1);
+      saveLocalDB(localDB);
+      deleted = true;
+    }
+    return deleted;
+  },
+
+  async getUserByEmail(email) {
+    if (!email) return null;
+    const cleanEmail = String(email).trim().toLowerCase();
+    if (getIsConnected()) {
+      try {
+        return await UserModel.findOne({ email: cleanEmail });
       } catch (e) {
         console.warn('Fallback to local for getUserByEmail');
       }
     }
-    return localDB.users.find(u => u.email.toLowerCase() === email.toLowerCase());
+    return localDB.users.find(u => u.email.toLowerCase() === cleanEmail);
   },
 
   async hasAdmin() {
@@ -249,8 +305,19 @@ const Storage = {
         if (email && email.trim()) user.email = email.trim().toLowerCase();
         if (phone !== undefined) user.phone = phone;
         if (Array.isArray(addresses)) {
-          user.addresses = addresses;
-          const defaultAddr = addresses.find(a => a.isDefault) || addresses[0];
+          user.addresses = addresses.map(a => ({
+            _id: a._id ? String(a._id) : (a.id ? String(a.id) : new mongoose.Types.ObjectId().toString()),
+            fullName: a.fullName || user.name || '',
+            phone: a.phone || user.phone || '',
+            street: a.street || '',
+            city: a.city || '',
+            state: a.state || '',
+            pincode: a.pincode || '',
+            country: a.country || 'India',
+            tag: a.tag || 'Home',
+            isDefault: Boolean(a.isDefault)
+          }));
+          const defaultAddr = user.addresses.find(a => a.isDefault) || user.addresses[0];
           if (defaultAddr) {
             user.address = {
               street: defaultAddr.street || '',
@@ -258,6 +325,14 @@ const Storage = {
               state: defaultAddr.state || '',
               pincode: defaultAddr.pincode || '',
               country: defaultAddr.country || 'India',
+            };
+          } else {
+            user.address = {
+              street: '',
+              city: '',
+              state: '',
+              pincode: '',
+              country: 'India',
             };
           }
         } else if (address) {
@@ -299,6 +374,14 @@ const Storage = {
           pincode: defaultAddr.pincode || '',
           country: defaultAddr.country || 'India',
         };
+      } else {
+        localDB.users[idx].address = {
+          street: '',
+          city: '',
+          state: '',
+          pincode: '',
+          country: 'India',
+        };
       }
     } else if (address) {
       localDB.users[idx].address = {
@@ -319,12 +402,12 @@ const Storage = {
   async getCategories() {
     if (getIsConnected()) {
       try {
-        return await CategoryModel.find().sort({ order: 1, createdAt: 1 });
+        return await CategoryModel.find().sort({ createdAt: -1 });
       } catch (e) {
         console.warn('Fallback to local for getCategories');
       }
     }
-    return localDB.categories.sort((a, b) => (a.order || 0) - (b.order || 0));
+    return [...localDB.categories].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   },
 
   async getCategoryById(id) {
@@ -361,11 +444,12 @@ const Storage = {
       description: catData.description || '',
       image: catData.image || '',
       bannerImage: catData.bannerImage || '',
+      subcategories: Array.isArray(catData.subcategories) ? catData.subcategories.map(s => String(s).trim()).filter(Boolean) : [],
       isActive: catData.isActive !== false,
       order: Number(catData.order) || 0,
       createdAt: new Date().toISOString()
     };
-    localDB.categories.push(newCat);
+    localDB.categories.unshift(newCat);
     saveLocalDB(localDB);
     return newCat;
   },
@@ -424,7 +508,7 @@ const Storage = {
       const s = query.search.toLowerCase();
       list = list.filter(p => p.name.toLowerCase().includes(s) || (p.description && p.description.toLowerCase().includes(s)));
     }
-    return list.reverse();
+    return list.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   },
 
   async getProductById(id) {
@@ -541,7 +625,7 @@ const Storage = {
       numReviews: Number(data.numReviews) || 120,
       createdAt: new Date().toISOString()
     };
-    localDB.products.push(newProd);
+    localDB.products.unshift(newProd);
     saveLocalDB(localDB);
     return newProd;
   },
@@ -687,7 +771,7 @@ const Storage = {
     if (filter.userId) {
       list = list.filter(o => o.user === filter.userId || (o.customerDetails && o.customerDetails.email === filter.userEmail));
     }
-    return list.reverse();
+    return list.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   },
 
   async getOrderByNumber(orderNumber) {
@@ -699,9 +783,47 @@ const Storage = {
     return (localDB.orders || []).find(o => o.orderNumber === orderNumber || o._id === orderNumber);
   },
 
+  async generateUniqueOrderNumber() {
+    while (true) {
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      const timePart = Date.now().toString().slice(-6);
+      const candidate = `AGRI-${timePart}${rand}`;
+      let exists = false;
+      if (getIsConnected()) {
+        try {
+          const found = await OrderModel.findOne({ orderNumber: candidate });
+          if (found) exists = true;
+        } catch (e) {}
+      }
+      if (!exists && Array.isArray(localDB.orders)) {
+        exists = localDB.orders.some(o => o.orderNumber === candidate);
+      }
+      if (!exists) return candidate;
+    }
+  },
+
+  async generateUniqueTrackingNumber() {
+    while (true) {
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      const timePart = Date.now().toString().slice(-6);
+      const candidate = `AGRITRK${timePart}${rand}`;
+      let exists = false;
+      if (getIsConnected()) {
+        try {
+          const found = await OrderModel.findOne({ trackingNumber: candidate });
+          if (found) exists = true;
+        } catch (e) {}
+      }
+      if (!exists && Array.isArray(localDB.orders)) {
+        exists = localDB.orders.some(o => o.trackingNumber === candidate);
+      }
+      if (!exists) return candidate;
+    }
+  },
+
   async createOrder(data) {
-    const orderNumber = 'AGRI-' + Math.floor(100000 + Math.random() * 900000);
-    const trackingNumber = 'AGRITRK' + Math.floor(10000000 + Math.random() * 90000000);
+    const orderNumber = data.orderNumber || await this.generateUniqueOrderNumber();
+    const trackingNumber = data.trackingNumber || await this.generateUniqueTrackingNumber();
     
     const initialTracking = [
       {
@@ -771,7 +893,7 @@ const Storage = {
       createdAt: new Date().toISOString()
     };
     if (!localDB.orders) localDB.orders = [];
-    localDB.orders.push(newOrder);
+    localDB.orders.unshift(newOrder);
 
     if (Array.isArray(data.items) && Array.isArray(localDB.products)) {
       for (const item of data.items) {
@@ -842,6 +964,26 @@ const Storage = {
     return order;
   },
 
+  async deleteOrder(id) {
+    let deleted = false;
+    if (getIsConnected()) {
+      try {
+        const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { orderNumber: id };
+        const res = await OrderModel.findOneAndDelete(query);
+        if (res) deleted = true;
+      } catch (e) {
+        console.warn('Error deleting order in DB:', e.message);
+      }
+    }
+    const idx = (localDB.orders || []).findIndex(o => String(o._id) === String(id) || String(o.orderNumber) === String(id));
+    if (idx !== -1) {
+      localDB.orders.splice(idx, 1);
+      saveLocalDB(localDB);
+      deleted = true;
+    }
+    return deleted;
+  },
+
   // ---- HERO SLIDES (CONFIGURED IN ADMIN) ----
   async getHeroSlides() {
     if (getIsConnected()) {
@@ -886,26 +1028,91 @@ const Storage = {
   // ---- ABOUT PAGE CONTENT ----
   async getAboutContent() {
     const defaultAbout = {
-      bannerTag: 'OUR ROOTS OF PURITY',
-      bannerTitle: 'Reviving Ancient Indian Vedic Staples with Sacred Integrity',
-      bannerSubtitle: 'Food is sacred vital energy. We eliminate industrial shortcuts and chemical adulterants to restore the golden standard of wholesome Indian nutrition.',
-      bannerImage: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80',
-      storyTitle: 'Handcrafted From Farm to Kitchen',
-      storyParagraph1: 'Agrivedam was born out of a deep reverence for classical Ayurvedic nutrition. Modern industrial processing strips grains of their germ, extracts essential oils from spices with chemical solvents, and adulterates cooking fats with palm oil.',
-      storyParagraph2: 'We partner directly with sustainable smallholder organic farmers in Sehore, Gir, and Meghalaya. Our methods respect centuries of Vedic wisdom—curd-churned bilona ghee, cold stone-milling at under 35°C, and sun-dried spice pounding.',
-      storyImage: 'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=1000&q=80',
-      pillar1Title: 'A2 Gir Cow Bilona Ghee',
-      pillar1Description: 'Slow-cooked from cultured A2 curd churned with wooden bilonas. Danedar texture, rich in butyric acid and fat-soluble vitamins.',
-      pillar1Image: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=800&q=80',
-      pillar2Title: 'Stone-Ground Chakki Aata',
-      pillar2Description: 'Cold milled on natural emery stones at ultra-low RPM. Preserves 100% of the wheat germ, bran fiber, and vital vitamins.',
-      pillar2Image: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80',
-      pillar3Title: 'Cold-Pounded Pure Masale',
-      pillar3Description: 'Sun-dried whole spices gently pounded in traditional mortars. Volatile essential oils and natural medicinal aromas are fully retained.',
-      pillar3Image: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80',
-      promiseTitle: 'Independent NABL Laboratory Verification on Every Batch',
-      promiseDescription: 'Radical transparency is our founding principle. Scan the QR code on any glass jar or grain pouch to view the third-party NABL chemical and microbiological purity certificate.',
-      promiseImage: 'https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=800&q=80'
+      // Section 1: About Us (Company)
+      aboutTag: 'ABOUT AGRIVEDAM',
+      aboutTitle: 'Pure Farm-to-Kitchen Vedic Staples',
+      aboutSubtitle: 'Reviving traditional unadulterated staples, prepared with sacred integrity and delivered fresh to conscious homes.',
+      aboutStory: 'Agrivedam was born with a single mission: to eliminate industrial shortcuts, chemical preservatives, and adulterants from everyday Indian kitchens. We bring back authentic single-origin Vedic Bilona Ghee, natural stone-ground chakki flours, and cold-pounded aromatic spices, directly connecting conscious families with certified organic farms.',
+      aboutValues: [
+        '100% Unadulterated & Natural Purity',
+        'Direct Sourcing from Organic Farms',
+        'Zero Synthetic Additives & Preservatives',
+        'Traditional Vedic Preparation Methods'
+      ],
+      aboutGallery: [
+        {
+          url: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80',
+          caption: 'Farm-Fresh Harvest'
+        },
+        {
+          url: 'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=800&q=80',
+          caption: 'Pure Organic Farming'
+        },
+        {
+          url: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=800&q=80',
+          caption: 'Handcrafted Packaging'
+        },
+        {
+          url: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80',
+          caption: 'Natural Indian Spices'
+        }
+      ],
+
+      // Section 2: Farm Life (Farm Life & Processing with Images and Videos)
+      farmLifeTag: 'OUR SACRED FARMS',
+      farmLifeTitle: 'Farm Life & Traditional Processing',
+      farmLifeSubtitle: 'Step into our natural gaushalas and organic fields where traditional Indian wisdom comes alive daily.',
+      farmLifeStory: 'Our farm life is rooted in reverence for nature. Native Gir cows graze freely on lush green herb-rich pastures with calves fed first. Milk is naturally cultured in earthen clay pots and churned with wooden bilonas at sunrise. Grains are cold-milled on slow emery stones below 35°C to preserve vital nutrition, and sun-dried spices are hand-pounded without losing essential volatile oils.',
+      farmLifeMedia: [
+        {
+          type: 'image',
+          url: 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=800&q=80',
+          title: 'Free-Range Indigenous Grazing'
+        },
+        {
+          type: 'video',
+          url: 'https://assets.mixkit.co/videos/preview/mixkit-pouring-fresh-milk-into-a-glass-42994-large.mp4',
+          title: 'Traditional Pure Milk Processing'
+        },
+        {
+          type: 'image',
+          url: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80',
+          title: 'Stone Ground Emery Chakki Milling'
+        },
+        {
+          type: 'video',
+          url: 'https://assets.mixkit.co/videos/preview/mixkit-hands-of-a-baker-kneading-dough-42993-large.mp4',
+          title: 'Fresh Traditional Farm Life'
+        }
+      ],
+      farmLifeRoutine: [
+        {
+          badge: 'Ahimsa Care',
+          title: 'Native Gir Pasture Grazing & Gaushala Care',
+          description: 'Our indigenous Gir cows graze freely on lush green herb-rich pastures with calves drinking their fill first. Treated with sacred love and herbal nutrition.'
+        },
+        {
+          badge: 'Sunrise Churning',
+          title: 'Clay Pot Culturing & Wooden Bilona',
+          description: 'A2 milk is naturally set into curd in earthen handis overnight. Churned bi-directionally with wooden bilonas at dawn to extract fresh, aromatic makkhan.'
+        },
+        {
+          badge: 'Cold Milling',
+          title: 'Slow Emery Stone Chakki Milling (<35°C)',
+          description: 'Whole wheat and heritage grains are milled on natural stone wheels at ultra-low RPM. Low temperatures ensure the germ, fiber, and vital vitamins stay intact.'
+        },
+        {
+          badge: 'Pure Masale',
+          title: 'Natural Sun-Drying & Gentle Masala Pounding',
+          description: 'Organic whole spices are solar-dried naturally and pounded in slow pestle mortars, locking in pure volatile essential oils and rich culinary aromas.'
+        }
+      ],
+      farmLifeHighlights: [
+        '100% Free-Range Indigenous Cows',
+        'Zero Synthetic Fertilizers or Pesticides',
+        'Slow Wooden Bilona Churned Butterfat',
+        'Direct Doorstep Consignment from Organic Farms'
+      ]
     };
 
     if (getIsConnected()) {
@@ -1181,6 +1388,113 @@ const Storage = {
       return localDB.users[index].appliedCoupon;
     }
     return null;
+  },
+
+  // ---- BLOGS ----
+  async getBlogs({ publishedOnly = false } = {}) {
+    if (getIsConnected()) {
+      try {
+        const query = publishedOnly ? { isPublished: true } : {};
+        return await BlogModel.find(query).sort({ createdAt: -1 });
+      } catch (e) {
+        console.warn('Fallback to local for getBlogs:', e.message);
+      }
+    }
+    const list = localDB.blogs || [];
+    const filtered = publishedOnly ? list.filter(b => b.isPublished !== false) : list;
+    return filtered.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  },
+
+  async getBlogById(idOrSlug) {
+    if (getIsConnected()) {
+      try {
+        if (mongoose.Types.ObjectId.isValid(idOrSlug)) {
+          const blog = await BlogModel.findById(idOrSlug);
+          if (blog) return blog;
+        }
+        return await BlogModel.findOne({ slug: idOrSlug });
+      } catch (e) {
+        console.warn('Fallback to local for getBlogById:', e.message);
+      }
+    }
+    return (localDB.blogs || []).find(b => b._id === idOrSlug || b.id === idOrSlug || b.slug === idOrSlug) || null;
+  },
+
+  async createBlog(data) {
+    let slug = (data.title || 'blog')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    const uniqueSuffix = Date.now().toString().slice(-4);
+    slug = `${slug}-${uniqueSuffix}`;
+
+    const blogData = {
+      ...data,
+      slug: data.slug || slug,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    if (getIsConnected()) {
+      try {
+        const blog = new BlogModel(blogData);
+        return await blog.save();
+      } catch (e) {
+        console.warn('Fallback to local for createBlog:', e.message);
+      }
+    }
+
+    if (!localDB.blogs) localDB.blogs = [];
+    const newBlog = { _id: 'blog_' + Date.now(), ...blogData };
+    localDB.blogs.unshift(newBlog);
+    saveLocalDB(localDB);
+    return newBlog;
+  },
+
+  async updateBlog(id, data) {
+    if (getIsConnected()) {
+      try {
+        const updated = await BlogModel.findByIdAndUpdate(
+          id,
+          { ...data, updatedAt: Date.now() },
+          { new: true }
+        );
+        if (updated) return updated;
+      } catch (e) {
+        console.warn('Fallback to local for updateBlog:', e.message);
+      }
+    }
+    if (!localDB.blogs) localDB.blogs = [];
+    const idx = localDB.blogs.findIndex(b => b._id === id || b.id === id);
+    if (idx !== -1) {
+      localDB.blogs[idx] = {
+        ...localDB.blogs[idx],
+        ...data,
+        updatedAt: new Date().toISOString()
+      };
+      saveLocalDB(localDB);
+      return localDB.blogs[idx];
+    }
+    return null;
+  },
+
+  async deleteBlog(id) {
+    if (getIsConnected()) {
+      try {
+        const res = await BlogModel.findByIdAndDelete(id);
+        if (res) return true;
+      } catch (e) {
+        console.warn('Fallback to local for deleteBlog:', e.message);
+      }
+    }
+    if (!localDB.blogs) localDB.blogs = [];
+    const initialLen = localDB.blogs.length;
+    localDB.blogs = localDB.blogs.filter(b => b._id !== id && b.id !== id);
+    if (localDB.blogs.length !== initialLen) {
+      saveLocalDB(localDB);
+      return true;
+    }
+    return false;
   }
 };
 

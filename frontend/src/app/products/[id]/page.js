@@ -37,6 +37,7 @@ export default function ProductDetailPage() {
   const [loading, setLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
+  const [selectedVariant, setSelectedVariant] = useState(null);
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -64,11 +65,21 @@ export default function ProductDetailPage() {
         const res = await api.getProduct(id);
         if (res.success && res.product) {
           setProduct(res.product);
+          if (Array.isArray(res.product.variants) && res.product.variants.length > 0) {
+            const def = res.product.variants.find((v) => v.isDefault) || res.product.variants[0];
+            setSelectedVariant(def);
+          }
         } else {
           const allRes = await api.getProducts();
           if (allRes.success) {
             const found = allRes.products.find(p => p._id === id || p.slug === id || p.id === id);
-            if (found) setProduct(found);
+            if (found) {
+              setProduct(found);
+              if (Array.isArray(found.variants) && found.variants.length > 0) {
+                const def = found.variants.find((v) => v.isDefault) || found.variants[0];
+                setSelectedVariant(def);
+              }
+            }
           }
         }
 
@@ -137,10 +148,15 @@ export default function ProductDetailPage() {
     ? rawImages
     : [rawImages[0], rawImages[0], rawImages[0]];
 
-  const origPrice = Number(product.originalPrice) || Number(product.price) || 0;
-  const sellPrice = Number(product.price) || origPrice;
-  const discountPct = Number(product.discountPercent) || (origPrice > sellPrice ? Math.round(((origPrice - sellPrice) / origPrice) * 100) : 0);
+  const currentVariant = selectedVariant;
+  const origPrice = currentVariant ? (Number(currentVariant.originalPrice) || Number(currentVariant.price) || 0) : (Number(product.originalPrice) || Number(product.price) || 0);
+  const sellPrice = currentVariant ? (Number(currentVariant.price) || origPrice) : (Number(product.price) || origPrice);
+  const discountPct = currentVariant && currentVariant.discountPercent !== undefined
+    ? Number(currentVariant.discountPercent)
+    : (Number(product.discountPercent) || (origPrice > sellPrice ? Math.round(((origPrice - sellPrice) / origPrice) * 100) : 0));
   const savings = origPrice > sellPrice ? origPrice - sellPrice : 0;
+  const currentSku = (currentVariant && currentVariant.sku) ? currentVariant.sku : (product.sku || '');
+  const currentWeightLabel = currentVariant ? (currentVariant.label || `${currentVariant.weight} ${currentVariant.unit}`) : `${product.netQuantity || '500'} ${product.quantityUnit || product.unit || 'Gram (g)'}`;
 
   const handleShare = () => {
     if (typeof window !== 'undefined') {
@@ -158,8 +174,32 @@ export default function ProductDetailPage() {
     setSelectedImage((prev) => (prev + 1) % images.length);
   };
 
+  const handleAddToCart = () => {
+    const itemToAdd = {
+      ...product,
+      price: sellPrice,
+      originalPrice: origPrice,
+      discountPercent: discountPct,
+      sku: currentSku,
+      weight: currentWeightLabel,
+      unit: currentWeightLabel,
+      selectedVariant: currentWeightLabel
+    };
+    addToCart(itemToAdd, quantity);
+  };
+
   const handleBuyNow = () => {
-    addToCart(product, quantity);
+    const itemToAdd = {
+      ...product,
+      price: sellPrice,
+      originalPrice: origPrice,
+      discountPercent: discountPct,
+      sku: currentSku,
+      weight: currentWeightLabel,
+      unit: currentWeightLabel,
+      selectedVariant: currentWeightLabel
+    };
+    addToCart(itemToAdd, quantity);
     router.push('/checkout');
   };
 
@@ -313,9 +353,9 @@ export default function ProductDetailPage() {
 
                 {/* SKU & Origin Subtitle */}
                 <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 mt-2">
-                  {product.sku && (
+                  {currentSku && (
                     <span className="font-mono bg-gray-100 px-2 py-0.5 rounded-md text-gray-700 font-semibold">
-                      SKU: {product.sku}
+                      SKU: {currentSku}
                     </span>
                   )}
                   {product.origin && (
@@ -326,6 +366,72 @@ export default function ProductDetailPage() {
                   )}
                 </div>
               </div>
+
+              {/* NET QUANTITY / PACK SIZE SELECTOR (DYNAMIC VARIANTS) */}
+              {Array.isArray(product.variants) && product.variants.length > 0 && (
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-gray-800 uppercase tracking-wide flex items-center gap-1.5">
+                      <Package className="w-3.5 h-3.5 text-[#01422e]" />
+                      <span>Select Net Quantity / Pack Size:</span>
+                    </label>
+                    <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200">
+                      Selected: {currentWeightLabel}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                    {product.variants.map((v, idx) => {
+                      const vWeight = v.label || `${v.weight} ${v.unit}`;
+                      const isSelected = selectedVariant
+                        ? (selectedVariant.sku ? selectedVariant.sku === v.sku : (selectedVariant.weight === v.weight && selectedVariant.unit === v.unit))
+                        : idx === 0;
+                      const vPrice = Number(v.price) || 0;
+                      const vOrig = Number(v.originalPrice) || 0;
+                      const vDisc = Number(v.discountPercent) || (vOrig > vPrice ? Math.round(((vOrig - vPrice) / vOrig) * 100) : 0);
+
+                      return (
+                        <button
+                          key={v.sku || idx}
+                          type="button"
+                          onClick={() => setSelectedVariant(v)}
+                          className={`relative p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#01422e] text-white border-[#01422e] shadow-md ring-2 ring-emerald-600/30'
+                              : 'bg-white hover:bg-[#fbf7f2] text-gray-800 border-[#dfcbba]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-xs font-black truncate">{vWeight}</span>
+                            {vDisc > 0 && (
+                              <span className={`text-[9px] font-black px-1.5 py-0.2 rounded uppercase ${
+                                isSelected ? 'bg-amber-400 text-slate-950' : 'bg-emerald-100 text-emerald-800'
+                              }`}>
+                                {vDisc}% OFF
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-baseline gap-1.5">
+                            <span className={`text-sm font-extrabold ${isSelected ? 'text-amber-300' : 'text-[#01422e]'}`}>
+                              ₹{vPrice}
+                            </span>
+                            {vOrig > vPrice && (
+                              <span className={`text-[10px] line-through ${isSelected ? 'text-gray-300' : 'text-gray-400'}`}>
+                                ₹{vOrig}
+                              </span>
+                            )}
+                          </div>
+                          {isSelected && (
+                            <span className="absolute -top-1.5 -right-1.5 bg-amber-400 text-slate-950 w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold shadow-xs">
+                              ✓
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* PRICE BLOCK (Clean Single Baseline Horizontal Alignment, No Vertical Jump) */}
               <div className="p-4 sm:p-5 rounded-2xl bg-[#f5efe6]/70 border border-[#dfcbba]">
@@ -361,7 +467,7 @@ export default function ProductDetailPage() {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div className="p-3 bg-white rounded-xl border border-[#dfcbba] text-xs">
                   <span className="text-gray-400 block text-[10px] uppercase font-bold">Net Quantity</span>
-                  <span className="font-bold text-gray-900">{product.netQuantity || '500'} {product.quantityUnit || product.unit || 'Gram (g)'}</span>
+                  <span className="font-bold text-gray-900">{currentWeightLabel}</span>
                 </div>
 
                 <div className="p-3 bg-white rounded-xl border border-[#dfcbba] text-xs">
@@ -416,58 +522,107 @@ export default function ProductDetailPage() {
 
               {/* Quantity Stepper & Action Buttons */}
               <div className="space-y-3 pt-2">
-                {/* Quantity, Wishlist & Add to Cart Container:
-                    - Mobile: Quantity & Wishlist in line 1 (order-1 & order-2), Add to Cart full-width on line 2 (order-3 w-full)
-                    - Desktop (sm+): Quantity on left (sm:order-1), Add to Cart in middle (sm:order-2 sm:flex-1), Wishlist on right (sm:order-3)
-                */}
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3">
+                {/* Desktop View (sm+): Quantity, Add to Cart (middle), Wishlist (right) all in 1 line */}
+                <div className="hidden sm:flex items-center gap-3">
                   {/* Quantity Stepper */}
-                  <div className="order-1 sm:order-1 flex items-center border border-[#dfcbba] rounded-none bg-white overflow-hidden shadow-2xs flex-shrink-0">
+                  <div className="flex items-center border border-[#dfcbba] rounded-none bg-white overflow-hidden shadow-2xs flex-shrink-0">
                     <button
                       type="button"
                       onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                      className="px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
+                      className="px-4 py-3 text-xs sm:text-sm font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
                     >
                       -
                     </button>
-                    <span className="px-3 sm:px-4 py-2.5 sm:py-3 text-xs font-bold text-gray-900 min-w-[32px] sm:min-w-[36px] text-center">
+                    <span className="px-4 py-3 text-xs font-bold text-gray-900 min-w-[36px] text-center">
                       {quantity}
                     </span>
                     <button
                       type="button"
                       onClick={() => setQuantity(quantity + 1)}
-                      className="px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
+                      className="px-4 py-3 text-xs sm:text-sm font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
                     >
                       +
                     </button>
                   </div>
 
-                  {/* Wishlist Button: Order 2 on mobile (next to quantity), Order 3 on desktop (right of Add to Cart) */}
+                  {/* Add to Cart Button (Middle, takes remaining width) */}
+                  <button
+                    type="button"
+                    onClick={handleAddToCart}
+                    disabled={product.stock <= 0}
+                    className="relative overflow-hidden group flex-1 py-3 sm:py-3.5 px-4 sm:px-6 bg-amber-50 border-2 border-agri-gold text-[#01422e] font-black text-xs sm:text-sm rounded-none shadow-md transition-colors duration-300 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-98"
+                  >
+                    <span className="absolute inset-0 w-0 bg-agri-gold transition-all duration-300 ease-out group-hover:w-full" />
+                    <ShoppingCart className="relative z-10 w-4 h-4 text-[#01422e] transition-colors flex-shrink-0" />
+                    <span className="relative z-10 transition-colors text-[#01422e]">Add To Cart • ₹{sellPrice * quantity}</span>
+                  </button>
+
+                  {/* Wishlist Button (Right) */}
                   <button
                     type="button"
                     onClick={() => toggleWishlist(product)}
-                    className="order-2 sm:order-3 relative overflow-hidden group py-2.5 sm:py-3 px-3.5 sm:px-4 rounded-none border border-[#dfcbba] bg-[#f5efe6] md:bg-white transition-colors duration-300 cursor-pointer shadow-2xs flex items-center justify-center gap-2 flex-shrink-0"
+                    className="relative overflow-hidden group py-3 px-4 rounded-none border border-[#dfcbba] bg-[#fbf7f2] transition-colors duration-300 cursor-pointer shadow-2xs flex items-center justify-center gap-2 flex-shrink-0"
                     title="Add to Wishlist"
                   >
-                    <span className="hidden md:block absolute inset-0 w-0 bg-[#01422e] transition-all duration-300 ease-out group-hover:w-full" />
-                    <Heart className={`relative z-10 w-4 h-4 sm:w-5 sm:h-5 transition-colors md:group-hover:text-white ${
+                    <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-300 ease-out group-hover:w-full" />
+                    <Heart className={`relative z-10 w-4 h-4 sm:w-5 sm:h-5 transition-colors group-hover:text-white ${
                       isWish ? 'fill-red-500 text-red-500' : 'text-[#01422e]'
                     }`} />
-                    <span className="relative z-10 text-xs font-bold text-[#01422e] md:group-hover:text-white">
+                    <span className="relative z-10 text-xs font-bold text-[#01422e] group-hover:text-white">
                       {isWish ? 'Wishlisted' : 'Wishlist'}
                     </span>
                   </button>
+                </div>
 
-                  {/* Add to Cart Button: Order 3 w-full on mobile (drops below), Order 2 sm:flex-1 on desktop (in the same line) */}
+                {/* Mobile View (< sm): Row 1 has Quantity & Wishlist side by side; Row 2 has Add to Cart full width */}
+                <div className="flex sm:hidden flex-col gap-2.5">
+                  <div className="flex items-center gap-2">
+                    {/* Quantity Stepper */}
+                    <div className="flex items-center border border-[#dfcbba] rounded-none bg-white overflow-hidden shadow-2xs flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                        className="px-3.5 py-2.5 text-xs font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
+                      >
+                        -
+                      </button>
+                      <span className="px-3 py-2.5 text-xs font-bold text-gray-900 min-w-[32px] text-center">
+                        {quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setQuantity(quantity + 1)}
+                        className="px-3.5 py-2.5 text-xs font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    {/* Wishlist Button (Next to Quantity on line 1) */}
+                    <button
+                      type="button"
+                      onClick={() => toggleWishlist(product)}
+                      className="flex-1 py-2.5 px-3 rounded-none border border-[#dfcbba] bg-[#f5efe6] active:bg-[#dfcbba] transition cursor-pointer shadow-2xs flex items-center justify-center gap-2"
+                      title="Add to Wishlist"
+                    >
+                      <Heart className={`w-4 h-4 ${
+                        isWish ? 'fill-red-500 text-red-500' : 'text-[#01422e]'
+                      }`} />
+                      <span className="text-xs font-bold text-[#01422e]">
+                        {isWish ? 'Wishlisted' : 'Wishlist'}
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Add to Cart Button (Line 2 on mobile: full width, text will NEVER cut off!) */}
                   <button
                     type="button"
-                    onClick={() => addToCart(product, quantity)}
+                    onClick={handleAddToCart}
                     disabled={product.stock <= 0}
-                    className="order-3 sm:order-2 relative overflow-hidden group w-full sm:w-auto sm:flex-1 py-3 sm:py-3.5 px-4 sm:px-6 bg-agri-gold md:bg-white border-2 border-agri-gold text-[#01422e] font-black text-xs sm:text-sm rounded-none shadow-md transition-colors duration-300 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-98"
+                    className="w-full py-3 px-4 bg-amber-50 active:bg-agri-gold border-2 border-agri-gold text-[#01422e] font-black text-xs rounded-none shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98"
                   >
-                    <span className="hidden md:block absolute inset-0 w-0 bg-agri-gold transition-all duration-300 ease-out group-hover:w-full" />
-                    <ShoppingCart className="relative z-10 w-4 h-4 text-[#01422e] transition-colors flex-shrink-0" />
-                    <span className="relative z-10 transition-colors text-[#01422e]">Add To Cart • ₹{sellPrice * quantity}</span>
+                    <ShoppingCart className="w-4 h-4 text-[#01422e] flex-shrink-0" />
+                    <span className="text-[#01422e] font-black">Add To Cart • ₹{sellPrice * quantity}</span>
                   </button>
                 </div>
 
@@ -476,11 +631,11 @@ export default function ProductDetailPage() {
                   type="button"
                   onClick={handleBuyNow}
                   disabled={product.stock <= 0}
-                  className="relative overflow-hidden group w-full py-3 sm:py-3.5 px-4 sm:px-6 bg-[#01422e] md:bg-white border-2 border-[#01422e] text-agri-gold md:text-[#01422e] font-bold text-xs sm:text-sm rounded-none shadow-md transition-colors duration-300 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-98"
+                  className="relative overflow-hidden group w-full py-3 sm:py-3.5 px-4 sm:px-6 bg-[#01422e] sm:bg-[#eef5f1] border-2 border-[#01422e] text-agri-gold sm:text-[#01422e] font-bold text-xs sm:text-sm rounded-none shadow-md transition-colors duration-300 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-98"
                 >
-                  <span className="hidden md:block absolute inset-0 w-0 bg-[#01422e] transition-all duration-300 ease-out group-hover:w-full" />
-                  <span className="relative z-10 transition-colors md:group-hover:text-agri-gold">Instant Checkout (Buy Now)</span>
-                  <ArrowRight className="relative z-10 w-4 h-4 transition-transform duration-300 md:group-hover:translate-x-1 md:group-hover:text-agri-gold" />
+                  <span className="hidden sm:block absolute inset-0 w-0 bg-[#01422e] transition-all duration-300 ease-out group-hover:w-full" />
+                  <span className="relative z-10 transition-colors sm:group-hover:text-agri-gold">Instant Checkout (Buy Now)</span>
+                  <ArrowRight className="relative z-10 w-4 h-4 transition-transform duration-300 sm:group-hover:translate-x-1 sm:group-hover:text-agri-gold" />
                 </button>
               </div>
 

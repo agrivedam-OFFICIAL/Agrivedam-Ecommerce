@@ -1,6 +1,22 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
+const addressSchema = new mongoose.Schema({
+  _id: {
+    type: String,
+    default: () => new mongoose.Types.ObjectId().toString()
+  },
+  fullName: { type: String, default: '' },
+  phone: { type: String, default: '' },
+  street: { type: String, default: '' },
+  city: { type: String, default: '' },
+  state: { type: String, default: '' },
+  pincode: { type: String, default: '' },
+  country: { type: String, default: 'India' },
+  tag: { type: String, default: 'Home' },
+  isDefault: { type: Boolean, default: false }
+}, { _id: false });
+
 const userSchema = new mongoose.Schema({
   name: {
     type: String,
@@ -27,6 +43,10 @@ const userSchema = new mongoose.Schema({
     enum: ['user', 'admin'],
     default: 'user',
   },
+  isBlocked: {
+    type: Boolean,
+    default: false,
+  },
   address: {
     street: { type: String, default: '' },
     city: { type: String, default: '' },
@@ -34,17 +54,7 @@ const userSchema = new mongoose.Schema({
     pincode: { type: String, default: '' },
     country: { type: String, default: 'India' },
   },
-  addresses: [{
-    fullName: { type: String, default: '' },
-    phone: { type: String, default: '' },
-    street: { type: String, default: '' },
-    city: { type: String, default: '' },
-    state: { type: String, default: '' },
-    pincode: { type: String, default: '' },
-    country: { type: String, default: 'India' },
-    tag: { type: String, default: 'Home' },
-    isDefault: { type: Boolean, default: false }
-  }],
+  addresses: [addressSchema],
   wishlist: {
     type: Array,
     default: []
@@ -73,7 +83,13 @@ const userSchema = new mongoose.Schema({
 
 userSchema.pre('save', async function(next) {
   if (!this.isModified('password')) return next();
-  if (typeof this.password === 'string' && /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(this.password)) {
+  if (
+    typeof this.password === 'string' &&
+    (this.password.startsWith('$2a$') ||
+     this.password.startsWith('$2b$') ||
+     this.password.startsWith('$2y$') ||
+     /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(this.password))
+  ) {
     return next();
   }
   const salt = await bcrypt.genSalt(10);

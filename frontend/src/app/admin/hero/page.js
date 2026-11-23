@@ -17,12 +17,41 @@ import {
 } from 'lucide-react';
 
 export default function AdminHeroPage() {
+  const [activeModeTab, setActiveModeTab] = useState('hero'); // 'hero' | 'section_headings'
   const [slides, setSlides] = useState([]);
   const [selectedSlideIndex, setSelectedSlideIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
+
+  // Section Headings State
+  const [headings, setHeadings] = useState({
+    categoriesTag: 'Organic Staples',
+    categoriesTitle: 'Heritage Categories',
+    categoriesSubtitle: 'Pure Gir cow bilona ghee, cold stone-milled whole wheat flours, and sun-dried organic spices',
+
+    bestsellersTag: 'Farm-Fresh Essentials',
+    bestsellersTitle: 'Featured Bestsellers',
+    bestsellersSubtitle: 'Hand-picked customer favorites, freshly packed and delivered direct from pure Vedic farms',
+
+    videoReviewsTag: 'Real Video Reviews & Unboxing Reels',
+    videoReviewsTitle: 'Loved by Families Across India',
+    videoReviewsSubtitle: 'Watch genuine customer experiences, kitchen recipes & authentic feedback on our farm-pure staples.',
+
+    newArrivalsTag: 'Fresh Harvest Batch',
+    newArrivalsTitle: 'New Harvest & New Arrivals',
+    newArrivalsSubtitle: 'Newly packaged farm batches, freshly milled stone flours & authentic whole spices',
+
+    onlyForYouTag: 'Curated Selection',
+    onlyForYouTitle: 'Only For You',
+    onlyForYouSubtitle: 'Hand-selected standout pure staples — special curated picks from our organic farms.',
+
+    customerReviewsTag: 'Patron Blessings & Experiences',
+    customerReviewsTitle: 'What Families Say About Agrivedam',
+    customerReviewsSubtitle: 'Genuine words of trust from households relishing pure wooden-churned A2 Bilona Ghee, stone-ground flours, and indigenous spices.'
+  });
+  const [savingHeadings, setSavingHeadings] = useState(false);
 
   // Current working slide form fields
   const [mediaType, setMediaType] = useState('image');
@@ -55,12 +84,37 @@ export default function AdminHeroPage() {
   const loadHeroSlides = async () => {
     try {
       setLoading(true);
-      const [heroRes, catRes] = await Promise.all([
+      const [heroRes, catRes, offerRes] = await Promise.all([
         api.getHeroSlides(),
-        api.getCategories().catch(() => ({ categories: [] }))
+        api.getCategories().catch(() => ({ categories: [] })),
+        api.getOfferSettings().catch(() => ({ settings: null }))
       ]);
       if (catRes && catRes.categories) {
         setCategories(catRes.categories);
+      }
+      if (offerRes && offerRes.success && offerRes.settings) {
+        const s = offerRes.settings;
+        setHeadings(prev => ({
+          ...prev,
+          categoriesTag: s.categoriesTag || prev.categoriesTag,
+          categoriesTitle: s.categoriesTitle || prev.categoriesTitle,
+          categoriesSubtitle: s.categoriesSubtitle || prev.categoriesSubtitle,
+          bestsellersTag: s.bestsellersTag || prev.bestsellersTag,
+          bestsellersTitle: s.bestsellersTitle || prev.bestsellersTitle,
+          bestsellersSubtitle: s.bestsellersSubtitle || prev.bestsellersSubtitle,
+          videoReviewsTag: s.videoReviewsTag || prev.videoReviewsTag,
+          videoReviewsTitle: s.videoReviewsTitle || prev.videoReviewsTitle,
+          videoReviewsSubtitle: s.videoReviewsSubtitle || prev.videoReviewsSubtitle,
+          newArrivalsTag: s.newArrivalsTag || prev.newArrivalsTag,
+          newArrivalsTitle: s.newArrivalsTitle || prev.newArrivalsTitle,
+          newArrivalsSubtitle: s.newArrivalsSubtitle || prev.newArrivalsSubtitle,
+          onlyForYouTag: s.onlyForYouTag || prev.onlyForYouTag,
+          onlyForYouTitle: s.onlyForYouTitle || prev.onlyForYouTitle,
+          onlyForYouSubtitle: s.onlyForYouSubtitle || prev.onlyForYouSubtitle,
+          customerReviewsTag: s.customerReviewsTag || prev.customerReviewsTag,
+          customerReviewsTitle: s.customerReviewsTitle || prev.customerReviewsTitle,
+          customerReviewsSubtitle: s.customerReviewsSubtitle || prev.customerReviewsSubtitle,
+        }));
       }
       if (heroRes.success && heroRes.slides && heroRes.slides.length > 0) {
         setSlides(heroRes.slides);
@@ -70,6 +124,24 @@ export default function AdminHeroPage() {
       console.error('Error loading hero slides:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveHeadings = async (e) => {
+    if (e) e.preventDefault();
+    try {
+      setSavingHeadings(true);
+      setFeedback({ text: '', type: '' });
+      const res = await api.updateOfferSettings(headings);
+      if (res && res.success) {
+        setFeedback({ text: 'Homepage section headings updated successfully!', type: 'success' });
+      } else {
+        setFeedback({ text: res.message || 'Failed to update section headings.', type: 'error' });
+      }
+    } catch (err) {
+      setFeedback({ text: 'Error saving headings: ' + err.message, type: 'error' });
+    } finally {
+      setSavingHeadings(false);
     }
   };
 
@@ -179,8 +251,39 @@ export default function AdminHeroPage() {
           onClose={() => setFeedback({ text: '', type: '' })}
         />
 
-        {/* 4 Slide Selector Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {/* Mode Selector Tabs (Hero Slides vs Section Headings) */}
+        <div className="flex items-center gap-3 bg-white p-3 rounded-2xl border border-agri-cream-dark shadow-xs">
+          <button
+            type="button"
+            onClick={() => setActiveModeTab('hero')}
+            className={`px-5 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+              activeModeTab === 'hero'
+                ? 'bg-[#01422e] text-white shadow-md'
+                : 'bg-[#f5efe6] text-gray-700 hover:bg-[#eedccd]'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-agri-gold" />
+            <span>Hero Slider (4 Slides)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveModeTab('section_headings')}
+            className={`px-5 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+              activeModeTab === 'section_headings'
+                ? 'bg-[#01422e] text-white shadow-md'
+                : 'bg-[#f5efe6] text-gray-700 hover:bg-[#eedccd]'
+            }`}
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>Homepage Section Headings &amp; Lines</span>
+          </button>
+        </div>
+
+        {activeModeTab === 'hero' ? (
+          <>
+            {/* 4 Slide Selector Tabs */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
           {[1, 2, 3, 4].map((num, idx) => {
             const isSelected = selectedSlideIndex === idx;
             return (
@@ -492,6 +595,315 @@ export default function AdminHeroPage() {
           </div>
 
         </div>
+        </>
+        ) : (
+          /* SECTION HEADINGS & LINES EDITOR TAB */
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-8 animate-fade-in">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-gray-100 gap-4">
+              <div>
+                <h3 className="font-serif font-bold text-xl text-[#01422e]">
+                  Homepage Section Headings, Tags &amp; Subtitles
+                </h3>
+                <p className="text-xs text-gray-500 mt-1">
+                  Customize the headings and description lines displayed above each product showcase section on the customer homepage.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSaveHeadings}
+                disabled={savingHeadings}
+                className="px-6 py-2.5 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" />
+                <span>{savingHeadings ? 'Saving Headings...' : 'Save Section Headings'}</span>
+              </button>
+            </div>
+
+            {/* Section 0: Heritage Categories */}
+            <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
+                <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
+                  Top Categories Section
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tag / Badge Line</label>
+                  <input
+                    type="text"
+                    value={headings.categoriesTag}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, categoriesTag: e.target.value }))}
+                    placeholder="e.g. Organic Staples"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Main Section Title</label>
+                  <input
+                    type="text"
+                    value={headings.categoriesTitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, categoriesTitle: e.target.value }))}
+                    placeholder="e.g. Heritage Categories"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Subtitle / Description Line</label>
+                <input
+                  type="text"
+                  value={headings.categoriesSubtitle}
+                  onChange={(e) => setHeadings(prev => ({ ...prev, categoriesSubtitle: e.target.value }))}
+                  placeholder="e.g. Pure Gir cow bilona ghee, cold stone-milled whole wheat flours, and sun-dried organic spices"
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Section 1: Featured Bestsellers */}
+            <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
+                  Section 1: Featured Bestsellers
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tag / Badge Line</label>
+                  <input
+                    type="text"
+                    value={headings.bestsellersTag}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, bestsellersTag: e.target.value }))}
+                    placeholder="e.g. Farm-Fresh Essentials"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Main Section Title</label>
+                  <input
+                    type="text"
+                    value={headings.bestsellersTitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, bestsellersTitle: e.target.value }))}
+                    placeholder="e.g. Featured Bestsellers"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Subtitle / Description Line</label>
+                <input
+                  type="text"
+                  value={headings.bestsellersSubtitle}
+                  onChange={(e) => setHeadings(prev => ({ ...prev, bestsellersSubtitle: e.target.value }))}
+                  placeholder="e.g. Hand-picked customer favorites, freshly packed and delivered direct from pure Vedic farms"
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Section 2: Loved by Families Across India (Customer Video Reviews) */}
+            <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
+                  Section 2: Customer Video Reviews Showcase
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tag / Badge Line</label>
+                  <input
+                    type="text"
+                    value={headings.videoReviewsTag}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, videoReviewsTag: e.target.value }))}
+                    placeholder="e.g. Real Video Reviews &amp; Unboxing Reels"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Main Section Title</label>
+                  <input
+                    type="text"
+                    value={headings.videoReviewsTitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, videoReviewsTitle: e.target.value }))}
+                    placeholder="e.g. Loved by Families Across India"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Subtitle / Description Line</label>
+                <input
+                  type="text"
+                  value={headings.videoReviewsSubtitle}
+                  onChange={(e) => setHeadings(prev => ({ ...prev, videoReviewsSubtitle: e.target.value }))}
+                  placeholder="e.g. Watch genuine customer experiences, kitchen recipes &amp; authentic feedback on our farm-pure staples."
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Section 3: New Harvest & New Arrivals */}
+            <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
+                <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
+                  Section 3: New Harvest &amp; New Arrivals
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tag / Badge Line</label>
+                  <input
+                    type="text"
+                    value={headings.newArrivalsTag}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, newArrivalsTag: e.target.value }))}
+                    placeholder="e.g. Fresh Harvest Batch"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Main Section Title</label>
+                  <input
+                    type="text"
+                    value={headings.newArrivalsTitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, newArrivalsTitle: e.target.value }))}
+                    placeholder="e.g. New Harvest &amp; New Arrivals"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Subtitle / Description Line</label>
+                <input
+                  type="text"
+                  value={headings.newArrivalsSubtitle}
+                  onChange={(e) => setHeadings(prev => ({ ...prev, newArrivalsSubtitle: e.target.value }))}
+                  placeholder="e.g. Newly packaged farm batches, freshly milled stone flours &amp; authentic whole spices"
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Section 4: Curated Selection ("Only For You") */}
+            <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-purple-500" />
+                <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
+                  Section 4: Curated Showcase (&quot;Only For You&quot;)
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tag / Badge Line</label>
+                  <input
+                    type="text"
+                    value={headings.onlyForYouTag}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, onlyForYouTag: e.target.value }))}
+                    placeholder="e.g. Curated Selection"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Main Section Title</label>
+                  <input
+                    type="text"
+                    value={headings.onlyForYouTitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, onlyForYouTitle: e.target.value }))}
+                    placeholder="e.g. Only For You"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Subtitle / Description Line</label>
+                <input
+                  type="text"
+                  value={headings.onlyForYouSubtitle}
+                  onChange={(e) => setHeadings(prev => ({ ...prev, onlyForYouSubtitle: e.target.value }))}
+                  placeholder="e.g. Hand-selected standout pure staples — special curated picks from our organic farms."
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Section 5: Patron Blessings & Customer Reviews */}
+            <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-600" />
+                <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
+                  Section 5: Customer Feedback &amp; Blessings
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tag / Badge Line</label>
+                  <input
+                    type="text"
+                    value={headings.customerReviewsTag}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, customerReviewsTag: e.target.value }))}
+                    placeholder="e.g. Patron Blessings &amp; Experiences"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Main Section Title</label>
+                  <input
+                    type="text"
+                    value={headings.customerReviewsTitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, customerReviewsTitle: e.target.value }))}
+                    placeholder="e.g. What Families Say About Agrivedam"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Subtitle / Description Line</label>
+                <input
+                  type="text"
+                  value={headings.customerReviewsSubtitle}
+                  onChange={(e) => setHeadings(prev => ({ ...prev, customerReviewsSubtitle: e.target.value }))}
+                  placeholder="e.g. Genuine words of trust from households relishing pure wooden-churned A2 Bilona Ghee, stone-ground flours, and indigenous spices."
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Bottom Save Button */}
+            <div className="flex justify-end pt-4 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={handleSaveHeadings}
+                disabled={savingHeadings}
+                className="px-8 py-3 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold text-xs rounded-xl shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" />
+                <span>{savingHeadings ? 'Saving Headings...' : 'Save Section Headings'}</span>
+              </button>
+            </div>
+          </div>
+        )}
 
       </main>
     </>

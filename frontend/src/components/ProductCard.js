@@ -3,10 +3,10 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Star, ShoppingCart, Heart, Check, Sparkles } from 'lucide-react';
+import { Star, ShoppingCart, Heart, Check, Sparkles, Trash2 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 
-export default function ProductCard({ product }) {
+export default function ProductCard({ product, isWishlist = false }) {
   const { addToCart, toggleWishlist, isInWishlist } = useCart();
   const isWish = isInWishlist(product._id || product.id);
 
@@ -50,13 +50,21 @@ export default function ProductCard({ product }) {
         )}
       </div>
 
-      {/* Wishlist button (Top Right) */}
+      {/* Wishlist toggle / Remove button (Top Right) */}
       <button
         onClick={() => toggleWishlist(product)}
-        className="absolute top-2 right-2 sm:top-2.5 sm:right-2.5 z-10 p-1.5 sm:p-2 rounded-full bg-white/95 backdrop-blur-xs text-gray-400 hover:text-red-500 hover:bg-white border border-[#dfcbba] hover:border-agri-gold shadow-2xs transition"
-        title="Add to Wishlist"
+        className={`absolute top-2 right-2 sm:top-2.5 sm:right-2.5 z-10 p-1.5 sm:p-2 rounded-full bg-white/95 backdrop-blur-xs border shadow-2xs transition cursor-pointer ${
+          isWishlist
+            ? 'text-red-500 hover:text-red-700 hover:bg-red-50 border-[#dfcbba] hover:border-red-300'
+            : 'text-gray-400 hover:text-red-500 hover:bg-white border-[#dfcbba] hover:border-agri-gold'
+        }`}
+        title={isWishlist ? 'Remove from Wishlist' : (isWish ? 'Remove from Wishlist' : 'Add to Wishlist')}
       >
-        <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isWish ? 'fill-red-500 text-red-500' : ''}`} />
+        {isWishlist ? (
+          <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-red-500" />
+        ) : (
+          <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isWish ? 'fill-red-500 text-red-500' : ''}`} />
+        )}
       </button>
 
       {/* Image container - compact aspect-square with full object-cover (no side gaps, reduced card height) */}
@@ -82,8 +90,8 @@ export default function ProductCard({ product }) {
         <div>
           {/* Category & Rating */}
           <div className="flex items-center justify-between text-[10px] sm:text-[11px] mb-1 gap-1">
-            <span className="text-agri-green/80 font-semibold uppercase tracking-wider text-[9px] sm:text-[10px] truncate">
-              {product.category}
+            <span className="text-agri-green/80 font-semibold uppercase tracking-wider text-[9px] sm:text-[10px] truncate" title={product.subCategory ? `${product.category} • ${product.subCategory}` : product.category}>
+              {product.category}{product.subCategory ? ` • ${product.subCategory}` : ''}
             </span>
             <div className="flex items-center gap-0.5 sm:gap-1 text-amber-500 font-bold flex-shrink-0">
               <Star className="w-2.5 h-2.5 sm:w-3 sm:h-3 fill-amber-400 text-amber-400" />
@@ -101,8 +109,20 @@ export default function ProductCard({ product }) {
           </Link>
 
           {/* Unit / Pack Size */}
-          <p className="text-[10px] sm:text-[11px] text-gray-500 font-medium mb-1.5 sm:mb-2">
-            Pack: <span className="text-gray-700 font-semibold">{packSize}</span>
+          <p className="text-[10px] sm:text-[11px] text-gray-500 font-medium mb-1.5 sm:mb-2 truncate">
+            {Array.isArray(product.variants) && product.variants.length > 1 ? (
+              <>
+                <span className="text-gray-500 font-medium">Packs: </span>
+                <span className="text-emerald-800 font-bold">
+                  {product.variants.map((v) => v.label || `${v.weight} ${v.unit}`.trim()).filter(Boolean).join(', ')}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-gray-500 font-medium">Pack: </span>
+                <span className="text-gray-700 font-semibold">{packSize}</span>
+              </>
+            )}
           </p>
         </div>
 
@@ -124,16 +144,25 @@ export default function ProductCard({ product }) {
             )}
           </div>
 
-          {/* Add to Cart Button */}
+          {/* Action Button (Add to Cart vs Move to Cart) */}
           <button
-            onClick={() => addToCart(product, 1)}
+            onClick={() => {
+              if (isWishlist) {
+                const added = addToCart(product, 1);
+                if (added !== false) {
+                  toggleWishlist(product);
+                }
+              } else {
+                addToCart(product, 1);
+              }
+            }}
             disabled={isOutOfStock}
-            className="relative overflow-hidden group w-full py-2 px-1.5 sm:px-3 bg-agri-gold md:bg-white border-2 border-agri-gold text-[#01422e] rounded-none text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 shadow-xs transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap active:scale-[0.98]"
+            className="relative overflow-hidden group w-full py-2 px-1.5 sm:px-3 bg-amber-50 md:bg-amber-50 active:bg-agri-gold border-2 border-agri-gold text-[#01422e] rounded-none text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 shadow-xs transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap active:scale-[0.98]"
           >
             <span className="hidden md:block absolute inset-0 w-0 bg-agri-gold transition-all duration-300 ease-out group-hover:w-full" />
             <ShoppingCart className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#01422e] transition-colors flex-shrink-0" />
             <span className="relative z-10 font-bold text-[#01422e] transition-colors">
-              {!isOutOfStock ? 'Add To Cart' : 'Out of Stock'}
+              {!isOutOfStock ? (isWishlist ? 'Move to Cart' : 'Add To Cart') : 'Out of Stock'}
             </span>
           </button>
         </div>

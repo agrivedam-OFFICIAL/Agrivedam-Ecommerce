@@ -35,6 +35,8 @@ export default function AdminCategoriesPage() {
   const [description, setDescription] = useState('');
   const [image, setImage] = useState('');
   const [order, setOrder] = useState('0');
+  const [subcategories, setSubcategories] = useState([]);
+  const [subcatInput, setSubcatInput] = useState('');
   const [isActive, setIsActive] = useState(true);
 
   const loadData = async () => {
@@ -44,8 +46,8 @@ export default function AdminCategoriesPage() {
         api.getCategories(),
         api.getProducts(),
       ]);
-      if (catRes.success) setCategories(catRes.categories || []);
-      if (prodRes.success) setProducts(prodRes.products || []);
+      if (catRes.success) setCategories((catRes.categories || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
+      if (prodRes.success) setProducts((prodRes.products || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
     } catch (err) {
       console.error(err);
     } finally {
@@ -63,8 +65,25 @@ export default function AdminCategoriesPage() {
     setDescription('');
     setImage('');
     setOrder(categories.length.toString());
+    setSubcategories([]);
+    setSubcatInput('');
     setIsActive(true);
     setModalOpen(true);
+  };
+
+  const handleAddSubcategory = () => {
+    const trimmed = subcatInput.trim();
+    if (!trimmed) return;
+    if (subcategories.some(s => s.toLowerCase() === trimmed.toLowerCase())) {
+      setFeedback({ text: 'This subcategory already exists in this category.', type: 'error' });
+      return;
+    }
+    setSubcategories([...subcategories, trimmed]);
+    setSubcatInput('');
+  };
+
+  const handleRemoveSubcategory = (indexToRemove) => {
+    setSubcategories(subcategories.filter((_, idx) => idx !== indexToRemove));
   };
 
   const handleImageUpload = async (e) => {
@@ -93,6 +112,8 @@ export default function AdminCategoriesPage() {
     setDescription(cat.description || '');
     setImage(cat.image || '');
     setOrder(cat.order?.toString() || '0');
+    setSubcategories(Array.isArray(cat.subcategories) ? [...cat.subcategories] : []);
+    setSubcatInput('');
     setIsActive(cat.isActive !== false);
     setModalOpen(true);
   };
@@ -106,6 +127,7 @@ export default function AdminCategoriesPage() {
       description,
       image,
       order: Number(order),
+      subcategories,
       isActive,
     };
 
@@ -233,6 +255,30 @@ export default function AdminCategoriesPage() {
                       </button>
                     </div>
                   </div>
+
+                  {/* Subcategories preview on card */}
+                  {Array.isArray(cat.subcategories) && cat.subcategories.length > 0 && (
+                    <div className="mt-2.5 pt-2 border-t border-gray-100">
+                      <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                        Subcategories ({cat.subcategories.length}):
+                      </p>
+                      <div className="flex flex-wrap gap-1">
+                        {cat.subcategories.slice(0, 5).map((sub, sIdx) => (
+                          <span
+                            key={sIdx}
+                            className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-[#f5efe6] text-[#01422e] border border-[#dfcbba]/60"
+                          >
+                            {sub}
+                          </span>
+                        ))}
+                        {cat.subcategories.length > 5 && (
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold text-gray-500 bg-gray-100">
+                            +{cat.subcategories.length - 5} more
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })
@@ -242,25 +288,25 @@ export default function AdminCategoriesPage() {
         {/* Category Modal */}
         {modalOpen && (
           <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-            <div className="bg-white rounded-3xl max-w-md w-full border border-agri-cream-dark shadow-2xl overflow-hidden">
-              <div className="bg-agri-green p-4 text-white flex items-center justify-between">
+            <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col border border-agri-cream-dark shadow-2xl overflow-hidden">
+              <div className="bg-agri-green p-4 text-white flex items-center justify-between flex-shrink-0">
                 <h3 className="font-serif font-bold text-sm">
                   {editingCategory ? 'Edit Category' : 'Create New Category'}
                 </h3>
-                <button onClick={() => setModalOpen(false)} className="text-white/80 hover:text-white">
+                <button onClick={() => setModalOpen(false)} className="text-white/80 hover:text-white cursor-pointer">
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
+              <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
                 <div>
-                  <label className="block font-bold text-gray-700 mb-1">Category Name</label>
+                  <label className="block font-bold text-gray-700 mb-1">Category Name <span className="text-red-500">*</span></label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Pure Desi Ghee"
-                    className="w-full px-3 py-2 rounded-xl border border-gray-300 font-medium"
+                    placeholder="e.g. Aata, Ghee, Masale"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 font-medium focus:outline-hidden focus:border-[#01422e]"
                     required
                   />
                 </div>
@@ -272,8 +318,72 @@ export default function AdminCategoriesPage() {
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Describe this product collection..."
-                    className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 focus:outline-hidden focus:border-[#01422e]"
                   />
+                </div>
+
+                {/* Subcategories Division Section */}
+                <div className="bg-[#fcfbf9] border border-[#dfcbba] rounded-2xl p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <label className="block font-bold text-[#01422e] text-xs">
+                      Subcategories / Varieties <span className="text-gray-400 font-normal">(Optional)</span>
+                    </label>
+                    <span className="text-[10px] text-gray-600 bg-white px-2 py-0.5 rounded-full border border-[#dfcbba] font-bold">
+                      {subcategories.length} {subcategories.length === 1 ? 'variety' : 'varieties'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-gray-600 leading-relaxed">
+                    E.g. If category is <strong>Aata</strong>, add varieties like <em>Khapli Wheat Aata, Chana Sattu, Multigrain Aata, Jowar Aata, Bajra Aata</em>. While adding products, you can select which subcategory the product belongs to (or leave blank if it is a general product).
+                  </p>
+                  
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={subcatInput}
+                      onChange={(e) => setSubcatInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddSubcategory();
+                        }
+                      }}
+                      placeholder="Type variety (e.g. Khapli Wheat Aata) & press Add"
+                      className="flex-1 px-3 py-1.5 rounded-xl border border-gray-300 text-xs font-medium focus:outline-hidden focus:border-[#01422e] bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddSubcategory}
+                      className="px-3.5 py-1.5 bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold text-xs rounded-xl transition cursor-pointer flex items-center gap-1 shadow-xs flex-shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add</span>
+                    </button>
+                  </div>
+
+                  {subcategories.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {subcategories.map((sub, idx) => (
+                        <span
+                          key={idx}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#f5efe6] text-[#01422e] border border-[#dfcbba]"
+                        >
+                          <span>{sub}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSubcategory(idx)}
+                            className="p-0.5 hover:text-red-600 rounded-full cursor-pointer"
+                            title="Remove subcategory"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[10px] text-gray-400 italic">
+                      No subcategories added yet (Products will belong directly to &quot;{name || 'this category'}&quot;).
+                    </p>
+                  )}
                 </div>
 
                 <div>

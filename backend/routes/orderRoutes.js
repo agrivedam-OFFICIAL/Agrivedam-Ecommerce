@@ -6,9 +6,65 @@ const { protect, adminOnly } = require('../middleware/authMiddleware');
 // @route POST /api/orders (Create order)
 router.post('/', protect, async (req, res) => {
   try {
-    const { items, customerDetails, totalAmount, subtotal, paymentMethod } = req.body;
+    const {
+      items,
+      customerDetails,
+      totalAmount,
+      subtotal,
+      discountAmount,
+      deliveryCharge,
+      couponCode,
+      paymentMethod,
+      paymentStatus,
+      razorpayOrderId,
+      razorpayPaymentId,
+      razorpaySignature
+    } = req.body;
+
     if (!items || !items.length || !customerDetails || !totalAmount) {
       return res.status(400).json({ success: false, message: 'Invalid order parameters.' });
+    }
+
+    // If multiple items are in cart, create distinct orders so each item receives its own unique Order ID & Consignment
+    if (items.length > 1) {
+      const createdOrders = [];
+      const totalCartSubtotal = items.reduce((acc, it) => acc + ((Number(it.price) || 0) * (Number(it.quantity) || 1)), 0);
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        const itemSubtotal = (Number(item.price) || 0) * (Number(item.quantity) || 1);
+        const itemDiscount = totalCartSubtotal > 0
+          ? Math.round((itemSubtotal / totalCartSubtotal) * Number(discountAmount || 0))
+          : 0;
+        const itemDelivery = i === 0 ? Number(deliveryCharge || 0) : 0;
+        const itemTotal = Math.max(0, itemSubtotal - itemDiscount) + itemDelivery;
+
+        const singleOrderData = {
+          user: req.user._id,
+          customerDetails,
+          items: [item],
+          subtotal: itemSubtotal,
+          discountAmount: itemDiscount,
+          deliveryCharge: itemDelivery,
+          couponCode: couponCode || '',
+          totalAmount: itemTotal,
+          paymentMethod: paymentMethod || 'COD',
+          paymentStatus: paymentStatus || (paymentMethod === 'COD' ? 'Pending' : 'Completed'),
+          razorpayOrderId: razorpayOrderId || '',
+          razorpayPaymentId: razorpayPaymentId || '',
+          razorpaySignature: razorpaySignature || '',
+        };
+
+        const singleOrder = await Storage.createOrder(singleOrderData);
+        createdOrders.push(singleOrder);
+      }
+
+      return res.status(201).json({
+        success: true,
+        message: `${createdOrders.length} item orders placed successfully with unique consignment IDs!`,
+        order: createdOrders[0],
+        orders: createdOrders
+      });
     }
 
     const orderData = {
@@ -16,19 +72,74 @@ router.post('/', protect, async (req, res) => {
       customerDetails,
       items,
       subtotal: subtotal || totalAmount,
+      discountAmount: Number(discountAmount) || 0,
+      deliveryCharge: Number(deliveryCharge) || 0,
+      couponCode: couponCode || '',
       totalAmount,
       paymentMethod: paymentMethod || 'COD',
-      paymentStatus: paymentMethod === 'COD' ? 'Pending' : 'Completed',
+      paymentStatus: paymentStatus || (paymentMethod === 'COD' ? 'Pending' : 'Completed'),
+      razorpayOrderId: razorpayOrderId || '',
+      razorpayPaymentId: razorpayPaymentId || '',
+      razorpaySignature: razorpaySignature || '',
     };
 
     const newOrder = await Storage.createOrder(orderData);
     return res.status(201).json({
       success: true,
-      message: 'Order placed successfully! Tracking initiated.',
+      message: 'Order placed successfully! Consignment initiated.',
       order: newOrder
     });
   } catch (error) {
     console.error('Order creation error:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route POST /api/orders/razorpay/create-order (Razorpay Gateway Setup)
+router.post('/razorpay/create-order', protect, async (req, res) => {
+  try {
+    const { amount, currency = 'INR', receipt } = req.body;
+    if (!amount) {
+      return res.status(400).json({ success: false, message: 'Amount is required' });
+    }
+
+    // Check if live Razorpay credentials exist in environment
+    if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
+      const Razorpay = require('razorpay');
+      const instance = new Razorpay({
+        key_id: process.env.RAZORPAY_KEY_ID,
+        key_secret: process.env.RAZORPAY_KEY_SECRET,
+      });
+
+      const options = {
+        amount: Math.round(Number(amount) * 100), // in paise
+        currency,
+        receipt: receipt || `rcpt_${Date.now()}`
+      };
+
+      const order = await instance.orders.create(options);
+      return res.json({
+        success: true,
+        order,
+        keyId: process.env.RAZORPAY_KEY_ID,
+        isSimulated: false
+      });
+    }
+
+    // Seamless Simulation Mode (Ready for Razorpay key insertion)
+    return res.json({
+      success: true,
+      order: {
+        id: `order_sim_${Date.now()}`,
+        amount: Math.round(Number(amount) * 100),
+        currency,
+        status: 'created'
+      },
+      keyId: 'rzp_test_simulated',
+      isSimulated: true
+    });
+  } catch (error) {
+    console.error('Razorpay order creation error:', error);
     return res.status(500).json({ success: false, message: error.message });
   }
 });
@@ -87,6 +198,22 @@ router.put('/:id/tracking', protect, adminOnly, async (req, res) => {
       success: true,
       message: `Tracking manually updated to "${status}" successfully!`,
       order: updatedOrder
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route DELETE /api/orders/:id (Admin delete order)
+router.delete('/:id', protect, adminOnly, async (req, res) => {
+  try {
+    const deleted = await Storage.deleteOrder(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Order not found for deletion.' });
+    }
+    return res.json({
+      success: true,
+      message: 'Order consignment permanently deleted successfully.'
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });

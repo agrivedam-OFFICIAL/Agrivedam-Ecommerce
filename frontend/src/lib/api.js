@@ -3,10 +3,29 @@ import { getCookie } from './cookieHelper';
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
 export async function fetchAPI(endpoint, options = {}) {
-  let token = null;
-  if (typeof window !== 'undefined') {
-    if (window.location.pathname.startsWith('/admin')) {
-      token = getCookie('agrivedam_admin_token') || getCookie('agrivedam_token');
+  let token = options.token || null;
+  if (!token && typeof window !== 'undefined') {
+    if (options.headers && options.headers.Authorization) {
+      // Authorization header is already provided explicitly
+    } else if (
+      window.location.pathname.startsWith('/admin') ||
+      endpoint.startsWith('/admin') ||
+      endpoint.startsWith('/sales') ||
+      (endpoint.startsWith('/auth/users') && !endpoint.includes('/me')) ||
+      (options.method && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(options.method.toUpperCase()) &&
+        (endpoint.startsWith('/products') ||
+         endpoint.startsWith('/categories') ||
+         endpoint.startsWith('/coupons') ||
+         endpoint.startsWith('/navbar') ||
+         endpoint.startsWith('/hero') ||
+         endpoint.startsWith('/about') ||
+         endpoint.startsWith('/policies') ||
+         endpoint.startsWith('/only-for-you') ||
+         endpoint.startsWith('/offers') ||
+         endpoint.startsWith('/feedback')))
+    ) {
+      // In Admin dashboard or admin mutation endpoints, strictly use the admin token
+      token = getCookie('agrivedam_admin_token');
     } else {
       token = getCookie('agrivedam_token') || getCookie('agrivedam_admin_token');
     }
@@ -18,17 +37,23 @@ export async function fetchAPI(endpoint, options = {}) {
     ...options.headers,
   };
 
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), options.timeout || 3500) : null;
+
   const config = {
     ...options,
     headers,
+    signal: options.signal || (controller ? controller.signal : undefined),
   };
 
   try {
     const res = await fetch(`${API_BASE}${endpoint}`, config);
+    if (timeoutId) clearTimeout(timeoutId);
     const data = await res.json();
     return data;
   } catch (error) {
-    console.error(`API Error on ${endpoint}:`, error);
+    if (timeoutId) clearTimeout(timeoutId);
+    console.warn(`API Error on ${endpoint}:`, error.message);
     return { success: false, message: error.message || 'Network request failed' };
   }
 }
@@ -43,9 +68,11 @@ export const api = {
   forgotPassword: (email) => fetchAPI('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
   verifyOtpLogin: (payload) => fetchAPI('/auth/verify-otp-login', { method: 'POST', body: JSON.stringify(payload) }),
   resetPassword: (payload) => fetchAPI('/auth/reset-password', { method: 'POST', body: JSON.stringify(payload) }),
-  getMe: () => fetchAPI('/auth/me'),
+  getMe: (customToken) => fetchAPI('/auth/me', customToken ? { token: customToken, headers: { Authorization: `Bearer ${customToken}` } } : {}),
   updateProfile: (data) => fetchAPI('/auth/profile', { method: 'PUT', body: JSON.stringify(data) }),
   getUsers: () => fetchAPI('/auth/users'),
+  toggleBlockUser: (id) => fetchAPI(`/auth/users/${id}/toggle-block`, { method: 'PUT' }),
+  deleteUser: (id) => fetchAPI(`/auth/users/${id}`, { method: 'DELETE' }),
   getCart: () => fetchAPI('/auth/cart'),
   updateCart: (cart) => fetchAPI('/auth/cart', { method: 'PUT', body: JSON.stringify({ cart }) }),
   getWishlist: () => fetchAPI('/auth/wishlist'),
@@ -76,6 +103,7 @@ export const api = {
   trackOrder: (orderNumber) => fetchAPI(`/orders/track/${orderNumber}`),
   createOrder: (orderData) => fetchAPI('/orders', { method: 'POST', body: JSON.stringify(orderData) }),
   updateOrderTracking: (id, updateInfo) => fetchAPI(`/orders/${id}/tracking`, { method: 'PUT', body: JSON.stringify(updateInfo) }),
+  deleteOrder: (id) => fetchAPI(`/orders/${id}`, { method: 'DELETE' }),
 
   // Admin Stats
   getAdminStats: () => fetchAPI('/admin/stats'),
@@ -106,8 +134,13 @@ export const api = {
     if (typeof window !== 'undefined') {
       token = getCookie('agrivedam_admin_token') || getCookie('agrivedam_token');
     }
-    const formData = new FormData();
-    formData.append('file', file);
+    let formData;
+    if (typeof FormData !== 'undefined' && file instanceof FormData) {
+      formData = file;
+    } else {
+      formData = new FormData();
+      formData.append('file', file);
+    }
     try {
       const res = await fetch(`${API_BASE}/upload`, {
         method: 'POST',
@@ -143,6 +176,7 @@ export const api = {
   getHomeReviews: () => fetchAPI('/feedback/home'),
   getFeedback: () => fetchAPI('/feedback'),
   submitFeedback: (data) => fetchAPI('/feedback', { method: 'POST', body: JSON.stringify(data) }),
+  createVideoFeedback: (data) => fetchAPI('/feedback/video', { method: 'POST', body: JSON.stringify(data) }),
   updateFeedback: (id, data) => fetchAPI(`/feedback/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteFeedback: (id) => fetchAPI(`/feedback/${id}`, { method: 'DELETE' }),
 
@@ -150,5 +184,12 @@ export const api = {
   getSalesReport: (params = '') => fetchAPI(`/sales/report${params}`),
   getAccountTransactions: () => fetchAPI('/sales/transactions'),
   createAccountTransaction: (data) => fetchAPI('/sales/transactions', { method: 'POST', body: JSON.stringify(data) }),
-  deleteAccountTransaction: (id) => fetchAPI(`/sales/transactions/${id}`, { method: 'DELETE' })
+  deleteAccountTransaction: (id) => fetchAPI(`/sales/transactions/${id}`, { method: 'DELETE' }),
+
+  // Blog Management
+  getBlogs: (all = false) => fetchAPI(`/blogs${all ? '?all=true' : ''}`),
+  getBlog: (id) => fetchAPI(`/blogs/${id}`),
+  createBlog: (data) => fetchAPI('/blogs', { method: 'POST', body: JSON.stringify(data) }),
+  updateBlog: (id, data) => fetchAPI(`/blogs/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteBlog: (id) => fetchAPI(`/blogs/${id}`, { method: 'DELETE' })
 };
