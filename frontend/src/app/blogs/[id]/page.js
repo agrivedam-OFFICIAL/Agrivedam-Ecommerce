@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
+import Navbar from '../../../components/Navbar';
+import Footer from '../../../components/Footer';
 import { api } from '../../../lib/api';
 import {
   ArrowLeft,
@@ -54,30 +56,38 @@ export default function SingleBlogPage() {
 
   if (loading) {
     return (
-      <main className="min-h-[70vh] flex flex-col items-center justify-center bg-[#fcfbf9] py-20">
-        <RefreshCw className="w-9 h-9 text-[#01422e] animate-spin mb-3" />
-        <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Opening Article...</p>
-      </main>
+      <>
+        <Navbar />
+        <main className="min-h-[70vh] flex flex-col items-center justify-center bg-[#fcfbf9] py-20">
+          <RefreshCw className="w-9 h-9 text-[#01422e] animate-spin mb-3" />
+          <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Opening Article...</p>
+        </main>
+        <Footer />
+      </>
     );
   }
 
   if (!blog) {
     return (
-      <main className="min-h-[70vh] flex flex-col items-center justify-center bg-[#fcfbf9] py-20 px-4 text-center">
-        <div className="max-w-md bg-white p-8 rounded-3xl border border-[#dfcbba] space-y-4 shadow-xs">
-          <h1 className="font-serif text-2xl font-bold text-[#01422e]">Article Not Found</h1>
-          <p className="text-xs text-gray-500">
-            The blog article you are looking for does not exist or may have been unpublished.
-          </p>
-          <Link
-            href="/blogs"
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#01422e] text-white rounded-xl text-xs font-bold hover:bg-[#025a3f] transition"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to All Blogs</span>
-          </Link>
-        </div>
-      </main>
+      <>
+        <Navbar />
+        <main className="min-h-[70vh] flex flex-col items-center justify-center bg-[#fcfbf9] py-20 px-4 text-center">
+          <div className="max-w-md bg-white p-8 rounded-3xl border border-[#dfcbba] space-y-4 shadow-xs">
+            <h1 className="font-serif text-2xl font-bold text-[#01422e]">Article Not Found</h1>
+            <p className="text-xs text-gray-500">
+              The blog article you are looking for does not exist or may have been unpublished.
+            </p>
+            <Link
+              href="/blogs"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#01422e] text-white rounded-xl text-xs font-bold hover:bg-[#025a3f] transition"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to All Blogs</span>
+            </Link>
+          </div>
+        </main>
+        <Footer />
+      </>
     );
   }
 
@@ -85,7 +95,9 @@ export default function SingleBlogPage() {
   const paragraphs = (blog.description || '').split('\n').filter(p => p.trim());
 
   return (
-    <main className="min-h-screen bg-[#fcfbf9] pb-20">
+    <>
+      <Navbar />
+      <main className="min-h-screen bg-[#fcfbf9] pb-20">
       {/* Top Header / Breadcrumb Bar */}
       <div className="bg-white border-b border-[#dfcbba]">
         <div className="max-w-[1100px] mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
@@ -219,5 +231,7 @@ export default function SingleBlogPage() {
 
       </article>
     </main>
-  );
+    <Footer />
+  </>
+);
 }

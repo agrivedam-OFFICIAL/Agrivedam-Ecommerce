@@ -32,10 +32,16 @@ export default function Footer() {
                 />
               </div>
               <div className="flex flex-col">
-                <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#01422e] tracking-widest leading-none">
+                <h3
+                  style={{ fontFamily: '"The Seasons", "Playfair Display", "Cinzel", Georgia, serif' }}
+                  className="font-agrivedam-logo text-xl sm:text-2xl font-bold text-[#01422e] tracking-widest leading-none"
+                >
                   AGRIVEDAM
                 </h3>
-                <p className="text-[9px] sm:text-[10px] text-agri-gold-dark uppercase tracking-widest font-bold mt-1 leading-none">
+                <p
+                  style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
+                  className="font-agrivedam-tagline text-[9px] sm:text-[10px] text-agri-gold-dark uppercase tracking-widest font-bold mt-1 leading-none"
+                >
                   FOR BETTER TOMORROW
                 </p>
               </div>
@@ -84,7 +90,7 @@ export default function Footer() {
                   href="https://wa.me/919610058300"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-8 h-8 rounded-full bg-[#ece3d4] hover:bg-[#25D366] hover:text-white text-[#01422e] flex items-center justify-center transition-all duration-200 shadow-2xs hover:scale-110"
+                  className="w-8 h-8 rounded-full bg-[#ece3d4] hover:bg-agri-gold text-[#01422e] flex items-center justify-center transition-all duration-200 shadow-2xs hover:scale-110"
                   aria-label="WhatsApp"
                 >
                   <WhatsAppIcon className="w-4 h-4" />
@@ -140,7 +146,12 @@ export default function Footer() {
               </li>
               <li>
                 <Link href="/about" className="hover:text-agri-gold-dark transition">
-                  Our Purity Roots
+                  About Us
+                </Link>
+              </li>
+              <li>
+                <Link href="/farm-life" className="hover:text-agri-gold-dark transition">
+                  Farm Life
                 </Link>
               </li>
               <li>
@@ -184,6 +195,17 @@ export default function Footer() {
         {/* Bottom copyright */}
         <div className="border-t border-[#dfcbba] mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between text-[11px] text-gray-600 gap-3 font-medium">
           <p>© {new Date().getFullYear()} AGRIVEDAM Foods Pvt. Ltd. All Rights Reserved. Purity Guaranteed.</p>
+          <p className="text-[11px] text-gray-600">
+            Designed &amp; Developed by{' '}
+            <a
+              href="https://www.devignify.tech/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-[#01422e] hover:text-agri-gold-dark underline underline-offset-2 transition"
+            >
+              DEVIGNIFY
+            </a>
+          </p>
           <div className="flex items-center gap-4">
             <Link href="/privacy" className="hover:text-[#01422e] transition cursor-pointer">Privacy Policy</Link>
             <Link href="/terms" className="hover:text-[#01422e] transition cursor-pointer">Terms of Service</Link>

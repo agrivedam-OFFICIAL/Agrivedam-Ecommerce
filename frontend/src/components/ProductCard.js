@@ -90,8 +90,8 @@ export default function ProductCard({ product, isWishlist = false }) {
         <div>
           {/* Category & Rating */}
           <div className="flex items-center justify-between text-[10px] sm:text-[11px] mb-1 gap-1">
-            <span className="text-agri-green/80 font-semibold uppercase tracking-wider text-[9px] sm:text-[10px] truncate">
-              {product.category}
+            <span className="text-agri-green/80 font-semibold uppercase tracking-wider text-[9px] sm:text-[10px] truncate" title={product.subCategory ? `${product.category} • ${product.subCategory}` : product.category}>
+              {product.category}{product.subCategory ? ` • ${product.subCategory}` : ''}
             </span>
             <div className="flex items-center gap-0.5 sm:gap-1 text-amber-500 font-bold flex-shrink-0">
               <Star className="w-2.5 h-2.5 sm:w-3 sm:h-3 fill-amber-400 text-amber-400" />
@@ -109,8 +109,20 @@ export default function ProductCard({ product, isWishlist = false }) {
           </Link>
 
           {/* Unit / Pack Size */}
-          <p className="text-[10px] sm:text-[11px] text-gray-500 font-medium mb-1.5 sm:mb-2">
-            Pack: <span className="text-gray-700 font-semibold">{packSize}</span>
+          <p className="text-[10px] sm:text-[11px] text-gray-500 font-medium mb-1.5 sm:mb-2 truncate">
+            {Array.isArray(product.variants) && product.variants.length > 1 ? (
+              <>
+                <span className="text-gray-500 font-medium">Packs: </span>
+                <span className="text-emerald-800 font-bold">
+                  {product.variants.map((v) => v.label || `${v.weight} ${v.unit}`.trim()).filter(Boolean).join(', ')}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-gray-500 font-medium">Pack: </span>
+                <span className="text-gray-700 font-semibold">{packSize}</span>
+              </>
+            )}
           </p>
         </div>
 

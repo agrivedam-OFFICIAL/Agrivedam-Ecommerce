@@ -184,6 +184,7 @@ export default function CartPage() {
               <div className="bg-white rounded-3xl border border-[#dfcbba] overflow-hidden shadow-xs divide-y divide-gray-100">
                 {cart.map((item) => {
                   const itemId = item._id || item.id;
+                  const cartKey = item.cartItemId || item._id || item.id;
                   const itemImg = item.images?.[0] || item.image || '/logo.png';
                   const origPrice = Number(item.originalPrice) || 0;
                   const currPrice = Number(item.price) || origPrice;
@@ -194,7 +195,7 @@ export default function CartPage() {
 
                   return (
                     <div
-                      key={itemId}
+                      key={cartKey}
                       className="p-4 sm:p-6 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 hover:bg-[#fcfbf9] transition"
                     >
                       {/* Product Thumbnail */}
@@ -267,7 +268,7 @@ export default function CartPage() {
                         <div className="flex items-center border border-[#dfcbba] rounded-full overflow-hidden bg-white">
                           <button
                             type="button"
-                            onClick={() => updateQuantity(itemId, Math.max(1, item.quantity - 1))}
+                            onClick={() => updateQuantity(cartKey, Math.max(1, item.quantity - 1))}
                             className="px-3 py-1.5 text-gray-700 hover:bg-[#f5efe6] font-bold cursor-pointer transition"
                           >
                             -
@@ -277,7 +278,7 @@ export default function CartPage() {
                           </span>
                           <button
                             type="button"
-                            onClick={() => updateQuantity(itemId, item.quantity + 1)}
+                            onClick={() => updateQuantity(cartKey, item.quantity + 1)}
                             className="px-3 py-1.5 text-gray-700 hover:bg-[#f5efe6] font-bold cursor-pointer transition"
                           >
                             +
@@ -297,7 +298,7 @@ export default function CartPage() {
                           </div>
                           <button
                             type="button"
-                            onClick={() => removeFromCart(itemId)}
+                            onClick={() => removeFromCart(cartKey)}
                             className="p-1.5 text-gray-400 hover:text-red-600 transition cursor-pointer rounded-lg hover:bg-red-50"
                             title="Remove item"
                           >

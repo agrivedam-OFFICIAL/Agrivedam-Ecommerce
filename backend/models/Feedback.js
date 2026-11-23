@@ -52,6 +52,29 @@ const FeedbackSchema = new mongoose.Schema({
   isPinned: {
     type: Boolean,
     default: false
+  },
+  videoUrl: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  isVideoReview: {
+    type: Boolean,
+    default: false
+  },
+  showOnHome: {
+    type: Boolean,
+    default: false
+  },
+  customerCity: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  thumbnailUrl: {
+    type: String,
+    default: '',
+    trim: true
   }
 }, { timestamps: true });
 

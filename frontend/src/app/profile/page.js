@@ -421,30 +421,30 @@ function ProfilePageContent() {
               </div>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-serif text-xl sm:text-2xl font-bold text-gray-900 leading-tight">
+                <h2 className="font-serif text-lg sm:text-2xl font-bold text-gray-900 leading-tight">
                   {user?.name || (user?.email ? user.email.split('@')[0] : 'Valued Patron')}
                 </h2>
-                <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-900 border border-agri-gold/40 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-900 border border-agri-gold/40 text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider flex-shrink-0">
                   <Sparkles className="w-3 h-3 text-agri-gold-dark" />
                   Verified Customer
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600 pt-1">
-                <span className="inline-flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5 text-gray-400" />
-                  <span>{user?.email || 'No email registered'}</span>
+                <span className="inline-flex items-center gap-1.5 min-w-0 max-w-full">
+                  <Mail className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+                  <span className="break-all">{user?.email || 'No email registered'}</span>
                 </span>
                 {user?.phone && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Phone className="w-3.5 h-3.5 text-gray-400" />
+                  <span className="inline-flex items-center gap-1.5 flex-shrink-0">
+                    <Phone className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
                     <span>{user.phone}</span>
                   </span>
                 )}
-                <span className="inline-flex items-center gap-1.5 text-gray-400">
-                  <Calendar className="w-3.5 h-3.5 text-gray-400" />
+                <span className="inline-flex items-center gap-1.5 text-gray-400 flex-shrink-0">
+                  <Calendar className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
                   <span>Member since {memberSince}</span>
                 </span>
               </div>
@@ -467,6 +467,14 @@ function ProfilePageContent() {
           <UserCheck className="w-4 h-4" />
           <span>Profile & Security</span>
         </button>
+
+        <Link
+          href="/orders"
+          className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap cursor-pointer bg-[#f5efe6] text-gray-700 hover:text-[#01422e] hover:bg-[#ece3d4] border border-[#dfcbba]/60"
+        >
+          <Package className="w-4 h-4 text-agri-gold-dark" />
+          <span>My Orders</span>
+        </Link>
 
         <button
           onClick={() => setActiveTab('address')}

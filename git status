@@ -1,0 +1,220 @@
+[1mdiff --git a/.github/workflows/deploy-production.yml b/.github/workflows/deploy-production.yml[m
+[1mnew file mode 100644[m
+[1mindex 0000000..c7a5b33[m
+[1m--- /dev/null[m
+[1m+++ b/.github/workflows/deploy-production.yml[m
+[36m@@ -0,0 +1,214 @@[m
+[32m+[m[32mname: Deploy Agrivedam Production[m
+[32m+[m
+[32m+[m[32mon:[m
+[32m+[m[32m  workflow_dispatch:[m
+[32m+[m[32m    inputs:[m
+[32m+[m[32m      target:[m
+[32m+[m[32m        description: 'MANDATORY: Select service to deploy (frontend / backend / both)'[m
+[32m+[m[32m        required: true[m
+[32m+[m[32m        type: choice[m
+[32m+[m[32m        options:[m
+[32m+[m[32m          - ''[m
+[32m+[m[32m          - frontend[m
+[32m+[m[32m          - backend[m
+[32m+[m[32m          - both[m
+[32m+[m
+[32m+[m[32mjobs:[m
+[32m+[m[32m  validate-deployment:[m
+[32m+[m[32m    name: Validate Branch & Input Gate[m
+[32m+[m[32m    runs-on: ubuntu-latest[m
+[32m+[m[32m    steps:[m
+[32m+[m[32m      - name: Enforce Production Branch Only[m
+[32m+[m[32m        run: |[m
+[32m+[m[32m          if [ "${{ github.ref }}" != "refs/heads/production" ]; then[m
+[32m+[m[32m            echo "❌ ERROR: Deployment blocked! Branch '${{ github.ref_name }}' is not allowed. Select 'production' branch only."[m
+[32m+[m[32m            exit 1[m
+[32m+[m[32m          fi[m
+[32m+[m[32m          echo "✅ Branch verified: production"[m
+[32m+[m
+[32m+[m[32m      - name: Enforce Mandatory Target Input[m
+[32m+[m[32m        run: |[m
+[32m+[m[32m          TARGET="${{ inputs.target }}"[m
+[32m+[m[32m          if [ -z "$TARGET" ] || [[ ! "$TARGET" =~ ^(frontend|backend|both)$ ]]; then[m
+[32m+[m[32m            echo "❌ ERROR: Input target is mandatory! Please select 'frontend', 'backend', or 'both'."[m
+[32m+[m[32m            exit 1[m
+[32m+[m[32m          fi[m
+[32m+[m[32m          echo "✅ Target verified: $TARGET"[m
+[32m+[m
+[32m+[m[32m  deploy-backend:[m
+[32m+[m[32m    name: Deploy Backend (Agrivedam-Back)[m
+[32m+[m[32m    needs: validate-deployment[m
+[32m+[m[32m    runs-on: ubuntu-latest[m
+[32m+[m[32m    if: ${{ inputs.target == 'backend' || inputs.target == 'both' }}[m
+[32m+[m
+[32m+[m[32m    steps:[m
+[32m+[m[32m      - name: Setup SSH Key[m
+[32m+[m[32m        run: |[m
+[32m+[m[32m          mkdir -p ~/.ssh[m
+[32m+[m[32m          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519[m
+[32m+[m[32m          chmod 600 ~/.ssh/id_ed25519[m
+[32m+[m[32m          ssh-keyscan -H ${{ secrets.BACKEND_HOST }} >> ~/.ssh/known_hosts[m
+[32m+[m
+[32m+[m[32m      - name: Overwrite .env & Deploy Backend with Auto-Rollback[m
+[32m+[m[32m        env:[m
+[32m+[m[32m          BACKEND_ENV_CONTENT: ${{ secrets.BACKEND_ENV }}[m
+[32m+[m[32m        run: |[m
+[32m+[m[32m          if [ -z "$BACKEND_ENV_CONTENT" ]; then[m
+[32m+[m[32m            echo "❌ ERROR: BACKEND_ENV secret is empty!"[m
+[32m+[m[32m            exit 1[m
+[32m+[m[32m          fi[m
+[32m+[m
+[32m+[m[32m          # Complete overwrite of backend .env[m
+[32m+[m[32m          ssh -o StrictHostKeyChecking=yes ubuntu@${{ secrets.BACKEND_HOST }} \[m
+[32m+[m[32m            "rm -f /home/ubuntu/Agrivedam-Ecommerce/backend/.env"[m
+[32m+[m[32m          printf "%s\n" "$BACKEND_ENV_CONTENT" | ssh -o StrictHostKeyChecking=yes ubuntu@${{ secrets.BACKEND_HOST }} \[m
+[32m+[m[32m            "cat > /home/ubuntu/Agrivedam-Ecommerce/backend/.env && chmod 600 /home/ubuntu/Agrivedam-Ecommerce/backend/.env"[m
+[32m+[m
+[32m+[m[32m          # Deploy with automatic rollback on failure[m
+[32m+[m[32m          ssh -o StrictHostKeyChecking=yes ubuntu@${{ secrets.BACKEND_HOST }} << 'ENDSSH'[m
+[32m+[m[32m            set -e[m
+[32m+[m[32m            export PATH=$PATH:/usr/local/bin:/usr/bin:/bin[m
+[32m+[m
+[32m+[m[32m            cd /home/ubuntu/Agrivedam-Ecommerce[m
+[32m+[m[32m            PREV_COMMIT=$(git rev-parse HEAD)[m
+[32m+[m
+[32m+[m[32m            rollback() {[m
+[32m+[m[32m              echo "⚠️ Deployment failed! Rolling back Backend to $PREV_COMMIT..."[m
+[32m+[m[32m              cd /home/ubuntu/Agrivedam-Ecommerce[m
+[32m+[m[32m              git reset --hard "$PREV_COMMIT"[m
+[32m+[m[32m              cd /home/ubuntu/Agrivedam-Ecommerce/backend[m
+[32m+[m[32m              npm ci --omit=dev[m
+[32m+[m[32m              pm2 reload ecosystem.config.js --update-env || pm2 start ecosystem.config.js[m
+[32m+[m[32m              exit 1[m
+[32m+[m[32m            }[m
+[32m+[m[32m            trap rollback ERR[m
+[32m+[m
+[32m+[m[32m            echo "=== 1. Pulling latest production code ==="[m
+[32m+[m[32m            git fetch origin production[m
+[32m+[m[32m            git checkout production[m
+[32m+[m[32m            git reset --hard origin/production[m
+[32m+[m
+[32m+[m[32m            echo "=== 2. Installing production dependencies & enforcing upload permissions ==="[m
+[32m+[m[32m            cd /home/ubuntu/Agrivedam-Ecommerce/backend[m
+[32m+[m[32m            mkdir -p uploads[m
+[32m+[m[32m            chmod o+x /home/ubuntu /home/ubuntu/Agrivedam-Ecommerce /home/ubuntu/Agrivedam-Ecommerce/backend[m
+[32m+[m[32m            chmod -R 755 /home/ubuntu/Agrivedam-Ecommerce/backend/uploads[m
+[32m+[m[32m            npm ci --omit=dev[m
+[32m+[m
+[32m+[m[32m            echo "=== 3. Reloading PM2 Backend ==="[m
+[32m+[m[32m            pm2 reload ecosystem.config.js --update-env || pm2 start ecosystem.config.js[m
+[32m+[m[32m            pm2 save[m
+[32m+[m
+[32m+[m[32m            echo "=== 4. Verifying Backend Health ==="[m
+[32m+[m[32m            sleep 3[m
+[32m+[m[32m            curl -fsS http://127.0.0.1:5000/api/products > /dev/null[m
+[32m+[m[32m            echo "✅ Backend deployed & healthy!"[m
+[32m+[m[32m          ENDSSH[m
+[32m+[m
+[32m+[m[32m      - name: Show Backend PM2 Status & Live Logs (Success & Failure)[m
+[32m+[m[32m        if: always()[m
+[32m+[m[32m        run: |[m
+[32m+[m[32m          ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.BACKEND_HOST }} << 'ENDSSH'[m
+[32m+[m[32m            export PATH=$PATH:/usr/local/bin:/usr/bin:/bin[m
+[32m+[m[32m            echo "=== PM2 Process Status ==="[m
+[32m+[m[32m            pm2 status agrivedam-backend || true[m
+[32m+[m[32m            echo "=== Recent Backend Logs (Last 50 lines) ==="[m
+[32m+[m[32m            pm2 logs agrivedam-backend --lines 50 --nostream || true[m
+[32m+[m[32m          ENDSSH[m
+[32m+[m
+[32m+[m[32m  deploy-frontend:[m
+[32m+[m[32m    name: Build & Deploy Frontend (Agrivedam-Front)[m
+[32m+[m[32m    needs: validate-deployment[m
+[32m+[m[32m    runs-on: ubuntu-latest[m
+[32m+[m[32m    if: ${{ inputs.target == 'frontend' || inputs.target == 'both' }}[m
+[32m+[m
+[32m+[m[32m    steps:[m
+[32m+[m[32m      - name: Checkout Production Branch[m
+[32m+[m[32m        uses: actions/checkout@v4[m
+[32m+[m[32m        with:[m
+[32m+[m[32m          ref: production[m
+[32m+[m
+[32m+[m[32m      - name: Setup Node.js 20[m
+[32m+[m[32m        uses: actions/setup-node@v4[m
+[32m+[m[32m        with:[m
+[32m+[m[32m          node-version: '20'[m
+[32m+[m[32m          cache: 'npm'[m
+[32m+[m[32m          cache-dependency-path: frontend/package-lock.json[m
+[32m+[m
+[32m+[m[32m      - name: Overwrite .env.production & Build Next.js[m
+[32m+[m[32m        working-directory: frontend[m
+[32m+[m[32m        env:[m
+[32m+[m[32m          FRONTEND_ENV_CONTENT: ${{ secrets.FRONTEND_ENV }}[m
+[32m+[m[32m        run: |[m
+[32m+[m[32m          if [ -z "$FRONTEND_ENV_CONTENT" ]; then[m
+[32m+[m[32m            echo "❌ ERROR: FRONTEND_ENV secret is empty!"[m
+[32m+[m[32m            exit 1[m
+[32m+[m[32m          fi[m
+[32m+[m[32m          rm -f .env .env.local .env.production[m
+[32m+[m[32m          printf "%s\n" "$FRONTEND_ENV_CONTENT" > .env.production[m
+[32m+[m[32m          npm ci[m
+[32m+[m[32m          npm run build[m
+[32m+[m
+[32m+[m[32m      - name: Setup SSH Key[m
+[32m+[m[32m        run: |[m
+[32m+[m[32m          mkdir -p ~/.ssh[m
+[32m+[m[32m          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519[m
+[32m+[m[32m          chmod 600 ~/.ssh/id_ed25519[m
+[32m+[m[32m          ssh-keyscan -H ${{ secrets.FRONTEND_HOST }} >> ~/.ssh/known_hosts[m
+[32m+[m
+[32m+[m[32m      - name: Sync Build, Overwrite .env & Restart Frontend with Auto-Rollback[m
+[32m+[m[32m        run: |[m
+[32m+[m[32m          ssh -o StrictHostKeyChecking=yes ubuntu@${{ secrets.FRONTEND_HOST }} << 'ENDSSH'[m
+[32m+[m[32m            set -e[m
+[32m+[m[32m            cd /home/ubuntu/Agrivedam-Ecommerce[m
+[32m+[m[32m            rm -rf frontend/.next_backup[m
+[32m+[m[32m            if [ -d "frontend/.next" ]; then[m
+[32m+[m[32m              cp -r frontend/.next frontend/.next_backup[m
+[32m+[m[32m            fi[m
+[32m+[m[32m            git fetch origin production[m
+[32m+[m[32m            git checkout production[m
+[32m+[m[32m            git reset --hard origin/production[m
+[32m+[m[32m            rm -f frontend/.env frontend/.env.local frontend/.env.production[m
+[32m+[m[32m          ENDSSH[m
+[32m+[m
+[32m+[m[32m          rsync -az frontend/.env.production ubuntu@${{ secrets.FRONTEND_HOST }}:/home/ubuntu/Agrivedam-Ecommerce/frontend/.env.production[m
+[32m+[m[32m          rsync -az --delete frontend/.next/ ubuntu@${{ secrets.FRONTEND_HOST }}:/home/ubuntu/Agrivedam-Ecommerce/frontend/.next/[m
+[32m+[m
+[32m+[m[32m          ssh -o StrictHostKeyChecking=yes ubuntu@${{ secrets.FRONTEND_HOST }} << 'ENDSSH'[m
+[32m+[m[32m            set -e[m
+[32m+[m[32m            export PATH=$PATH:/usr/local/bin:/usr/bin:/bin[m
+[32m+[m
+[32m+[m[32m            rollback() {[m
+[32m+[m[32m              echo "⚠️ Frontend check failed! Restoring previous .next_backup..."[m
+[32m+[m[32m              cd /home/ubuntu/Agrivedam-Ecommerce/frontend[m
+[32m+[m[32m              if [ -d ".next_backup" ]; then[m
+[32m+[m[32m                rm -rf .next[m
+[32m+[m[32m                mv .next_backup .next[m
+[32m+[m[32m              fi[m
+[32m+[m[32m              pm2 restart ecosystem.config.js --update-env || pm2 start ecosystem.config.js[m
+[32m+[m[32m              exit 1[m
+[32m+[m[32m            }[m
+[32m+[m[32m            trap rollback ERR[m
+[32m+[m
+[32m+[m[32m            cd /home/ubuntu/Agrivedam-Ecommerce/frontend[m
+[32m+[m[32m            chmod 600 .env.production[m
+[32m+[m[32m            npm ci --omit=dev[m
+[32m+[m[32m            pm2 restart ecosystem.config.js --update-env || pm2 start ecosystem.config.js[m
+[32m+[m[32m            pm2 save[m
+[32m+[m
+[32m+[m[32m            sleep 3[m
+[32m+[m[32m            curl -fsSI http://127.0.0.1:3000 > /dev/null[m
+[32m+[m[32m            rm -rf .next_backup[m
+[32m+[m[32m            echo "✅ Frontend deployed & healthy!"[m
+[32m+[m[32m          ENDSSH[m
+[32m+[m
+[32m+[m[32m      - name: Show Frontend PM2 Status & Live Logs (Success & Failure)[m
+[32m+[m[32m        if: always()[m
+[32m+[m[32m        run: |[m
+[32m+[m[32m          ssh -o StrictHostKeyChecking=no ubuntu@${{ secrets.FRONTEND_HOST }} << 'ENDSSH'[m
+[32m+[m[32m            export PATH=$PATH:/usr/local/bin:/usr/bin:/bin[m
+[32m+[m[32m            echo "=== PM2 Process Status ==="[m
+[32m+[m[32m            pm2 status agrivedam-frontend || true[m
+[32m+[m[32m            echo "=== Recent Frontend Logs (Last 50 lines) ==="[m
+[32m+[m[32m            pm2 logs agrivedam-frontend --lines 50 --nostream || true[m
+[32m+[m[32m          ENDSSH[m

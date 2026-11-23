@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import Navbar from '../../components/Navbar';
+import Footer from '../../components/Footer';
 import { api } from '../../lib/api';
 import {
   BookOpen,
@@ -37,26 +39,25 @@ export default function BlogsPage() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-[#fcfbf9] pb-16">
-      {/* Hero Header Banner */}
-      <section className="bg-[#01422e] text-white py-12 md:py-16 px-4 relative overflow-hidden">
-        {/* Subtle decorative background glow */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[#ecac10]/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-80 h-80 bg-white/5 rounded-full blur-2xl pointer-events-none" />
+    <>
+      <Navbar />
+      <main className="min-h-screen bg-[#fcfbf9] pb-16">
+        {/* Hero Header Banner */}
+        <section className="bg-[#01422e] text-white py-6 md:py-8 px-4 relative overflow-hidden">
+          {/* Subtle decorative background glow */}
+          <div className="absolute top-0 right-0 w-96 h-96 bg-[#ecac10]/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute bottom-0 left-0 w-80 h-80 bg-white/5 rounded-full blur-2xl pointer-events-none" />
 
-        <div className="max-w-[1400px] mx-auto text-center relative z-10 space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-xs text-[11px] font-bold text-agri-gold uppercase tracking-widest border border-white/10">
-            <Sparkles className="w-3.5 h-3.5 text-agri-gold" />
-            Vedic Wisdom &amp; Healthy Living
+          <div className="max-w-[1400px] mx-auto text-center relative z-10 space-y-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-xs text-[11px] font-bold text-agri-gold uppercase tracking-widest border border-white/10">
+              <Sparkles className="w-3.5 h-3.5 text-agri-gold" />
+              Vedic Wisdom &amp; Healthy Living
+            </div>
+            <h1 className="font-serif text-2xl sm:text-3xl md:text-4xl font-bold text-white tracking-tight">
+              Agrivedam Stories &amp; Wellness Journal
+            </h1>
           </div>
-          <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl font-bold text-white tracking-tight">
-            Agrivedam Stories &amp; Wellness Journal
-          </h1>
-          <p className="text-sm md:text-base text-gray-300 max-w-2xl mx-auto leading-relaxed">
-            Discover ancient Ayurvedic nutrition, traditional stone-ground milling secrets, and authentic farm-to-kitchen stories.
-          </p>
-        </div>
-      </section>
+        </section>
 
       {/* Blogs Content Section */}
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 mt-10 md:mt-12">
@@ -178,6 +179,8 @@ export default function BlogsPage() {
           </div>
         )}
       </div>
-    </main>
+      </main>
+      <Footer />
+    </>
   );
 }

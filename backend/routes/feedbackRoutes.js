@@ -65,11 +65,19 @@ router.get('/home', async (req, res) => {
       ];
     }
 
+    // Also fetch customer video feedback selected by Admin for Home Page
+    const videoReviews = await Feedback.find({
+      isVideoReview: true,
+      showOnHome: true,
+      status: 'approved'
+    }).sort({ createdAt: -1 });
+
     return res.json({
       success: true,
       visible: true,
       mode: offerSettings.feedbackMode || 'auto',
-      reviews
+      reviews,
+      videoReviews: videoReviews || []
     });
   } catch (err) {
     console.error('Error fetching home reviews:', err);
@@ -135,8 +143,53 @@ router.post('/', async (req, res) => {
   }
 });
 
+// @route POST /api/feedback/video
+// @desc  Add customer video review (Admin)
+router.post('/video', protect, adminOnly, async (req, res) => {
+  try {
+    const {
+      userName,
+      customerCity,
+      productName,
+      rating,
+      comment,
+      videoUrl,
+      thumbnailUrl,
+      showOnHome
+    } = req.body;
+
+    if (!userName || !videoUrl || !comment) {
+      return res.status(400).json({ success: false, message: 'Customer name, video, and feedback comment are required' });
+    }
+
+    const videoReview = new Feedback({
+      userName: userName.trim(),
+      userEmail: 'video.feedback@agrivedam.com',
+      customerCity: customerCity ? customerCity.trim() : 'Verified Customer',
+      productName: productName ? productName.trim() : 'Agrivedam Pure Staples',
+      rating: Math.min(5, Math.max(1, Number(rating) || 5)),
+      comment: comment.trim(),
+      videoUrl: videoUrl.trim(),
+      thumbnailUrl: thumbnailUrl ? thumbnailUrl.trim() : '',
+      isVideoReview: true,
+      showOnHome: showOnHome !== false,
+      status: 'approved'
+    });
+
+    await videoReview.save();
+    return res.status(201).json({
+      success: true,
+      message: 'Customer video review added successfully!',
+      feedback: videoReview
+    });
+  } catch (err) {
+    console.error('Error creating video review:', err);
+    return res.status(500).json({ success: false, message: err.message || 'Server error creating video review' });
+  }
+});
+
 // @route PUT /api/feedback/:id
-// @desc  Update status or pin review (Admin)
+// @desc  Update status, pin review, or toggle video on Home page (Admin)
 router.put('/:id', protect, adminOnly, async (req, res) => {
   try {
     const review = await Feedback.findById(req.params.id);
@@ -146,6 +199,14 @@ router.put('/:id', protect, adminOnly, async (req, res) => {
 
     if (req.body.status) review.status = req.body.status;
     if (req.body.isPinned !== undefined) review.isPinned = Boolean(req.body.isPinned);
+    if (req.body.showOnHome !== undefined) review.showOnHome = Boolean(req.body.showOnHome);
+    if (req.body.videoUrl !== undefined) review.videoUrl = req.body.videoUrl;
+    if (req.body.isVideoReview !== undefined) review.isVideoReview = Boolean(req.body.isVideoReview);
+    if (req.body.customerCity !== undefined) review.customerCity = req.body.customerCity;
+    if (req.body.userName !== undefined) review.userName = req.body.userName;
+    if (req.body.productName !== undefined) review.productName = req.body.productName;
+    if (req.body.rating !== undefined) review.rating = Number(req.body.rating);
+    if (req.body.comment !== undefined) review.comment = req.body.comment;
 
     await review.save();
     return res.json({ success: true, message: 'Feedback updated successfully', feedback: review });

@@ -30,7 +30,25 @@ router.put('/', protect, adminOnly, async (req, res) => {
       freeDeliveryThreshold,
       promoBadge,
       feedbackSectionVisible,
-      feedbackMode
+      feedbackMode,
+      categoriesTag,
+      categoriesTitle,
+      categoriesSubtitle,
+      bestsellersTag,
+      bestsellersTitle,
+      bestsellersSubtitle,
+      videoReviewsTag,
+      videoReviewsTitle,
+      videoReviewsSubtitle,
+      newArrivalsTag,
+      newArrivalsTitle,
+      newArrivalsSubtitle,
+      onlyForYouTag,
+      onlyForYouTitle,
+      onlyForYouSubtitle,
+      customerReviewsTag,
+      customerReviewsTitle,
+      customerReviewsSubtitle
     } = req.body;
 
     if (topStripText !== undefined) settings.topStripText = topStripText;
@@ -39,6 +57,30 @@ router.put('/', protect, adminOnly, async (req, res) => {
     if (promoBadge !== undefined) settings.promoBadge = promoBadge;
     if (feedbackSectionVisible !== undefined) settings.feedbackSectionVisible = Boolean(feedbackSectionVisible);
     if (feedbackMode !== undefined) settings.feedbackMode = feedbackMode;
+
+    if (categoriesTag !== undefined) settings.categoriesTag = categoriesTag;
+    if (categoriesTitle !== undefined) settings.categoriesTitle = categoriesTitle;
+    if (categoriesSubtitle !== undefined) settings.categoriesSubtitle = categoriesSubtitle;
+
+    if (bestsellersTag !== undefined) settings.bestsellersTag = bestsellersTag;
+    if (bestsellersTitle !== undefined) settings.bestsellersTitle = bestsellersTitle;
+    if (bestsellersSubtitle !== undefined) settings.bestsellersSubtitle = bestsellersSubtitle;
+
+    if (videoReviewsTag !== undefined) settings.videoReviewsTag = videoReviewsTag;
+    if (videoReviewsTitle !== undefined) settings.videoReviewsTitle = videoReviewsTitle;
+    if (videoReviewsSubtitle !== undefined) settings.videoReviewsSubtitle = videoReviewsSubtitle;
+
+    if (newArrivalsTag !== undefined) settings.newArrivalsTag = newArrivalsTag;
+    if (newArrivalsTitle !== undefined) settings.newArrivalsTitle = newArrivalsTitle;
+    if (newArrivalsSubtitle !== undefined) settings.newArrivalsSubtitle = newArrivalsSubtitle;
+
+    if (onlyForYouTag !== undefined) settings.onlyForYouTag = onlyForYouTag;
+    if (onlyForYouTitle !== undefined) settings.onlyForYouTitle = onlyForYouTitle;
+    if (onlyForYouSubtitle !== undefined) settings.onlyForYouSubtitle = onlyForYouSubtitle;
+
+    if (customerReviewsTag !== undefined) settings.customerReviewsTag = customerReviewsTag;
+    if (customerReviewsTitle !== undefined) settings.customerReviewsTitle = customerReviewsTitle;
+    if (customerReviewsSubtitle !== undefined) settings.customerReviewsSubtitle = customerReviewsSubtitle;
 
     await settings.save();
 

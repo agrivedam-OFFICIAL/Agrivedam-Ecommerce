@@ -55,8 +55,8 @@ function ProductsAdminContent() {
         api.getProducts(),
         api.getCategories(),
       ]);
-      if (prodRes.success) setProducts(prodRes.products || []);
-      if (catRes.success) setCategories(catRes.categories || []);
+      if (prodRes.success) setProducts((prodRes.products || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
+      if (catRes.success) setCategories((catRes.categories || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
     } catch (err) {
       console.error(err);
     } finally {
@@ -117,7 +117,7 @@ function ProductsAdminContent() {
     }
 
     return matchesSearch && matchesDiscount;
-  });
+  }).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
   // Stock Calculation Metrics
   const totalStockUnits = products.reduce((acc, p) => acc + (Number(p.stock) || 0), 0);

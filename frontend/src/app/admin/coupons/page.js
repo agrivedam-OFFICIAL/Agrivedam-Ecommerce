@@ -68,7 +68,7 @@ export default function AdminCouponsPage() {
       ]);
 
       if (cRes && cRes.success && Array.isArray(cRes.coupons)) {
-        setCoupons(cRes.coupons);
+        setCoupons(cRes.coupons.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
       }
       if (oRes && oRes.success && oRes.settings) {
         setOfferSettings({

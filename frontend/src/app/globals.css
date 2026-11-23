@@ -126,3 +126,12 @@ body {
     color: #0f172a !important;
   }
 }
+
+/* Agrivedam Brand & Tagline Typography */
+.font-agrivedam-logo {
+  font-family: "The Seasons", "Playfair Display", "Cinzel", Georgia, serif !important;
+}
+
+.font-agrivedam-tagline {
+  font-family: "Times New Roman", Times, Georgia, serif !important;
+}

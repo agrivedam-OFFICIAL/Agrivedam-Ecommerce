@@ -134,8 +134,13 @@ export const api = {
     if (typeof window !== 'undefined') {
       token = getCookie('agrivedam_admin_token') || getCookie('agrivedam_token');
     }
-    const formData = new FormData();
-    formData.append('file', file);
+    let formData;
+    if (typeof FormData !== 'undefined' && file instanceof FormData) {
+      formData = file;
+    } else {
+      formData = new FormData();
+      formData.append('file', file);
+    }
     try {
       const res = await fetch(`${API_BASE}/upload`, {
         method: 'POST',
@@ -171,6 +176,7 @@ export const api = {
   getHomeReviews: () => fetchAPI('/feedback/home'),
   getFeedback: () => fetchAPI('/feedback'),
   submitFeedback: (data) => fetchAPI('/feedback', { method: 'POST', body: JSON.stringify(data) }),
+  createVideoFeedback: (data) => fetchAPI('/feedback/video', { method: 'POST', body: JSON.stringify(data) }),
   updateFeedback: (id, data) => fetchAPI(`/feedback/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteFeedback: (id) => fetchAPI(`/feedback/${id}`, { method: 'DELETE' }),
 

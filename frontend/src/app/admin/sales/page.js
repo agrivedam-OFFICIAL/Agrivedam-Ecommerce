@@ -47,12 +47,39 @@ export default function SalesManagementPage() {
   const [loading, setLoading] = useState(true);
   const [report, setReport] = useState(null);
   const [transactions, setTransactions] = useState([]);
+  const [allProducts, setAllProducts] = useState([]);
   const [chartType, setChartType] = useState('both'); // 'bar' | 'line' | 'both'
   const [hoveredPoint, setHoveredPoint] = useState(null);
 
+  // Helper to reliably retrieve or compute SKU and Product Discount for any item
+  const getItemDetails = (it) => {
+    const matched = allProducts.find(p => 
+      (p._id || p.id) === it.productId || 
+      p.name?.toLowerCase().trim() === it.name?.toLowerCase().trim()
+    );
+
+    const cleanName = (it.name || 'ITEM').replace(/[^a-zA-Z0-9]/g, '').substring(0, 6).toUpperCase();
+    const cleanUnit = (it.unit || '1U').replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase();
+    const fallbackSku = `AGRI-${cleanName}-${cleanUnit}`;
+    const sku = it.sku || matched?.sku || fallbackSku;
+
+    let discountPct = Number(it.discountPercent) || 0;
+    if (!discountPct && it.originalPrice && it.price && it.originalPrice > it.price) {
+      discountPct = Math.round(((it.originalPrice - it.price) / it.originalPrice) * 100);
+    }
+    if (!discountPct && matched) {
+      discountPct = Number(matched.discountPercent) || 0;
+      if (!discountPct && matched.originalPrice && matched.price && matched.originalPrice > matched.price) {
+        discountPct = Math.round(((matched.originalPrice - matched.price) / matched.originalPrice) * 100);
+      }
+    }
+
+    return { sku, discountPct, matched };
+  };
+
   // Delivery-status filtered orders for Detailed Order Transactions Ledger & Excel Export
   const filteredLedgerOrders = useMemo(() => {
-    const list = report?.orders || [];
+    const list = [...(report?.orders || [])].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     if (ledgerStatusFilter === 'all') return list;
     return list.filter(o => (o.currentStatus || o.status || 'Order Placed') === ledgerStatusFilter);
   }, [report?.orders, ledgerStatusFilter]);
@@ -93,10 +120,15 @@ export default function SalesManagementPage() {
         query += `&status=${statusFilter}`;
       }
 
-      const [repRes, txnRes] = await Promise.all([
+      const [repRes, txnRes, prodRes] = await Promise.all([
         api.getSalesReport(query),
-        api.getAccountTransactions()
+        api.getAccountTransactions(),
+        api.getProducts().catch(() => ({ success: false }))
       ]);
+
+      if (prodRes && prodRes.success && Array.isArray(prodRes.products)) {
+        setAllProducts(prodRes.products);
+      }
 
       if (repRes.success) {
         setReport(repRes);
@@ -105,7 +137,7 @@ export default function SalesManagementPage() {
       }
 
       if (txnRes.success) {
-        setTransactions(txnRes.transactions || []);
+        setTransactions((txnRes.transactions || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
       }
     } catch (err) {
       console.error('Error fetching sales data:', err);
@@ -186,18 +218,75 @@ export default function SalesManagementPage() {
     }
   };
 
-  // Excel Export Handler
-  const handleExportExcel = () => {
+  // Helper to map order object to standardized 22-column Excel row
+  const formatOrderForExcel = (o, index) => {
+    const addrObj = o.customerDetails?.address || o.shippingAddress?.address;
+    const street = addrObj?.street || (typeof o.customerDetails?.address === 'string' ? o.customerDetails.address : '');
+    const city = addrObj?.city || '';
+    const state = addrObj?.state || '';
+    const pincode = addrObj?.pincode || '';
+    const fullAddr = [street, city, state, pincode].filter(Boolean).join(', ');
+
+    const itemsSummary = Array.isArray(o.items)
+      ? o.items.map(it => {
+          const { sku, discountPct } = getItemDetails(it);
+          return `${it.name} (${it.quantity || 1}x ${it.unit || ''}) [SKU: ${sku}]${discountPct > 0 ? ` [${discountPct}% Off]` : ''}`;
+        }).join('; ')
+      : '';
+
+    const skusSummary = Array.isArray(o.items)
+      ? o.items.map(it => getItemDetails(it).sku).filter(Boolean).join(', ')
+      : '-';
+
+    const discountsSummary = Array.isArray(o.items)
+      ? o.items.map(it => {
+          const { discountPct } = getItemDetails(it);
+          return discountPct > 0 ? `${it.name}: ${discountPct}% Off` : null;
+        }).filter(Boolean).join('; ') || (o.discountAmount > 0 ? `Order Discount: ₹${o.discountAmount}` : 'None')
+      : (o.discountAmount > 0 ? `Order Discount: ₹${o.discountAmount}` : 'None');
+
+    const totalQty = Array.isArray(o.items)
+      ? o.items.reduce((sum, it) => sum + (Number(it.quantity) || 1), 0)
+      : 0;
+
+    return {
+      "S.No.": index + 1,
+      "Order Number": String(o.orderNumber || o._id).replace(/^#/, ''),
+      "Tracking Number (AWB)": o.trackingNumber || "Pending Allocation",
+      "Order Date": new Date(o.createdAt).toLocaleDateString('en-IN'),
+      "Order Date & Time": new Date(o.createdAt).toLocaleString('en-IN'),
+      "Customer Name": o.customerDetails?.name || o.shippingAddress?.fullName || o.customerName || "Customer",
+      "Customer Phone": o.customerDetails?.phone || o.shippingAddress?.phone || o.customerPhone || "-",
+      "Customer Email": o.customerDetails?.email || o.customerEmail || "-",
+      "Delivery Address": fullAddr || "N/A",
+      "Consignment Items": itemsSummary,
+      "Product SKU(s)": skusSummary,
+      "Product Discount": discountsSummary,
+      "Total Quantity": totalQty,
+      "Items Subtotal (₹)": Number(o.subtotal || o.totalAmount || 0),
+      "Coupon Code": o.couponCode || "None",
+      "Total Discount Amount (₹)": Number(o.discountAmount || 0),
+      "Delivery Fee (₹)": Number(o.deliveryCharge || 0),
+      "Grand Total Bill (₹)": Number(o.totalAmount || 0),
+      "Payment Method": o.paymentMethod || "COD",
+      "Payment Status": o.paymentStatus || "Pending",
+      "Live Delivery Status": o.currentStatus || o.status || "Order Placed",
+      "Courier Partner": o.courierPartner || "Agrivedam Express"
+    };
+  };
+
+  // 1. FULL PAGE EXCEL EXPORT (Triggered by top header button)
+  const handleExportFullPageExcel = () => {
     if (!report) return;
 
     try {
       const wb = XLSX.utils.book_new();
 
-      // 1. Summary sheet
+      // Sheet 1: Financial Overview KPIs
       const summaryRows = [
         { "Metric": "Report Timeframe", "Value": range.toUpperCase() },
-        { "Metric": "Start Date", "Value": report.filter?.startDate || "-" },
-        { "Metric": "End Date", "Value": report.filter?.endDate || "-" },
+        { "Metric": "Start Date", "Value": report.filter?.startDate || startDate || "-" },
+        { "Metric": "End Date", "Value": report.filter?.endDate || endDate || "-" },
         { "Metric": "Total Gross Revenue (₹)", "Value": report.summary?.totalRevenue || 0 },
         { "Metric": "Net Products Sales (₹)", "Value": report.summary?.netSales || 0 },
         { "Metric": "Total Orders Placed", "Value": report.summary?.totalOrders || 0 },
@@ -217,57 +306,15 @@ export default function SalesManagementPage() {
       const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
       XLSX.utils.book_append_sheet(wb, wsSummary, "Overview KPIs");
 
-      // 2. Orders Sheet (Includes full details and respects selected delivery status filter)
-      const exportOrders = filteredLedgerOrders;
-      if (exportOrders && exportOrders.length > 0) {
-        const orderRows = exportOrders.map((o, index) => {
-          const addrObj = o.customerDetails?.address || o.shippingAddress?.address;
-          const street = addrObj?.street || (typeof o.customerDetails?.address === 'string' ? o.customerDetails.address : '');
-          const city = addrObj?.city || '';
-          const state = addrObj?.state || '';
-          const pincode = addrObj?.pincode || '';
-          const fullAddr = [street, city, state, pincode].filter(Boolean).join(', ');
-
-          const itemsSummary = Array.isArray(o.items)
-            ? o.items.map(it => `${it.name} (${it.quantity || 1}x ${it.unit || ''})${it.sku ? ` [SKU: ${it.sku}]` : ''}${it.discountPercent ? ` [${it.discountPercent}% Off]` : ''}`).join('; ')
-            : '';
-          const skusSummary = Array.isArray(o.items)
-            ? o.items.map(it => it.sku || '-').filter(s => s !== '-').join(', ') || '-'
-            : '-';
-          const totalQty = Array.isArray(o.items)
-            ? o.items.reduce((sum, it) => sum + (Number(it.quantity) || 1), 0)
-            : 0;
-
-          return {
-            "S.No.": index + 1,
-            "Order Number": String(o.orderNumber || o._id).replace(/^#/, ''),
-            "Tracking Number (AWB)": o.trackingNumber || "Pending Allocation",
-            "Order Date": new Date(o.createdAt).toLocaleDateString('en-IN'),
-            "Order Date & Time": new Date(o.createdAt).toLocaleString('en-IN'),
-            "Customer Name": o.customerDetails?.name || o.shippingAddress?.fullName || o.customerName || "Customer",
-            "Customer Phone": o.customerDetails?.phone || o.shippingAddress?.phone || o.customerPhone || "-",
-            "Customer Email": o.customerDetails?.email || o.customerEmail || "-",
-            "Delivery Address": fullAddr || "N/A",
-            "Consignment Items": itemsSummary,
-            "Product SKU(s)": skusSummary,
-            "Total Quantity": totalQty,
-            "Items Subtotal (₹)": Number(o.subtotal || o.totalAmount || 0),
-            "Coupon Code": o.couponCode || "None",
-            "Total Discount Amount (₹)": Number(o.discountAmount || 0),
-            "Delivery Fee (₹)": Number(o.deliveryCharge || 0),
-            "Grand Total Bill (₹)": Number(o.totalAmount || 0),
-            "Payment Method": o.paymentMethod || "COD",
-            "Payment Status": o.paymentStatus || "Pending",
-            "Live Delivery Status": o.currentStatus || o.status || "Order Placed",
-            "Courier Partner": o.courierPartner || "Agrivedam Express"
-          };
-        });
-        const sheetTitle = ledgerStatusFilter !== 'all' ? `Orders (${ledgerStatusFilter})` : "Orders Ledger";
+      // Sheet 2: All Orders in selected Date Range
+      const allOrders = report.orders || [];
+      if (allOrders.length > 0) {
+        const orderRows = allOrders.map((o, idx) => formatOrderForExcel(o, idx));
         const wsOrders = XLSX.utils.json_to_sheet(orderRows);
-        XLSX.utils.book_append_sheet(wb, wsOrders, sheetTitle);
+        XLSX.utils.book_append_sheet(wb, wsOrders, `Orders (${range.toUpperCase()})`);
       }
 
-      // 3. Products Performance Sheet
+      // Sheet 3: Products Performance
       if (report.topProducts && report.topProducts.length > 0) {
         const prodRows = report.topProducts.map(p => ({
           "Product Title": p.name,
@@ -280,7 +327,7 @@ export default function SalesManagementPage() {
         XLSX.utils.book_append_sheet(wb, wsProducts, "Product Sales");
       }
 
-      // 4. Accounts & Expenses Sheet
+      // Sheet 4: Accounts Ledger
       if (transactions && transactions.length > 0) {
         const txnRows = transactions.map(t => ({
           "Date": new Date(t.date).toLocaleDateString('en-IN'),
@@ -296,11 +343,34 @@ export default function SalesManagementPage() {
         XLSX.utils.book_append_sheet(wb, wsTxns, "Accounts Ledger");
       }
 
-      const filename = `Agrivedam_Sales_Report_${range}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      const filename = `Agrivedam_Sales_Comprehensive_${range}_${new Date().toISOString().split('T')[0]}.xlsx`;
       XLSX.writeFile(wb, filename);
     } catch (err) {
-      console.error('Error exporting excel:', err);
+      console.error('Error exporting full sales excel:', err);
       alert('Failed to generate Excel file: ' + err.message);
+    }
+  };
+
+  // 2. LEDGER-ONLY EXCEL EXPORT (Triggered by button right above the Detailed Order Transactions Ledger table)
+  const handleExportLedgerOnlyExcel = () => {
+    if (!filteredLedgerOrders || filteredLedgerOrders.length === 0) {
+      alert('No orders found matching the current filter.');
+      return;
+    }
+
+    try {
+      const wb = XLSX.utils.book_new();
+      const orderRows = filteredLedgerOrders.map((o, idx) => formatOrderForExcel(o, idx));
+      const sheetTitle = ledgerStatusFilter !== 'all' ? `Orders (${ledgerStatusFilter})` : "Orders Ledger";
+      const wsOrders = XLSX.utils.json_to_sheet(orderRows);
+      XLSX.utils.book_append_sheet(wb, wsOrders, sheetTitle);
+
+      const statusSlug = ledgerStatusFilter !== 'all' ? `_${ledgerStatusFilter.toLowerCase().replace(/\s+/g, '_')}` : '';
+      const filename = `Agrivedam_Detailed_Ledger${statusSlug}_${range}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      XLSX.writeFile(wb, filename);
+    } catch (err) {
+      console.error('Error exporting ledger excel:', err);
+      alert('Failed to export table Excel: ' + err.message);
     }
   };
 
@@ -348,7 +418,7 @@ export default function SalesManagementPage() {
             </button>
 
             <button
-              onClick={handleExportExcel}
+              onClick={handleExportFullPageExcel}
               disabled={loading || !report}
               className="flex items-center gap-2 px-5 py-2 bg-[#01422e] hover:bg-[#025a3f] text-[#dfcbba] rounded-xl font-bold text-xs transition shadow-xs hover:shadow-md disabled:opacity-50 cursor-pointer"
             >
@@ -990,9 +1060,9 @@ export default function SalesManagementPage() {
 
               {/* Download XLSX Button */}
               <button
-                onClick={handleExportExcel}
+                onClick={handleExportLedgerOnlyExcel}
                 className="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 text-emerald-900 border border-emerald-300 rounded-xl text-xs font-bold hover:bg-emerald-100 transition cursor-pointer shadow-2xs"
-                title={`Download ${ledgerStatusFilter === 'all' ? 'All' : ledgerStatusFilter} Orders Excel (.xlsx)`}
+                title={`Download ${ledgerStatusFilter === 'all' ? 'All' : ledgerStatusFilter} Orders Table Excel (.xlsx)`}
               >
                 <Download className="w-3.5 h-3.5 text-emerald-700" />
                 <span>Download XLSX ({filteredLedgerOrders.length})</span>
@@ -1077,25 +1147,32 @@ export default function SalesManagementPage() {
                         </td>
 
                         <td className="py-3 px-4 min-w-[260px]">
-                          <div className="space-y-1.5">
-                            {(ord.items || []).map((it, i) => (
-                              <div key={i} className="text-[11px] text-gray-800 leading-snug">
-                                <div className="font-semibold text-gray-900 flex items-center gap-1.5 flex-wrap">
-                                  <span>• {it.name}</span>
-                                  <span className="font-bold text-[#01422e]">({it.quantity || 1}x {it.unit || ''})</span>
+                          <div className="space-y-2">
+                            {(ord.items || []).map((it, i) => {
+                              const { sku, discountPct } = getItemDetails(it);
+                              return (
+                                <div key={i} className="text-[11px] text-gray-800 leading-snug bg-gray-50/70 p-2 rounded-xl border border-gray-100">
+                                  <div className="font-semibold text-gray-900 flex items-center gap-1.5 flex-wrap">
+                                    <span>• {it.name}</span>
+                                    <span className="font-bold text-[#01422e]">({it.quantity || 1}x {it.unit || ''})</span>
+                                  </div>
+                                  <div className="text-[10px] flex items-center gap-2 mt-1 flex-wrap">
+                                    <span className="font-mono bg-white px-1.5 py-0.5 rounded border border-gray-200 text-gray-800 font-bold">
+                                      SKU: {sku}
+                                    </span>
+                                    {discountPct > 0 ? (
+                                      <span className="text-emerald-800 font-bold bg-emerald-100/80 px-1.5 py-0.5 rounded border border-emerald-300">
+                                        {discountPct}% Product Off
+                                      </span>
+                                    ) : (
+                                      <span className="text-gray-500 font-medium bg-gray-100 px-1.5 py-0.5 rounded">
+                                        Pure Fresh
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
-                                <div className="text-[10px] text-gray-500 flex items-center gap-2 pl-2 mt-0.5">
-                                  {it.sku ? (
-                                    <span className="font-mono bg-gray-100 px-1 rounded text-gray-700">SKU: {it.sku}</span>
-                                  ) : (
-                                    <span className="font-mono text-gray-400">SKU: -</span>
-                                  )}
-                                  {it.discountPercent > 0 && (
-                                    <span className="text-emerald-700 font-bold">({it.discountPercent}% Product Off)</span>
-                                  )}
-                                </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         </td>
 

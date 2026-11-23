@@ -104,9 +104,20 @@ const productSchema = new mongoose.Schema({
   costPrice: { type: Number, default: 0, min: 0 },
   isCodAvailable: { type: Boolean, default: true },
 
-  // 3. Product Specifications (Crucial)
+  // 3. Product Specifications & Pack Variants
   netQuantity: { type: String, default: '', trim: true },
   quantityUnit: { type: String, default: 'Gram (g)', trim: true },
+  variants: [{
+    weight: { type: String, default: '', trim: true }, // e.g. "100", "200", "500", "1"
+    unit: { type: String, default: 'Gram (g)', trim: true }, // e.g. "Gram (g)", "Kilogram (kg)"
+    label: { type: String, default: '', trim: true }, // e.g. "100 Gram (g)"
+    price: { type: Number, required: true },
+    originalPrice: { type: Number, default: 0 },
+    discountPercent: { type: Number, default: 0 },
+    sku: { type: String, default: '', trim: true },
+    stock: { type: Number, default: 50 },
+    isDefault: { type: Boolean, default: false }
+  }],
   productType: { type: String, default: 'Premium', trim: true },
   productForm: { type: String, default: 'Solid', trim: true }, // Powder / Liquid / Solid / Paste
   packagingType: { type: String, default: 'Jar', trim: true }, // Pouch / Bottle / Jar / Box / Glass Jar

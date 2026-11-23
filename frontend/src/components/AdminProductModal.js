@@ -135,9 +135,12 @@ export default function AdminProductModal({
   const [costPrice, setCostPrice] = useState('');
   const [isCodAvailable, setIsCodAvailable] = useState(true);
 
-  // 3. Product Specifications (Crucial)
+  // 3. Product Specifications (Crucial) & Multi-Pack Variants
   const [netQuantity, setNetQuantity] = useState('500');
   const [quantityUnit, setQuantityUnit] = useState('Gram (g)');
+  const [variants, setVariants] = useState([
+    { weight: '500', unit: 'Gram (g)', label: '500 Gram (g)', price: '', originalPrice: '', discountPercent: '0', sku: '', stock: '100', isDefault: true }
+  ]);
   const [productType, setProductType] = useState('Premium');
   const [productForm, setProductForm] = useState('Solid');
   const [packagingType, setPackagingType] = useState('Jar');
@@ -222,6 +225,34 @@ export default function AdminProductModal({
 
       setNetQuantity(product.netQuantity || '500');
       setQuantityUnit(product.quantityUnit || (product.unit ? product.unit : 'Gram (g)'));
+
+      if (Array.isArray(product.variants) && product.variants.length > 0) {
+        setVariants(product.variants.map((v, idx) => ({
+          weight: v.weight || '',
+          unit: v.unit || 'Gram (g)',
+          label: v.label || `${v.weight} ${v.unit}`.trim(),
+          price: v.price !== undefined ? String(v.price) : '',
+          originalPrice: v.originalPrice !== undefined ? String(v.originalPrice) : '',
+          discountPercent: v.discountPercent !== undefined ? String(v.discountPercent) : '0',
+          sku: v.sku || '',
+          stock: v.stock !== undefined ? String(v.stock) : '100',
+          isDefault: v.isDefault !== undefined ? Boolean(v.isDefault) : (idx === 0)
+        })));
+      } else {
+        setVariants([
+          {
+            weight: product.netQuantity || '500',
+            unit: product.quantityUnit || (product.unit ? product.unit : 'Gram (g)'),
+            label: `${product.netQuantity || '500'} ${product.quantityUnit || (product.unit ? product.unit : 'Gram (g)')}`.trim(),
+            price: product.price !== undefined ? String(product.price) : '',
+            originalPrice: product.originalPrice !== undefined ? String(product.originalPrice) : '',
+            discountPercent: product.discountPercent !== undefined ? String(product.discountPercent) : '0',
+            sku: product.sku || '',
+            stock: product.stock !== undefined ? String(product.stock) : '100',
+            isDefault: true
+          }
+        ]);
+      }
       setProductType(product.productType || 'Premium');
       setProductForm(product.productForm || 'Solid');
       setPackagingType(product.packagingType || 'Jar');
@@ -284,6 +315,9 @@ export default function AdminProductModal({
 
       setNetQuantity('500');
       setQuantityUnit('Gram (g)');
+      setVariants([
+        { weight: '500', unit: 'Gram (g)', label: '500 Gram (g)', price: '', originalPrice: '', discountPercent: '0', sku: '', stock: '100', isDefault: true }
+      ]);
       setProductType('Premium');
       setProductForm('Solid');
       setPackagingType('Jar');
@@ -380,6 +414,72 @@ export default function AdminProductModal({
     setFeatured(secKey === 'bestseller' || secKey === 'both');
   };
 
+  const handleAddVariant = (presetWeight = '', presetUnit = 'Gram (g)') => {
+    setVariants((prev) => {
+      const w = presetWeight || '';
+      const u = presetUnit || quantityUnit || 'Gram (g)';
+      const nextSku = sku ? `${sku}-${w || prev.length + 1}` : '';
+      return [
+        ...prev,
+        {
+          weight: w,
+          unit: u,
+          label: w ? `${w} ${u}` : '',
+          price: price || '',
+          originalPrice: originalPrice || '',
+          discountPercent: discountPercent || '0',
+          sku: nextSku,
+          stock: '100',
+          isDefault: prev.length === 0
+        }
+      ];
+    });
+  };
+
+  const handleUpdateVariant = (index, field, value) => {
+    setVariants((prev) => {
+      const updated = [...prev];
+      const current = { ...updated[index], [field]: value };
+
+      if (field === 'price' || field === 'originalPrice') {
+        const origVal = field === 'originalPrice' ? parseFloat(value) : parseFloat(current.originalPrice);
+        const prVal = field === 'price' ? parseFloat(value) : parseFloat(current.price);
+        if (origVal > 0 && prVal > 0 && origVal >= prVal) {
+          current.discountPercent = String(Math.round(((origVal - prVal) / origVal) * 100));
+        }
+      }
+
+      if (field === 'weight' || field === 'unit') {
+        const w = field === 'weight' ? value : current.weight;
+        const u = field === 'unit' ? value : current.unit;
+        current.label = `${w} ${u}`.trim();
+      }
+
+      updated[index] = current;
+      return updated;
+    });
+  };
+
+  const handleRemoveVariant = (index) => {
+    if (variants.length <= 1) return;
+    setVariants((prev) => {
+      const updated = prev.filter((_, i) => i !== index);
+      if (!updated.some((v) => v.isDefault) && updated.length > 0) {
+        updated[0].isDefault = true;
+      }
+      return updated;
+    });
+  };
+
+  const handleSetDefaultVariant = (index) => {
+    setVariants((prev) =>
+      prev.map((v, i) => ({
+        ...v,
+        isDefault: i === index
+      }))
+    );
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!name.trim()) {
@@ -411,9 +511,29 @@ export default function AdminProductModal({
     const isNewArrival = section === 'new_arrival' || section === 'both';
     const isFeaturedFinal = Boolean(featured || isBestseller);
 
+    // Format variants
+    const formattedVariants = variants.map((v, i) => {
+      const origV = parseFloat(v.originalPrice) || orig;
+      const priceV = parseFloat(v.price) || (parseFloat(price) || orig);
+      const discV = parseFloat(v.discountPercent) || (origV > priceV ? Math.round(((origV - priceV) / origV) * 100) : 0);
+      return {
+        weight: String(v.weight || '').trim(),
+        unit: String(v.unit || quantityUnit || 'Gram (g)').trim(),
+        label: String(v.label || `${v.weight} ${v.unit}`.trim() || 'Standard Pack').trim(),
+        price: priceV,
+        originalPrice: origV,
+        discountPercent: discV,
+        sku: String(v.sku || (sku ? `${sku}-${v.weight || i + 1}` : '')).trim(),
+        stock: parseInt(v.stock, 10) || 50,
+        isDefault: Boolean(v.isDefault)
+      };
+    });
+
+    const defVariant = formattedVariants.find((v) => v.isDefault) || formattedVariants[0];
+
     const payload = {
       name: name.trim(),
-      sku: sku.trim(),
+      sku: (defVariant && defVariant.sku) ? defVariant.sku : sku.trim(),
       brand: brand.trim() || 'Agrivedam',
       category: category.trim(),
       subCategory: subCategory.trim(),
@@ -421,17 +541,18 @@ export default function AdminProductModal({
       images: images.length > 0 ? images : ['/logo.png'],
       tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
 
-      originalPrice: orig,
-      discountPercent: parseFloat(discountPercent) || 0,
-      price: parseFloat(price) || orig,
+      originalPrice: defVariant ? defVariant.originalPrice : orig,
+      discountPercent: defVariant ? defVariant.discountPercent : (parseFloat(discountPercent) || 0),
+      price: defVariant ? defVariant.price : (parseFloat(price) || orig),
       taxPercent: parseFloat(taxPercent) || 5,
       hsnCode: hsnCode.trim(),
       costPrice: parseFloat(costPrice) || 0,
       isCodAvailable: Boolean(isCodAvailable),
 
-      netQuantity: netQuantity.trim(),
-      quantityUnit: quantityUnit.trim(),
-      unit: `${netQuantity.trim()} ${quantityUnit.trim()}`,
+      netQuantity: defVariant ? defVariant.weight : netQuantity.trim(),
+      quantityUnit: defVariant ? defVariant.unit : quantityUnit.trim(),
+      unit: defVariant ? defVariant.label : `${netQuantity.trim()} ${quantityUnit.trim()}`,
+      variants: formattedVariants,
       productType: productType.trim(),
       productForm: productForm.trim(),
       packagingType: packagingType.trim(),
@@ -605,38 +726,89 @@ export default function AdminProductModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-gray-800 mb-1">
-                    Brand Name
-                  </label>
-                  <input
-                    type="text"
-                    value={brand}
-                    onChange={(e) => setBrand(e.target.value)}
-                    placeholder="e.g. Alorra Foods / Agrivedam"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs focus:outline-hidden focus:border-[#01422e]"
-                  />
-                </div>
+              {/* Brand, Category & Subcategory Division */}
+              {(() => {
+                const activeCatObj = liveCategories.find(c => c.name?.toLowerCase() === category?.toLowerCase());
+                const categorySubcategories = (activeCatObj && Array.isArray(activeCatObj.subcategories)) ? activeCatObj.subcategories : [];
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-gray-800 mb-1">
+                        Brand Name
+                      </label>
+                      <input
+                        type="text"
+                        value={brand}
+                        onChange={(e) => setBrand(e.target.value)}
+                        placeholder="e.g. Alorra Foods / Agrivedam"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs focus:outline-hidden focus:border-[#01422e]"
+                      />
+                    </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-gray-800 mb-1">
-                    Category Division <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs focus:outline-hidden focus:border-[#01422e] bg-white"
-                    required
-                  >
-                    {liveCategories.map((c) => (
-                      <option key={c._id || c.id || c.name} value={c.name}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-800 mb-1">
+                        Category Division <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        value={category}
+                        onChange={(e) => {
+                          const newCat = e.target.value;
+                          setCategory(newCat);
+                          const newCatObj = liveCategories.find(c => c.name?.toLowerCase() === newCat?.toLowerCase());
+                          const newSubs = (newCatObj && Array.isArray(newCatObj.subcategories)) ? newCatObj.subcategories : [];
+                          if (!newSubs.includes(subCategory)) {
+                            setSubCategory('');
+                          }
+                        }}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs focus:outline-hidden focus:border-[#01422e] bg-white"
+                        required
+                      >
+                        {liveCategories.map((c) => (
+                          <option key={c._id || c.id || c.name} value={c.name}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-xs font-bold text-gray-800">
+                          Subcategory
+                        </label>
+                        <span className="text-[10px] text-gray-400 font-semibold">(Optional)</span>
+                      </div>
+                      {categorySubcategories.length > 0 ? (
+                        <select
+                          value={subCategory}
+                          onChange={(e) => setSubCategory(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs focus:outline-hidden focus:border-[#01422e] bg-white font-medium"
+                        >
+                          <option value="">-- None / General (No Subcategory) --</option>
+                          {categorySubcategories.map((sub, sIdx) => (
+                            <option key={sIdx} value={sub}>
+                              {sub}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type="text"
+                          value={subCategory}
+                          onChange={(e) => setSubCategory(e.target.value)}
+                          placeholder="e.g. Khapli Wheat Aata (Optional)"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs focus:outline-hidden focus:border-[#01422e]"
+                        />
+                      )}
+                      <p className="text-[10px] text-gray-500 mt-1">
+                        {categorySubcategories.length > 0
+                          ? `${categorySubcategories.length} sub-varieties configured for ${category}`
+                          : 'General product or enter subcategory'}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div>
                 <label className="block text-xs font-bold text-gray-800 mb-1">
@@ -864,44 +1036,156 @@ export default function AdminProductModal({
             </div>
           )}
 
-          {/* TAB 3: PRODUCT SPECIFICATIONS (CRUCIAL) */}
+          {/* TAB 3: PRODUCT SPECIFICATIONS & MULTI-PACK VARIANTS (CRUCIAL) */}
           {activeTab === 'specs' && (
             <div className="space-y-4 animate-fade-in">
-              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-amber-700 flex-shrink-0" />
-                <span>Product Specifications: Detailed attributes shown on product view page.</span>
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sliders className="w-4 h-4 text-amber-700 flex-shrink-0" />
+                  <span>Dynamic Multi-Pack Variants: Add multiple pack weights (e.g. 100g, 200g, 500g, 1kg) with individual prices & SKUs.</span>
+                </div>
               </div>
 
+              {/* Dynamic Variants Builder Box */}
+              <div className="border border-emerald-200 bg-emerald-50/40 rounded-2xl p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-emerald-200/60">
+                  <div>
+                    <h4 className="text-xs font-bold text-[#01422e] uppercase tracking-wide flex items-center gap-1.5">
+                      <Package className="w-4 h-4 text-emerald-700" />
+                      <span>Net Quantity & Pack Size Variants ({variants.length})</span>
+                    </h4>
+                    <p className="text-[11px] text-gray-500">
+                      Add any pack size variations (weights, prices, MRP &amp; SKUs) using the Custom Pack button below.
+                    </p>
+                  </div>
+
+                  {/* Add Custom Pack Button */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleAddVariant('', quantityUnit || 'Gram (g)')}
+                      className="px-3.5 py-1.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-white text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-xs"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-agri-gold" />
+                      <span>+ Add Custom Pack</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Variants List */}
+                <div className="space-y-2.5">
+                  {variants.map((v, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-xl border transition-all bg-white border-gray-200 hover:border-emerald-300 shadow-2xs"
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+                        {/* Pack Index Tag */}
+                        <div className="sm:col-span-1 flex items-center gap-1.5">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#01422e] text-agri-gold font-mono whitespace-nowrap">
+                            #{idx + 1}
+                          </span>
+                        </div>
+
+                        {/* Weight & Unit */}
+                        <div className="sm:col-span-3 flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={v.weight}
+                            onChange={(e) => handleUpdateVariant(idx, 'weight', e.target.value)}
+                            placeholder="Weight (e.g. 500)"
+                            className="w-1/2 px-2.5 py-1.5 rounded-lg border border-gray-300 text-xs font-bold"
+                            required
+                          />
+                          <select
+                            value={v.unit}
+                            onChange={(e) => handleUpdateVariant(idx, 'unit', e.target.value)}
+                            className="w-1/2 px-2 py-1.5 rounded-lg border border-gray-300 text-xs bg-white font-medium"
+                          >
+                            {QUANTITY_UNITS.map((u) => (
+                              <option key={u} value={u}>{u}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {/* MRP / Original Price */}
+                        <div className="sm:col-span-2">
+                          <div className="relative">
+                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-400 font-bold">₹</span>
+                            <input
+                              type="number"
+                              min="0"
+                              value={v.originalPrice}
+                              onChange={(e) => handleUpdateVariant(idx, 'originalPrice', e.target.value)}
+                              placeholder="MRP"
+                              title="MRP / Original Price"
+                              className="w-full pl-6 pr-2 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Selling Price */}
+                        <div className="sm:col-span-2">
+                          <div className="relative">
+                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-emerald-700 font-bold">₹</span>
+                            <input
+                              type="number"
+                              min="0"
+                              value={v.price}
+                              onChange={(e) => handleUpdateVariant(idx, 'price', e.target.value)}
+                              placeholder="Selling Price"
+                              title="Selling Price"
+                              className="w-full pl-6 pr-2 py-1.5 rounded-lg border border-emerald-400 bg-emerald-50/30 text-xs font-bold text-emerald-900"
+                              required
+                            />
+                          </div>
+                        </div>
+
+                        {/* SKU */}
+                        <div className="sm:col-span-3">
+                          <input
+                            type="text"
+                            value={v.sku}
+                            onChange={(e) => handleUpdateVariant(idx, 'sku', e.target.value)}
+                            placeholder="Pack SKU (e.g. GHEE-500G)"
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 text-xs font-mono"
+                          />
+                        </div>
+
+                        {/* Actions (Delete) */}
+                        <div className="sm:col-span-1 flex items-center justify-end">
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveVariant(idx)}
+                            disabled={variants.length <= 1}
+                            className="p-1.5 text-gray-400 hover:text-red-600 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                            title="Remove Variant"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Variant Sub-Info (Discount & Savings) */}
+                      <div className="flex items-center justify-between text-[11px] mt-1.5 pt-1 border-t border-gray-100 text-gray-500">
+                        <span className="font-semibold text-gray-700">
+                          Pack: <strong className="text-emerald-800">{v.label || `${v.weight} ${v.unit}`}</strong>
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {Number(v.discountPercent) > 0 && (
+                            <span className="bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.2 rounded text-[10px]">
+                              {v.discountPercent}% OFF
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Product Type & Attributes */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-gray-800 mb-1">
-                    Net Quantity <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={netQuantity}
-                    onChange={(e) => setNetQuantity(e.target.value)}
-                    placeholder="e.g. 500"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs font-semibold"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-gray-800 mb-1">
-                    Quantity Unit
-                  </label>
-                  <select
-                    value={quantityUnit}
-                    onChange={(e) => setQuantityUnit(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs bg-white"
-                  >
-                    {QUANTITY_UNITS.map((u) => (
-                      <option key={u} value={u}>{u}</option>
-                    ))}
-                  </select>
-                </div>
-
                 <div>
                   <label className="block text-xs font-bold text-gray-800 mb-1">
                     Product Type
@@ -914,9 +1198,7 @@ export default function AdminProductModal({
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs"
                   />
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-gray-800 mb-1">
                     Product Form

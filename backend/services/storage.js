@@ -402,12 +402,12 @@ const Storage = {
   async getCategories() {
     if (getIsConnected()) {
       try {
-        return await CategoryModel.find().sort({ order: 1, createdAt: 1 });
+        return await CategoryModel.find().sort({ createdAt: -1 });
       } catch (e) {
         console.warn('Fallback to local for getCategories');
       }
     }
-    return localDB.categories.sort((a, b) => (a.order || 0) - (b.order || 0));
+    return [...localDB.categories].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   },
 
   async getCategoryById(id) {
@@ -444,11 +444,12 @@ const Storage = {
       description: catData.description || '',
       image: catData.image || '',
       bannerImage: catData.bannerImage || '',
+      subcategories: Array.isArray(catData.subcategories) ? catData.subcategories.map(s => String(s).trim()).filter(Boolean) : [],
       isActive: catData.isActive !== false,
       order: Number(catData.order) || 0,
       createdAt: new Date().toISOString()
     };
-    localDB.categories.push(newCat);
+    localDB.categories.unshift(newCat);
     saveLocalDB(localDB);
     return newCat;
   },
@@ -507,7 +508,7 @@ const Storage = {
       const s = query.search.toLowerCase();
       list = list.filter(p => p.name.toLowerCase().includes(s) || (p.description && p.description.toLowerCase().includes(s)));
     }
-    return list.reverse();
+    return list.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   },
 
   async getProductById(id) {
@@ -624,7 +625,7 @@ const Storage = {
       numReviews: Number(data.numReviews) || 120,
       createdAt: new Date().toISOString()
     };
-    localDB.products.push(newProd);
+    localDB.products.unshift(newProd);
     saveLocalDB(localDB);
     return newProd;
   },
@@ -770,7 +771,7 @@ const Storage = {
     if (filter.userId) {
       list = list.filter(o => o.user === filter.userId || (o.customerDetails && o.customerDetails.email === filter.userEmail));
     }
-    return list.reverse();
+    return list.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   },
 
   async getOrderByNumber(orderNumber) {
@@ -892,7 +893,7 @@ const Storage = {
       createdAt: new Date().toISOString()
     };
     if (!localDB.orders) localDB.orders = [];
-    localDB.orders.push(newOrder);
+    localDB.orders.unshift(newOrder);
 
     if (Array.isArray(data.items) && Array.isArray(localDB.products)) {
       for (const item of data.items) {
@@ -1027,26 +1028,91 @@ const Storage = {
   // ---- ABOUT PAGE CONTENT ----
   async getAboutContent() {
     const defaultAbout = {
-      bannerTag: 'OUR ROOTS OF PURITY',
-      bannerTitle: 'Reviving Ancient Indian Vedic Staples with Sacred Integrity',
-      bannerSubtitle: 'Food is sacred vital energy. We eliminate industrial shortcuts and chemical adulterants to restore the golden standard of wholesome Indian nutrition.',
-      bannerImage: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80',
-      storyTitle: 'Handcrafted From Farm to Kitchen',
-      storyParagraph1: 'Agrivedam was born out of a deep reverence for classical Ayurvedic nutrition. Modern industrial processing strips grains of their germ, extracts essential oils from spices with chemical solvents, and adulterates cooking fats with palm oil.',
-      storyParagraph2: 'We partner directly with sustainable smallholder organic farmers in Sehore, Gir, and Meghalaya. Our methods respect centuries of Vedic wisdom—curd-churned bilona ghee, cold stone-milling at under 35°C, and sun-dried spice pounding.',
-      storyImage: 'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=1000&q=80',
-      pillar1Title: 'A2 Gir Cow Bilona Ghee',
-      pillar1Description: 'Slow-cooked from cultured A2 curd churned with wooden bilonas. Danedar texture, rich in butyric acid and fat-soluble vitamins.',
-      pillar1Image: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=800&q=80',
-      pillar2Title: 'Stone-Ground Chakki Aata',
-      pillar2Description: 'Cold milled on natural emery stones at ultra-low RPM. Preserves 100% of the wheat germ, bran fiber, and vital vitamins.',
-      pillar2Image: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80',
-      pillar3Title: 'Cold-Pounded Pure Masale',
-      pillar3Description: 'Sun-dried whole spices gently pounded in traditional mortars. Volatile essential oils and natural medicinal aromas are fully retained.',
-      pillar3Image: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80',
-      promiseTitle: 'Independent NABL Laboratory Verification on Every Batch',
-      promiseDescription: 'Radical transparency is our founding principle. Scan the QR code on any glass jar or grain pouch to view the third-party NABL chemical and microbiological purity certificate.',
-      promiseImage: 'https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=800&q=80'
+      // Section 1: About Us (Company)
+      aboutTag: 'ABOUT AGRIVEDAM',
+      aboutTitle: 'Pure Farm-to-Kitchen Vedic Staples',
+      aboutSubtitle: 'Reviving traditional unadulterated staples, prepared with sacred integrity and delivered fresh to conscious homes.',
+      aboutStory: 'Agrivedam was born with a single mission: to eliminate industrial shortcuts, chemical preservatives, and adulterants from everyday Indian kitchens. We bring back authentic single-origin Vedic Bilona Ghee, natural stone-ground chakki flours, and cold-pounded aromatic spices, directly connecting conscious families with certified organic farms.',
+      aboutValues: [
+        '100% Unadulterated & Natural Purity',
+        'Direct Sourcing from Organic Farms',
+        'Zero Synthetic Additives & Preservatives',
+        'Traditional Vedic Preparation Methods'
+      ],
+      aboutGallery: [
+        {
+          url: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80',
+          caption: 'Farm-Fresh Harvest'
+        },
+        {
+          url: 'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=800&q=80',
+          caption: 'Pure Organic Farming'
+        },
+        {
+          url: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=800&q=80',
+          caption: 'Handcrafted Packaging'
+        },
+        {
+          url: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80',
+          caption: 'Natural Indian Spices'
+        }
+      ],
+
+      // Section 2: Farm Life (Farm Life & Processing with Images and Videos)
+      farmLifeTag: 'OUR SACRED FARMS',
+      farmLifeTitle: 'Farm Life & Traditional Processing',
+      farmLifeSubtitle: 'Step into our natural gaushalas and organic fields where traditional Indian wisdom comes alive daily.',
+      farmLifeStory: 'Our farm life is rooted in reverence for nature. Native Gir cows graze freely on lush green herb-rich pastures with calves fed first. Milk is naturally cultured in earthen clay pots and churned with wooden bilonas at sunrise. Grains are cold-milled on slow emery stones below 35°C to preserve vital nutrition, and sun-dried spices are hand-pounded without losing essential volatile oils.',
+      farmLifeMedia: [
+        {
+          type: 'image',
+          url: 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=800&q=80',
+          title: 'Free-Range Indigenous Grazing'
+        },
+        {
+          type: 'video',
+          url: 'https://assets.mixkit.co/videos/preview/mixkit-pouring-fresh-milk-into-a-glass-42994-large.mp4',
+          title: 'Traditional Pure Milk Processing'
+        },
+        {
+          type: 'image',
+          url: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80',
+          title: 'Stone Ground Emery Chakki Milling'
+        },
+        {
+          type: 'video',
+          url: 'https://assets.mixkit.co/videos/preview/mixkit-hands-of-a-baker-kneading-dough-42993-large.mp4',
+          title: 'Fresh Traditional Farm Life'
+        }
+      ],
+      farmLifeRoutine: [
+        {
+          badge: 'Ahimsa Care',
+          title: 'Native Gir Pasture Grazing & Gaushala Care',
+          description: 'Our indigenous Gir cows graze freely on lush green herb-rich pastures with calves drinking their fill first. Treated with sacred love and herbal nutrition.'
+        },
+        {
+          badge: 'Sunrise Churning',
+          title: 'Clay Pot Culturing & Wooden Bilona',
+          description: 'A2 milk is naturally set into curd in earthen handis overnight. Churned bi-directionally with wooden bilonas at dawn to extract fresh, aromatic makkhan.'
+        },
+        {
+          badge: 'Cold Milling',
+          title: 'Slow Emery Stone Chakki Milling (<35°C)',
+          description: 'Whole wheat and heritage grains are milled on natural stone wheels at ultra-low RPM. Low temperatures ensure the germ, fiber, and vital vitamins stay intact.'
+        },
+        {
+          badge: 'Pure Masale',
+          title: 'Natural Sun-Drying & Gentle Masala Pounding',
+          description: 'Organic whole spices are solar-dried naturally and pounded in slow pestle mortars, locking in pure volatile essential oils and rich culinary aromas.'
+        }
+      ],
+      farmLifeHighlights: [
+        '100% Free-Range Indigenous Cows',
+        'Zero Synthetic Fertilizers or Pesticides',
+        'Slow Wooden Bilona Churned Butterfat',
+        'Direct Doorstep Consignment from Organic Farms'
+      ]
     };
 
     if (getIsConnected()) {

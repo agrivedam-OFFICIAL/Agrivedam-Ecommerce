@@ -64,7 +64,7 @@ export default function AdminBlogsPage() {
       setLoading(true);
       const res = await api.getBlogs(true); // true = get all including unpublished
       if (res && res.success && Array.isArray(res.blogs)) {
-        setBlogs(res.blogs);
+        setBlogs(res.blogs.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
       }
     } catch (err) {
       console.error('Error fetching blogs:', err);
@@ -119,10 +119,7 @@ export default function AdminBlogsPage() {
 
     try {
       setUploadingMedia(true);
-      const formData = new FormData();
-      formData.append('file', file);
-
-      const res = await api.uploadFile(formData);
+      const res = await api.uploadFile(file);
       if (res && res.success && res.url) {
         setForm(prev => ({
           ...prev,
@@ -311,9 +308,6 @@ export default function AdminBlogsPage() {
 
                   {/* Badges Overlay */}
                   <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#01422e]/90 text-agri-gold uppercase tracking-wider backdrop-blur-xs">
-                      {blog.category || 'Article'}
-                    </span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-black/60 text-white backdrop-blur-xs flex items-center gap-1">
                       {blog.mediaType === 'video' ? <Video className="w-3 h-3" /> : <ImageIcon className="w-3 h-3" />}
                       <span className="capitalize">{blog.mediaType}</span>
@@ -411,36 +405,17 @@ export default function AdminBlogsPage() {
                 </div>
 
                 {/* 2. Heading Line / Subtitle */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">
-                      Heading Line / Catchy Tagline
-                    </label>
-                    <input
-                      type="text"
-                      value={form.headingLine}
-                      onChange={(e) => setForm({ ...form, headingLine: e.target.value })}
-                      placeholder="e.g. Ancient Vedic Health Insights"
-                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-agri-green text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">
-                      Category
-                    </label>
-                    <select
-                      value={form.category}
-                      onChange={(e) => setForm({ ...form, category: e.target.value })}
-                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-agri-green text-xs cursor-pointer"
-                    >
-                      <option value="Pure Desi Ghee">Pure Desi Ghee</option>
-                      <option value="Stone Ground Aata">Stone Ground Aata</option>
-                      <option value="Organic Masale">Organic Masale</option>
-                      <option value="Vedic Wellness">Vedic Wellness</option>
-                      <option value="Ayurvedic Nutrition">Ayurvedic Nutrition</option>
-                      <option value="Farm Stories">Farm Stories</option>
-                    </select>
-                  </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    Heading Line / Catchy Tagline
+                  </label>
+                  <input
+                    type="text"
+                    value={form.headingLine}
+                    onChange={(e) => setForm({ ...form, headingLine: e.target.value })}
+                    placeholder="e.g. Ancient Vedic Health Insights"
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-agri-green text-xs"
+                  />
                 </div>
 
                 {/* 3. Media: Image or Video */}

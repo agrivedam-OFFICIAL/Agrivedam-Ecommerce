@@ -32,7 +32,7 @@ export default function Navbar() {
     { title: 'Ghee', url: '/products?category=Ghee' },
     { title: 'All Products', url: '/products' },
     { title: 'Blogs', url: '/blogs' },
-    { title: 'About Agrivedam', url: '/about' },
+    { title: 'About Us', url: '/about' },
     { title: 'Track Order', url: '/track' }
   ];
 
@@ -58,6 +58,22 @@ export default function Navbar() {
     return pathname === secUrl;
   };
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Prevent background scroll when mobile sidebar/drawer is open
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      if (mobileMenuOpen) {
+        document.body.style.overflow = 'hidden';
+      } else {
+        document.body.style.overflow = '';
+      }
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        document.body.style.overflow = '';
+      }
+    };
+  }, [mobileMenuOpen]);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -127,13 +143,16 @@ export default function Navbar() {
           finalNav.push({ title: 'Blogs', url: '/blogs' });
 
           sorted.forEach((s) => {
-            if (!finalNav.some(n => n.url === s.url || n.title?.toLowerCase() === s.title?.toLowerCase())) {
+            const titleLower = s.title?.toLowerCase() || '';
+            const urlLower = s.url?.toLowerCase() || '';
+            if (titleLower === 'farm life' || urlLower.includes('farm-life')) return;
+            if (!finalNav.some(n => n.url === s.url || n.title?.toLowerCase() === titleLower)) {
               finalNav.push(s);
             }
           });
 
           if (!finalNav.some(s => s.url === '/about')) {
-            finalNav.push({ title: 'About Agrivedam', url: '/about' });
+            finalNav.push({ title: 'About Us', url: '/about' });
           }
           if (!finalNav.some(s => s.url === '/track')) {
             finalNav.push({ title: 'Track Order', url: '/track' });
@@ -231,10 +250,16 @@ export default function Navbar() {
               />
             </div>
             <div className="flex flex-col">
-              <span className="font-serif text-base sm:text-2xl md:text-3xl font-bold tracking-wider sm:tracking-widest text-[#01422e] leading-none">
+              <span
+                style={{ fontFamily: '"The Seasons", "Playfair Display", "Cinzel", Georgia, serif' }}
+                className="font-agrivedam-logo text-base sm:text-2xl md:text-3xl font-bold tracking-wider sm:tracking-widest text-[#01422e] leading-none"
+              >
                 AGRIVEDAM
               </span>
-              <span className="text-[7px] sm:text-[9px] md:text-[10px] tracking-wider sm:tracking-widest text-agri-gold-dark font-bold uppercase mt-0.5 sm:mt-1 leading-none">
+              <span
+                style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
+                className="font-agrivedam-tagline text-[7px] sm:text-[9px] md:text-[10px] tracking-wider sm:tracking-widest text-agri-gold-dark font-bold uppercase mt-0.5 sm:mt-1 leading-none"
+              >
                 FOR BETTER TOMORROW
               </span>
             </div>
@@ -279,7 +304,7 @@ export default function Navbar() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onFocus={() => setSearchFocused(true)}
-                  placeholder="Search pure staples..."
+                  placeholder="search ghee,aata"
                   className="w-44 lg:w-60 pl-8 pr-7 py-2 text-xs bg-agri-cream/30 hover:bg-agri-cream/50 focus:bg-white border border-agri-cream-dark rounded-full focus:outline-none focus:ring-1 focus:ring-agri-gold transition-colors text-gray-800 placeholder-gray-400"
                 />
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-agri-green/60" />
@@ -482,7 +507,7 @@ export default function Navbar() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search pure desi ghee, stone aata, spices..."
+              placeholder="search ghee,aata"
               className="w-full pl-9 pr-8 py-2 text-xs bg-[#f5efe6]/70 focus:bg-white border border-[#dfcbba] rounded-full focus:outline-none focus:ring-1 focus:ring-agri-gold text-gray-800 placeholder-gray-500 shadow-2xs"
             />
             <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#01422e]/70" />
@@ -565,7 +590,24 @@ export default function Navbar() {
           </div>
 
           {user && user.role !== 'admin' && (
-            <div className="pt-2 border-t border-gray-100">
+            <div className="pt-2 border-t border-gray-100 space-y-1">
+              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">My Account</p>
+              <Link
+                href="/profile"
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-800 hover:bg-[#f5efe6] rounded-xl transition cursor-pointer"
+              >
+                <User className="w-4 h-4 text-agri-gold-dark" />
+                <span>My Profile</span>
+              </Link>
+              <Link
+                href="/orders"
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-800 hover:bg-[#f5efe6] rounded-xl transition cursor-pointer"
+              >
+                <PackageCheck className="w-4 h-4 text-agri-gold-dark" />
+                <span>My Orders</span>
+              </Link>
               <button
                 type="button"
                 onClick={() => {

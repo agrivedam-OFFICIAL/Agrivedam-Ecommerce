@@ -781,10 +781,10 @@ export default function CheckoutPage() {
                   {/* Items Mini List */}
                   <div className="max-h-60 overflow-y-auto space-y-2 pr-1 divide-y divide-[#dfcbba]/40">
                     {cart.map((item) => (
-                      <div key={item._id || item.id} className="pt-2 first:pt-0 flex items-center justify-between text-xs">
+                      <div key={item.cartItemId || item._id || item.id} className="pt-2 first:pt-0 flex items-center justify-between text-xs">
                         <div className="min-w-0 pr-2">
                           <p className="font-bold text-gray-800 truncate">{item.name}</p>
-                          <p className="text-[10px] text-gray-500">Qty: {item.quantity} × ₹{item.price}</p>
+                          <p className="text-[10px] text-gray-500">Qty: {item.quantity} × ₹{item.price} {item.unit || item.weight ? `(${item.unit || item.weight})` : ''}</p>
                         </div>
                         <span className="font-bold text-[#01422e] shrink-0">
                           ₹{item.price * item.quantity}

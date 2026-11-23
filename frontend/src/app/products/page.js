@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
@@ -12,11 +12,13 @@ function ProductsCatalogContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const categoryParam = searchParams.get('category') || '';
+  const subCategoryParam = searchParams.get('subCategory') || '';
   const searchParam = searchParams.get('search') || '';
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(categoryParam);
+  const [selectedSubCategory, setSelectedSubCategory] = useState(subCategoryParam);
   const [searchTerm, setSearchTerm] = useState(searchParam);
   const [sortBy, setSortBy] = useState('featured');
   const [loading, setLoading] = useState(true);
@@ -25,6 +27,10 @@ function ProductsCatalogContent() {
   useEffect(() => {
     setSelectedCategory(categoryParam);
   }, [categoryParam]);
+
+  useEffect(() => {
+    setSelectedSubCategory(subCategoryParam);
+  }, [subCategoryParam]);
 
   useEffect(() => {
     setSearchTerm(searchParam);
@@ -38,8 +44,8 @@ function ProductsCatalogContent() {
           api.getProducts(),
           api.getCategories(),
         ]);
-        if (prodRes.success) setProducts(prodRes.products || []);
-        if (catRes.success) setCategories(catRes.categories || []);
+        if (prodRes.success) setProducts((prodRes.products || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
+        if (catRes.success) setCategories((catRes.categories || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
       } catch (err) {
         console.error('Products catalog error:', err);
       } finally {
@@ -51,6 +57,7 @@ function ProductsCatalogContent() {
 
   const handleClearCategory = () => {
     setSelectedCategory('');
+    setSelectedSubCategory('');
     router.replace('/products');
   };
 
@@ -59,9 +66,74 @@ function ProductsCatalogContent() {
       handleClearCategory();
     } else {
       setSelectedCategory(catName);
+      setSelectedSubCategory('');
       router.replace(`/products?category=${encodeURIComponent(catName)}`);
     }
   };
+
+  const handleSelectSubCategory = (subName) => {
+    if (selectedSubCategory === subName || !subName) {
+      setSelectedSubCategory('');
+      router.replace(`/products?category=${encodeURIComponent(selectedCategory)}`);
+    } else {
+      setSelectedSubCategory(subName);
+      router.replace(`/products?category=${encodeURIComponent(selectedCategory)}&subCategory=${encodeURIComponent(subName)}`);
+    }
+  };
+
+  // Find active category object & all subcategories
+  const activeCategoryObj = useMemo(() => {
+    if (!selectedCategory) return null;
+    return categories.find(c => c.name?.toLowerCase().trim() === selectedCategory.toLowerCase().trim());
+  }, [categories, selectedCategory]);
+
+  const availableSubcategories = useMemo(() => {
+    if (!selectedCategory) return [];
+    const fromCat = (activeCategoryObj && Array.isArray(activeCategoryObj.subcategories))
+      ? activeCategoryObj.subcategories
+      : [];
+
+    const fromProds = products
+      .filter((p) => {
+        const catMatch = p.category?.toLowerCase().trim() === selectedCategory.toLowerCase().trim() ||
+          p.category?.toLowerCase().includes(selectedCategory.toLowerCase().trim()) ||
+          (selectedCategory.toLowerCase().trim() === 'aata' && (
+            p.category?.toLowerCase().includes('aata') ||
+            p.category?.toLowerCase().includes('atta') ||
+            p.name?.toLowerCase().includes('aata') ||
+            p.name?.toLowerCase().includes('atta') ||
+            p.name?.toLowerCase().includes('flour')
+          )) ||
+          (selectedCategory.toLowerCase().trim() === 'ghee' && (
+            p.category?.toLowerCase().includes('ghee') ||
+            p.name?.toLowerCase().includes('ghee')
+          ));
+        return catMatch && p.subCategory && p.subCategory.trim();
+      })
+      .map((p) => p.subCategory.trim());
+
+    return Array.from(new Set([...fromCat, ...fromProds].filter(Boolean)));
+  }, [selectedCategory, activeCategoryObj, products]);
+
+  // Total products in active category
+  const categoryTotalCount = useMemo(() => {
+    if (!selectedCategory) return products.length;
+    return products.filter((p) => {
+      return p.category?.toLowerCase().trim() === selectedCategory.toLowerCase().trim() ||
+        p.category?.toLowerCase().includes(selectedCategory.toLowerCase().trim()) ||
+        (selectedCategory.toLowerCase().trim() === 'aata' && (
+          p.category?.toLowerCase().includes('aata') ||
+          p.category?.toLowerCase().includes('atta') ||
+          p.name?.toLowerCase().includes('aata') ||
+          p.name?.toLowerCase().includes('atta') ||
+          p.name?.toLowerCase().includes('flour')
+        )) ||
+        (selectedCategory.toLowerCase().trim() === 'ghee' && (
+          p.category?.toLowerCase().includes('ghee') ||
+          p.name?.toLowerCase().includes('ghee')
+        ));
+    }).length;
+  }, [products, selectedCategory]);
 
   // 100% Accurate Filter & Sort
   const filtered = products.filter((p) => {
@@ -83,20 +155,29 @@ function ProductsCatalogContent() {
         )
       : true;
 
-    if (!searchTerm || !searchTerm.trim()) return matchesCategory;
+    const matchesSubCategory = selectedSubCategory
+      ? (
+          (p.subCategory && p.subCategory.toLowerCase().trim() === selectedSubCategory.toLowerCase().trim()) ||
+          (p.name && p.name.toLowerCase().includes(selectedSubCategory.toLowerCase().trim())) ||
+          (Array.isArray(p.tags) && p.tags.some(t => t.toLowerCase().includes(selectedSubCategory.toLowerCase().trim())))
+        )
+      : true;
+
+    if (!searchTerm || !searchTerm.trim()) return matchesCategory && matchesSubCategory;
 
     const queryWords = searchTerm.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const searchTarget = [
       p.name || '',
       p.description || '',
       p.category || '',
+      p.subCategory || '',
       p.badge || '',
       Array.isArray(p.tags) ? p.tags.join(' ') : (p.tags || ''),
       Array.isArray(p.highlights) ? p.highlights.join(' ') : ''
     ].join(' ').toLowerCase();
 
     const matchesSearch = queryWords.every((word) => searchTarget.includes(word));
-    return matchesCategory && matchesSearch;
+    return matchesCategory && matchesSubCategory && matchesSearch;
   });
 
   const sorted = [...filtered].sort((a, b) => {
@@ -104,7 +185,7 @@ function ProductsCatalogContent() {
     if (sortBy === 'price-high') return b.price - a.price;
     if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
     if (sortBy === 'discount') return (b.discountPercent || 0) - (a.discountPercent || 0);
-    return (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
+    return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
   });
 
   return (
@@ -121,6 +202,84 @@ function ProductsCatalogContent() {
           </h1>
         </div>
       </div>
+
+      {/* Subcategory Varieties Bar (e.g. 8 Types of Aata) */}
+      {selectedCategory && availableSubcategories.length > 0 && (
+        <div className="mb-6 bg-white p-3 sm:p-4 rounded-2xl shadow-xs border border-agri-cream-dark/80">
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="text-xs font-bold text-[#01422e] flex items-center gap-1.5">
+              <span>Varieties of {selectedCategory}:</span>
+              <span className="text-[10px] text-gray-400 font-normal">
+                (Click to filter by specific grain or variety)
+              </span>
+            </span>
+            {selectedSubCategory && (
+              <button
+                onClick={() => handleSelectSubCategory('')}
+                className="text-[11px] font-bold text-red-600 hover:underline cursor-pointer"
+              >
+                Clear variety filter
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            <button
+              type="button"
+              onClick={() => handleSelectSubCategory('')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 cursor-pointer ${
+                !selectedSubCategory
+                  ? 'bg-[#01422e] text-white shadow-xs'
+                  : 'bg-[#f5efe6] text-gray-700 hover:bg-[#ece3d4] border border-[#dfcbba]/60'
+              }`}
+            >
+              All {selectedCategory} ({categoryTotalCount})
+            </button>
+            {availableSubcategories.map((sub) => {
+              const count = products.filter(p => {
+                const cMatch = p.category?.toLowerCase().trim() === selectedCategory.toLowerCase().trim() ||
+                  p.category?.toLowerCase().includes(selectedCategory.toLowerCase().trim()) ||
+                  (selectedCategory.toLowerCase().trim() === 'aata' && (
+                    p.category?.toLowerCase().includes('aata') ||
+                    p.category?.toLowerCase().includes('atta') ||
+                    p.name?.toLowerCase().includes('aata') ||
+                    p.name?.toLowerCase().includes('atta') ||
+                    p.name?.toLowerCase().includes('flour')
+                  )) ||
+                  (selectedCategory.toLowerCase().trim() === 'ghee' && (
+                    p.category?.toLowerCase().includes('ghee') ||
+                    p.name?.toLowerCase().includes('ghee')
+                  ));
+                const sMatch = (p.subCategory && p.subCategory.toLowerCase().trim() === sub.toLowerCase().trim()) ||
+                  (p.name && p.name.toLowerCase().includes(sub.toLowerCase().trim()));
+                return cMatch && sMatch;
+              }).length;
+
+              const isSubActive = selectedSubCategory?.toLowerCase() === sub.toLowerCase();
+              return (
+                <button
+                  key={sub}
+                  type="button"
+                  onClick={() => handleSelectSubCategory(isSubActive ? '' : sub)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex-shrink-0 cursor-pointer flex items-center gap-1.5 ${
+                    isSubActive
+                      ? 'bg-[#01422e] text-white shadow-xs'
+                      : 'bg-[#f5efe6] text-gray-700 hover:bg-[#ece3d4] border border-[#dfcbba]/60'
+                  }`}
+                >
+                  <span>{sub}</span>
+                  {count > 0 && (
+                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                      isSubActive ? 'bg-white/20 text-white' : 'bg-white text-[#01422e]'
+                    }`}>
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Catalog Action Bar (Border removed and category chip removed per request) */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-6 bg-white p-3 sm:p-4 rounded-2xl shadow-xs">

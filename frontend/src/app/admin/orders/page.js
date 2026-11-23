@@ -94,7 +94,7 @@ function OrdersAdminContent() {
       setLoading(true);
       const res = await api.getOrders();
       if (res.success) {
-        setOrders(res.orders || []);
+        setOrders((res.orders || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
         if (preselectNumber) {
           const matched = (res.orders || []).find(o => o.orderNumber === preselectNumber);
           if (matched) {
@@ -184,8 +184,11 @@ function OrdersAdminContent() {
       const pincode = addrObj?.pincode || '';
       const fullAddr = [street, city, state, pincode].filter(Boolean).join(', ');
 
-      const itemsDesc = (o.items || []).map((it) => `${it.name || 'Item'} (${it.quantity || 1}x ${it.unit || ''})${it.sku ? ` [SKU: ${it.sku}]` : ''}`).join('; ');
-      const skusDesc = (o.items || []).map((it) => it.sku || '-').filter(s => s !== '-').join(', ') || '-';
+      const itemsDesc = (o.items || []).map((it) => {
+        const itemSku = it.sku || `AGRI-${(it.name || 'ITEM').replace(/[^a-zA-Z0-9]/g, '').substring(0, 6).toUpperCase()}-${(it.unit || '1U').replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase()}`;
+        return `${it.name || 'Item'} (${it.quantity || 1}x ${it.unit || ''}) [SKU: ${itemSku}]${it.discountPercent ? ` [${it.discountPercent}% Off]` : ''}`;
+      }).join('; ');
+      const skusDesc = (o.items || []).map((it) => it.sku || `AGRI-${(it.name || 'ITEM').replace(/[^a-zA-Z0-9]/g, '').substring(0, 6).toUpperCase()}-${(it.unit || '1U').replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase()}`).join(', ');
       const totalQty = (o.items || []).reduce((sum, it) => sum + (Number(it.quantity) || 1), 0);
 
       return {
@@ -449,13 +452,13 @@ function OrdersAdminContent() {
                                   <span className="font-bold text-[#01422e]">({it.quantity || 1}x {it.unit || ''})</span>
                                 </div>
                                 <div className="text-[10px] text-gray-500 flex items-center gap-2 pl-2 mt-0.5">
-                                  {it.sku ? (
-                                    <span className="font-mono bg-gray-100 px-1 rounded text-gray-700">SKU: {it.sku}</span>
-                                  ) : (
-                                    <span className="font-mono text-gray-400">SKU: -</span>
-                                  )}
+                                  <span className="font-mono bg-gray-100 px-1.5 py-0.5 rounded text-gray-800 font-bold">
+                                    SKU: {it.sku || `AGRI-${(it.name || 'ITEM').replace(/[^a-zA-Z0-9]/g, '').substring(0, 6).toUpperCase()}-${(it.unit || '1U').replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase()}`}
+                                  </span>
                                   {it.discountPercent > 0 && (
-                                    <span className="text-emerald-700 font-bold">({it.discountPercent}% Off)</span>
+                                    <span className="text-emerald-700 font-bold bg-emerald-50 px-1 rounded border border-emerald-200">
+                                      {it.discountPercent}% Off
+                                    </span>
                                   )}
                                 </div>
                               </div>
