@@ -57,6 +57,132 @@ export default function Navbar() {
     }
     return pathname === secUrl;
   };
+  const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
+  const [mobileCategoryExpanded, setMobileCategoryExpanded] = useState(false);
+  const categoryTimeoutRef = useRef(null);
+
+  const handleCategoryMouseEnter = () => {
+    if (categoryTimeoutRef.current) clearTimeout(categoryTimeoutRef.current);
+    setCategoryDropdownOpen(true);
+  };
+
+  const handleCategoryMouseLeave = () => {
+    categoryTimeoutRef.current = setTimeout(() => {
+      setCategoryDropdownOpen(false);
+    }, 180);
+  };
+
+  const defaultDropdownCategories = [
+    {
+      title: 'Atta & Flours',
+      slug: 'Atta',
+      badge: 'Stone-Ground',
+      href: '/products?category=Atta',
+      items: [
+        { label: 'Khapli Wheat Atta', href: '/products?category=Atta&subCategory=Khapli%20Wheat%20Aata' },
+        { label: 'MP Sharbati Chakki Atta', href: '/products?category=Atta' },
+        { label: 'Chana Sattu (Roasted)', href: '/products?category=Atta&subCategory=Chana%20Sattu' },
+        { label: 'Multigrain Vedic Blend', href: '/products?category=Atta&subCategory=Multigrain%20Aata' },
+        { label: 'Jowar & Bajra Gluten-Free', href: '/products?category=Atta' },
+        { label: 'All Atta Varieties →', href: '/products?category=Atta', isAll: true }
+      ]
+    },
+    {
+      title: 'Pure Bilona Ghee',
+      slug: 'Ghee',
+      badge: 'A2 Vedic',
+      href: '/products?category=Ghee',
+      items: [
+        { label: 'A2 Gir Cow Bilona Ghee', href: '/products?category=Ghee&subCategory=A2%20Gir%20Cow%20Bilona%20Ghee' },
+        { label: 'Cultured Wooden Churned', href: '/products?category=Ghee&subCategory=Cultured%20Wooden%20Churned' },
+        { label: 'Vedic Brahmi & Herbal Ghee', href: '/products?category=Ghee&subCategory=Vedic%20Brahmi%20%26%20Herbal%20Ghee' },
+        { label: 'Golden Granular Danedar', href: '/products?category=Ghee&subCategory=Golden%20Granular%20Danedar' },
+        { label: 'All Ghee Varieties →', href: '/products?category=Ghee', isAll: true }
+      ]
+    },
+    {
+      title: 'Wood Pressed Oils',
+      slug: 'Oil',
+      badge: 'Cold-Pressed',
+      href: '/products?category=Oil',
+      items: [
+        { label: 'Mustard (Kachi Ghani)', href: '/products?category=Oil&subCategory=Mustard%20(Kachi%20Ghani)' },
+        { label: 'Wood-Pressed Sesame Oil', href: '/products?category=Oil&subCategory=Wood-Pressed%20Sesame%20Oil' },
+        { label: 'Groundnut (Peanut) Oil', href: '/products?category=Oil&subCategory=Groundnut%20(Peanut)%20Oil' },
+        { label: 'Virgin Cold-Pressed Coconut', href: '/products?category=Oil&subCategory=Virgin%20Cold-Pressed%20Coconut' },
+        { label: 'All Pure Oils →', href: '/products?category=Oil', isAll: true }
+      ]
+    },
+    {
+      title: 'Pulses & Spices',
+      slug: 'Spices',
+      badge: 'Sun-Dried',
+      href: '/products?category=Spices',
+      items: [
+        { label: 'Organic Yellow Moong Dal', href: '/products?category=Pulses&subCategory=Organic%20Yellow%20Moong%20Dal' },
+        { label: 'Desi Chana & Toor Dal', href: '/products?category=Pulses&subCategory=Desi%20Chana%20%26%20Toor%20Dal' },
+        { label: 'Lakadong Turmeric (High Curcumin)', href: '/products?category=Spices&subCategory=Lakadong%20Turmeric%20(High%20Curcumin)' },
+        { label: 'Cold-Pounded Red Chilli', href: '/products?category=Spices&subCategory=Cold-Pounded%20Red%20Chilli' },
+        { label: 'All Pulses & Spices →', href: '/products?category=Spices', isAll: true }
+      ]
+    },
+    {
+      title: 'Combos & 50% Deals',
+      slug: 'Combo',
+      badge: 'Hot Offers',
+      href: '/products?category=Combo',
+      items: [
+        { label: 'Monthly Household Pantry Saver', href: '/products?category=Combo&subCategory=Monthly%20Household%20Pantry%20Saver' },
+        { label: 'Vedic Breakfast Super Combo', href: '/products?category=Combo&subCategory=Vedic%20Breakfast%20Super%20Combo' },
+        { label: 'Raw Forest Honey & Ghee Pack', href: '/products?category=Combo&subCategory=Raw%20Forest%20Honey%20%26%20Ghee%20Pack' },
+        { label: '50% Flash Harvest Deals', href: '/products?discount=50', isHighlight: true },
+        { label: 'View All Combos & Deals →', href: '/products?category=Combo', isAll: true }
+      ]
+    }
+  ];
+
+  const [adminCategories, setAdminCategories] = useState([]);
+
+  // Dynamically compute mega dropdown columns from Admin Panel Categories & Subcategories
+  const myntraDropdownCategories = useMemo(() => {
+    if (adminCategories && adminCategories.length > 0) {
+      return adminCategories
+        .filter(c => c.isActive !== false)
+        .slice(0, 5)
+        .map((cat) => {
+          const subItems = Array.isArray(cat.subcategories) ? cat.subcategories : [];
+          const items = subItems.map((sub) => ({
+            label: sub,
+            href: `/products?category=${encodeURIComponent(cat.name)}&subCategory=${encodeURIComponent(sub)}`,
+            isHighlight: sub.toLowerCase().includes('50%') || sub.toLowerCase().includes('deal')
+          }));
+
+          items.push({
+            label: `All ${cat.name} Varieties →`,
+            href: `/products?category=${encodeURIComponent(cat.name)}`,
+            isAll: true
+          });
+
+          let badge = 'Pure Vedic';
+          const nameLower = cat.name.toLowerCase();
+          if (nameLower.includes('atta') || nameLower.includes('flour')) badge = 'Stone-Ground';
+          else if (nameLower.includes('ghee')) badge = 'A2 Vedic';
+          else if (nameLower.includes('oil')) badge = 'Cold-Pressed';
+          else if (nameLower.includes('pulse') || nameLower.includes('spice')) badge = 'Sun-Dried';
+          else if (nameLower.includes('combo') || nameLower.includes('deal')) badge = 'Hot Offers';
+
+          return {
+            title: cat.name,
+            slug: cat.slug || cat.name,
+            badge,
+            href: `/products?category=${encodeURIComponent(cat.name)}`,
+            items
+          };
+        });
+    }
+    return defaultDropdownCategories;
+  }, [adminCategories]);
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Prevent background scroll when mobile sidebar/drawer is open
@@ -123,7 +249,13 @@ export default function Navbar() {
   useEffect(() => {
     async function loadNav() {
       try {
-        const res = await api.getNavbarSections();
+        const [res, catRes] = await Promise.all([
+          api.getNavbarSections(),
+          api.getCategories().catch(() => ({ success: false, categories: [] }))
+        ]);
+        if (catRes && catRes.success && catRes.categories && catRes.categories.length > 0) {
+          setAdminCategories(catRes.categories);
+        }
         if (res.success && res.sections && res.sections.length > 0) {
           const excludedUrls = [
             '/',
@@ -265,32 +397,163 @@ export default function Navbar() {
             </div>
           </Link>
 
-          {/* Desktop Navigation Links (Prominent font size) */}
+          {/* Desktop Navigation Links (Exact Brief Order: Home | Shop by Category | About Us | Blog | Track Order | Know Your Farms) */}
           <nav className="hidden xl:flex items-center gap-7 text-[15px] font-bold">
-            {navbarSections.map((sec) => {
-              const isActive = isLinkActive(sec.url);
-              return (
-                <Link
-                  key={sec._id || sec.id || sec.title}
-                  href={sec.url}
-                  className={`relative py-1 transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-                    isActive
-                      ? 'text-agri-gold-dark font-black'
-                      : 'text-gray-700 hover:text-[#01422e]'
-                  }`}
+            {/* 1. Home */}
+            <Link
+              href="/"
+              className={`relative py-1 transition-colors whitespace-nowrap ${
+                pathname === '/' ? 'text-agri-gold-dark font-black' : 'text-gray-700 hover:text-[#01422e]'
+              }`}
+            >
+              <span>Home</span>
+              {pathname === '/' && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-agri-gold rounded-full" />
+              )}
+            </Link>
+
+            {/* 2. Shop by Category (Myntra-Inspired Hover Dropdown) */}
+            <div
+              className="relative"
+              onMouseEnter={handleCategoryMouseEnter}
+              onMouseLeave={handleCategoryMouseLeave}
+            >
+              <Link
+                href="/categories"
+                className={`relative py-1 transition-colors whitespace-nowrap flex items-center gap-1 cursor-pointer ${
+                  categoryDropdownOpen || pathname.startsWith('/categories') || pathname.startsWith('/products')
+                    ? 'text-agri-gold-dark font-black'
+                    : 'text-gray-700 hover:text-[#01422e]'
+                }`}
+                aria-haspopup="true"
+                aria-expanded={categoryDropdownOpen}
+              >
+                <span>Shop by Category</span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${categoryDropdownOpen ? 'rotate-180 text-agri-gold-dark' : 'text-gray-500'}`} />
+                {(pathname.startsWith('/categories') || (pathname.startsWith('/products') && !categoryDropdownOpen)) && (
+                  <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-agri-gold rounded-full" />
+                )}
+              </Link>
+
+              {/* Myntra-Inspired Mega Dropdown */}
+              {categoryDropdownOpen && (
+                <div
+                  style={{ left: 0, right: 0, margin: '0 auto' }}
+                  className="fixed inset-x-0 mx-auto top-[108px] w-[95vw] max-w-[1380px] bg-white rounded-3xl shadow-2xl border border-agri-cream-dark p-6 z-50 animate-fade-in"
+                  onMouseEnter={handleCategoryMouseEnter}
+                  onMouseLeave={handleCategoryMouseLeave}
                 >
-                  <span className="text-[15px]">{sec.title}</span>
-                  {sec.badge && (
-                    <span className="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider bg-agri-gold/20 text-agri-gold-dark">
-                      {sec.badge}
+                  <div className="grid grid-cols-5 gap-6">
+                    {myntraDropdownCategories.map((col, cIdx) => (
+                      <div key={cIdx} className="space-y-3 p-3 rounded-2xl hover:bg-[#faf7f2] transition">
+                        <div className="flex items-center justify-between pb-2 border-b border-[#dfcbba]/40">
+                          <Link
+                            href={col.href}
+                            onClick={() => setCategoryDropdownOpen(false)}
+                            className="font-serif font-bold text-sm text-[#01422e] hover:text-agri-gold-dark transition"
+                          >
+                            {col.title}
+                          </Link>
+                          {col.badge && (
+                            <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-agri-gold/20 text-[#01422e] uppercase tracking-wider">
+                              {col.badge}
+                            </span>
+                          )}
+                        </div>
+
+                        <ul className="space-y-2">
+                          {col.items.map((item, iIdx) => (
+                            <li key={iIdx}>
+                              <Link
+                                href={item.href}
+                                onClick={() => setCategoryDropdownOpen(false)}
+                                className={`text-xs block py-0.5 transition ${
+                                  item.isAll
+                                    ? 'font-bold text-[#01422e] hover:text-agri-gold-dark pt-1'
+                                    : item.isHighlight
+                                      ? 'font-bold text-rose-600 hover:text-rose-700'
+                                      : 'text-gray-600 hover:text-[#01422e] hover:translate-x-1'
+                                }`}
+                              >
+                                {item.label}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Mega Dropdown Bottom Strip */}
+                  <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
+                    <span className="flex items-center gap-2">
+                      <Sparkles className="w-3.5 h-3.5 text-agri-gold-dark" />
+                      <span>100% Traditional Bilona Churning • Stone Ground Below 35°C • Direct Farm Sourced</span>
                     </span>
-                  )}
-                  {isActive && (
-                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-agri-gold rounded-full" />
-                  )}
-                </Link>
-              );
-            })}
+                    <Link
+                      href="/products"
+                      onClick={() => setCategoryDropdownOpen(false)}
+                      className="font-bold text-[#01422e] hover:text-agri-gold-dark transition flex items-center gap-1"
+                    >
+                      <span>Explore Complete Vedic Pantry ({allProducts.length || '10+'} Products)</span>
+                      <span>→</span>
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 3. About Us */}
+            <Link
+              href="/about"
+              className={`relative py-1 transition-colors whitespace-nowrap ${
+                pathname === '/about' ? 'text-agri-gold-dark font-black' : 'text-gray-700 hover:text-[#01422e]'
+              }`}
+            >
+              <span>About Us</span>
+              {pathname === '/about' && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-agri-gold rounded-full" />
+              )}
+            </Link>
+
+            {/* 4. Blog */}
+            <Link
+              href="/blogs"
+              className={`relative py-1 transition-colors whitespace-nowrap ${
+                pathname.startsWith('/blogs') ? 'text-agri-gold-dark font-black' : 'text-gray-700 hover:text-[#01422e]'
+              }`}
+            >
+              <span>Blog</span>
+              {pathname.startsWith('/blogs') && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-agri-gold rounded-full" />
+              )}
+            </Link>
+
+            {/* 5. Track Order */}
+            <Link
+              href="/track"
+              className={`relative py-1 transition-colors whitespace-nowrap ${
+                pathname === '/track' ? 'text-agri-gold-dark font-black' : 'text-gray-700 hover:text-[#01422e]'
+              }`}
+            >
+              <span>Track Order</span>
+              {pathname === '/track' && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-agri-gold rounded-full" />
+              )}
+            </Link>
+
+            {/* 6. Know Your Farms */}
+            <Link
+              href="/farm-life"
+              className={`relative py-1 transition-colors whitespace-nowrap ${
+                pathname === '/farm-life' || pathname === '/know-your-farms' ? 'text-agri-gold-dark font-black' : 'text-gray-700 hover:text-[#01422e]'
+              }`}
+            >
+              <span>Know Your Farms</span>
+              {(pathname === '/farm-life' || pathname === '/know-your-farms') && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-agri-gold rounded-full" />
+              )}
+            </Link>
           </nav>
 
           {/* Right Action Cluster: [Search Bar] [Wishlist] [Cart] [Profile/Login] */}
@@ -560,32 +823,113 @@ export default function Navbar() {
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="xl:hidden border-t border-agri-cream-dark bg-white px-4 py-4 space-y-2 shadow-lg animate-fade-in">
+        <div className="xl:hidden border-t border-agri-cream-dark bg-white px-4 py-4 space-y-2 shadow-lg animate-fade-in max-h-[85vh] overflow-y-auto">
           <div className="pb-2 border-b border-gray-100">
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Navigation</p>
             <div className="flex flex-col space-y-1">
-              {navbarSections.map((sec) => {
-                const isActive = isLinkActive(sec.url);
-                return (
-                  <Link
-                    key={sec._id || sec.id || sec.title}
-                    href={sec.url}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition ${
-                      isActive ? 'bg-[#01422e] text-white' : 'text-gray-800 hover:bg-agri-cream/40'
-                    }`}
-                  >
-                    <span>{sec.title}</span>
-                    {sec.badge && (
-                      <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase ${
-                        isActive ? 'bg-white/20 text-white' : 'bg-agri-gold/20 text-agri-gold-dark'
-                      }`}>
-                        {sec.badge}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
+              {/* 1. Home */}
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`px-3 py-2 rounded-xl text-xs font-bold transition ${
+                  pathname === '/' ? 'bg-[#01422e] text-white' : 'text-gray-800 hover:bg-agri-cream/40'
+                }`}
+              >
+                Home
+              </Link>
+
+              {/* 2. Shop by Category (Tap to expand) */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setMobileCategoryExpanded(!mobileCategoryExpanded)}
+                  className={`w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                    mobileCategoryExpanded || pathname.startsWith('/products') || pathname.startsWith('/categories')
+                      ? 'bg-[#f5efe6] text-[#01422e]'
+                      : 'text-gray-800 hover:bg-agri-cream/40'
+                  }`}
+                >
+                  <span>Shop by Category</span>
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${mobileCategoryExpanded ? 'rotate-180 text-agri-gold-dark' : 'text-gray-500'}`} />
+                </button>
+
+                {mobileCategoryExpanded && (
+                  <div className="pl-3 pr-2 py-2 space-y-1 bg-[#fbf9f6] rounded-xl my-1 border border-[#dfcbba]/40 animate-fade-in">
+                    {myntraDropdownCategories.map((cat, idx) => (
+                      <Link
+                        key={idx}
+                        href={cat.href}
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          setMobileCategoryExpanded(false);
+                        }}
+                        className="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-semibold text-gray-700 hover:text-[#01422e] hover:bg-white transition"
+                      >
+                        <span>{cat.title}</span>
+                        {cat.badge && (
+                          <span className="text-[9px] px-1.5 py-0.2 rounded-full font-bold bg-agri-gold/20 text-[#01422e]">
+                            {cat.badge}
+                          </span>
+                        )}
+                      </Link>
+                    ))}
+                    <Link
+                      href="/products"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setMobileCategoryExpanded(false);
+                      }}
+                      className="block px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#01422e] hover:underline"
+                    >
+                      View All Products ({allProducts.length || '10+'}) →
+                    </Link>
+                  </div>
+                )}
+              </div>
+
+              {/* 3. About Us */}
+              <Link
+                href="/about"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`px-3 py-2 rounded-xl text-xs font-bold transition ${
+                  pathname === '/about' ? 'bg-[#01422e] text-white' : 'text-gray-800 hover:bg-agri-cream/40'
+                }`}
+              >
+                About Us
+              </Link>
+
+              {/* 4. Blog */}
+              <Link
+                href="/blogs"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`px-3 py-2 rounded-xl text-xs font-bold transition ${
+                  pathname.startsWith('/blogs') ? 'bg-[#01422e] text-white' : 'text-gray-800 hover:bg-agri-cream/40'
+                }`}
+              >
+                Blog
+              </Link>
+
+              {/* 5. Track Order */}
+              <Link
+                href="/track"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`px-3 py-2 rounded-xl text-xs font-bold transition ${
+                  pathname === '/track' ? 'bg-[#01422e] text-white' : 'text-gray-800 hover:bg-agri-cream/40'
+                }`}
+              >
+                Track Order
+              </Link>
+
+              {/* 6. Know Your Farms */}
+              <Link
+                href="/farm-life"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`px-3 py-2 rounded-xl text-xs font-bold transition ${
+                  pathname === '/farm-life' || pathname === '/know-your-farms' ? 'bg-[#01422e] text-white' : 'text-gray-800 hover:bg-agri-cream/40'
+                }`}
+              >
+                Know Your Farms
+              </Link>
             </div>
           </div>
 

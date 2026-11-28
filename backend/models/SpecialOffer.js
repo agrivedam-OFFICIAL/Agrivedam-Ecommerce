@@ -27,6 +27,10 @@ const SpecialOfferSchema = new mongoose.Schema({
     default: 'auto'
   },
   // Homepage Section Headings & Lines (Editable by Admin)
+  homeIntroTag: { type: String, default: 'Welcome to Agrivedam' },
+  homeIntroTitle: { type: String, default: 'Explore the Goodness of Agrivedam' },
+  homeIntroSubtitle: { type: String, default: 'Pure Gir cow Bilona Ghee, freshly stone-milled flours, and organic spices cultivated with traditional Ahimsa wisdom.' },
+
   categoriesTag: { type: String, default: 'Organic Staples' },
   categoriesTitle: { type: String, default: 'Heritage Categories' },
   categoriesSubtitle: { type: String, default: 'Pure Gir cow bilona ghee, cold stone-milled whole wheat flours, and sun-dried organic spices' },
@@ -34,6 +38,10 @@ const SpecialOfferSchema = new mongoose.Schema({
   bestsellersTag: { type: String, default: 'Farm-Fresh Essentials' },
   bestsellersTitle: { type: String, default: 'Featured Bestsellers' },
   bestsellersSubtitle: { type: String, default: 'Hand-picked customer favorites, freshly packed and delivered direct from pure Vedic farms' },
+
+  bestSellingTag: { type: String, default: 'Top Rated by Families' },
+  bestSellingTitle: { type: String, default: 'Best Selling Products' },
+  bestSellingSubtitle: { type: String, default: 'Our highest-reordered traditional essentials loved for authentic taste and purity.' },
 
   videoReviewsTag: { type: String, default: 'Real Video Reviews & Unboxing Reels' },
   videoReviewsTitle: { type: String, default: 'Loved by Families Across India' },
@@ -50,6 +58,10 @@ const SpecialOfferSchema = new mongoose.Schema({
   customerReviewsTag: { type: String, default: 'Patron Blessings & Experiences' },
   customerReviewsTitle: { type: String, default: 'What Families Say About Agrivedam' },
   customerReviewsSubtitle: { type: String, default: 'Genuine words of trust from households relishing pure wooden-churned A2 Bilona Ghee, stone-ground flours, and indigenous spices.' },
+
+  footerBgImage: { type: String, default: '' },
+  footerDescription: { type: String, default: 'Rooted in timeless Vedic traditions, Agrivedam brings pure, unprocessed, and ethically sourced organic staples directly from our gaushalas and natural farms to your family table.' },
+  footerCopyright: { type: String, default: '© 2026 Agrivedam. All rights reserved. Pure Organic Living.' },
 
   isActive: {
     type: Boolean,

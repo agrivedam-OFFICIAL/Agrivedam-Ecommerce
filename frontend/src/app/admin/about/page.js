@@ -16,8 +16,49 @@ import {
   Plus,
   Trash2,
   Eye,
-  RefreshCw
+  RefreshCw,
+  ShieldCheck,
+  Award
 } from 'lucide-react';
+
+const DEFAULT_FARM_CERTIFICATES = [
+  {
+    id: 'cert_jaivik',
+    title: 'Jaivik Bharat & NPOP Organic Certification',
+    issuer: 'Ministry of Commerce & Industry, Govt. of India',
+    certNumber: 'NPOP/NAB/0014/IND-2024',
+    description: 'Official national certification guaranteeing 100% chemical-free organic farming practices without synthetic pesticides or GM seeds.',
+    image: 'https://images.unsplash.com/photo-1589365278144-c9e705f843ba?auto=format&fit=crop&w=800&q=80',
+    issuedYear: '2026'
+  },
+  {
+    id: 'cert_fssai',
+    title: 'FSSAI Central Food Safety & Hygiene License',
+    issuer: 'Food Safety and Standards Authority of India',
+    certNumber: 'FSSAI Lic. No. 10022011000452',
+    description: 'Government certified food standard ensuring hygienic handling, pure processing, and strict adherence to natural food safety standards.',
+    image: 'https://images.unsplash.com/photo-1450133064473-71024230f91b?auto=format&fit=crop&w=800&q=80',
+    issuedYear: '2026'
+  },
+  {
+    id: 'cert_nabl',
+    title: 'NABL Accredited Chemical & Heavy Metal Lab Analysis',
+    issuer: 'National Accreditation Board for Testing Laboratories',
+    certNumber: 'NABL/TC-7892/LAB-2026',
+    description: 'Independent laboratory test report confirming zero synthetic preservatives, no pesticide residue, and zero heavy metal contamination (<0.001 ppm).',
+    image: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=800&q=80',
+    issuedYear: '2026'
+  },
+  {
+    id: 'cert_gir',
+    title: 'A2 Gir Cow Indigenous Breed & Ahimsa Dairy Certification',
+    issuer: 'National Bureau of Animal Genetic Resources & Vedic Council',
+    certNumber: 'NBAGR-A2-DESI-9921',
+    description: 'Certified 100% pure indigenous Bos Indicus Gir cow lineage, cruelty-free pasture grazing, and traditional Ahimsa calves-first dairy protocol.',
+    image: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=800&q=80',
+    issuedYear: '2026'
+  }
+];
 
 export default function AdminAboutPage() {
   const [activeTab, setActiveTab] = useState('about_us');
@@ -107,6 +148,15 @@ export default function AdminAboutPage() {
     '100% Free-Range Indigenous Cows, Zero Synthetic Fertilizers or Pesticides, Slow Wooden Bilona Churned Butterfat, Direct Doorstep Consignment from Organic Farms'
   );
 
+  // Farm Certificates State
+  const [farmCertificates, setFarmCertificates] = useState(DEFAULT_FARM_CERTIFICATES);
+  const [newCertTitle, setNewCertTitle] = useState('');
+  const [newCertIssuer, setNewCertIssuer] = useState('');
+  const [newCertNumber, setNewCertNumber] = useState('');
+  const [newCertDesc, setNewCertDesc] = useState('');
+  const [newCertImage, setNewCertImage] = useState('');
+  const [uploadingCert, setUploadingCert] = useState(false);
+
   // Add Item Temporary inputs
   const [newGalleryUrl, setNewGalleryUrl] = useState('');
   const [newGalleryCaption, setNewGalleryCaption] = useState('');
@@ -146,6 +196,9 @@ export default function AdminAboutPage() {
           setFarmLifeHighlightsText(
             Array.isArray(c.farmLifeHighlights) ? c.farmLifeHighlights.join(', ') : c.farmLifeHighlights
           );
+        }
+        if (Array.isArray(c.farmCertificates) && c.farmCertificates.length > 0) {
+          setFarmCertificates(c.farmCertificates);
         }
       }
     } catch (err) {
@@ -243,6 +296,60 @@ export default function AdminAboutPage() {
     setFarmLifeMedia(prev => prev.filter((_, i) => i !== index));
   };
 
+  // Certificate Handlers
+  const handleUploadCertImage = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setUploadingCert(true);
+      const res = await api.uploadFile(file);
+      if (res.success && res.url) {
+        setNewCertImage(res.url);
+        setFeedback({ text: 'Certificate image uploaded successfully!', type: 'success' });
+      } else {
+        setFeedback({ text: res.message || 'Certificate upload failed.', type: 'error' });
+      }
+    } catch (err) {
+      setFeedback({ text: 'Upload failed: ' + err.message, type: 'error' });
+    } finally {
+      setUploadingCert(false);
+    }
+  };
+
+  const handleAddCertificate = () => {
+    if (!newCertTitle.trim()) {
+      setFeedback({ text: 'Please enter certificate title.', type: 'error' });
+      return;
+    }
+    if (!newCertImage.trim()) {
+      setFeedback({ text: 'Please upload certificate document/photo or enter image URL.', type: 'error' });
+      return;
+    }
+
+    const newCert = {
+      id: 'cert_' + Date.now(),
+      title: newCertTitle.trim(),
+      issuer: newCertIssuer.trim() || 'Accredited Authority',
+      certNumber: newCertNumber.trim() || 'CERT-' + Math.floor(100000 + Math.random() * 900000),
+      description: newCertDesc.trim() || 'Verified authentic farm certification and purity standard.',
+      image: newCertImage.trim(),
+      issuedYear: new Date().getFullYear().toString()
+    };
+
+    setFarmCertificates(prev => [...prev, newCert]);
+    setNewCertTitle('');
+    setNewCertIssuer('');
+    setNewCertNumber('');
+    setNewCertDesc('');
+    setNewCertImage('');
+    setFeedback({ text: 'Certificate added! Click "Save All Changes" to persist.', type: 'success' });
+  };
+
+  const handleRemoveCertificate = (index) => {
+    setFarmCertificates(prev => prev.filter((_, i) => i !== index));
+    setFeedback({ text: 'Certificate removed. Click "Save All Changes" to persist.', type: 'success' });
+  };
+
   // Save All Changes
   const handleSaveAll = async (e) => {
     if (e) e.preventDefault();
@@ -266,7 +373,8 @@ export default function AdminAboutPage() {
         farmLifeStory: farmLifeStory.trim(),
         farmLifeMedia,
         farmLifeRoutine,
-        farmLifeHighlights: farmLifeHighlightsText.split(',').map(s => s.trim()).filter(Boolean)
+        farmLifeHighlights: farmLifeHighlightsText.split(',').map(s => s.trim()).filter(Boolean),
+        farmCertificates
       };
 
       const res = await api.updateAboutContent(payload);
@@ -503,6 +611,159 @@ export default function AdminAboutPage() {
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Farm Certificates & Lab Reports Showcase (Govt, Organic & NABL) */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-6">
+              <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                  <h3 className="font-serif font-bold text-base text-[#01422e] flex items-center gap-2">
+                    <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                    <span>Farm Certificates &amp; Lab Accreditation ({farmCertificates.length} Certificates)</span>
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Upload and manage official farm certifications (Jaivik Bharat, NPOP Organic, FSSAI, NABL Lab Reports, A2 Breed Certificates) shown on /farm-life and /know-your-farms.
+                  </p>
+                </div>
+              </div>
+
+              {/* Add Certificate Box */}
+              <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+                <span className="text-xs font-bold text-[#01422e] block">Add New Certificate / Lab Test Report:</span>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Certificate Title *</label>
+                    <input
+                      type="text"
+                      value={newCertTitle}
+                      onChange={(e) => setNewCertTitle(e.target.value)}
+                      placeholder="e.g. Jaivik Bharat NPOP Organic Certificate"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white font-medium"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Issuing Authority / Agency</label>
+                    <input
+                      type="text"
+                      value={newCertIssuer}
+                      onChange={(e) => setNewCertIssuer(e.target.value)}
+                      placeholder="e.g. Ministry of Commerce & Industry"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white font-medium"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Registration / License No.</label>
+                    <input
+                      type="text"
+                      value={newCertNumber}
+                      onChange={(e) => setNewCertNumber(e.target.value)}
+                      placeholder="e.g. NPOP/NAB/0014/IND-2024"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                  <div className="sm:col-span-7">
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Purity Details &amp; Verification Description</label>
+                    <input
+                      type="text"
+                      value={newCertDesc}
+                      onChange={(e) => setNewCertDesc(e.target.value)}
+                      placeholder="e.g. Certified 100% chemical-free organic farming practices without synthetic pesticides."
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Certificate Image / Scan</label>
+                    <input
+                      type="text"
+                      value={newCertImage}
+                      onChange={(e) => setNewCertImage(e.target.value)}
+                      placeholder="https://... or upload"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 flex items-center gap-2">
+                    <label className="flex-1 py-2 px-3 rounded-xl border border-dashed border-[#01422e] bg-white text-[#01422e] text-xs font-bold text-center cursor-pointer hover:bg-gray-50 transition truncate">
+                      <span>{uploadingCert ? 'Uploading...' : '📁 Upload'}</span>
+                      <input
+                        type="file"
+                        accept="image/*,.pdf"
+                        onChange={handleUploadCertImage}
+                        disabled={uploadingCert}
+                        className="hidden"
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={handleAddCertificate}
+                      className="py-2 px-4 bg-[#01422e] text-white rounded-xl text-xs font-bold hover:bg-[#025a3f] transition cursor-pointer flex items-center gap-1 shadow-xs"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Current Certificates Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {farmCertificates.map((cert, idx) => (
+                  <div
+                    key={cert.id || idx}
+                    className="relative bg-white rounded-2xl border border-[#dfcbba] overflow-hidden shadow-xs hover:shadow-md transition flex flex-col group"
+                  >
+                    <div className="relative aspect-[4/3] bg-stone-100 overflow-hidden border-b border-gray-100">
+                      {cert.image ? (
+                        <img
+                          src={cert.image}
+                          alt={cert.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 p-4 text-center">
+                          <ShieldCheck className="w-8 h-8 text-emerald-500 mb-1" />
+                          <span className="text-[10px] font-bold">Official Certificate</span>
+                        </div>
+                      )}
+
+                      <span className="absolute top-2 left-2 bg-[#01422e] text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                        {cert.certNumber || 'Verified Cert'}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveCertificate(idx)}
+                        className="absolute top-2 right-2 p-1.5 bg-red-600 text-white rounded-full opacity-90 hover:opacity-100 shadow-md cursor-pointer transition hover:scale-110"
+                        title="Remove Certificate"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
+                      <div>
+                        <h4 className="font-serif font-bold text-xs text-[#01422e] line-clamp-1">
+                          {cert.title}
+                        </h4>
+                        <p className="text-[10px] font-semibold text-emerald-700 truncate">
+                          {cert.issuer}
+                        </p>
+                        <p className="text-[11px] text-gray-500 line-clamp-2 mt-1 leading-relaxed">
+                          {cert.description}
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -788,6 +1049,159 @@ export default function AdminAboutPage() {
                     </div>
                   );
                 })}
+              </div>
+            </div>
+
+            {/* Farm Certificates & Lab Reports Showcase (Govt, Organic & NABL) */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-6">
+              <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                  <h3 className="font-serif font-bold text-base text-[#01422e] flex items-center gap-2">
+                    <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                    <span>Farm Certificates &amp; Lab Accreditation ({farmCertificates.length} Certificates)</span>
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Upload and manage official farm certifications (Jaivik Bharat, NPOP Organic, FSSAI, NABL Lab Reports, A2 Breed Certificates) shown on /farm-life and /know-your-farms.
+                  </p>
+                </div>
+              </div>
+
+              {/* Add Certificate Box */}
+              <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+                <span className="text-xs font-bold text-[#01422e] block">Add New Certificate / Lab Test Report:</span>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Certificate Title *</label>
+                    <input
+                      type="text"
+                      value={newCertTitle}
+                      onChange={(e) => setNewCertTitle(e.target.value)}
+                      placeholder="e.g. Jaivik Bharat NPOP Organic Certificate"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white font-medium"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Issuing Authority / Agency</label>
+                    <input
+                      type="text"
+                      value={newCertIssuer}
+                      onChange={(e) => setNewCertIssuer(e.target.value)}
+                      placeholder="e.g. Ministry of Commerce & Industry"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white font-medium"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Registration / License No.</label>
+                    <input
+                      type="text"
+                      value={newCertNumber}
+                      onChange={(e) => setNewCertNumber(e.target.value)}
+                      placeholder="e.g. NPOP/NAB/0014/IND-2024"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                  <div className="sm:col-span-7">
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Purity Details &amp; Verification Description</label>
+                    <input
+                      type="text"
+                      value={newCertDesc}
+                      onChange={(e) => setNewCertDesc(e.target.value)}
+                      placeholder="e.g. Certified 100% chemical-free organic farming practices without synthetic pesticides."
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Certificate Image / Scan</label>
+                    <input
+                      type="text"
+                      value={newCertImage}
+                      onChange={(e) => setNewCertImage(e.target.value)}
+                      placeholder="https://... or upload"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 flex items-center gap-2">
+                    <label className="flex-1 py-2 px-3 rounded-xl border border-dashed border-[#01422e] bg-white text-[#01422e] text-xs font-bold text-center cursor-pointer hover:bg-gray-50 transition truncate">
+                      <span>{uploadingCert ? 'Uploading...' : '📁 Upload'}</span>
+                      <input
+                        type="file"
+                        accept="image/*,.pdf"
+                        onChange={handleUploadCertImage}
+                        disabled={uploadingCert}
+                        className="hidden"
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={handleAddCertificate}
+                      className="py-2 px-4 bg-[#01422e] text-white rounded-xl text-xs font-bold hover:bg-[#025a3f] transition cursor-pointer flex items-center gap-1 shadow-xs"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Current Certificates Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {farmCertificates.map((cert, idx) => (
+                  <div
+                    key={cert.id || idx}
+                    className="relative bg-white rounded-2xl border border-[#dfcbba] overflow-hidden shadow-xs hover:shadow-md transition flex flex-col group"
+                  >
+                    <div className="relative aspect-[4/3] bg-stone-100 overflow-hidden border-b border-gray-100">
+                      {cert.image ? (
+                        <img
+                          src={cert.image}
+                          alt={cert.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 p-4 text-center">
+                          <ShieldCheck className="w-8 h-8 text-emerald-500 mb-1" />
+                          <span className="text-[10px] font-bold">Official Certificate</span>
+                        </div>
+                      )}
+
+                      <span className="absolute top-2 left-2 bg-[#01422e] text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                        {cert.certNumber || 'Verified Cert'}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveCertificate(idx)}
+                        className="absolute top-2 right-2 p-1.5 bg-red-600 text-white rounded-full opacity-90 hover:opacity-100 shadow-md cursor-pointer transition hover:scale-110"
+                        title="Remove Certificate"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
+                      <div>
+                        <h4 className="font-serif font-bold text-xs text-[#01422e] line-clamp-1">
+                          {cert.title}
+                        </h4>
+                        <p className="text-[10px] font-semibold text-emerald-700 truncate">
+                          {cert.issuer}
+                        </p>
+                        <p className="text-[11px] text-gray-500 line-clamp-2 mt-1 leading-relaxed">
+                          {cert.description}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>

@@ -127,11 +127,15 @@ body {
   }
 }
 
-/* Agrivedam Brand & Tagline Typography */
+/* Agrivedam Brand & Tagline Typography - Modernized Wordmark */
 .font-agrivedam-logo {
-  font-family: "The Seasons", "Playfair Display", "Cinzel", Georgia, serif !important;
+  font-family: "Cinzel", "Playfair Display", "Cormorant Garamond", Georgia, serif !important;
+  letter-spacing: 0.12em !important;
+  font-weight: 800 !important;
 }
 
 .font-agrivedam-tagline {
-  font-family: "Times New Roman", Times, Georgia, serif !important;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif !important;
+  letter-spacing: 0.24em !important;
+  font-weight: 700 !important;
 }

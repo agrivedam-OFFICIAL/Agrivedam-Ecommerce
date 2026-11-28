@@ -2,18 +2,451 @@
   "users": [],
   "categories": [
     {
-      "_id": "cat_17940287085131ha6",
-      "name": "Pure Desi Ghee",
-      "slug": "pure-desi-ghee",
-      "description": "Traditional Vedic Bilona Churned Cow and Buffalo Ghee",
-      "image": "",
-      "bannerImage": "",
+      "_id": "cat_atta",
+      "name": "Atta",
+      "slug": "atta",
+      "description": "Cold Stone Ground Sharbati, Khapli and Heritage Whole Wheat Flours",
+      "image": "https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=600&q=80",
+      "subcategories": [
+        "Khapli Wheat Atta",
+        "MP Sharbati Chakki Atta",
+        "Chana Sattu (Roasted)",
+        "Multigrain Vedic Blend",
+        "Jowar & Bajra Gluten-Free"
+      ],
       "isActive": true,
       "order": 1,
-      "createdAt": "2026-11-07T05:18:28.513Z"
+      "createdAt": "2026-11-27T05:41:45.206Z"
+    },
+    {
+      "_id": "cat_ghee",
+      "name": "Ghee",
+      "slug": "ghee",
+      "description": "Traditional Vedic Bilona Churned A2 Gir Cow & Buffalo Ghee",
+      "image": "https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=600&q=80",
+      "subcategories": [
+        "A2 Gir Cow Bilona Ghee",
+        "Cultured Wooden Churned",
+        "Vedic Brahmi & Herbal Ghee",
+        "Golden Granular Danedar"
+      ],
+      "isActive": true,
+      "order": 2,
+      "createdAt": "2026-11-27T05:41:45.207Z"
+    },
+    {
+      "_id": "cat_oils",
+      "name": "Oils",
+      "slug": "oils",
+      "description": "Cold Wood Pressed Kachi Ghani Mustard, Sesame & Coconut Oils",
+      "image": "https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=600&q=80",
+      "subcategories": [
+        "Mustard (Kachi Ghani)",
+        "Wood-Pressed Sesame Oil",
+        "Groundnut (Peanut) Oil",
+        "Virgin Cold-Pressed Coconut"
+      ],
+      "isActive": true,
+      "order": 3,
+      "createdAt": "2026-11-27T05:41:45.207Z"
+    },
+    {
+      "_id": "cat_dal",
+      "name": "Dal",
+      "slug": "dal",
+      "description": "Unpolished Native Dals & Organic Protein Legumes",
+      "image": "https://images.unsplash.com/photo-1585994112830-4e17ef74ea0a?auto=format&fit=crop&w=600&q=80",
+      "subcategories": [
+        "Toor Dal (Unpolished)",
+        "Organic Yellow Moong Dal",
+        "Desi Chana Dal",
+        "Urad Dal"
+      ],
+      "isActive": true,
+      "order": 4,
+      "createdAt": "2026-11-27T05:41:45.207Z"
+    },
+    {
+      "_id": "cat_spices",
+      "name": "Spices",
+      "slug": "spices",
+      "description": "Cold Pounded Sun-Dried Authentic Indian Spices & Turmeric",
+      "image": "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=600&q=80",
+      "subcategories": [
+        "Lakadong Turmeric (High Curcumin)",
+        "Stone-Pounded Red Chilli",
+        "Coriander Powder",
+        "Pure Cumin Seeds"
+      ],
+      "isActive": true,
+      "order": 5,
+      "createdAt": "2026-11-27T05:41:45.207Z"
+    },
+    {
+      "_id": "cat_combos",
+      "name": "Combos",
+      "slug": "combos",
+      "description": "Curated Family Pantry Packs & Vedic Nutrition Bundles",
+      "image": "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=80",
+      "subcategories": [
+        "Monthly Household Pantry Saver",
+        "Vedic Breakfast Super Combo",
+        "Raw Forest Honey & Ghee Pack"
+      ],
+      "isActive": true,
+      "order": 6,
+      "createdAt": "2026-11-27T05:41:45.207Z"
+    },
+    {
+      "_id": "cat_deals",
+      "name": "50% Deals",
+      "slug": "50-deals",
+      "description": "Limited Harvest Clearance & Special Promotional Offers",
+      "image": "https://images.unsplash.com/photo-1607344645866-009c320c5ab8?auto=format&fit=crop&w=600&q=80",
+      "subcategories": [
+        "50% Flash Harvest Deals",
+        "Clearance Farm Batch"
+      ],
+      "isActive": true,
+      "order": 7,
+      "createdAt": "2026-11-27T05:41:45.207Z"
     }
   ],
-  "products": [],
+  "products": [
+    {
+      "_id": "prod_ghee_01",
+      "name": "Agrivedam Pure Desi Ghee (A2 Cow Ghee)",
+      "slug": "agrivedam-pure-desi-ghee-a2-cow-ghee-500ml",
+      "category": "Ghee",
+      "subcategory": "Gir Cow Bilona Ghee",
+      "price": 749,
+      "originalPrice": 899,
+      "discountPercent": 17,
+      "unit": "500 ml",
+      "weight": "500 ml",
+      "stock": 50,
+      "inStock": true,
+      "rating": 4.8,
+      "reviewsCount": 2154,
+      "badge": "BESTSELLER",
+      "isBestseller": true,
+      "featured": true,
+      "isSale": true,
+      "section": "both",
+      "description": "Bilona churned from cultured curd of grass-fed native Gir cows. Golden granular danedar texture, rich aroma, and natural medicinal purity.",
+      "image": "https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=600&q=80",
+      "images": [
+        "https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=600&q=80"
+      ],
+      "features": [
+        "100% Native Gir Cow A2 Curd Churned",
+        "Traditional Wooden Bilona Method",
+        "Zero Synthetic Additives",
+        "NABL Lab Certified Pure"
+      ],
+      "createdAt": "2026-11-26T07:11:40.142Z",
+      "subCategory": "A2 Gir Cow Bilona Ghee"
+    },
+    {
+      "_id": "prod_atta_01",
+      "name": "Agrivedam Chakki Fresh Aata (Whole Wheat)",
+      "slug": "agrivedam-chakki-fresh-aata-whole-wheat-5kg",
+      "category": "Atta",
+      "subcategory": "Stone Ground Wheat Flour",
+      "price": 299,
+      "originalPrice": 349,
+      "discountPercent": 14,
+      "unit": "5 kg",
+      "weight": "5 kg",
+      "stock": 80,
+      "inStock": true,
+      "rating": 4.7,
+      "reviewsCount": 4876,
+      "badge": "BESTSELLER",
+      "isBestseller": true,
+      "featured": true,
+      "isSale": true,
+      "section": "both",
+      "description": "Slow stone-ground on natural emery chakki below 35°C. Retains 100% of wholesome wheat germ and dietary bran for soft, fluffy chapatis.",
+      "image": "https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=600&q=80",
+      "images": [
+        "https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=600&q=80"
+      ],
+      "features": [
+        "Cold Stone Milled Below 35°C",
+        "100% Whole Grain with Germ & Bran",
+        "No Maida, Bleach or Preservatives",
+        "Rich Natural Sweet Taste"
+      ],
+      "createdAt": "2026-11-26T07:11:40.143Z",
+      "subCategory": "MP Sharbati Chakki Atta"
+    },
+    {
+      "_id": "prod_dal_01",
+      "name": "Agrivedam Toor Dal (Unpolished)",
+      "slug": "agrivedam-toor-dal-unpolished-1kg",
+      "category": "Dal",
+      "subcategory": "Desi Toor Dal",
+      "price": 187,
+      "originalPrice": 219,
+      "discountPercent": 14,
+      "unit": "1 kg",
+      "weight": "1 kg",
+      "stock": 65,
+      "inStock": true,
+      "rating": 4.7,
+      "reviewsCount": 1195,
+      "badge": "BESTSELLER",
+      "isBestseller": true,
+      "featured": true,
+      "section": "both",
+      "description": "Sun-dried unpolished indigenous Toor Dal. Free from synthetic water-oil polishing, chemicals, and coloring agents.",
+      "image": "https://images.unsplash.com/photo-1585994112830-4e17ef74ea0a?auto=format&fit=crop&w=600&q=80",
+      "images": [
+        "https://images.unsplash.com/photo-1585994112830-4e17ef74ea0a?auto=format&fit=crop&w=600&q=80"
+      ],
+      "features": [
+        "100% Unpolished & Natural",
+        "High Protein & Dietary Fiber",
+        "Zero Artificial Colors or Oil Glaze",
+        "Authentic Farm Fresh Batch"
+      ],
+      "createdAt": "2026-11-26T07:11:40.143Z",
+      "subCategory": "Desi Chana & Toor Dal"
+    },
+    {
+      "_id": "prod_oil_01",
+      "name": "Agrivedam Cold Pressed Mustard Oil (Kachi Ghani)",
+      "slug": "agrivedam-cold-pressed-mustard-oil-kachi-ghani-1l",
+      "category": "Oils",
+      "subcategory": "Wood Pressed Mustard Oil",
+      "price": 265,
+      "originalPrice": 320,
+      "discountPercent": 17,
+      "unit": "1 L",
+      "weight": "1 L",
+      "stock": 45,
+      "inStock": true,
+      "rating": 4.8,
+      "reviewsCount": 1530,
+      "badge": "COLD PRESSED",
+      "isBestseller": true,
+      "featured": true,
+      "section": "bestseller",
+      "description": "Extracted in wooden kohlus from prime black mustard seeds without any heat or chemical solvents. Pungent, authentic aroma.",
+      "image": "https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=600&q=80",
+      "images": [
+        "https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=600&q=80"
+      ],
+      "features": [
+        "Wood Churned Kachi Ghani",
+        "Rich in Natural MUFA & PUFA",
+        "Zero Argemone or Palm Adulteration",
+        "Authentic Pungent Aroma"
+      ],
+      "createdAt": "2026-11-26T07:11:40.143Z",
+      "subCategory": "Mustard (Kachi Ghani)"
+    },
+    {
+      "_id": "prod_turmeric_01",
+      "name": "Agrivedam Pure Lakadong Turmeric Powder",
+      "slug": "agrivedam-pure-lakadong-turmeric-powder-250g",
+      "category": "Spices",
+      "subcategory": "Single Origin Spices",
+      "price": 180,
+      "originalPrice": 220,
+      "discountPercent": 18,
+      "unit": "250 g",
+      "weight": "250 g",
+      "stock": 90,
+      "inStock": true,
+      "rating": 4.9,
+      "reviewsCount": 840,
+      "badge": "7%+ CURCUMIN",
+      "isBestseller": true,
+      "featured": true,
+      "section": "bestseller",
+      "description": "Sourced from the pristine Jaintia Hills. Tested to contain over 7% natural curcumin. Cold pounded to preserve essential medicinal oils.",
+      "image": "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=600&q=80",
+      "images": [
+        "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=600&q=80"
+      ],
+      "features": [
+        "High Curcumin Content (>7%)",
+        "Cold Pounded in Wooden Mortars",
+        "Zero Lead Chromate or Fillers",
+        "Powerful Ayurvedic Immunity Booster"
+      ],
+      "createdAt": "2026-11-26T07:11:40.143Z",
+      "subCategory": "Lakadong Turmeric (High Curcumin)"
+    },
+    {
+      "_id": "prod_atta_02",
+      "name": "Agrivedam Khapli (Emmer) Wheat Aata",
+      "slug": "agrivedam-khapli-emmer-wheat-aata-5kg",
+      "category": "Atta",
+      "subcategory": "Ancient Grains Flour",
+      "price": 480,
+      "originalPrice": 550,
+      "discountPercent": 13,
+      "unit": "5 kg",
+      "weight": "5 kg",
+      "stock": 40,
+      "inStock": true,
+      "rating": 4.9,
+      "reviewsCount": 920,
+      "badge": "LOW GI GRAIN",
+      "isBestseller": false,
+      "featured": true,
+      "section": "new_arrival",
+      "description": "Heritage ancient Emmer wheat flour. Low glycemic index, easy on digestion, and rich in natural minerals.",
+      "image": "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=600&q=80",
+      "images": [
+        "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=600&q=80"
+      ],
+      "features": [
+        "Ancient Non-Hybrid Grain",
+        "Naturally Low Glycemic Index",
+        "Easy to Digest, High Fiber",
+        "100% Traditional Chakki Ground"
+      ],
+      "createdAt": "2026-11-26T07:11:40.143Z",
+      "subCategory": "Khapli Wheat Atta"
+    },
+    {
+      "_id": "prod_ghee_02",
+      "name": "Agrivedam Cultured Vedic Buffalo Bilona Ghee",
+      "slug": "agrivedam-cultured-vedic-buffalo-bilona-ghee-1l",
+      "category": "Ghee",
+      "subcategory": "Murrah Buffalo Ghee",
+      "price": 1150,
+      "originalPrice": 1350,
+      "discountPercent": 15,
+      "unit": "1 L",
+      "weight": "1 L",
+      "stock": 35,
+      "inStock": true,
+      "rating": 4.8,
+      "reviewsCount": 710,
+      "badge": "BILONA CHURNED",
+      "isBestseller": true,
+      "featured": true,
+      "section": "bestseller",
+      "description": "Traditional curd-churned white bilona ghee from free-grazing Murrah buffaloes. High smoke point and deeply satisfying rich nutty flavor.",
+      "image": "https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=600&q=80",
+      "images": [
+        "https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=600&q=80"
+      ],
+      "features": [
+        "Curd Churned Wooden Bilona",
+        "Dense Golden White Granules",
+        "Ideal for High Heat Cooking & Sweets",
+        "Zero Artificial Fragrances"
+      ],
+      "createdAt": "2026-11-26T07:11:40.143Z",
+      "subCategory": "A2 Gir Cow Bilona Ghee"
+    },
+    {
+      "_id": "prod_oil_02",
+      "name": "Agrivedam Wood Churned Sesame (Til) Oil",
+      "slug": "agrivedam-wood-churned-sesame-til-oil-500ml",
+      "category": "Oils",
+      "subcategory": "Wood Churned Oils",
+      "price": 340,
+      "originalPrice": 399,
+      "discountPercent": 15,
+      "unit": "500 ml",
+      "weight": "500 ml",
+      "stock": 50,
+      "inStock": true,
+      "rating": 4.7,
+      "reviewsCount": 460,
+      "badge": "WOOD CHURNED",
+      "isBestseller": false,
+      "featured": true,
+      "section": "new_arrival",
+      "description": "Cold wood-pressed from unrefined white sesame seeds. Natural warm nutty flavor, rich in natural antioxidants like sesamol.",
+      "image": "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=600&q=80",
+      "images": [
+        "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=600&q=80"
+      ],
+      "features": [
+        "Cold Wood Pressed Below 40°C",
+        "Rich in Sesamol Antioxidants",
+        "Unrefined, Unfiltered Purity",
+        "Traditional Ayurvedic Rejuvenator"
+      ],
+      "createdAt": "2026-11-26T07:11:40.143Z",
+      "subCategory": "Wood-Pressed Sesame Oil"
+    },
+    {
+      "_id": "prod_chilli_01",
+      "name": "Agrivedam Stone Pounded Mathania Red Chilli",
+      "slug": "agrivedam-stone-pounded-mathania-red-chilli-250g",
+      "category": "Spices",
+      "subcategory": "Sun-Dried Spices",
+      "price": 165,
+      "originalPrice": 195,
+      "discountPercent": 15,
+      "unit": "250 g",
+      "weight": "250 g",
+      "stock": 75,
+      "inStock": true,
+      "rating": 4.8,
+      "reviewsCount": 680,
+      "badge": "GI TAGGED",
+      "isBestseller": true,
+      "featured": true,
+      "section": "both",
+      "description": "Famous Rajasthan Mathania chillies, naturally sun-dried and stone-pounded. Brilliant crimson color with moderate, balanced heat.",
+      "image": "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=600&q=80",
+      "images": [
+        "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=600&q=80"
+      ],
+      "features": [
+        "Authentic Mathania Heritage Crop",
+        "Vibrant Natural Crimson Color",
+        "Pounded in Stone Mortars",
+        "Zero Added Sudan Dyes or Powders"
+      ],
+      "createdAt": "2026-11-26T07:11:40.143Z",
+      "subCategory": "Lakadong Turmeric (High Curcumin)"
+    },
+    {
+      "_id": "prod_combo_01",
+      "name": "Agrivedam Complete Vedic Pantry Family Combo",
+      "slug": "agrivedam-complete-vedic-pantry-family-combo",
+      "category": "Combos",
+      "subcategory": "Family Packs",
+      "price": 1299,
+      "originalPrice": 1699,
+      "discountPercent": 24,
+      "unit": "Pack of 4",
+      "weight": "Pack of 4",
+      "stock": 30,
+      "inStock": true,
+      "rating": 5,
+      "reviewsCount": 388,
+      "badge": "SAVE ₹400",
+      "isBestseller": true,
+      "featured": true,
+      "isSale": true,
+      "section": "both",
+      "description": "Our most loved complete family pack: 500ml A2 Gir Cow Ghee, 5kg Sharbati Aata, 1L Cold-Pressed Mustard Oil, and 250g Lakadong Turmeric.",
+      "image": "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=80",
+      "images": [
+        "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=80"
+      ],
+      "features": [
+        "Includes Ghee, Aata, Oil & Turmeric",
+        "Complete Essential Household Bundle",
+        "Special 24% Value Savings",
+        "Tamper-Proof Festive Packaging"
+      ],
+      "createdAt": "2026-11-26T07:11:40.143Z",
+      "subCategory": "Monthly Household Pantry Saver"
+    }
+  ],
   "orders": [
     {
       "_id": "ord_17947533519926kak",
@@ -159,5 +592,127 @@
   "deliverySettings": {
     "freeDeliveryThreshold": 999,
     "standardDeliveryCharge": 70
+  },
+  "aboutContent": {
+    "aboutTag": "ABOUT AGRIVEDAM",
+    "aboutTitle": "Pure Farm-to-Kitchen Vedic Staples",
+    "aboutSubtitle": "Reviving traditional unadulterated staples, prepared with sacred integrity and delivered fresh to conscious homes.",
+    "aboutStory": "Agrivedam was born with a single mission: to eliminate industrial shortcuts, chemical preservatives, and adulterants from everyday Indian kitchens. We bring back authentic single-origin Vedic Bilona Ghee, natural stone-ground chakki flours, and cold-pounded aromatic spices, directly connecting conscious families with certified organic farms.",
+    "aboutValues": [
+      "100% Unadulterated & Natural Purity",
+      "Direct Sourcing from Organic Farms",
+      "Zero Synthetic Additives & Preservatives",
+      "Traditional Vedic Preparation Methods"
+    ],
+    "aboutGallery": [
+      {
+        "url": "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80",
+        "caption": "Farm-Fresh Harvest"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=800&q=80",
+        "caption": "Pure Organic Farming"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=800&q=80",
+        "caption": "Handcrafted Packaging"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80",
+        "caption": "Natural Indian Spices"
+      }
+    ],
+    "farmLifeTag": "OUR SACRED FARMS",
+    "farmLifeTitle": "Farm Life & Traditional Processing",
+    "farmLifeSubtitle": "Step into our natural gaushalas and organic fields where traditional Indian wisdom comes alive daily.",
+    "farmLifeStory": "Our farm life is rooted in reverence for nature. Native Gir cows graze freely on lush green herb-rich pastures with calves fed first. Milk is naturally cultured in earthen clay pots and churned with wooden bilonas at sunrise. Grains are cold-milled on slow emery stones below 35°C to preserve vital nutrition, and sun-dried spices are hand-pounded without losing essential volatile oils.",
+    "farmLifeMedia": [
+      {
+        "type": "image",
+        "url": "https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=800&q=80",
+        "title": "Free-Range Indigenous Grazing"
+      },
+      {
+        "type": "video",
+        "url": "https://assets.mixkit.co/videos/preview/mixkit-pouring-fresh-milk-into-a-glass-42994-large.mp4",
+        "title": "Traditional Pure Milk Processing"
+      },
+      {
+        "type": "image",
+        "url": "https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80",
+        "title": "Stone Ground Emery Chakki Milling"
+      },
+      {
+        "type": "video",
+        "url": "https://assets.mixkit.co/videos/preview/mixkit-hands-of-a-baker-kneading-dough-42993-large.mp4",
+        "title": "Fresh Traditional Farm Life"
+      }
+    ],
+    "farmLifeRoutine": [
+      {
+        "badge": "Ahimsa Care",
+        "title": "Native Gir Pasture Grazing & Gaushala Care",
+        "description": "Our indigenous Gir cows graze freely on lush green herb-rich pastures with calves drinking their fill first. Treated with sacred love and herbal nutrition."
+      },
+      {
+        "badge": "Sunrise Churning",
+        "title": "Clay Pot Culturing & Wooden Bilona",
+        "description": "A2 milk is naturally set into curd in earthen handis overnight. Churned bi-directionally with wooden bilonas at dawn to extract fresh, aromatic makkhan."
+      },
+      {
+        "badge": "Cold Milling",
+        "title": "Slow Emery Stone Chakki Milling (<35°C)",
+        "description": "Whole wheat and heritage grains are milled on natural stone wheels at ultra-low RPM. Low temperatures ensure the germ, fiber, and vital vitamins stay intact."
+      },
+      {
+        "badge": "Pure Masale",
+        "title": "Natural Sun-Drying & Gentle Masala Pounding",
+        "description": "Organic whole spices are solar-dried naturally and pounded in slow pestle mortars, locking in pure volatile essential oils and rich culinary aromas."
+      }
+    ],
+    "farmLifeHighlights": [
+      "100% Free-Range Indigenous Cows",
+      "Zero Synthetic Fertilizers or Pesticides",
+      "Slow Wooden Bilona Churned Butterfat",
+      "Direct Doorstep Consignment from Organic Farms"
+    ],
+    "farmCertificates": [
+      {
+        "id": "cert_jaivik",
+        "title": "Jaivik Bharat & NPOP Organic Certification",
+        "issuer": "Ministry of Commerce & Industry, Govt. of India",
+        "certNumber": "NPOP/NAB/0014/IND-2024",
+        "description": "Official national certification guaranteeing 100% chemical-free organic farming practices without synthetic pesticides or GM seeds.",
+        "image": "https://images.unsplash.com/photo-1589365278144-c9e705f843ba?auto=format&fit=crop&w=800&q=80",
+        "issuedYear": "2026"
+      },
+      {
+        "id": "cert_fssai",
+        "title": "FSSAI Central Food Safety & Hygiene License",
+        "issuer": "Food Safety and Standards Authority of India",
+        "certNumber": "FSSAI Lic. No. 10022011000452",
+        "description": "Government certified food standard ensuring hygienic handling, pure processing, and strict adherence to natural food safety standards.",
+        "image": "https://images.unsplash.com/photo-1450133064473-71024230f91b?auto=format&fit=crop&w=800&q=80",
+        "issuedYear": "2026"
+      },
+      {
+        "id": "cert_nabl",
+        "title": "NABL Accredited Chemical & Heavy Metal Lab Analysis",
+        "issuer": "National Accreditation Board for Testing Laboratories",
+        "certNumber": "NABL/TC-7892/LAB-2026",
+        "description": "Independent laboratory test report confirming zero synthetic preservatives, no pesticide residue, and zero heavy metal contamination (<0.001 ppm).",
+        "image": "https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=800&q=80",
+        "issuedYear": "2026"
+      },
+      {
+        "id": "cert_gir",
+        "title": "A2 Gir Cow Indigenous Breed & Ahimsa Dairy Certification",
+        "issuer": "National Bureau of Animal Genetic Resources & Vedic Council",
+        "certNumber": "NBAGR-A2-DESI-9921",
+        "description": "Certified 100% pure indigenous Bos Indicus Gir cow lineage, cruelty-free pasture grazing, and traditional Ahimsa calves-first dairy protocol.",
+        "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=800&q=80",
+        "issuedYear": "2026"
+      }
+    ]
   }
 }
