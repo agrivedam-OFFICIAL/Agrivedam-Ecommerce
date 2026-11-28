@@ -1112,6 +1112,44 @@ const Storage = {
         'Zero Synthetic Fertilizers or Pesticides',
         'Slow Wooden Bilona Churned Butterfat',
         'Direct Doorstep Consignment from Organic Farms'
+      ],
+      farmCertificates: [
+        {
+          id: 'cert_jaivik',
+          title: 'Jaivik Bharat & NPOP Organic Certification',
+          issuer: 'Ministry of Commerce & Industry, Govt. of India',
+          certNumber: 'NPOP/NAB/0014/IND-2024',
+          description: 'Official national certification guaranteeing 100% chemical-free organic farming practices without synthetic pesticides or GM seeds.',
+          image: 'https://images.unsplash.com/photo-1589365278144-c9e705f843ba?auto=format&fit=crop&w=800&q=80',
+          issuedYear: '2026'
+        },
+        {
+          id: 'cert_fssai',
+          title: 'FSSAI Central Food Safety & Hygiene License',
+          issuer: 'Food Safety and Standards Authority of India',
+          certNumber: 'FSSAI Lic. No. 10022011000452',
+          description: 'Government certified food standard ensuring hygienic handling, pure processing, and strict adherence to natural food safety standards.',
+          image: 'https://images.unsplash.com/photo-1450133064473-71024230f91b?auto=format&fit=crop&w=800&q=80',
+          issuedYear: '2026'
+        },
+        {
+          id: 'cert_nabl',
+          title: 'NABL Accredited Chemical & Heavy Metal Lab Analysis',
+          issuer: 'National Accreditation Board for Testing Laboratories',
+          certNumber: 'NABL/TC-7892/LAB-2026',
+          description: 'Independent laboratory test report confirming zero synthetic preservatives, no pesticide residue, and zero heavy metal contamination (<0.001 ppm).',
+          image: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=800&q=80',
+          issuedYear: '2026'
+        },
+        {
+          id: 'cert_gir',
+          title: 'A2 Gir Cow Indigenous Breed & Ahimsa Dairy Certification',
+          issuer: 'National Bureau of Animal Genetic Resources & Vedic Council',
+          certNumber: 'NBAGR-A2-DESI-9921',
+          description: 'Certified 100% pure indigenous Bos Indicus Gir cow lineage, cruelty-free pasture grazing, and traditional Ahimsa calves-first dairy protocol.',
+          image: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=800&q=80',
+          issuedYear: '2026'
+        }
       ]
     };
 

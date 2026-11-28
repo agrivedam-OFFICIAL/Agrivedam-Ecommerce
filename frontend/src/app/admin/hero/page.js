@@ -27,6 +27,10 @@ export default function AdminHeroPage() {
 
   // Section Headings State
   const [headings, setHeadings] = useState({
+    homeIntroTag: 'Welcome to Agrivedam',
+    homeIntroTitle: 'Explore the Goodness of Agrivedam',
+    homeIntroSubtitle: 'Pure Gir cow Bilona Ghee, freshly stone-milled flours, and organic spices cultivated with traditional Ahimsa wisdom.',
+
     categoriesTag: 'Organic Staples',
     categoriesTitle: 'Heritage Categories',
     categoriesSubtitle: 'Pure Gir cow bilona ghee, cold stone-milled whole wheat flours, and sun-dried organic spices',
@@ -34,6 +38,10 @@ export default function AdminHeroPage() {
     bestsellersTag: 'Farm-Fresh Essentials',
     bestsellersTitle: 'Featured Bestsellers',
     bestsellersSubtitle: 'Hand-picked customer favorites, freshly packed and delivered direct from pure Vedic farms',
+
+    bestSellingTag: 'Top Rated by Families',
+    bestSellingTitle: 'Best Selling Products',
+    bestSellingSubtitle: 'Our highest-reordered traditional essentials loved for authentic taste and purity.',
 
     videoReviewsTag: 'Real Video Reviews & Unboxing Reels',
     videoReviewsTitle: 'Loved by Families Across India',
@@ -96,12 +104,18 @@ export default function AdminHeroPage() {
         const s = offerRes.settings;
         setHeadings(prev => ({
           ...prev,
+          homeIntroTag: s.homeIntroTag || prev.homeIntroTag,
+          homeIntroTitle: s.homeIntroTitle || prev.homeIntroTitle,
+          homeIntroSubtitle: s.homeIntroSubtitle || prev.homeIntroSubtitle,
           categoriesTag: s.categoriesTag || prev.categoriesTag,
           categoriesTitle: s.categoriesTitle || prev.categoriesTitle,
           categoriesSubtitle: s.categoriesSubtitle || prev.categoriesSubtitle,
           bestsellersTag: s.bestsellersTag || prev.bestsellersTag,
           bestsellersTitle: s.bestsellersTitle || prev.bestsellersTitle,
           bestsellersSubtitle: s.bestsellersSubtitle || prev.bestsellersSubtitle,
+          bestSellingTag: s.bestSellingTag || prev.bestSellingTag,
+          bestSellingTitle: s.bestSellingTitle || prev.bestSellingTitle,
+          bestSellingSubtitle: s.bestSellingSubtitle || prev.bestSellingSubtitle,
           videoReviewsTag: s.videoReviewsTag || prev.videoReviewsTag,
           videoReviewsTitle: s.videoReviewsTitle || prev.videoReviewsTitle,
           videoReviewsSubtitle: s.videoReviewsSubtitle || prev.videoReviewsSubtitle,
@@ -620,6 +634,51 @@ export default function AdminHeroPage() {
               </button>
             </div>
 
+            {/* Section: Homepage Introduction (Below Hero) */}
+            <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
+                <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
+                  Homepage Introduction (Immediately Below Hero)
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tag / Pill Line</label>
+                  <input
+                    type="text"
+                    value={headings.homeIntroTag}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, homeIntroTag: e.target.value }))}
+                    placeholder="e.g. Welcome to Agrivedam"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Introduction Heading</label>
+                  <input
+                    type="text"
+                    value={headings.homeIntroTitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, homeIntroTitle: e.target.value }))}
+                    placeholder="e.g. Explore the Goodness of Agrivedam"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Introduction Subtitle (1-2 lines)</label>
+                <input
+                  type="text"
+                  value={headings.homeIntroSubtitle}
+                  onChange={(e) => setHeadings(prev => ({ ...prev, homeIntroSubtitle: e.target.value }))}
+                  placeholder="e.g. Pure Gir cow Bilona Ghee, freshly stone-milled flours..."
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                />
+              </div>
+            </div>
+
             {/* Section 0: Heritage Categories */}
             <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
               <div className="flex items-center gap-2">
@@ -705,6 +764,51 @@ export default function AdminHeroPage() {
                   value={headings.bestsellersSubtitle}
                   onChange={(e) => setHeadings(prev => ({ ...prev, bestsellersSubtitle: e.target.value }))}
                   placeholder="e.g. Hand-picked customer favorites, freshly packed and delivered direct from pure Vedic farms"
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Section: Best Selling Products (After USP Trust Bar) */}
+            <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-600" />
+                <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
+                  Section: Best Selling Products (After USP Bar)
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tag / Badge Line</label>
+                  <input
+                    type="text"
+                    value={headings.bestSellingTag}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, bestSellingTag: e.target.value }))}
+                    placeholder="e.g. Top Rated by Families"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Main Section Title</label>
+                  <input
+                    type="text"
+                    value={headings.bestSellingTitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, bestSellingTitle: e.target.value }))}
+                    placeholder="e.g. Best Selling Products"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Subtitle / Description Line</label>
+                <input
+                  type="text"
+                  value={headings.bestSellingSubtitle}
+                  onChange={(e) => setHeadings(prev => ({ ...prev, bestSellingSubtitle: e.target.value }))}
+                  placeholder="e.g. Our highest-reordered traditional essentials loved for authentic taste and purity."
                   className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
                 />
               </div>

@@ -60,7 +60,7 @@ export default function AdminLayout({ children }) {
     checkAdminStatus();
     const timer = setTimeout(() => {
       setTimedOut(true);
-    }, 1200);
+    }, 400);
     return () => clearTimeout(timer);
   }, []);
 

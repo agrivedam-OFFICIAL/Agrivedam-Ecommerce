@@ -31,12 +31,18 @@ router.put('/', protect, adminOnly, async (req, res) => {
       promoBadge,
       feedbackSectionVisible,
       feedbackMode,
+      homeIntroTag,
+      homeIntroTitle,
+      homeIntroSubtitle,
       categoriesTag,
       categoriesTitle,
       categoriesSubtitle,
       bestsellersTag,
       bestsellersTitle,
       bestsellersSubtitle,
+      bestSellingTag,
+      bestSellingTitle,
+      bestSellingSubtitle,
       videoReviewsTag,
       videoReviewsTitle,
       videoReviewsSubtitle,
@@ -48,7 +54,10 @@ router.put('/', protect, adminOnly, async (req, res) => {
       onlyForYouSubtitle,
       customerReviewsTag,
       customerReviewsTitle,
-      customerReviewsSubtitle
+      customerReviewsSubtitle,
+      footerBgImage,
+      footerDescription,
+      footerCopyright
     } = req.body;
 
     if (topStripText !== undefined) settings.topStripText = topStripText;
@@ -58,6 +67,10 @@ router.put('/', protect, adminOnly, async (req, res) => {
     if (feedbackSectionVisible !== undefined) settings.feedbackSectionVisible = Boolean(feedbackSectionVisible);
     if (feedbackMode !== undefined) settings.feedbackMode = feedbackMode;
 
+    if (homeIntroTag !== undefined) settings.homeIntroTag = homeIntroTag;
+    if (homeIntroTitle !== undefined) settings.homeIntroTitle = homeIntroTitle;
+    if (homeIntroSubtitle !== undefined) settings.homeIntroSubtitle = homeIntroSubtitle;
+
     if (categoriesTag !== undefined) settings.categoriesTag = categoriesTag;
     if (categoriesTitle !== undefined) settings.categoriesTitle = categoriesTitle;
     if (categoriesSubtitle !== undefined) settings.categoriesSubtitle = categoriesSubtitle;
@@ -65,6 +78,10 @@ router.put('/', protect, adminOnly, async (req, res) => {
     if (bestsellersTag !== undefined) settings.bestsellersTag = bestsellersTag;
     if (bestsellersTitle !== undefined) settings.bestsellersTitle = bestsellersTitle;
     if (bestsellersSubtitle !== undefined) settings.bestsellersSubtitle = bestsellersSubtitle;
+
+    if (bestSellingTag !== undefined) settings.bestSellingTag = bestSellingTag;
+    if (bestSellingTitle !== undefined) settings.bestSellingTitle = bestSellingTitle;
+    if (bestSellingSubtitle !== undefined) settings.bestSellingSubtitle = bestSellingSubtitle;
 
     if (videoReviewsTag !== undefined) settings.videoReviewsTag = videoReviewsTag;
     if (videoReviewsTitle !== undefined) settings.videoReviewsTitle = videoReviewsTitle;
@@ -81,6 +98,10 @@ router.put('/', protect, adminOnly, async (req, res) => {
     if (customerReviewsTag !== undefined) settings.customerReviewsTag = customerReviewsTag;
     if (customerReviewsTitle !== undefined) settings.customerReviewsTitle = customerReviewsTitle;
     if (customerReviewsSubtitle !== undefined) settings.customerReviewsSubtitle = customerReviewsSubtitle;
+
+    if (footerBgImage !== undefined) settings.footerBgImage = footerBgImage;
+    if (footerDescription !== undefined) settings.footerDescription = footerDescription;
+    if (footerCopyright !== undefined) settings.footerCopyright = footerCopyright;
 
     await settings.save();
 

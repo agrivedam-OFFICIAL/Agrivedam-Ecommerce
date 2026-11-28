@@ -1,9 +1,10 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ShieldCheck, Truck, Sparkles, RefreshCw, Phone, Mail, MapPin, Facebook, Instagram } from 'lucide-react';
+import { api } from '../lib/api';
+import { Phone, Mail, MapPin, Facebook, Instagram } from 'lucide-react';
 
 const WhatsAppIcon = ({ className = "w-4 h-4" }) => (
   <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -12,14 +13,41 @@ const WhatsAppIcon = ({ className = "w-4 h-4" }) => (
 );
 
 export default function Footer() {
-  return (
-    <footer className="bg-[#f5efe6] text-[#01422e] border-t border-[#dfcbba] mt-16 transition-colors">
+  const [footerSettings, setFooterSettings] = useState({
+    bgImage: '',
+    description: 'Rooted in timeless Vedic traditions, Agrivedam brings pure, unprocessed, and ethically sourced organic staples directly from our gaushalas and natural farms to your family table.',
+    copyright: '© 2026 Agrivedam. All rights reserved. Pure Organic Living.'
+  });
 
-      {/* Main Footer Links (Expanded max-w-[1600px]) */}
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-10 sm:py-14">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8">
+  useEffect(() => {
+    api.getOfferSettings().then((res) => {
+      if (res && res.success && res.settings) {
+        const s = res.settings;
+        setFooterSettings(prev => ({
+          ...prev,
+          bgImage: s.footerBgImage || prev.bgImage,
+          description: s.footerDescription || prev.description,
+          copyright: s.footerCopyright || prev.copyright
+        }));
+      }
+    }).catch(() => {});
+  }, []);
+
+  return (
+    <footer
+      style={footerSettings.bgImage ? { backgroundImage: `url(${footerSettings.bgImage})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}}
+      className="bg-[#f5efe6] text-[#01422e] border-t border-[#dfcbba] mt-16 transition-colors relative"
+    >
+      {/* Semi-transparent overlay if custom bg image exists */}
+      {footerSettings.bgImage && (
+        <div className="absolute inset-0 bg-[#f5efe6]/90 pointer-events-none" />
+      )}
+
+      {/* Main Footer Content */}
+      <div className="relative z-10 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-10 sm:py-14">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-10">
           
-          {/* Brand Info */}
+          {/* Brand Info & Approved Description */}
           <div className="lg:col-span-2 space-y-4">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 flex items-center justify-center flex-shrink-0">
@@ -46,6 +74,11 @@ export default function Footer() {
                 </p>
               </div>
             </div>
+
+            {/* Approved Company Description */}
+            <p className="text-xs sm:text-sm text-gray-700 leading-relaxed max-w-md pt-1">
+              {footerSettings.description}
+            </p>
 
             <div className="flex flex-col space-y-2 text-xs text-gray-700 pt-1">
               <div className="flex items-center gap-2">
@@ -99,81 +132,91 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* Quick Categories */}
+          {/* EXACT SERVICE COLUMN AS PER DEVELOPMENT BRIEF */}
           <div>
-            <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wider mb-3 font-serif">
-              Categories
+            <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wider mb-3.5 font-serif border-b border-[#dfcbba]/70 pb-1.5">
+              Service
             </h4>
             <ul className="space-y-2.5 text-xs text-gray-700 font-medium">
               <li>
-                <Link href="/products?category=Pure%20Desi%20Ghee" className="hover:text-agri-gold-dark transition">
-                  Pure Desi Ghee
+                <Link href="/" className="hover:text-agri-gold-dark transition">
+                  Shop
                 </Link>
               </li>
               <li>
-                <Link href="/products?category=Chakki%20Fresh%20Aata" className="hover:text-agri-gold-dark transition">
-                  Chakki Fresh Aata
-                </Link>
-              </li>
-              <li>
-                <Link href="/products?category=Organic%20Masale" className="hover:text-agri-gold-dark transition">
-                  Organic Masale
-                </Link>
-              </li>
-              <li>
-                <Link href="/products" className="hover:text-agri-gold-dark transition">
-                  All Natural Products
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Quick Navigation */}
-          <div>
-            <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wider mb-3 font-serif">
-              Customer Care
-            </h4>
-            <ul className="space-y-2.5 text-xs text-gray-700 font-medium">
-              <li>
-                <Link href="/orders" className="hover:text-agri-gold-dark transition">
-                  Track My Consignment
-                </Link>
-              </li>
-              <li>
-                <Link href="/profile" className="hover:text-agri-gold-dark transition">
-                  My Account & Orders
+                <Link href="/track" className="hover:text-agri-gold-dark transition">
+                  Track Order
                 </Link>
               </li>
               <li>
                 <Link href="/about" className="hover:text-agri-gold-dark transition">
-                  About Us
+                  Our Story
                 </Link>
               </li>
               <li>
-                <Link href="/farm-life" className="hover:text-agri-gold-dark transition">
-                  Farm Life
+                <Link href="/blogs" className="hover:text-agri-gold-dark transition">
+                  Blog
                 </Link>
               </li>
               <li>
-                <Link href="/cart" className="hover:text-agri-gold-dark transition">
-                  Shopping Cart
+                <Link href="/corporate" className="hover:text-agri-gold-dark transition">
+                  Corporate Info
                 </Link>
               </li>
               <li>
-                <Link href="/login" className="hover:text-agri-gold-dark transition">
-                  Member Sign In
+                <Link href="/contact" className="hover:text-agri-gold-dark transition">
+                  Contact Us
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Newsletter / Purity Guarantee */}
+          {/* EXACT POLICY COLUMN AS PER DEVELOPMENT BRIEF */}
           <div>
-            <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wider mb-3 font-serif">
+            <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wider mb-3.5 font-serif border-b border-[#dfcbba]/70 pb-1.5">
+              Policy
+            </h4>
+            <ul className="space-y-2.5 text-xs text-gray-700 font-medium">
+              <li>
+                <Link href="/privacy" className="hover:text-agri-gold-dark transition">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/cancel-order" className="hover:text-agri-gold-dark transition">
+                  Cancel Order
+                </Link>
+              </li>
+              <li>
+                <Link href="/shipping" className="hover:text-agri-gold-dark transition">
+                  Shipping
+                </Link>
+              </li>
+              <li>
+                <Link href="/refund" className="hover:text-agri-gold-dark transition">
+                  Refund
+                </Link>
+              </li>
+              <li>
+                <Link href="/returns" className="hover:text-agri-gold-dark transition">
+                  Return Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/terms" className="hover:text-agri-gold-dark transition">
+                  Terms and Condition
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Newsletter / Purity Guarantee Column */}
+          <div>
+            <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wider mb-3.5 font-serif border-b border-[#dfcbba]/70 pb-1.5">
               Stay Connected
             </h4>
-            <p className="text-xs text-gray-600 mb-3 leading-relaxed">
-              Subscribe to receive seasonal harvest updates, Ayurvedic health tips, and exclusive purity discount coupons.
+            <p className="text-xs text-gray-600 mb-3.5 leading-relaxed">
+              Subscribe to receive seasonal harvest updates, traditional recipes, and exclusive purity discount coupons.
             </p>
             <div className="space-y-2">
               <input
@@ -194,7 +237,7 @@ export default function Footer() {
 
         {/* Bottom copyright */}
         <div className="border-t border-[#dfcbba] mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between text-[11px] text-gray-600 gap-3 font-medium">
-          <p>© {new Date().getFullYear()} AGRIVEDAM Foods Pvt. Ltd. All Rights Reserved. Purity Guaranteed.</p>
+          <p>{footerSettings.copyright}</p>
           <p className="text-[11px] text-gray-600">
             Designed &amp; Developed by{' '}
             <a
@@ -208,8 +251,8 @@ export default function Footer() {
           </p>
           <div className="flex items-center gap-4">
             <Link href="/privacy" className="hover:text-[#01422e] transition cursor-pointer">Privacy Policy</Link>
-            <Link href="/terms" className="hover:text-[#01422e] transition cursor-pointer">Terms of Service</Link>
-            <Link href="/shipping" className="hover:text-[#01422e] transition cursor-pointer">Shipping & Delivery</Link>
+            <Link href="/terms" className="hover:text-[#01422e] transition cursor-pointer">Terms and Condition</Link>
+            <Link href="/contact" className="hover:text-[#01422e] transition cursor-pointer">Support</Link>
           </div>
         </div>
 
