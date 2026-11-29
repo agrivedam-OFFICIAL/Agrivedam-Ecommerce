@@ -70,6 +70,104 @@ router.post('/admin-register', async (req, res) => {
   }
 });
 
+// @route POST /api/auth/send-login-otp (Mobile & Email OTP request)
+router.post('/send-login-otp', async (req, res) => {
+  try {
+    const { identifier, type } = req.body;
+    if (!identifier) {
+      return res.status(400).json({ success: false, message: 'Please provide registered Mobile Number or Email.' });
+    }
+    const result = await Storage.sendCustomerLoginOtp({ identifier, type });
+    if (!result.success) {
+      return res.status(400).json(result);
+    }
+    return res.json(result);
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route POST /api/auth/verify-login-otp (Verifies 6-digit OTP & signs customer in)
+router.post('/verify-login-otp', async (req, res) => {
+  try {
+    const { identifier, otp, type } = req.body;
+    if (!identifier || !otp) {
+      return res.status(400).json({ success: false, message: 'Identifier and 6-digit OTP are required.' });
+    }
+    const result = await Storage.verifyCustomerLoginOtp({ identifier, otp, type });
+    if (!result.success) {
+      return res.status(400).json(result);
+    }
+
+    const user = result.user;
+    if (user.isBlocked) {
+      return res.status(403).json({ success: false, message: 'Your account is temporary blocked' });
+    }
+
+    const token = generateToken(user._id);
+    return res.json({
+      success: true,
+      message: 'OTP verified successfully! Welcome to Agrivedam.',
+      token,
+      user
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route POST /api/auth/send-register-otp (Sends OTP for registration verification)
+router.post('/send-register-otp', async (req, res) => {
+  try {
+    const { identifier, type } = req.body;
+    if (!identifier) {
+      return res.status(400).json({ success: false, message: 'Mobile Number or Email is required.' });
+    }
+    const result = await Storage.sendRegisterOtp({ identifier, type });
+    if (!result.success) {
+      return res.status(400).json(result);
+    }
+    return res.json(result);
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route POST /api/auth/register-with-otp (Completes registration with verified identifiers)
+router.post('/register-with-otp', async (req, res) => {
+  try {
+    const { name, phone, email, password, address, acceptedTerms, marketingConsent, otp } = req.body;
+    if (!acceptedTerms) {
+      return res.status(400).json({ success: false, message: 'Please accept Terms & Conditions and Privacy Policy.' });
+    }
+
+    const result = await Storage.verifyRegisterOtpAndCreateUser({
+      name,
+      phone,
+      email,
+      password,
+      address,
+      acceptedTerms,
+      marketingConsent,
+      otp
+    });
+
+    if (!result.success) {
+      return res.status(400).json(result);
+    }
+
+    const token = generateToken(result.user._id);
+    return res.status(201).json({
+      success: true,
+      message: 'Registration successful! Welcome to Agrivedam. ₹250 welcome store credit added to your wallet!',
+      token,
+      user: result.user
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 // @route POST /api/auth/register (User signup: Name, Mobile No, Email, Password)
 router.post('/register', async (req, res) => {
   try {
@@ -118,10 +216,47 @@ router.post('/register', async (req, res) => {
   }
 });
 
-// @route POST /api/auth/login (Customer User Login only)
+// @route POST /api/auth/login (Customer User Login - Supports Password, or OTP Send / Verify fallback)
 router.post('/login', async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, identifier, otp, type, action, sendOtp } = req.body;
+
+    // Direct OTP Flow Fallback through /login
+    if (action === 'send-otp' || sendOtp || (identifier && !password && !otp)) {
+      const targetId = identifier || email || req.body.phone;
+      if (!targetId) {
+        return res.status(400).json({ success: false, message: 'Please provide registered Mobile Number or Email.' });
+      }
+      const result = await Storage.sendCustomerLoginOtp({ identifier: targetId, type });
+      if (!result.success) {
+        return res.status(400).json(result);
+      }
+      return res.json(result);
+    }
+
+    if (action === 'verify-otp' || (otp && !password)) {
+      const targetId = identifier || email || req.body.phone;
+      if (!targetId || !otp) {
+        return res.status(400).json({ success: false, message: 'Identifier and 6-digit OTP are required.' });
+      }
+      const result = await Storage.verifyCustomerLoginOtp({ identifier: targetId, otp, type });
+      if (!result.success) {
+        return res.status(400).json(result);
+      }
+      const user = result.user;
+      if (user.isBlocked) {
+        return res.status(403).json({ success: false, message: 'Your account is temporary blocked' });
+      }
+      const token = generateToken(user._id);
+      return res.json({
+        success: true,
+        message: 'OTP verified successfully! Welcome to Agrivedam.',
+        token,
+        user
+      });
+    }
+
+    // Standard Password Flow
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Please enter registered email and password.' });
     }
@@ -359,10 +494,10 @@ router.put('/coupon', protect, async (req, res) => {
 });
 
 // @route PUT /api/auth/profile
-// Allows authenticated users and admin to update their username, email, password, phone, and address
+// Allows authenticated users and admin to update their username, email, password, phone, address, GST details, privacy preferences & theme
 router.put('/profile', protect, async (req, res) => {
   try {
-    const { name, email, password, phone, address, addresses } = req.body;
+    const { name, email, password, phone, address, addresses, gstDetails, privacySettings, themePreference } = req.body;
 
     if (email && email.trim().toLowerCase() !== req.user.email.toLowerCase()) {
       const existing = await Storage.getUserByEmail(email.trim());
@@ -373,11 +508,23 @@ router.put('/profile', protect, async (req, res) => {
         });
       }
     }
+
     if (password && String(password).length < 6) {
       return res.status(400).json({
         success: false,
         message: 'New password must be at least 6 characters long.'
       });
+    }
+
+    if (gstDetails && gstDetails.gstin && String(gstDetails.gstin).trim()) {
+      const gstinClean = String(gstDetails.gstin).trim().toUpperCase();
+      const gstinRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+      if (!gstinRegex.test(gstinClean)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid GSTIN format. Format must match 15 alphanumeric characters (e.g., 08AAAAA0000A1Z5).'
+        });
+      }
     }
 
     const updatedUser = await Storage.updateUserProfile(req.user._id, {
@@ -386,6 +533,9 @@ router.put('/profile', protect, async (req, res) => {
       phone,
       address,
       addresses,
+      gstDetails,
+      privacySettings,
+      themePreference,
       password: password && String(password).trim() ? String(password) : null
     });
 
@@ -402,6 +552,110 @@ router.put('/profile', protect, async (req, res) => {
     });
   } catch (error) {
     console.error('Profile update error:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route POST /api/auth/wallet/apply (Validates and computes wallet discount for checkout)
+router.post('/wallet/apply', protect, async (req, res) => {
+  try {
+    const { amount } = req.body;
+    const user = await Storage.getUserById(req.user._id);
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+    const walletBalance = Number(user.wallet?.balance || 0);
+    const targetAmount = Math.max(0, Number(amount || 0));
+    const appliedAmount = Math.min(walletBalance, targetAmount);
+    const remainingPayable = Math.max(0, targetAmount - appliedAmount);
+
+    return res.json({
+      success: true,
+      walletBalance,
+      appliedAmount,
+      remainingPayable,
+      updatedBalance: Math.max(0, Math.round((walletBalance - appliedAmount) * 100) / 100)
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route POST /api/auth/orders/:id/cancel-refund (Customer order cancellation & refund choice)
+router.post('/orders/:id/cancel-refund', protect, async (req, res) => {
+  try {
+    const { reason, refundMethod } = req.body;
+    const result = await Storage.cancelOrderWithRefund(req.user._id, req.params.id, {
+      reason,
+      refundMethod: refundMethod || 'wallet'
+    });
+    if (!result.success) {
+      return res.status(400).json(result);
+    }
+    return res.json(result);
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route GET /api/auth/payment-history (Transaction log with masked references)
+router.get('/payment-history', protect, async (req, res) => {
+  try {
+    const orders = await Storage.getOrders({ userId: req.user._id, userEmail: req.user.email });
+    const transactions = orders.map(ord => {
+      let maskedPaymentMethod = ord.paymentMethod || 'COD';
+      if (ord.paymentMethod === 'Online' || ord.razorpayPaymentId) {
+        maskedPaymentMethod = `Online / UPI (${ord.razorpayPaymentId ? `pay_${ord.razorpayPaymentId.slice(-4)}` : 'Verified'})`;
+      } else if (ord.walletAmountApplied > 0 && ord.totalAmount === 0) {
+        maskedPaymentMethod = 'Agrivedam Wallet (Full)';
+      } else if (ord.walletAmountApplied > 0) {
+        maskedPaymentMethod = `${ord.paymentMethod} + Wallet (₹${ord.walletAmountApplied})`;
+      }
+
+      return {
+        id: ord._id,
+        orderId: ord.orderNumber,
+        date: ord.createdAt,
+        amount: ord.totalAmount,
+        walletUsed: ord.walletAmountApplied || 0,
+        paymentMethod: maskedPaymentMethod,
+        paymentStatus: ord.paymentStatus || (ord.paymentMethod === 'COD' ? 'Pending' : 'Completed'),
+        orderStatus: ord.currentStatus,
+        refundStatus: ord.refundStatus || 'None',
+        refundAmount: ord.refundAmount || 0,
+        refundMethod: ord.refundMethod || 'none',
+        refundReference: ord.refundReference ? `ref_${ord.refundReference.slice(-6)}` : null
+      };
+    });
+
+    return res.json({ success: true, count: transactions.length, transactions });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route POST /api/auth/send-delete-otp (Requests OTP to confirm account deletion)
+router.post('/send-delete-otp', protect, async (req, res) => {
+  try {
+    const result = await Storage.sendDeleteOtp(req.user._id);
+    if (!result.success) {
+      return res.status(400).json(result);
+    }
+    return res.json(result);
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route POST /api/auth/confirm-delete-account (Verifies OTP & processes deletion request)
+router.post('/confirm-delete-account', protect, async (req, res) => {
+  try {
+    const { otp } = req.body;
+    const result = await Storage.confirmDeleteAccount(req.user._id, otp);
+    if (!result.success) {
+      return res.status(400).json(result);
+    }
+    return res.json(result);
+  } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
 });

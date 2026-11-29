@@ -96,6 +96,41 @@ const orderSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
+  walletAmountApplied: {
+    type: Number,
+    default: 0,
+  },
+  gstDetails: {
+    gstin: { type: String, default: '' },
+    businessName: { type: String, default: '' },
+    billingAddress: { type: String, default: '' }
+  },
+  cancellationReason: {
+    type: String,
+    default: '',
+  },
+  refundStatus: {
+    type: String,
+    enum: ['None', 'Requested', 'Approved', 'Refunded', 'Rejected'],
+    default: 'None',
+  },
+  refundMethod: {
+    type: String,
+    enum: ['none', 'wallet', 'original_payment'],
+    default: 'none',
+  },
+  refundAmount: {
+    type: Number,
+    default: 0,
+  },
+  refundReference: {
+    type: String,
+    default: '',
+  },
+  refundRequestedAt: {
+    type: Date,
+    default: null,
+  },
   currentStatus: {
     type: String,
     enum: ['Order Placed', 'Confirmed', 'Packed', 'Shipped', 'In Transit', 'Out for Delivery', 'Delivered', 'Cancelled'],

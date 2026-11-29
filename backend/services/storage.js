@@ -283,6 +283,34 @@ const Storage = {
       phone: userData.phone || '',
       role: userData.role || 'user',
       address: userData.address || { street: '', city: '', state: '', pincode: '', country: 'India' },
+      addresses: userData.addresses || [],
+      isPhoneVerified: userData.isPhoneVerified !== undefined ? Boolean(userData.isPhoneVerified) : true,
+      isEmailVerified: userData.isEmailVerified !== undefined ? Boolean(userData.isEmailVerified) : true,
+      wallet: userData.wallet || {
+        balance: 250,
+        transactions: [
+          {
+            id: 'wt_' + Date.now() + '_welcome',
+            type: 'credit',
+            amount: 250,
+            description: 'Welcome Store Credit - Agrivedam Pure Living',
+            date: new Date().toISOString()
+          }
+        ]
+      },
+      gstDetails: userData.gstDetails || { gstin: '', businessName: '', billingAddress: '' },
+      privacySettings: userData.privacySettings || {
+        emailConsent: true,
+        smsConsent: true,
+        whatsappConsent: true,
+        marketingConsent: false
+      },
+      themePreference: userData.themePreference || 'light',
+      isBlocked: false,
+      wishlist: [],
+      cart: [],
+      loginOtp: null,
+      deletionRequested: { status: false, requestedAt: null },
       createdAt: new Date().toISOString()
     };
     localDB.users.push(newUser);
@@ -291,7 +319,7 @@ const Storage = {
     return safeUser;
   },
 
-  async updateUserProfile(userId, { name, email, password, phone, address, addresses }) {
+  async updateUserProfile(userId, { name, email, password, phone, address, addresses, gstDetails, privacySettings, themePreference }) {
     let hashedPassword = null;
     if (password !== undefined && password !== null && String(password).length > 0) {
       hashedPassword = await bcrypt.hash(String(password), 10);
@@ -304,6 +332,24 @@ const Storage = {
         if (name && name.trim()) user.name = name.trim();
         if (email && email.trim()) user.email = email.trim().toLowerCase();
         if (phone !== undefined) user.phone = phone;
+        if (gstDetails !== undefined) {
+          user.gstDetails = {
+            gstin: (gstDetails?.gstin || '').trim().toUpperCase(),
+            businessName: (gstDetails?.businessName || '').trim(),
+            billingAddress: (gstDetails?.billingAddress || '').trim()
+          };
+        }
+        if (privacySettings !== undefined) {
+          user.privacySettings = {
+            emailConsent: privacySettings.emailConsent !== undefined ? Boolean(privacySettings.emailConsent) : (user.privacySettings?.emailConsent ?? true),
+            smsConsent: privacySettings.smsConsent !== undefined ? Boolean(privacySettings.smsConsent) : (user.privacySettings?.smsConsent ?? true),
+            whatsappConsent: privacySettings.whatsappConsent !== undefined ? Boolean(privacySettings.whatsappConsent) : (user.privacySettings?.whatsappConsent ?? true),
+            marketingConsent: privacySettings.marketingConsent !== undefined ? Boolean(privacySettings.marketingConsent) : (user.privacySettings?.marketingConsent ?? false)
+          };
+        }
+        if (themePreference && ['light', 'dark', 'system'].includes(themePreference)) {
+          user.themePreference = themePreference;
+        }
         if (Array.isArray(addresses)) {
           user.addresses = addresses.map(a => ({
             _id: a._id ? String(a._id) : (a.id ? String(a.id) : new mongoose.Types.ObjectId().toString()),
@@ -363,6 +409,24 @@ const Storage = {
     if (name && name.trim()) localDB.users[idx].name = name.trim();
     if (email && email.trim()) localDB.users[idx].email = email.trim().toLowerCase();
     if (phone !== undefined) localDB.users[idx].phone = phone;
+    if (gstDetails !== undefined) {
+      localDB.users[idx].gstDetails = {
+        gstin: (gstDetails?.gstin || '').trim().toUpperCase(),
+        businessName: (gstDetails?.businessName || '').trim(),
+        billingAddress: (gstDetails?.billingAddress || '').trim()
+      };
+    }
+    if (privacySettings !== undefined) {
+      localDB.users[idx].privacySettings = {
+        emailConsent: privacySettings.emailConsent !== undefined ? Boolean(privacySettings.emailConsent) : (localDB.users[idx].privacySettings?.emailConsent ?? true),
+        smsConsent: privacySettings.smsConsent !== undefined ? Boolean(privacySettings.smsConsent) : (localDB.users[idx].privacySettings?.smsConsent ?? true),
+        whatsappConsent: privacySettings.whatsappConsent !== undefined ? Boolean(privacySettings.whatsappConsent) : (localDB.users[idx].privacySettings?.whatsappConsent ?? true),
+        marketingConsent: privacySettings.marketingConsent !== undefined ? Boolean(privacySettings.marketingConsent) : (localDB.users[idx].privacySettings?.marketingConsent ?? false)
+      };
+    }
+    if (themePreference && ['light', 'dark', 'system'].includes(themePreference)) {
+      localDB.users[idx].themePreference = themePreference;
+    }
     if (Array.isArray(addresses)) {
       localDB.users[idx].addresses = addresses;
       const defaultAddr = addresses.find(a => a.isDefault) || addresses[0];
@@ -841,10 +905,16 @@ const Storage = {
           ...data,
           orderNumber,
           trackingNumber,
+          walletAmountApplied: Number(data.walletAmountApplied || 0),
+          gstDetails: data.gstDetails || { gstin: '', businessName: '', billingAddress: '' },
           currentStatus: 'Order Placed',
           trackingHistory: initialTracking,
         });
         const savedOrder = await order.save();
+
+        if (Number(data.walletAmountApplied || 0) > 0 && data.user && data.user !== 'guest') {
+          await this.debitWallet(data.user, Number(data.walletAmountApplied), `Applied to Order #${orderNumber}`, orderNumber);
+        }
 
         // Decrement product stock quantities & mark Out of Stock if 0
         if (Array.isArray(data.items)) {
@@ -883,9 +953,14 @@ const Storage = {
       subtotal: data.subtotal,
       deliveryCharge: data.deliveryCharge || 0,
       discountAmount: data.discountAmount || 0,
+      walletAmountApplied: Number(data.walletAmountApplied || 0),
+      gstDetails: data.gstDetails || { gstin: '', businessName: '', billingAddress: '' },
       totalAmount: data.totalAmount,
       paymentMethod: data.paymentMethod || 'COD',
       paymentStatus: data.paymentStatus || (data.paymentMethod === 'COD' ? 'Pending' : 'Completed'),
+      refundStatus: 'None',
+      refundMethod: 'none',
+      refundAmount: 0,
       currentStatus: 'Order Placed',
       courierPartner: data.courierPartner || 'Agrivedam Express & Cold Chain',
       estimatedDelivery: 'Within 3 - 5 Business Days',
@@ -894,6 +969,10 @@ const Storage = {
     };
     if (!localDB.orders) localDB.orders = [];
     localDB.orders.unshift(newOrder);
+
+    if (Number(data.walletAmountApplied || 0) > 0 && data.user && data.user !== 'guest') {
+      await this.debitWallet(data.user, Number(data.walletAmountApplied), `Applied to Order #${orderNumber}`, orderNumber);
+    }
 
     if (Array.isArray(data.items) && Array.isArray(localDB.products)) {
       for (const item of data.items) {
@@ -1533,6 +1612,614 @@ const Storage = {
       return true;
     }
     return false;
+  },
+
+  // ==========================================
+  // UNIFIED CUSTOMER AUTH & DUAL IDENTIFIERS
+  // ==========================================
+  normalizePhone(phone) {
+    if (!phone) return '';
+    const digits = String(phone).replace(/\D/g, '');
+    return digits.length >= 10 ? digits.slice(-10) : digits;
+  },
+
+  maskIdentifier(identifier, type = 'mobile') {
+    if (!identifier) return '';
+    const str = String(identifier).trim();
+    if (type === 'mobile' || /^\+?\d{8,15}$/.test(str.replace(/[\s-]/g, ''))) {
+      const clean = this.normalizePhone(str);
+      if (clean.length === 10) {
+        return `+91 ${clean.slice(0, 2)}*** ***${clean.slice(-2)}`;
+      }
+      return `+91 ${clean.slice(0, 2)}***${clean.slice(-2)}`;
+    }
+    const parts = str.split('@');
+    if (parts.length === 2) {
+      const name = parts[0];
+      const domain = parts[1];
+      const maskedName = name.length > 2 ? `${name.slice(0, 2)}***` : `${name.slice(0, 1)}***`;
+      return `${maskedName}@${domain}`;
+    }
+    return str;
+  },
+
+  async findUserByIdentifier(identifier) {
+    if (!identifier) return null;
+    const cleanId = String(identifier).trim();
+    const cleanPhone = this.normalizePhone(cleanId);
+    const cleanEmail = cleanId.toLowerCase();
+
+    if (getIsConnected()) {
+      try {
+        const query = [
+          { email: cleanEmail }
+        ];
+        if (cleanPhone && cleanPhone.length === 10) {
+          query.push({ phone: { $regex: new RegExp(`${cleanPhone}$`) } });
+        }
+        return await UserModel.findOne({ $or: query });
+      } catch (e) {
+        console.warn('Fallback to local for findUserByIdentifier:', e.message);
+      }
+    }
+
+    return (localDB.users || []).find(u => {
+      if (u.email && u.email.toLowerCase() === cleanEmail) return true;
+      if (cleanPhone && cleanPhone.length === 10 && u.phone) {
+        return this.normalizePhone(u.phone) === cleanPhone;
+      }
+      return false;
+    }) || null;
+  },
+
+  async sendCustomerLoginOtp({ identifier, type = 'mobile' }) {
+    if (!identifier) {
+      return { success: false, message: 'Please provide registered Mobile Number or Email.' };
+    }
+    const cleanId = String(identifier).trim();
+    const cleanPhone = this.normalizePhone(cleanId);
+    const targetType = type === 'email' || cleanId.includes('@') ? 'email' : 'mobile';
+    const targetDestination = targetType === 'email' ? cleanId.toLowerCase() : cleanPhone;
+    const masked = this.maskIdentifier(cleanId, targetType);
+
+    const user = await this.findUserByIdentifier(cleanId);
+
+    if (user && user.role === 'admin') {
+      return {
+        success: false,
+        message: 'Admin accounts must sign in via the Admin Dashboard.'
+      };
+    }
+
+    if (user && user.isBlocked) {
+      return { success: false, message: 'Your account is temporary blocked' };
+    }
+
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    if (user) {
+      if (getIsConnected()) {
+        try {
+          const u = await UserModel.findById(user._id);
+          if (u) {
+            u.loginOtp = {
+              code: otp,
+              expiresAt,
+              identifier: targetDestination,
+              type: targetType
+            };
+            await u.save();
+          }
+        } catch (e) {
+          console.warn('Fallback to local for sendCustomerLoginOtp:', e.message);
+        }
+      }
+
+      const idx = (localDB.users || []).findIndex(u => String(u._id) === String(user._id) || String(u.id) === String(user._id));
+      if (idx !== -1) {
+        localDB.users[idx].loginOtp = {
+          code: otp,
+          expiresAt: expiresAt.toISOString(),
+          identifier: targetDestination,
+          type: targetType
+        };
+        saveLocalDB(localDB);
+      }
+    } else {
+      // Store pending OTP in regOtpStore for seamless onboarding (Blinkit style)
+      Storage.regOtpStore.set(targetDestination, {
+        code: otp,
+        expiresAt: expiresAt.getTime(),
+        type: targetType,
+        identifier: cleanId
+      });
+    }
+
+    return {
+      success: true,
+      message: `OTP sent successfully to ${masked}`,
+      maskedDestination: masked,
+      type: targetType,
+      expiresInSeconds: 600,
+      testOtp: otp
+    };
+  },
+
+  async verifyCustomerLoginOtp({ identifier, otp, type = 'mobile' }) {
+    if (!identifier || !otp) {
+      return { success: false, message: 'Identifier and 6-digit OTP are required.' };
+    }
+    const cleanOtp = String(otp).trim();
+    const cleanId = String(identifier).trim();
+    const cleanPhone = this.normalizePhone(cleanId);
+    const targetType = type === 'email' || cleanId.includes('@') ? 'email' : 'mobile';
+    const targetDestination = targetType === 'email' ? cleanId.toLowerCase() : cleanPhone;
+
+    let user = await this.findUserByIdentifier(cleanId);
+
+    if (user) {
+      const storedOtp = user.loginOtp;
+      if (!storedOtp || !storedOtp.code) {
+        return { success: false, message: 'No pending OTP found. Please request a new OTP.' };
+      }
+
+      if (storedOtp.code !== cleanOtp) {
+        return { success: false, message: 'Invalid OTP entered. Please check and try again.' };
+      }
+
+      if (new Date() > new Date(storedOtp.expiresAt)) {
+        return { success: false, message: 'OTP has expired. Please request a new OTP.' };
+      }
+
+      if (getIsConnected()) {
+        try {
+          const u = await UserModel.findById(user._id);
+          if (u) {
+            u.loginOtp = { code: null, expiresAt: null, identifier: null, type: null };
+            if (targetType === 'mobile') {
+              u.isPhoneVerified = true;
+            } else {
+              u.isEmailVerified = true;
+            }
+            await u.save();
+            const safe = u.toObject();
+            delete safe.password;
+            delete safe.loginOtp;
+            return { success: true, user: safe };
+          }
+        } catch (e) {
+          console.warn('Fallback to local for verifyCustomerLoginOtp:', e.message);
+        }
+      }
+
+      const idx = (localDB.users || []).findIndex(u => String(u._id) === String(user._id) || String(u.id) === String(user._id));
+      if (idx !== -1) {
+        localDB.users[idx].loginOtp = { code: null, expiresAt: null, identifier: null, type: null };
+        if (targetType === 'mobile') {
+          localDB.users[idx].isPhoneVerified = true;
+        } else {
+          localDB.users[idx].isEmailVerified = true;
+        }
+        saveLocalDB(localDB);
+        const { password, loginOtp, ...safe } = localDB.users[idx];
+        return { success: true, user: safe };
+      }
+    } else {
+      // Check pending OTP in regOtpStore for seamless instant onboarding
+      const pending = Storage.regOtpStore.get(targetDestination);
+      if (!pending) {
+        return { success: false, message: 'Invalid or expired OTP. Please request a new code.' };
+      }
+      if (pending.code !== cleanOtp) {
+        return { success: false, message: 'Invalid OTP entered. Please try again.' };
+      }
+      if (Date.now() > pending.expiresAt) {
+        return { success: false, message: 'OTP has expired. Please request a new code.' };
+      }
+
+      Storage.regOtpStore.delete(targetDestination);
+
+      // Create new customer account with ₹250 welcome store credit!
+      const newName = targetType === 'mobile' ? `Customer ${cleanPhone.slice(-4)}` : cleanId.split('@')[0];
+      const newUserObj = {
+        name: newName,
+        phone: targetType === 'mobile' ? cleanPhone : '',
+        email: targetType === 'email' ? cleanId.toLowerCase() : `${cleanPhone}@customer.agrivedam.com`,
+        password: 'User@' + Math.random().toString(36).substring(2, 8),
+        isPhoneVerified: targetType === 'mobile',
+        isEmailVerified: targetType === 'email',
+        wallet: {
+          balance: 250,
+          transactions: [
+            {
+              id: 'wt_' + Date.now() + '_welcome',
+              type: 'credit',
+              amount: 250,
+              description: 'Welcome Store Credit - Agrivedam Pure Living',
+              date: new Date().toISOString()
+            }
+          ]
+        },
+        gstDetails: { gstin: '', businessName: '', billingAddress: '' },
+        privacySettings: {
+          emailConsent: true,
+          smsConsent: true,
+          whatsappConsent: true,
+          marketingConsent: false
+        },
+        themePreference: 'light',
+        role: 'user',
+        createdAt: new Date().toISOString()
+      };
+
+      const created = await this.createUser(newUserObj);
+      return { success: true, user: created };
+    }
+
+    return { success: false, message: 'Failed to complete OTP verification.' };
+  },
+
+  regOtpStore: new Map(),
+
+  async sendRegisterOtp({ identifier, type = 'mobile' }) {
+    if (!identifier) {
+      return { success: false, message: 'Mobile Number or Email is required.' };
+    }
+    const cleanId = String(identifier).trim();
+    const existing = await this.findUserByIdentifier(cleanId);
+    if (existing) {
+      return {
+        success: false,
+        message: 'An account with this mobile number or email already exists. Please log in.'
+      };
+    }
+
+    const targetType = type === 'email' || cleanId.includes('@') ? 'email' : 'mobile';
+    const cleanKey = targetType === 'mobile' ? this.normalizePhone(cleanId) : cleanId.toLowerCase();
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = Date.now() + 10 * 60 * 1000;
+
+    Storage.regOtpStore.set(cleanKey, { code: otp, expiresAt, type: targetType });
+
+    const masked = this.maskIdentifier(cleanId, targetType);
+    return {
+      success: true,
+      message: `Verification OTP sent to ${masked}`,
+      maskedDestination: masked,
+      type: targetType,
+      testOtp: otp
+    };
+  },
+
+  async verifyRegisterOtpAndCreateUser({ name, phone, email, password, address, acceptedTerms, marketingConsent, otp }) {
+    if (!name || !phone || !email || !password) {
+      return { success: false, message: 'Full Name, Mobile Number, Email, and Password are all required.' };
+    }
+
+    if (String(password).length < 6) {
+      return { success: false, message: 'Password must be at least 6 characters long.' };
+    }
+
+    const cleanEmail = String(email).trim().toLowerCase();
+    const cleanPhone = this.normalizePhone(phone);
+
+    const existingByEmail = await this.getUserByEmail(cleanEmail);
+    if (existingByEmail) {
+      return { success: false, message: 'An account with this email address already exists. Please log in.' };
+    }
+
+    const existingByPhone = await this.findUserByIdentifier(cleanPhone);
+    if (existingByPhone) {
+      return { success: false, message: 'An account with this mobile number already exists. Please log in.' };
+    }
+
+    if (otp) {
+      const cleanOtp = String(otp).trim();
+      const phoneEntry = Storage.regOtpStore.get(cleanPhone);
+      const emailEntry = Storage.regOtpStore.get(cleanEmail);
+      const activeEntry = phoneEntry || emailEntry;
+
+      if (activeEntry) {
+        if (activeEntry.code !== cleanOtp) {
+          return { success: false, message: 'Invalid 6-digit verification OTP. Please try again.' };
+        }
+        if (Date.now() > activeEntry.expiresAt) {
+          return { success: false, message: 'Verification OTP has expired. Please request a new one.' };
+        }
+        Storage.regOtpStore.delete(cleanPhone);
+        Storage.regOtpStore.delete(cleanEmail);
+      }
+    }
+
+    const userData = {
+      name: name.trim(),
+      phone: phone.trim(),
+      email: cleanEmail,
+      password: String(password),
+      address: address || { street: '', city: '', state: '', pincode: '', country: 'India' },
+      addresses: [],
+      isPhoneVerified: true,
+      isEmailVerified: true,
+      wallet: {
+        balance: 250,
+        transactions: [
+          {
+            id: 'wt_' + Date.now() + '_welcome',
+            type: 'credit',
+            amount: 250,
+            description: 'Welcome Store Credit - Agrivedam Pure Living',
+            date: new Date().toISOString()
+          }
+        ]
+      },
+      gstDetails: { gstin: '', businessName: '', billingAddress: '' },
+      privacySettings: {
+        emailConsent: true,
+        smsConsent: true,
+        whatsappConsent: true,
+        marketingConsent: Boolean(marketingConsent)
+      },
+      themePreference: 'light',
+      role: 'user',
+      createdAt: new Date().toISOString()
+    };
+
+    const created = await this.createUser(userData);
+    return { success: true, user: created };
+  },
+
+  // ==========================================
+  // WALLET MANAGEMENT (Agrivedam Wallet)
+  // ==========================================
+  async creditWallet(userId, amount, description = 'Store Credit', referenceId = '') {
+    const creditAmt = Math.max(0, Number(amount) || 0);
+    if (!creditAmt) return null;
+
+    const newTx = {
+      id: 'wt_' + Date.now() + Math.random().toString(36).substring(2, 6),
+      type: 'credit',
+      amount: creditAmt,
+      description,
+      referenceId,
+      date: new Date().toISOString()
+    };
+
+    if (getIsConnected()) {
+      try {
+        const u = await UserModel.findById(userId);
+        if (u) {
+          if (!u.wallet) u.wallet = { balance: 0, transactions: [] };
+          u.wallet.balance = Math.round(((Number(u.wallet.balance) || 0) + creditAmt) * 100) / 100;
+          if (!Array.isArray(u.wallet.transactions)) u.wallet.transactions = [];
+          u.wallet.transactions.unshift(newTx);
+          await u.save();
+          return u.wallet;
+        }
+      } catch (e) {
+        console.warn('Fallback to local for creditWallet:', e.message);
+      }
+    }
+
+    const idx = (localDB.users || []).findIndex(u => String(u._id) === String(userId) || String(u.id) === String(userId));
+    if (idx !== -1) {
+      if (!localDB.users[idx].wallet) localDB.users[idx].wallet = { balance: 0, transactions: [] };
+      localDB.users[idx].wallet.balance = Math.round(((Number(localDB.users[idx].wallet.balance) || 0) + creditAmt) * 100) / 100;
+      if (!Array.isArray(localDB.users[idx].wallet.transactions)) localDB.users[idx].wallet.transactions = [];
+      localDB.users[idx].wallet.transactions.unshift(newTx);
+      saveLocalDB(localDB);
+      return localDB.users[idx].wallet;
+    }
+    return null;
+  },
+
+  async debitWallet(userId, amount, description = 'Applied to Order', referenceId = '') {
+    const debitAmt = Math.max(0, Number(amount) || 0);
+    if (!debitAmt) return null;
+
+    const newTx = {
+      id: 'wt_' + Date.now() + Math.random().toString(36).substring(2, 6),
+      type: 'debit',
+      amount: debitAmt,
+      description,
+      referenceId,
+      date: new Date().toISOString()
+    };
+
+    if (getIsConnected()) {
+      try {
+        const u = await UserModel.findById(userId);
+        if (u && u.wallet) {
+          u.wallet.balance = Math.max(0, Math.round(((Number(u.wallet.balance) || 0) - debitAmt) * 100) / 100);
+          if (!Array.isArray(u.wallet.transactions)) u.wallet.transactions = [];
+          u.wallet.transactions.unshift(newTx);
+          await u.save();
+          return u.wallet;
+        }
+      } catch (e) {
+        console.warn('Fallback to local for debitWallet:', e.message);
+      }
+    }
+
+    const idx = (localDB.users || []).findIndex(u => String(u._id) === String(userId) || String(u.id) === String(userId));
+    if (idx !== -1 && localDB.users[idx].wallet) {
+      localDB.users[idx].wallet.balance = Math.max(0, Math.round(((Number(localDB.users[idx].wallet.balance) || 0) - debitAmt) * 100) / 100);
+      if (!Array.isArray(localDB.users[idx].wallet.transactions)) localDB.users[idx].wallet.transactions = [];
+      localDB.users[idx].wallet.transactions.unshift(newTx);
+      saveLocalDB(localDB);
+      return localDB.users[idx].wallet;
+    }
+    return null;
+  },
+
+  // ==========================================
+  // ORDER CANCELLATION & REFUNDS
+  // ==========================================
+  async cancelOrderWithRefund(userId, orderId, { reason = '', refundMethod = 'wallet' }) {
+    let order = null;
+
+    if (getIsConnected()) {
+      try {
+        order = await OrderModel.findOne({
+          _id: orderId,
+          user: userId
+        });
+        if (!order) return { success: false, message: 'Order not found or does not belong to your account.' };
+        if (['Delivered', 'Cancelled'].includes(order.currentStatus)) {
+          return { success: false, message: `Order is already ${order.currentStatus} and cannot be cancelled.` };
+        }
+
+        order.currentStatus = 'Cancelled';
+        order.cancellationReason = reason || 'Customer requested cancellation';
+        order.refundMethod = refundMethod;
+        order.refundRequestedAt = new Date();
+
+        if (refundMethod === 'wallet') {
+          order.refundStatus = 'Refunded';
+          order.refundAmount = order.totalAmount;
+          order.refundReference = `wt_refund_${order.orderNumber}`;
+          await this.creditWallet(userId, order.totalAmount, `Refund for Cancelled Order #${order.orderNumber}`, order._id);
+        } else {
+          order.refundStatus = 'Requested';
+          order.refundAmount = order.totalAmount;
+          order.refundReference = `ref_orig_${order.orderNumber}`;
+        }
+
+        order.trackingHistory.push({
+          status: 'Cancelled',
+          location: 'Customer Self-Service Portal',
+          note: `Order cancelled by customer. Reason: ${reason || 'Customer request'}. Refund (${refundMethod === 'wallet' ? 'Instant Wallet Credit' : 'Original Payment'}) status: ${order.refundStatus}.`,
+          timestamp: new Date().toISOString(),
+          updatedBy: 'Customer'
+        });
+
+        await order.save();
+        return { success: true, message: `Order #${order.orderNumber} cancelled successfully.`, order };
+      } catch (e) {
+        console.warn('Fallback to local for cancelOrderWithRefund:', e.message);
+      }
+    }
+
+    if (!localDB.orders) localDB.orders = [];
+    const idx = localDB.orders.findIndex(o => (String(o._id) === String(orderId) || String(o.id) === String(orderId)) && (String(o.user) === String(userId) || (o.customerDetails && o.customerDetails.email === userId)));
+    if (idx === -1) {
+      return { success: false, message: 'Order not found or does not belong to your account.' };
+    }
+
+    order = localDB.orders[idx];
+    if (['Delivered', 'Cancelled'].includes(order.currentStatus)) {
+      return { success: false, message: `Order is already ${order.currentStatus} and cannot be cancelled.` };
+    }
+
+    order.currentStatus = 'Cancelled';
+    order.cancellationReason = reason || 'Customer requested cancellation';
+    order.refundMethod = refundMethod;
+    order.refundRequestedAt = new Date().toISOString();
+
+    if (refundMethod === 'wallet') {
+      order.refundStatus = 'Refunded';
+      order.refundAmount = order.totalAmount;
+      order.refundReference = `wt_refund_${order.orderNumber}`;
+      await this.creditWallet(userId, order.totalAmount, `Refund for Cancelled Order #${order.orderNumber}`, order._id);
+    } else {
+      order.refundStatus = 'Requested';
+      order.refundAmount = order.totalAmount;
+      order.refundReference = `ref_orig_${order.orderNumber}`;
+    }
+
+    if (!Array.isArray(order.trackingHistory)) order.trackingHistory = [];
+    order.trackingHistory.push({
+      status: 'Cancelled',
+      location: 'Customer Self-Service Portal',
+      note: `Order cancelled by customer. Reason: ${reason || 'Customer request'}. Refund (${refundMethod === 'wallet' ? 'Instant Wallet Credit' : 'Original Payment'}) status: ${order.refundStatus}.`,
+      timestamp: new Date().toISOString(),
+      updatedBy: 'Customer'
+    });
+
+    localDB.orders[idx] = order;
+    saveLocalDB(localDB);
+    return { success: true, message: `Order #${order.orderNumber} cancelled successfully.`, order };
+  },
+
+  // ==========================================
+  // ACCOUNT PRIVACY & DELETION
+  // ==========================================
+  async sendDeleteOtp(userId) {
+    const user = await this.getUserById(userId);
+    if (!user) return { success: false, message: 'User not found' };
+
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    if (getIsConnected()) {
+      try {
+        const u = await UserModel.findById(userId);
+        if (u) {
+          u.resetOtp = otp;
+          u.resetOtpExpires = expiresAt;
+          await u.save();
+        }
+      } catch (e) {}
+    }
+
+    const idx = (localDB.users || []).findIndex(u => String(u._id) === String(userId) || String(u.id) === String(userId));
+    if (idx !== -1) {
+      localDB.users[idx].resetOtp = otp;
+      localDB.users[idx].resetOtpExpires = expiresAt.toISOString();
+      saveLocalDB(localDB);
+    }
+
+    const masked = this.maskIdentifier(user.email || user.phone, user.email ? 'email' : 'mobile');
+    return {
+      success: true,
+      message: `Account deletion confirmation code sent to ${masked}`,
+      maskedDestination: masked,
+      testOtp: otp
+    };
+  },
+
+  async confirmDeleteAccount(userId, otp) {
+    if (!otp) return { success: false, message: 'OTP is required to confirm account deletion.' };
+    const user = await this.getUserById(userId);
+    if (!user) return { success: false, message: 'User not found' };
+
+    if (!user.resetOtp || String(user.resetOtp).trim() !== String(otp).trim()) {
+      return { success: false, message: 'Invalid confirmation OTP entered.' };
+    }
+
+    if (new Date() > new Date(user.resetOtpExpires)) {
+      return { success: false, message: 'Confirmation OTP has expired. Please request a fresh code.' };
+    }
+
+    if (getIsConnected()) {
+      try {
+        const u = await UserModel.findById(userId);
+        if (u) {
+          u.deletionRequested = {
+            status: true,
+            requestedAt: new Date()
+          };
+          u.resetOtp = null;
+          u.resetOtpExpires = null;
+          await u.save();
+          return { success: true, message: 'Your account deletion request has been registered and verified.' };
+        }
+      } catch (e) {}
+    }
+
+    const idx = (localDB.users || []).findIndex(u => String(u._id) === String(userId) || String(u.id) === String(userId));
+    if (idx !== -1) {
+      localDB.users[idx].deletionRequested = {
+        status: true,
+        requestedAt: new Date().toISOString()
+      };
+      localDB.users[idx].resetOtp = null;
+      localDB.users[idx].resetOtpExpires = null;
+      saveLocalDB(localDB);
+      return { success: true, message: 'Your account deletion request has been registered and verified.' };
+    }
+
+    return { success: false, message: 'Failed to process account deletion request.' };
   }
 };
 

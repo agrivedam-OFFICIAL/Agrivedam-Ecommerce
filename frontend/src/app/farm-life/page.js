@@ -20,7 +20,8 @@ import {
   FileText,
   X,
   ExternalLink,
-  ZoomIn
+  ZoomIn,
+  Eye
 } from 'lucide-react';
 
 const DEFAULT_FARM_CERTIFICATES = [
