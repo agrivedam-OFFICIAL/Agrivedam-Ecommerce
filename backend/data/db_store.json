@@ -1,5 +1,108 @@
 {
-  "users": [],
+  "users": [
+    {
+      "_id": "user_1795933562717ztvql",
+      "name": "Customer 3210",
+      "email": "9876543210@customer.agrivedam.com",
+      "password": "$2a$10$nJw2GLrgPYiJG5hcAvVsWu2LuHHCv/vkPZG/wMNJhSXv7hj9rOjc2",
+      "phone": "9876543210",
+      "role": "user",
+      "address": {
+        "street": "",
+        "city": "",
+        "state": "",
+        "pincode": "",
+        "country": "India"
+      },
+      "addresses": [],
+      "isPhoneVerified": true,
+      "isEmailVerified": false,
+      "wallet": {
+        "balance": 250,
+        "transactions": [
+          {
+            "id": "wt_1795933562528_welcome",
+            "type": "credit",
+            "amount": 250,
+            "description": "Welcome Store Credit - Agrivedam Pure Living",
+            "date": "2026-11-29T06:26:02.528Z"
+          }
+        ]
+      },
+      "gstDetails": {
+        "gstin": "",
+        "businessName": "",
+        "billingAddress": ""
+      },
+      "privacySettings": {
+        "emailConsent": true,
+        "smsConsent": true,
+        "whatsappConsent": true,
+        "marketingConsent": false
+      },
+      "themePreference": "light",
+      "isBlocked": false,
+      "wishlist": [],
+      "cart": [],
+      "loginOtp": null,
+      "deletionRequested": {
+        "status": false,
+        "requestedAt": null
+      },
+      "createdAt": "2026-11-29T06:26:02.718Z"
+    },
+    {
+      "_id": "user_1795933577279hphoi",
+      "name": "test_email_customer",
+      "email": "test_email_customer@agrivedam.com",
+      "password": "$2a$10$5b4Hejus/nnjEe6GHvF7GunhHppnCopWN3A4P1DhN5RLCl0P70ydK",
+      "phone": "",
+      "role": "user",
+      "address": {
+        "street": "",
+        "city": "",
+        "state": "",
+        "pincode": "",
+        "country": "India"
+      },
+      "addresses": [],
+      "isPhoneVerified": false,
+      "isEmailVerified": true,
+      "wallet": {
+        "balance": 250,
+        "transactions": [
+          {
+            "id": "wt_1795933577091_welcome",
+            "type": "credit",
+            "amount": 250,
+            "description": "Welcome Store Credit - Agrivedam Pure Living",
+            "date": "2026-11-29T06:26:17.091Z"
+          }
+        ]
+      },
+      "gstDetails": {
+        "gstin": "",
+        "businessName": "",
+        "billingAddress": ""
+      },
+      "privacySettings": {
+        "emailConsent": true,
+        "smsConsent": true,
+        "whatsappConsent": true,
+        "marketingConsent": false
+      },
+      "themePreference": "light",
+      "isBlocked": false,
+      "wishlist": [],
+      "cart": [],
+      "loginOtp": null,
+      "deletionRequested": {
+        "status": false,
+        "requestedAt": null
+      },
+      "createdAt": "2026-11-29T06:26:17.279Z"
+    }
+  ],
   "categories": [
     {
       "_id": "cat_atta",

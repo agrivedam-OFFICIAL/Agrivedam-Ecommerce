@@ -53,6 +53,12 @@ export default function CheckoutPage() {
   const [orderSuccess, setOrderSuccess] = useState(null);
   const [error, setError] = useState('');
 
+  // Agrivedam Wallet & GST checkout states
+  const [applyWallet, setApplyWallet] = useState(false);
+  const [showGstForm, setShowGstForm] = useState(false);
+  const [checkoutGstin, setCheckoutGstin] = useState('');
+  const [checkoutBusinessName, setCheckoutBusinessName] = useState('');
+
   const [deliverySettings, setDeliverySettings] = useState({
     freeDeliveryThreshold: 999,
     standardDeliveryCharge: 70
@@ -66,9 +72,14 @@ export default function CheckoutPage() {
     }).catch((err) => console.error('Failed to load delivery settings in checkout:', err));
   }, []);
 
-  // Sync user saved addresses
+  // Sync user saved addresses & GST details
   useEffect(() => {
     if (user) {
+      if (user.gstDetails?.gstin) {
+        setCheckoutGstin(user.gstDetails.gstin);
+        setCheckoutBusinessName(user.gstDetails.businessName || '');
+        setShowGstForm(true);
+      }
       let addrs = [];
       if (Array.isArray(user.addresses) && user.addresses.length > 0) {
         addrs = user.addresses;
@@ -224,7 +235,12 @@ export default function CheckoutPage() {
   const standardCharge = Number(deliverySettings.standardDeliveryCharge) || 70;
   const deliveryCharge = cartSubtotal >= deliveryThreshold || cartSubtotal === 0 ? 0 : standardCharge;
   const discountAmount = appliedCoupon ? Number(appliedCoupon.appliedDiscount) || 0 : 0;
-  const totalAmount = Math.max(0, cartSubtotal - discountAmount) + deliveryCharge;
+  
+  // Wallet deduction calculation
+  const grossTotal = Math.max(0, cartSubtotal - discountAmount) + deliveryCharge;
+  const userWalletBalance = Number(user?.wallet?.balance || 0);
+  const walletDeduction = applyWallet ? Math.min(userWalletBalance, grossTotal) : 0;
+  const totalAmount = Math.max(0, grossTotal - walletDeduction);
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
@@ -287,10 +303,16 @@ export default function CheckoutPage() {
         }),
         subtotal: cartSubtotal,
         discountAmount,
+        walletAmountApplied: walletDeduction,
         couponCode: appliedCoupon ? appliedCoupon.code : '',
         deliveryCharge,
         totalAmount,
-        paymentMethod,
+        paymentMethod: totalAmount === 0 && walletDeduction > 0 ? 'Wallet' : paymentMethod,
+        gstDetails: showGstForm && checkoutGstin.trim() ? {
+          gstin: checkoutGstin.trim().toUpperCase(),
+          businessName: checkoutBusinessName.trim(),
+          billingAddress: street.trim()
+        } : null,
       };
 
       const res = await api.createOrder(orderPayload);
@@ -706,6 +728,51 @@ export default function CheckoutPage() {
                       </div>
                     </div>
                   )}
+
+                  {/* OPTIONAL GST DETAILS FOR B2B TAX INVOICE */}
+                  <div className="mt-4 pt-4 border-t border-gray-100">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={showGstForm}
+                        onChange={(e) => setShowGstForm(e.target.checked)}
+                        className="w-4 h-4 rounded text-[#01422e] focus:ring-[#01422e]"
+                      />
+                      <span className="text-xs font-bold text-gray-800">
+                        Add GST Details for Business Tax Invoice (Optional)
+                      </span>
+                    </label>
+
+                    {showGstForm && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 p-3.5 bg-[#f8f5f0] rounded-2xl border border-gray-200">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                            GSTIN (15 characters)
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={15}
+                            value={checkoutGstin}
+                            onChange={(e) => setCheckoutGstin(e.target.value.toUpperCase())}
+                            placeholder="08AAAAA0000A1Z5"
+                            className="w-full px-3 py-2 text-xs font-mono uppercase rounded-xl border border-gray-300 bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-gray-700 mb-1">
+                            Business / Company Name
+                          </label>
+                          <input
+                            type="text"
+                            value={checkoutBusinessName}
+                            onChange={(e) => setCheckoutBusinessName(e.target.value)}
+                            placeholder="Company Name"
+                            className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 bg-white"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Payment Selection */}
@@ -793,6 +860,35 @@ export default function CheckoutPage() {
                     ))}
                   </div>
 
+                  {/* AGRIVEDAM WALLET BALANCE TOGGLE */}
+                  {userWalletBalance > 0 && (
+                    <div className="p-3.5 bg-amber-50/80 rounded-2xl border border-amber-200">
+                      <label className="flex items-center justify-between cursor-pointer">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={applyWallet}
+                            onChange={(e) => setApplyWallet(e.target.checked)}
+                            className="w-4 h-4 text-[#01422e] rounded"
+                          />
+                          <div>
+                            <span className="text-xs font-bold text-[#01422e] block">
+                              Apply Agrivedam Wallet Credit
+                            </span>
+                            <span className="text-[11px] text-gray-500">
+                              Available: ₹{userWalletBalance}
+                            </span>
+                          </div>
+                        </div>
+                        {applyWallet && (
+                          <span className="font-extrabold text-xs text-emerald-700">
+                            -₹{walletDeduction}
+                          </span>
+                        )}
+                      </label>
+                    </div>
+                  )}
+
                   {/* Price Breakdown */}
                   <div className="border-t border-[#dfcbba] pt-3 space-y-2 text-xs">
                     <div className="flex justify-between text-gray-600">
@@ -804,6 +900,13 @@ export default function CheckoutPage() {
                       <div className="flex justify-between text-purple-700 font-semibold">
                         <span>Coupon ({appliedCoupon.code}):</span>
                         <span>-₹{discountAmount}</span>
+                      </div>
+                    )}
+
+                    {applyWallet && walletDeduction > 0 && (
+                      <div className="flex justify-between text-amber-700 font-semibold">
+                        <span>Agrivedam Wallet Applied:</span>
+                        <span>-₹{walletDeduction}</span>
                       </div>
                     )}
 

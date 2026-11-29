@@ -67,6 +67,58 @@ const userSchema = new mongoose.Schema({
     type: Object,
     default: null
   },
+  isPhoneVerified: {
+    type: Boolean,
+    default: true
+  },
+  isEmailVerified: {
+    type: Boolean,
+    default: true
+  },
+  wallet: {
+    balance: {
+      type: Number,
+      default: 250
+    },
+    transactions: {
+      type: Array,
+      default: [
+        {
+          id: 'wt_welcome_01',
+          type: 'credit',
+          amount: 250,
+          description: 'Welcome Vedic Purity Store Credit',
+          date: new Date().toISOString()
+        }
+      ]
+    }
+  },
+  gstDetails: {
+    gstin: { type: String, default: '' },
+    businessName: { type: String, default: '' },
+    billingAddress: { type: String, default: '' }
+  },
+  privacySettings: {
+    emailConsent: { type: Boolean, default: true },
+    smsConsent: { type: Boolean, default: true },
+    whatsappConsent: { type: Boolean, default: true },
+    marketingConsent: { type: Boolean, default: false }
+  },
+  themePreference: {
+    type: String,
+    enum: ['light', 'dark', 'system'],
+    default: 'light'
+  },
+  deletionRequested: {
+    status: { type: Boolean, default: false },
+    requestedAt: { type: Date, default: null }
+  },
+  loginOtp: {
+    code: { type: String, default: null },
+    expiresAt: { type: Date, default: null },
+    identifier: { type: String, default: null },
+    type: { type: String, default: 'mobile' }
+  },
   resetOtp: {
     type: String,
     default: null,

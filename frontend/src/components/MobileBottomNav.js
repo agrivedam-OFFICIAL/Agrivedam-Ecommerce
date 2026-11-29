@@ -65,8 +65,8 @@ export default function MobileBottomNav() {
     },
     {
       title: isCustomer ? 'Account' : 'Sign In',
-      url: null,
-      action: isCustomer ? () => setAccountMenuOpen(!accountMenuOpen) : () => {
+      url: isCustomer ? '/profile' : null,
+      action: isCustomer ? null : () => {
         if (setAuthModalMessage) setAuthModalMessage('');
         setAuthModalOpen(true);
       },

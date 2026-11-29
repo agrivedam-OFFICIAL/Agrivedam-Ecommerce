@@ -373,6 +373,120 @@ export function AuthProvider({ children }) {
     return true;
   };
 
+  // Theme State ('light' | 'dark' | 'system')
+  const [theme, setTheme] = useState('light');
+
+  // Initialize and apply theme
+  useEffect(() => {
+    try {
+      const savedTheme = localStorage.getItem('agrivedam_theme') || (user?.themePreference || 'light');
+      applyTheme(savedTheme);
+    } catch (e) {}
+  }, [user]);
+
+  const applyTheme = (newTheme) => {
+    setTheme(newTheme);
+    try {
+      localStorage.setItem('agrivedam_theme', newTheme);
+      const isDark = newTheme === 'dark' || (newTheme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    } catch (e) {}
+  };
+
+  const toggleTheme = async (selectedTheme) => {
+    const nextTheme = selectedTheme || (theme === 'dark' ? 'light' : 'dark');
+    applyTheme(nextTheme);
+    if (user && user._id) {
+      try {
+        await api.updateProfile({ themePreference: nextTheme });
+      } catch (e) {}
+    }
+  };
+
+  // OTP Login & Registration Methods
+  const sendLoginOtp = async ({ identifier, type = 'mobile' }) => {
+    return await api.sendLoginOtp({ identifier, type });
+  };
+
+  const verifyLoginOtp = async ({ identifier, otp, type = 'mobile' }) => {
+    const res = await api.verifyLoginOtp({ identifier, otp, type });
+    if (res && res.success && res.token && res.user) {
+      const userData = res.user?._doc || res.user;
+      setCookie('agrivedam_token', res.token);
+      try {
+        localStorage.setItem('agrivedam_token', res.token);
+        localStorage.setItem('agrivedam_user', JSON.stringify(userData));
+      } catch (e) {}
+      setToken(res.token);
+      setUser(userData);
+      setAuthModalOpen(false);
+      return { success: true, user: userData, token: res.token, message: res.message };
+    }
+    return { success: false, message: res?.message || 'OTP verification failed' };
+  };
+
+  const sendRegisterOtp = async ({ identifier, type = 'mobile' }) => {
+    return await api.sendRegisterOtp({ identifier, type });
+  };
+
+  const registerWithOtp = async (userData) => {
+    const res = await api.registerWithOtp(userData);
+    if (res && res.success && res.token && res.user) {
+      const userObj = res.user?._doc || res.user;
+      setCookie('agrivedam_token', res.token);
+      try {
+        localStorage.setItem('agrivedam_token', res.token);
+        localStorage.setItem('agrivedam_user', JSON.stringify(userObj));
+      } catch (e) {}
+      setToken(res.token);
+      setUser(userObj);
+      setAuthModalOpen(false);
+      return { success: true, user: userObj, message: res.message };
+    }
+    return { success: false, message: res?.message || 'Registration failed' };
+  };
+
+  // Customer Cancel Order & Refund Request
+  const cancelOrderWithRefund = async (orderId, { reason, refundMethod }) => {
+    const res = await api.cancelOrderWithRefund(orderId, { reason, refundMethod });
+    if (res && res.success && refundMethod === 'wallet' && user) {
+      // Refresh user to get updated wallet balance
+      try {
+        const meRes = await api.getMe(token);
+        if (meRes && meRes.success && meRes.user) {
+          setUser(meRes.user);
+          localStorage.setItem('agrivedam_user', JSON.stringify(meRes.user));
+        }
+      } catch (e) {}
+    }
+    return res;
+  };
+
+  // Wallet and Account lifecycle
+  const applyWallet = async (amount) => {
+    return await api.applyWallet(amount);
+  };
+
+  const getPaymentHistory = async () => {
+    return await api.getPaymentHistory();
+  };
+
+  const sendDeleteOtp = async () => {
+    return await api.sendDeleteOtp();
+  };
+
+  const confirmDeleteAccount = async (otp) => {
+    const res = await api.confirmDeleteAccount(otp);
+    if (res && res.success) {
+      logout();
+    }
+    return res;
+  };
+
   // Update Customer Profile
   const updateUserProfile = async (profileData) => {
     const res = await api.updateProfile(profileData);
@@ -413,6 +527,17 @@ export function AuthProvider({ children }) {
         logout,
         requireAuth,
         updateUserProfile,
+        sendLoginOtp,
+        verifyLoginOtp,
+        sendRegisterOtp,
+        registerWithOtp,
+        cancelOrderWithRefund,
+        applyWallet,
+        getPaymentHistory,
+        sendDeleteOtp,
+        confirmDeleteAccount,
+        theme,
+        toggleTheme,
 
         // Admin session (strictly for Admin Dashboard)
         adminUser,

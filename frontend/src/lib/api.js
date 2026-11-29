@@ -63,6 +63,27 @@ export const api = {
   login: (credentials) => fetchAPI('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
   adminLogin: (credentials) => fetchAPI('/auth/admin-login', { method: 'POST', body: JSON.stringify(credentials) }),
   register: (userData) => fetchAPI('/auth/register', { method: 'POST', body: JSON.stringify(userData) }),
+  sendLoginOtp: async (data) => {
+    let res = await fetchAPI('/auth/send-login-otp', { method: 'POST', body: JSON.stringify(data) });
+    if (!res.success && res.message && (res.message.includes('Route not found') || res.message.includes('404'))) {
+      res = await fetchAPI('/auth/login', { method: 'POST', body: JSON.stringify({ ...data, action: 'send-otp' }) });
+    }
+    return res;
+  },
+  verifyLoginOtp: async (data) => {
+    let res = await fetchAPI('/auth/verify-login-otp', { method: 'POST', body: JSON.stringify(data) });
+    if (!res.success && res.message && (res.message.includes('Route not found') || res.message.includes('404'))) {
+      res = await fetchAPI('/auth/login', { method: 'POST', body: JSON.stringify({ ...data, action: 'verify-otp' }) });
+    }
+    return res;
+  },
+  sendRegisterOtp: (data) => fetchAPI('/auth/send-register-otp', { method: 'POST', body: JSON.stringify(data) }),
+  registerWithOtp: (data) => fetchAPI('/auth/register-with-otp', { method: 'POST', body: JSON.stringify(data) }),
+  applyWallet: (amount) => fetchAPI('/auth/wallet/apply', { method: 'POST', body: JSON.stringify({ amount }) }),
+  cancelOrderWithRefund: (orderId, data) => fetchAPI(`/auth/orders/${orderId}/cancel-refund`, { method: 'POST', body: JSON.stringify(data) }),
+  getPaymentHistory: () => fetchAPI('/auth/payment-history'),
+  sendDeleteOtp: () => fetchAPI('/auth/send-delete-otp', { method: 'POST' }),
+  confirmDeleteAccount: (otp) => fetchAPI('/auth/confirm-delete-account', { method: 'POST', body: JSON.stringify({ otp }) }),
   adminRegister: (adminData) => fetchAPI('/auth/admin-register', { method: 'POST', body: JSON.stringify(adminData) }),
   getAdminStatus: () => fetchAPI('/auth/admin-status'),
   forgotPassword: (email) => fetchAPI('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
