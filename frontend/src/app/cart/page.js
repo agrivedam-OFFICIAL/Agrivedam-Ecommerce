@@ -126,13 +126,13 @@ export default function CartPage() {
         />
 
         {/* HERO BANNER */}
-        <div className="bg-[#f7f2ea] border-b border-[#dfcbba] py-2.5 sm:py-3.5">
+        <div className="cart-heading-banner bg-[#f7f2ea] dark:bg-[#0b130f] border-b border-[#dfcbba] dark:border-emerald-950/60 py-2.5 sm:py-3.5">
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 flex items-center justify-between">
             <div>
-              <h1 className="font-serif text-xl sm:text-2xl font-bold text-[#01422e]">
+              <h1 className="font-serif text-xl sm:text-2xl font-bold text-[#01422e] dark:!text-white">
                 Your Shopping Cart ({cartCount} {cartCount === 1 ? 'item' : 'items'})
               </h1>
-              <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
+              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-0.5">
                 Review your fresh, unadulterated organic farm staples before safe checkout.
               </p>
             </div>
@@ -196,7 +196,7 @@ export default function CartPage() {
                   return (
                     <div
                       key={cartKey}
-                      className="p-4 sm:p-6 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 hover:bg-[#fcfbf9] transition"
+                      className="cart-item-row p-4 sm:p-6 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 hover:bg-[#fcfbf9] dark:hover:bg-transparent transition"
                     >
                       {/* Product Thumbnail */}
                       <Link
@@ -265,21 +265,21 @@ export default function CartPage() {
 
                       {/* Quantity Selector & Item Total */}
                       <div className="flex items-center justify-between w-full sm:w-auto gap-4 sm:gap-6">
-                        <div className="flex items-center border border-[#dfcbba] rounded-full overflow-hidden bg-white">
+                        <div className="quantity-stepper flex items-center border border-[#dfcbba] dark:border-emerald-950 rounded-full overflow-hidden bg-white dark:bg-[#121c17]">
                           <button
                             type="button"
                             onClick={() => updateQuantity(cartKey, Math.max(1, item.quantity - 1))}
-                            className="px-3 py-1.5 text-gray-700 hover:bg-[#f5efe6] font-bold cursor-pointer transition"
+                            className="quantity-btn px-3 py-1.5 text-gray-700 dark:text-gray-200 hover:bg-[#f5efe6] dark:hover:bg-transparent font-bold cursor-pointer transition"
                           >
                             -
                           </button>
-                          <span className="px-3 py-1.5 text-xs font-bold text-[#01422e] min-w-[32px] text-center">
+                          <span className="px-3 py-1.5 text-xs font-bold text-[#01422e] dark:text-emerald-400 min-w-[32px] text-center">
                             {item.quantity}
                           </span>
                           <button
                             type="button"
                             onClick={() => updateQuantity(cartKey, item.quantity + 1)}
-                            className="px-3 py-1.5 text-gray-700 hover:bg-[#f5efe6] font-bold cursor-pointer transition"
+                            className="quantity-btn px-3 py-1.5 text-gray-700 dark:text-gray-200 hover:bg-[#f5efe6] dark:hover:bg-transparent font-bold cursor-pointer transition"
                           >
                             +
                           </button>
@@ -335,12 +335,12 @@ export default function CartPage() {
                     <span className="flex items-center gap-1.5 text-[#01422e] text-[11px] sm:text-xs">
                       <Truck className="w-4 h-4 text-agri-gold-dark flex-shrink-0" />
                       {isFreeDelivery ? (
-                        <span className="text-emerald-800 font-extrabold flex items-center gap-1">
-                          🎉 FREE EXPRESS DELIVERY!
+                        <span className="text-emerald-800 dark:text-emerald-400 font-bold flex items-center gap-1">
+                          🎉 Free Delivery Unlocked
                         </span>
                       ) : (
                         <span>
-                          Add <strong>₹{amountNeededForFreeDelivery}</strong> for <strong>FREE DELIVERY!</strong>
+                          Add <strong>₹{amountNeededForFreeDelivery}</strong> for <strong>Free Delivery</strong>
                         </span>
                       )}
                     </span>
@@ -404,7 +404,7 @@ export default function CartPage() {
                       <button
                         type="submit"
                         disabled={couponLoading || !couponCode.trim()}
-                        className="px-4 py-2 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] text-xs font-bold rounded-xl disabled:opacity-50 transition cursor-pointer"
+                        className="coupon-apply-btn px-4 py-2 bg-yellow-400 hover:bg-yellow-500 text-black dark:bg-yellow-400 dark:hover:bg-yellow-500 dark:text-black text-xs font-bold rounded-xl disabled:opacity-50 transition cursor-pointer shadow-xs"
                       >
                         {couponLoading ? '...' : 'Apply'}
                       </button>

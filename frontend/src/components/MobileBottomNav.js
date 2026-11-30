@@ -112,19 +112,19 @@ export default function MobileBottomNav() {
               </button>
             </div>
 
-            <div className="space-y-2">
+            <div className="user-profile-mobile space-y-2">
               <Link
                 href="/profile"
                 onClick={() => setAccountMenuOpen(false)}
-                className="flex items-center justify-between p-3 rounded-2xl bg-[#fcfbf9] hover:bg-[#f5efe6] border border-[#dfcbba]/50 transition"
+                className="flex items-center justify-between p-3 rounded-2xl bg-[#fcfbf9] hover:bg-[#f5efe6] dark:hover:!text-black border border-[#dfcbba]/50 transition group"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-xl bg-[#01422e]/10 text-[#01422e] flex items-center justify-center">
                     <User className="w-4 h-4 text-[#01422e]" />
                   </div>
                   <div>
-                    <span className="text-xs font-bold text-gray-900 block">My Profile</span>
-                    <span className="text-[10px] text-gray-500 block">View & edit personal info and addresses</span>
+                    <span className="text-xs font-bold text-gray-900 group-hover:text-black dark:group-hover:!text-black block">My Profile</span>
+                    <span className="text-[10px] text-gray-500 group-hover:text-black dark:group-hover:!text-black block">View & edit personal info and addresses</span>
                   </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-gray-400" />
@@ -133,15 +133,15 @@ export default function MobileBottomNav() {
               <Link
                 href="/orders"
                 onClick={() => setAccountMenuOpen(false)}
-                className="flex items-center justify-between p-3 rounded-2xl bg-[#fcfbf9] hover:bg-[#f5efe6] border border-[#dfcbba]/50 transition"
+                className="flex items-center justify-between p-3 rounded-2xl bg-[#fcfbf9] hover:bg-[#f5efe6] dark:hover:!text-black border border-[#dfcbba]/50 transition group"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-700 flex items-center justify-center">
                     <PackageCheck className="w-4 h-4 text-agri-gold-dark" />
                   </div>
                   <div>
-                    <span className="text-xs font-bold text-gray-900 block">My Orders</span>
-                    <span className="text-[10px] text-gray-500 block">Track shipments, invoices & order history</span>
+                    <span className="text-xs font-bold text-gray-900 group-hover:text-black dark:group-hover:!text-black block">My Orders</span>
+                    <span className="text-[10px] text-gray-500 group-hover:text-black dark:group-hover:!text-black block">Track shipments, invoices & order history</span>
                   </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-gray-400" />
@@ -153,13 +153,13 @@ export default function MobileBottomNav() {
                   logout();
                   setAccountMenuOpen(false);
                 }}
-                className="w-full flex items-center justify-between p-3 rounded-2xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-100 transition cursor-pointer text-left"
+                className="w-full flex items-center justify-between p-3 rounded-2xl bg-red-50 hover:bg-red-100 dark:hover:!text-black text-red-600 border border-red-100 transition cursor-pointer text-left group"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-xl bg-red-100 flex items-center justify-center">
                     <LogOut className="w-4 h-4 text-red-600" />
                   </div>
-                  <span className="text-xs font-bold">Sign Out</span>
+                  <span className="text-xs font-bold group-hover:text-black dark:group-hover:!text-black">Sign Out</span>
                 </div>
               </button>
             </div>
@@ -189,7 +189,7 @@ export default function MobileBottomNav() {
                 <div className="relative">
                   <Icon className={`w-5 h-5 transition-transform ${isActive ? 'scale-110 text-agri-gold-dark stroke-[2.2]' : 'stroke-[1.8]'}`} />
                   {tab.badge > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 bg-agri-gold text-[#01422e] font-bold text-[9px] px-1 flex items-center justify-center rounded-full shadow-xs border border-white">
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 bg-agri-gold text-[#01422e] dark:text-black font-bold text-[9px] px-1 flex items-center justify-center rounded-full shadow-xs border border-white dark:border-[#121c17]">
                       {tab.badge}
                     </span>
                   )}

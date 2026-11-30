@@ -6,6 +6,27 @@ import { getCookie, setCookie, deleteCookie, clearAllAuthCookies } from '../lib/
 
 const AuthContext = createContext();
 
+function isTokenExpired(token) {
+  if (!token || typeof token !== 'string') return true;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    const base64Url = parts[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    const parsed = JSON.parse(jsonPayload);
+    if (!parsed || !parsed.exp) return false;
+    return (parsed.exp * 1000) <= Date.now();
+  } catch (e) {
+    return false;
+  }
+}
+
 export function AuthProvider({ children }) {
   // Customer User (Strictly for Main Website Store)
   const [user, setUser] = useState(null);
@@ -91,26 +112,42 @@ export function AuthProvider({ children }) {
           setAdminToken(null);
           setAdminUser(null);
         } else if (adminTok) {
-          // Validate Admin in MongoDB with explicit admin token
-          try {
-            const meRes = await api.getMe(adminTok);
-            if (meRes && meRes.success && meRes.user && meRes.user.role === 'admin') {
-              setAdminToken(adminTok);
-              setAdminUser(meRes.user);
-              try {
-                localStorage.setItem('agrivedam_admin_token', adminTok);
-                localStorage.setItem('agrivedam_admin_user', JSON.stringify(meRes.user));
-              } catch (e) {}
-            } else if (meRes && meRes.message === 'User not found') {
-              deleteCookie('agrivedam_admin_token');
-              try {
-                localStorage.removeItem('agrivedam_admin_token');
-                localStorage.removeItem('agrivedam_admin_user');
-              } catch (e) {}
-              setAdminToken(null);
-              setAdminUser(null);
+          // Check client-side JWT expiration (24h token validity)
+          const isExpired = isTokenExpired(adminTok);
+          if (isExpired) {
+            deleteCookie('agrivedam_admin_token');
+            try {
+              localStorage.removeItem('agrivedam_admin_token');
+              localStorage.removeItem('agrivedam_admin_user');
+            } catch (e) {}
+            setAdminToken(null);
+            setAdminUser(null);
+          } else {
+            // Token is still active within its 24-hour lifetime.
+            // Verify and refresh Admin profile in MongoDB in background
+            try {
+              const meRes = await api.getMe(adminTok);
+              if (meRes && meRes.success && meRes.user && meRes.user.role === 'admin') {
+                setAdminToken(adminTok);
+                setAdminUser(meRes.user);
+                try {
+                  localStorage.setItem('agrivedam_admin_token', adminTok);
+                  localStorage.setItem('agrivedam_admin_user', JSON.stringify(meRes.user));
+                } catch (e) {}
+              } else if (meRes && meRes.message && (meRes.message.includes('token failed') || meRes.message.includes('jwt expired'))) {
+                deleteCookie('agrivedam_admin_token');
+                try {
+                  localStorage.removeItem('agrivedam_admin_token');
+                  localStorage.removeItem('agrivedam_admin_user');
+                } catch (e) {}
+                setAdminToken(null);
+                setAdminUser(null);
+              }
+            } catch (e) {
+              // On transient network or server errors, keep admin session intact - do NOT log out!
+              console.warn('Transient error refreshing admin session in initAuth:', e);
             }
-          } catch (e) {}
+          }
         }
 
         if (userTok) {
@@ -219,6 +256,17 @@ export function AuthProvider({ children }) {
 
     return () => clearInterval(interval);
   }, [token, user]);
+
+  // Proactively auto-logout Admin when session expires (401 from any admin API)
+  useEffect(() => {
+    const handleAdminSessionExpired = () => {
+      adminLogout();
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('agrivedam_admin_session_expired', handleAdminSessionExpired);
+      return () => window.removeEventListener('agrivedam_admin_session_expired', handleAdminSessionExpired);
+    }
+  }, []);
 
   // Customer Login (Website Store - Strictly for regular customers)
   const login = async (email, password) => {
@@ -388,6 +436,11 @@ export function AuthProvider({ children }) {
     setTheme(newTheme);
     try {
       localStorage.setItem('agrivedam_theme', newTheme);
+      // Strictly isolate dark theme to Customer Store only: NEVER apply to Admin side
+      if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
+        document.documentElement.classList.remove('dark');
+        return;
+      }
       const isDark = newTheme === 'dark' || (newTheme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
       if (isDark) {
         document.documentElement.classList.add('dark');

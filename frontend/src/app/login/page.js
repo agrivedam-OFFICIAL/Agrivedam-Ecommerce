@@ -70,7 +70,6 @@ export default function LoginPage() {
   const [maskedDestination, setMaskedDestination] = useState('');
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [resendCooldown, setResendCooldown] = useState(0);
-  const [demoOtpHint, setDemoOtpHint] = useState('');
 
   // Feedback states
   const [loading, setLoading] = useState(false);
@@ -106,7 +105,6 @@ export default function LoginPage() {
     setOtpDigits(['', '', '', '', '', '']);
     setError('');
     setSuccess('');
-    setDemoOtpHint('');
     setLoginWithPasswordOnly(false);
   };
 
@@ -116,7 +114,6 @@ export default function LoginPage() {
     setOtpDigits(['', '', '', '', '', '']);
     setError('');
     setSuccess('');
-    setDemoOtpHint('');
   };
 
   // OTP Box change handler
@@ -182,9 +179,6 @@ export default function LoginPage() {
         setMaskedDestination(res.maskedDestination || identifier);
         setResendCooldown(30);
         setSuccess(`Verification code sent to ${res.maskedDestination || identifier}`);
-        if (res.testOtp) {
-          setDemoOtpHint(res.testOtp);
-        }
         setTimeout(() => otpInputRefs.current[0]?.focus(), 150);
       } else {
         setError(res?.message || 'Failed to send OTP. Please check your credentials.');
@@ -289,7 +283,6 @@ export default function LoginPage() {
         setMaskedDestination(res.maskedDestination || regPhone);
         setResendCooldown(30);
         setSuccess(`OTP sent to ${res.maskedDestination || regPhone}`);
-        if (res.testOtp) setDemoOtpHint(res.testOtp);
         setTimeout(() => otpInputRefs.current[0]?.focus(), 150);
       } else {
         setError(res?.message || 'Registration failed. Mobile or email may already be registered.');
@@ -444,23 +437,6 @@ export default function LoginPage() {
               <div className="mb-5 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm flex items-start gap-2.5 animate-fadeIn">
                 <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <span>{success}</span>
-              </div>
-            )}
-
-            {/* DEMO / TEST OTP HINT */}
-            {demoOtpHint && (
-              <div className="mb-4 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs flex items-center justify-between">
-                <span>Demo Verification OTP: <strong>{demoOtpHint}</strong></span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const digits = demoOtpHint.split('');
-                    setOtpDigits(digits);
-                  }}
-                  className="px-2 py-0.5 bg-amber-200 dark:bg-amber-800 rounded font-semibold text-[11px] hover:opacity-80"
-                >
-                  Auto-Fill
-                </button>
               </div>
             )}
 

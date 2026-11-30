@@ -10,9 +10,13 @@ export default function ProductCard({ product, isWishlist = false }) {
   const { addToCart, toggleWishlist, isInWishlist } = useCart();
   const isWish = isInWishlist(product._id || product.id);
 
-  const mainImage = product.images && product.images.length > 0 
+  const primaryImage = product.images && product.images.length > 0 
     ? product.images[0] 
     : (product.image || '/logo.png');
+
+  const secondaryImage = (product.images && product.images.length > 1 && product.images[1] && product.images[1] !== primaryImage)
+    ? product.images[1]
+    : (product.secondaryImage && product.secondaryImage !== primaryImage ? product.secondaryImage : null);
 
   const origPrice = Number(product.originalPrice) || 0;
   const currentPrice = Number(product.price) || origPrice;
@@ -67,17 +71,34 @@ export default function ProductCard({ product, isWishlist = false }) {
         )}
       </button>
 
-      {/* Image container - compact aspect-square with full object-cover (no side gaps, reduced card height) */}
+      {/* Image container - compact aspect-square with full object-cover and smooth secondary image hover */}
       <Link href={`/products/${product._id || product.id || product.slug}`} className="block relative w-full aspect-square bg-[#ece8e0] overflow-hidden">
+        {/* Primary Product Image */}
         <Image
-          src={mainImage}
+          src={primaryImage}
           alt={product.name}
           fill
-          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-          className={`object-cover object-center w-full h-full group-hover:scale-105 transition-transform duration-500 ${isOutOfStock ? 'opacity-65 grayscale-[30%]' : ''}`}
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+          className={`object-cover object-center w-full h-full transition-all duration-500 ${
+            secondaryImage ? 'group-hover:opacity-0 group-hover:scale-105' : 'group-hover:scale-105'
+          } ${isOutOfStock ? 'opacity-65 grayscale-[30%]' : ''}`}
         />
+
+        {/* Secondary Product Image (Swaps seamlessly on pointer hover without layout shifts) */}
+        {secondaryImage && (
+          <Image
+            src={secondaryImage}
+            alt={`${product.name} alternate view`}
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+            className={`absolute inset-0 object-cover object-center w-full h-full opacity-0 group-hover:opacity-100 transition-all duration-500 group-hover:scale-105 ${
+              isOutOfStock ? 'opacity-65 grayscale-[30%]' : ''
+            }`}
+          />
+        )}
+
         {isOutOfStock && (
-          <div className="absolute inset-0 bg-black/25 flex items-center justify-center p-2 pointer-events-none">
+          <div className="absolute inset-0 bg-black/25 flex items-center justify-center p-2 pointer-events-none z-10">
             <span className="bg-red-600 text-white text-[10px] sm:text-xs font-extrabold px-3 py-1.5 rounded-full shadow-lg uppercase tracking-wider border border-white/40">
               Out of Stock
             </span>
@@ -160,8 +181,8 @@ export default function ProductCard({ product, isWishlist = false }) {
             className="relative overflow-hidden group w-full py-2 px-1.5 sm:px-3 bg-amber-50 md:bg-amber-50 active:bg-agri-gold border-2 border-agri-gold text-[#01422e] rounded-none text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 shadow-xs transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap active:scale-[0.98]"
           >
             <span className="hidden md:block absolute inset-0 w-0 bg-agri-gold transition-all duration-300 ease-out group-hover:w-full" />
-            <ShoppingCart className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#01422e] transition-colors flex-shrink-0" />
-            <span className="relative z-10 font-bold text-[#01422e] transition-colors">
+            <ShoppingCart className="move-to-cart-icon relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#01422e] dark:group-hover:!text-black transition-colors flex-shrink-0" />
+            <span className="move-to-cart-text relative z-10 font-bold text-[#01422e] dark:group-hover:!text-black transition-colors">
               {!isOutOfStock ? (isWishlist ? 'Move to Cart' : 'Add To Cart') : 'Out of Stock'}
             </span>
           </button>

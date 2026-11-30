@@ -25,7 +25,12 @@ import {
   Truck,
   Calendar,
   ArrowRight,
-  CheckCircle2
+  CheckCircle2,
+  MessageSquare,
+  Check,
+  Edit3,
+  User,
+  ShieldCheck
 } from 'lucide-react';
 
 export default function ProductDetailPage() {
@@ -40,6 +45,33 @@ export default function ProductDetailPage() {
   const [selectedVariant, setSelectedVariant] = useState(null);
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [copiedLink, setCopiedLink] = useState(false);
+  const scrollRef = React.useRef(null);
+
+  const scroll = (direction) => {
+    if (scrollRef.current) {
+      const scrollAmount = 320;
+      scrollRef.current.scrollBy({
+        left: direction === 'left' ? -scrollAmount : scrollAmount,
+        behavior: 'smooth'
+      });
+    }
+  };
+
+  // Section 06: Product-Specific Customer Reviews State
+  const [reviews, setReviews] = useState([]);
+  const [reviewCount, setReviewCount] = useState(0);
+  const [avgRating, setAvgRating] = useState(0);
+  const [loadingReviews, setLoadingReviews] = useState(true);
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewSuccess, setReviewSuccess] = useState('');
+  const [reviewError, setReviewError] = useState('');
+  const [reviewForm, setReviewForm] = useState({
+    name: '',
+    email: '',
+    rating: 5,
+    comment: ''
+  });
 
   // Accordion Dropdowns State: "Product Specifications" open by default
   const [openSections, setOpenSections] = useState({
@@ -58,38 +90,89 @@ export default function ProductDetailPage() {
 
   const { addToCart, toggleWishlist, isInWishlist } = useCart();
 
+  const fetchProductReviews = async (targetIdOrSlug) => {
+    if (!targetIdOrSlug) return;
+    try {
+      setLoadingReviews(true);
+      const revRes = await api.getProductReviews(targetIdOrSlug);
+      if (revRes && revRes.success && Array.isArray(revRes.reviews)) {
+        setReviews(revRes.reviews);
+        setReviewCount(revRes.count || revRes.reviews.length);
+        setAvgRating(revRes.averageRating || 0);
+      } else {
+        setReviews([]);
+        setReviewCount(0);
+        setAvgRating(0);
+      }
+    } catch (err) {
+      console.error('Error fetching product reviews:', err);
+      setReviews([]);
+    } finally {
+      setLoadingReviews(false);
+    }
+  };
+
   useEffect(() => {
     async function loadProduct() {
       try {
         setLoading(true);
+        let loadedProd = null;
         const res = await api.getProduct(id);
         if (res.success && res.product) {
-          setProduct(res.product);
-          if (Array.isArray(res.product.variants) && res.product.variants.length > 0) {
-            const def = res.product.variants.find((v) => v.isDefault) || res.product.variants[0];
-            setSelectedVariant(def);
-          }
+          loadedProd = res.product;
         } else {
           const allRes = await api.getProducts();
-          if (allRes.success) {
-            const found = allRes.products.find(p => p._id === id || p.slug === id || p.id === id);
-            if (found) {
-              setProduct(found);
-              if (Array.isArray(found.variants) && found.variants.length > 0) {
-                const def = found.variants.find((v) => v.isDefault) || found.variants[0];
-                setSelectedVariant(def);
-              }
-            }
+          if (allRes.success && Array.isArray(allRes.products)) {
+            loadedProd = allRes.products.find(p => p._id === id || p.slug === id || p.id === id);
           }
         }
 
-        // Fetch "You May Also Like" random products
+        if (loadedProd) {
+          setProduct(loadedProd);
+          if (Array.isArray(loadedProd.variants) && loadedProd.variants.length > 0) {
+            const def = loadedProd.variants.find((v) => v.isDefault) || loadedProd.variants[0];
+            setSelectedVariant(def);
+          }
+          // Fetch product-specific reviews
+          fetchProductReviews(loadedProd._id || loadedProd.id || loadedProd.slug || id);
+        }
+
+        // View Similar Products Section: 10 products from same category
         const allProdsRes = await api.getProducts();
         if (allProdsRes.success && Array.isArray(allProdsRes.products)) {
-          const others = allProdsRes.products.filter(p => (p._id !== id && p.id !== id && p.slug !== id));
-          // Shuffle randomly on each visit so fresh recommendations appear
-          const shuffled = [...others].sort(() => 0.5 - Math.random()).slice(0, 4);
-          setRelatedProducts(shuffled);
+          const currentProdId = loadedProd?._id || loadedProd?.id || id;
+          const currentSlug = loadedProd?.slug || '';
+          const currentCategory = (loadedProd?.category || '').toLowerCase().trim();
+
+          // Exclude currently viewed product & unpublished/inactive
+          const candidateProducts = allProdsRes.products.filter(p => {
+            const pId = p._id || p.id;
+            const pSlug = p.slug || '';
+            const isCurrent = pId === currentProdId || (currentSlug && pSlug === currentSlug) || pId === id;
+            const isUnpublished = p.inStock === false && Number(p.stock) <= 0;
+            return !isCurrent && !isUnpublished;
+          });
+
+          // Prefer same category or related product tags
+          const sameCategoryProds = candidateProducts.filter(p => {
+            const pCat = (p.category || '').toLowerCase().trim();
+            return pCat && currentCategory && (pCat === currentCategory || pCat.includes(currentCategory) || currentCategory.includes(pCat));
+          });
+
+          // Randomized/rotated selection from same category first
+          const shuffledCategory = [...sameCategoryProds].sort(() => 0.5 - Math.random());
+          let finalSimilar = shuffledCategory.slice(0, 10);
+
+          // If fewer than 10 in same category, supplement with remaining active products
+          if (finalSimilar.length < 10) {
+            const alreadySelected = new Set(finalSimilar.map(p => p._id || p.id));
+            const remainingOther = candidateProducts
+              .filter(p => !alreadySelected.has(p._id || p.id))
+              .sort(() => 0.5 - Math.random());
+            finalSimilar = [...finalSimilar, ...remainingOther].slice(0, 10);
+          }
+
+          setRelatedProducts(finalSimilar);
         }
       } catch (err) {
         console.error('Error loading product:', err);
@@ -163,6 +246,40 @@ export default function ProductDetailPage() {
       navigator.clipboard?.writeText(window.location.href);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
+    }
+  };
+
+  const handleReviewSubmit = async (e) => {
+    e.preventDefault();
+    if (!reviewForm.name.trim() || !reviewForm.comment.trim()) {
+      setReviewError('Please provide your name and your review feedback.');
+      return;
+    }
+    setSubmittingReview(true);
+    setReviewError('');
+    setReviewSuccess('');
+    try {
+      const res = await api.submitFeedback({
+        userName: reviewForm.name.trim(),
+        userEmail: reviewForm.email.trim() || 'customer@agrivedam.com',
+        productId: String(product._id || product.id || id),
+        productName: product.name,
+        productImage: rawImages[0] || '',
+        rating: Number(reviewForm.rating) || 5,
+        comment: reviewForm.comment.trim()
+      });
+      if (res && res.success) {
+        setReviewSuccess('Thank you! Your verified review has been recorded.');
+        setReviewForm({ name: '', email: '', rating: 5, comment: '' });
+        setShowReviewForm(false);
+        fetchProductReviews(product._id || product.id || product.slug || id);
+      } else {
+        setReviewError(res.message || 'Failed to submit review.');
+      }
+    } catch (err) {
+      setReviewError('Unable to record your review. Please try again.');
+    } finally {
+      setSubmittingReview(false);
     }
   };
 
@@ -325,12 +442,12 @@ export default function ProductDetailPage() {
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold text-[#01422e] uppercase tracking-wider bg-[#f5efe6] border border-[#dfcbba] px-3 py-0.5 rounded-full">
+                    <span className="text-[11px] font-bold text-[#01422e] dark:text-emerald-300 uppercase tracking-wider bg-[#f5efe6] dark:bg-[#121c17] border border-[#dfcbba] dark:border-emerald-950 px-3 py-0.5 rounded-full">
                       {product.category}
                     </span>
                     {product.brand && (
-                      <span className="text-xs text-gray-500 font-semibold">
-                        by <span className="text-gray-800 font-bold">{product.brand}</span>
+                      <span className="text-xs text-gray-500 dark:text-gray-400 font-semibold">
+                        by <span className="text-gray-800 dark:text-gray-200 font-bold">{product.brand}</span>
                       </span>
                     )}
                   </div>
@@ -341,25 +458,25 @@ export default function ProductDetailPage() {
                         <Star key={i} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                       ))}
                     </div>
-                    <span className="font-black text-amber-950 text-sm">{product.rating || 4.8}</span>
-                    <span className="text-gray-700 font-bold text-xs">({product.numReviews || 124} reviews)</span>
+                    <span className="font-black text-amber-950 dark:text-black text-sm">{product.rating || 4.8}</span>
+                    <span className="product-reviews-count text-gray-700 dark:text-black font-bold text-xs">({product.numReviews || 124} reviews)</span>
                   </div>
                 </div>
 
                 {/* Product Name */}
-                <h1 className="font-serif text-2xl sm:text-3xl font-bold text-gray-900 leading-tight">
+                <h1 className="font-serif text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white leading-tight">
                   {product.name}
                 </h1>
 
                 {/* SKU & Origin Subtitle */}
-                <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 mt-2">
+                <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-gray-400 mt-2">
                   {currentSku && (
-                    <span className="font-mono bg-gray-100 px-2 py-0.5 rounded-md text-gray-700 font-semibold">
+                    <span className="product-sku-badge font-mono bg-gray-100 dark:bg-amber-100 px-2 py-0.5 rounded-md text-gray-700 dark:text-black font-semibold border border-transparent dark:border-amber-300">
                       SKU: {currentSku}
                     </span>
                   )}
                   {product.origin && (
-                    <span className="flex items-center gap-1 text-[#01422e] font-semibold">
+                    <span className="flex items-center gap-1 text-[#01422e] dark:text-emerald-300 font-semibold">
                       <Sparkles className="w-3.5 h-3.5 text-agri-gold-dark" />
                       {product.origin}
                     </span>
@@ -371,11 +488,11 @@ export default function ProductDetailPage() {
               {Array.isArray(product.variants) && product.variants.length > 0 && (
                 <div className="space-y-2 pt-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-gray-800 uppercase tracking-wide flex items-center gap-1.5">
-                      <Package className="w-3.5 h-3.5 text-[#01422e]" />
+                    <label className="text-xs font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wide flex items-center gap-1.5">
+                      <Package className="w-3.5 h-3.5 text-[#01422e] dark:text-emerald-300" />
                       <span>Select Net Quantity / Pack Size:</span>
                     </label>
-                    <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200">
+                    <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-[#0c1410] px-2.5 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-950">
                       Selected: {currentWeightLabel}
                     </span>
                   </div>
@@ -397,22 +514,22 @@ export default function ProductDetailPage() {
                           onClick={() => setSelectedVariant(v)}
                           className={`relative p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                             isSelected
-                              ? 'bg-[#01422e] text-white border-[#01422e] shadow-md ring-2 ring-emerald-600/30'
-                              : 'bg-white hover:bg-[#fbf7f2] text-gray-800 border-[#dfcbba]'
+                              ? 'bg-[#01422e] dark:bg-[#01422e] text-white border-[#01422e] dark:border-emerald-500 shadow-md ring-2 ring-emerald-600/30'
+                              : 'bg-white dark:bg-[#121c17] hover:bg-[#fbf7f2] dark:hover:bg-[#18261f] text-gray-800 dark:text-gray-200 border-[#dfcbba] dark:border-emerald-950'
                           }`}
                         >
                           <div className="flex items-center justify-between mb-1">
                             <span className="text-xs font-black truncate">{vWeight}</span>
                             {vDisc > 0 && (
                               <span className={`text-[9px] font-black px-1.5 py-0.2 rounded uppercase ${
-                                isSelected ? 'bg-amber-400 text-slate-950' : 'bg-emerald-100 text-emerald-800'
+                                isSelected ? 'bg-amber-400 text-slate-950' : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
                               }`}>
                                 {vDisc}% OFF
                               </span>
                             )}
                           </div>
                           <div className="flex items-baseline gap-1.5">
-                            <span className={`text-sm font-extrabold ${isSelected ? 'text-amber-300' : 'text-[#01422e]'}`}>
+                            <span className={`text-sm font-extrabold ${isSelected ? 'text-amber-300' : 'text-[#01422e] dark:text-emerald-300'}`}>
                               ₹{vPrice}
                             </span>
                             {vOrig > vPrice && (
@@ -434,9 +551,9 @@ export default function ProductDetailPage() {
               )}
 
               {/* PRICE BLOCK (Clean Single Baseline Horizontal Alignment, No Vertical Jump) */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-[#f5efe6]/70 border border-[#dfcbba]">
+              <div className="p-4 sm:p-5 rounded-2xl bg-[#f5efe6]/70 dark:bg-[#121c17] border border-[#dfcbba] dark:border-emerald-950">
                 <div className="flex items-center gap-3 flex-wrap">
-                  <span className="text-3xl sm:text-4xl font-extrabold text-[#01422e] tracking-tight tabular-nums">
+                  <span className="text-3xl sm:text-4xl font-extrabold text-[#01422e] dark:text-emerald-300 tracking-tight tabular-nums">
                     ₹{sellPrice}
                   </span>
                   {origPrice > sellPrice && (
@@ -451,33 +568,33 @@ export default function ProductDetailPage() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between text-xs mt-2.5 pt-2 border-t border-[#dfcbba]/60 gap-2">
+                <div className="flex flex-wrap items-center justify-between text-xs mt-2.5 pt-2 border-t border-[#dfcbba]/60 dark:border-emerald-950 gap-2">
                   {savings > 0 ? (
-                    <span className="text-sm font-black text-emerald-800 flex items-center gap-1.5">
+                    <span className="text-sm font-black text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5">
                       <span>🎉</span> You Save ₹{savings} ({discountPct}% OFF)
                     </span>
                   ) : (
-                    <span className="text-xs font-bold text-emerald-800">Farm-Fresh Pure Price Guarantee</span>
+                    <span className="text-xs font-bold text-emerald-800 dark:text-emerald-400">Farm-Fresh Pure Price Guarantee</span>
                   )}
-                  <span className="text-gray-500 font-medium">Inclusive of all taxes (GST {product.taxPercent || 5}%)</span>
+                  <span className="text-gray-500 dark:text-gray-400 font-medium">Inclusive of all taxes (GST {product.taxPercent || 5}%)</span>
                 </div>
               </div>
 
               {/* Specifications Quick Badges */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                <div className="p-3 bg-white rounded-xl border border-[#dfcbba] text-xs">
+                <div className="p-3 bg-white dark:bg-[#121c17] rounded-xl border border-[#dfcbba] dark:border-emerald-950 text-xs">
                   <span className="text-gray-400 block text-[10px] uppercase font-bold">Net Quantity</span>
-                  <span className="font-bold text-gray-900">{currentWeightLabel}</span>
+                  <span className="font-bold text-gray-900 dark:text-gray-100">{currentWeightLabel}</span>
                 </div>
 
-                <div className="p-3 bg-white rounded-xl border border-[#dfcbba] text-xs">
+                <div className="p-3 bg-white dark:bg-[#121c17] rounded-xl border border-[#dfcbba] dark:border-emerald-950 text-xs">
                   <span className="text-gray-400 block text-[10px] uppercase font-bold">Packaging</span>
-                  <span className="font-bold text-gray-900">{product.packagingType || 'Jar'}</span>
+                  <span className="font-bold text-gray-900 dark:text-gray-100">{product.packagingType || 'Jar'}</span>
                 </div>
 
-                <div className="p-3 bg-white rounded-xl border border-[#dfcbba] text-xs">
+                <div className="p-3 bg-white dark:bg-[#121c17] rounded-xl border border-[#dfcbba] dark:border-emerald-950 text-xs">
                   <span className="text-gray-400 block text-[10px] uppercase font-bold">Form / Texture</span>
-                  <span className="font-bold text-gray-900">{product.productForm || 'Solid'}</span>
+                  <span className="font-bold text-gray-900 dark:text-gray-100">{product.productForm || 'Solid'}</span>
                 </div>
               </div>
 
@@ -497,22 +614,22 @@ export default function ProductDetailPage() {
 
               {/* Description */}
               <div>
-                <p className="text-xs sm:text-sm text-gray-700 leading-relaxed font-sans">
+                <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 leading-relaxed font-sans">
                   {product.description}
                 </p>
               </div>
 
               {/* Ayurvedic Benefits Checklist */}
               {product.benefits && product.benefits.length > 0 && (
-                <div className="p-4 bg-white rounded-2xl border border-[#dfcbba] space-y-2">
-                  <h4 className="text-xs font-bold text-[#01422e] uppercase tracking-wider flex items-center gap-1.5">
+                <div className="p-4 bg-white dark:bg-[#121c17] rounded-2xl border border-[#dfcbba] dark:border-emerald-950 space-y-2">
+                  <h4 className="text-xs font-bold text-[#01422e] dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
                     <Award className="w-4 h-4 text-agri-gold-dark" />
                     <span>Ayurvedic Benefits & Purity Highlights</span>
                   </h4>
-                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-700">
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-700 dark:text-gray-300">
                     {product.benefits.map((b, i) => (
                       <li key={i} className="flex items-start gap-2">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0 mt-0.5" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
                         <span>{b}</span>
                       </li>
                     ))}
@@ -525,21 +642,21 @@ export default function ProductDetailPage() {
                 {/* Desktop View (sm+): Quantity, Add to Cart (middle), Wishlist (right) all in 1 line */}
                 <div className="hidden sm:flex items-center gap-3">
                   {/* Quantity Stepper */}
-                  <div className="flex items-center border border-[#dfcbba] rounded-none bg-white overflow-hidden shadow-2xs flex-shrink-0">
+                  <div className="quantity-stepper flex items-center border border-[#dfcbba] dark:border-emerald-950 rounded-none bg-white dark:bg-[#121c17] overflow-hidden shadow-2xs flex-shrink-0">
                     <button
                       type="button"
                       onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                      className="px-4 py-3 text-xs sm:text-sm font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
+                      className="quantity-btn px-4 py-3 text-xs sm:text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-[#f5efe6] dark:hover:bg-transparent transition cursor-pointer"
                     >
                       -
                     </button>
-                    <span className="px-4 py-3 text-xs font-bold text-gray-900 min-w-[36px] text-center">
+                    <span className="px-4 py-3 text-xs font-bold text-gray-900 dark:text-white min-w-[36px] text-center">
                       {quantity}
                     </span>
                     <button
                       type="button"
                       onClick={() => setQuantity(quantity + 1)}
-                      className="px-4 py-3 text-xs sm:text-sm font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
+                      className="quantity-btn px-4 py-3 text-xs sm:text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-[#f5efe6] dark:hover:bg-transparent transition cursor-pointer"
                     >
                       +
                     </button>
@@ -561,14 +678,14 @@ export default function ProductDetailPage() {
                   <button
                     type="button"
                     onClick={() => toggleWishlist(product)}
-                    className="relative overflow-hidden group py-3 px-4 rounded-none border border-[#dfcbba] bg-[#fbf7f2] transition-colors duration-300 cursor-pointer shadow-2xs flex items-center justify-center gap-2 flex-shrink-0"
+                    className="product-wishlist-btn relative overflow-hidden group py-3 px-4 rounded-none border border-[#dfcbba] dark:border-emerald-950 bg-[#fbf7f2] dark:!bg-[#0b130f] transition-colors duration-300 cursor-pointer shadow-2xs flex items-center justify-center gap-2 flex-shrink-0"
                     title="Add to Wishlist"
                   >
-                    <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-300 ease-out group-hover:w-full" />
+                    <span className="absolute inset-0 w-0 bg-[#01422e] dark:bg-emerald-900/30 transition-all duration-300 ease-out group-hover:w-full" />
                     <Heart className={`relative z-10 w-4 h-4 sm:w-5 sm:h-5 transition-colors group-hover:text-white ${
-                      isWish ? 'fill-red-500 text-red-500' : 'text-[#01422e]'
+                      isWish ? 'fill-red-500 text-red-500' : 'text-[#01422e] dark:text-emerald-400'
                     }`} />
-                    <span className="relative z-10 text-xs font-bold text-[#01422e] group-hover:text-white">
+                    <span className="relative z-10 text-xs font-bold text-[#01422e] dark:text-emerald-400 group-hover:text-white">
                       {isWish ? 'Wishlisted' : 'Wishlist'}
                     </span>
                   </button>
@@ -578,11 +695,11 @@ export default function ProductDetailPage() {
                 <div className="flex sm:hidden flex-col gap-2.5">
                   <div className="flex items-center gap-2">
                     {/* Quantity Stepper */}
-                    <div className="flex items-center border border-[#dfcbba] rounded-none bg-white overflow-hidden shadow-2xs flex-shrink-0">
+                    <div className="quantity-stepper flex items-center border border-[#dfcbba] dark:border-emerald-950 rounded-none bg-white dark:bg-[#121c17] overflow-hidden shadow-2xs flex-shrink-0">
                       <button
                         type="button"
                         onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                        className="px-3.5 py-2.5 text-xs font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
+                        className="quantity-btn px-3.5 py-2.5 text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-[#f5efe6] dark:hover:bg-transparent transition cursor-pointer"
                       >
                         -
                       </button>
@@ -592,7 +709,7 @@ export default function ProductDetailPage() {
                       <button
                         type="button"
                         onClick={() => setQuantity(quantity + 1)}
-                        className="px-3.5 py-2.5 text-xs font-bold text-gray-600 hover:bg-[#f5efe6] transition cursor-pointer"
+                        className="quantity-btn px-3.5 py-2.5 text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-[#f5efe6] dark:hover:bg-transparent transition cursor-pointer"
                       >
                         +
                       </button>
@@ -602,13 +719,13 @@ export default function ProductDetailPage() {
                     <button
                       type="button"
                       onClick={() => toggleWishlist(product)}
-                      className="flex-1 py-2.5 px-3 rounded-none border border-[#dfcbba] bg-[#f5efe6] active:bg-[#dfcbba] transition cursor-pointer shadow-2xs flex items-center justify-center gap-2"
+                      className="product-wishlist-btn flex-1 py-2.5 px-3 rounded-none border border-[#dfcbba] dark:border-emerald-950 bg-[#f5efe6] dark:!bg-[#0b130f] active:bg-[#dfcbba] transition cursor-pointer shadow-2xs flex items-center justify-center gap-2"
                       title="Add to Wishlist"
                     >
                       <Heart className={`w-4 h-4 ${
-                        isWish ? 'fill-red-500 text-red-500' : 'text-[#01422e]'
+                        isWish ? 'fill-red-500 text-red-500' : 'text-[#01422e] dark:text-emerald-400'
                       }`} />
-                      <span className="text-xs font-bold text-[#01422e]">
+                      <span className="text-xs font-bold text-[#01422e] dark:text-emerald-400">
                         {isWish ? 'Wishlisted' : 'Wishlist'}
                       </span>
                     </button>
@@ -644,78 +761,78 @@ export default function ProductDetailPage() {
               <div className="space-y-3 pt-4">
                 
                 {/* Dropdown 1: Product Specifications */}
-                <div className="border border-[#dfcbba] rounded-none overflow-hidden bg-white shadow-2xs transition">
+                <div className="border border-[#dfcbba] dark:border-emerald-950 rounded-none overflow-hidden bg-white dark:bg-[#121c17] shadow-2xs transition">
                   <button
                     type="button"
                     onClick={() => toggleSection('specs')}
-                    className="w-full p-3.5 sm:p-4 flex items-center justify-between text-left font-bold text-xs sm:text-sm text-[#01422e] bg-[#f5efe6]/70 hover:bg-[#f5efe6] transition cursor-pointer"
+                    className="w-full p-3.5 sm:p-4 flex items-center justify-between text-left font-bold text-xs sm:text-sm text-[#01422e] dark:text-emerald-300 bg-[#f5efe6]/70 dark:bg-[#121c17] hover:bg-[#f5efe6] dark:hover:bg-[#18261f] transition cursor-pointer"
                   >
                     <div className="flex items-center gap-2">
                       <Sliders className="w-4 h-4 text-agri-gold-dark flex-shrink-0" />
                       <span>Product Specifications</span>
                     </div>
-                    <ChevronDown className={`w-4 h-4 text-gray-600 transition-transform duration-200 ${openSections.specs ? 'rotate-180' : ''}`} />
+                    <ChevronDown className={`w-4 h-4 text-gray-600 dark:text-gray-400 transition-transform duration-200 ${openSections.specs ? 'rotate-180' : ''}`} />
                   </button>
 
                   {openSections.specs && (
-                    <div className="border-t border-[#dfcbba]/60 animate-fade-in bg-white">
+                    <div className="border-t border-[#dfcbba]/60 dark:border-emerald-950 animate-fade-in bg-white dark:bg-[#121c17]">
                       <table className="w-full text-left border-collapse table-fixed text-xs">
-                        <tbody className="divide-y divide-gray-100">
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="w-[38%] sm:w-[32%] py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Product Name</td>
-                            <td className="w-[62%] sm:w-[68%] py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 align-top break-words">{product.name}</td>
+                        <tbody className="divide-y divide-gray-100 dark:divide-emerald-950">
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="w-[38%] sm:w-[32%] py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Product Name</td>
+                            <td className="w-[62%] sm:w-[68%] py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.name}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Product SKU</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-mono font-bold text-gray-900 align-top break-words">{product.sku || 'AGRI-PRD-01'}</td>
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Product SKU</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-mono font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.sku || 'AGRI-PRD-01'}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Brand</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 align-top break-words">{product.brand || 'Agrivedam'}</td>
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Brand</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.brand || 'Agrivedam'}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Category / Sub-Category</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 align-top break-words">{product.category} {product.subCategory ? `• ${product.subCategory}` : ''}</td>
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Category / Sub-Category</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.category} {product.subCategory ? `• ${product.subCategory}` : ''}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Net Quantity</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 align-top break-words">{product.netQuantity || '500'} {product.quantityUnit || 'Gram (g)'}</td>
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Net Quantity</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.netQuantity || '500'} {product.quantityUnit || 'Gram (g)'}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Product Form</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 align-top break-words">{product.productForm || 'Solid'}</td>
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Product Form</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.productForm || 'Solid'}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Packaging Type</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 align-top break-words">{product.packagingType || 'Jar'}</td>
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Packaging Type</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.packagingType || 'Jar'}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Country of Origin</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 align-top break-words">{product.countryOfOrigin || 'India'}</td>
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Country of Origin</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.countryOfOrigin || 'India'}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Manufacturer Name</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 align-top break-words">{product.manufacturerName || 'Agrivedam Organics Pvt Ltd'}</td>
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Manufacturer Name</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.manufacturerName || 'Agrivedam Organics Pvt Ltd'}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">FSSAI License No.</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-mono font-bold text-gray-900 align-top break-words">{product.fssaiLicense || '10020011000123'}</td>
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">FSSAI License No.</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-mono font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.fssaiLicense || '10020011000123'}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Barcode / EAN</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-mono font-bold text-gray-900 align-top break-words">{product.barcode || '8908012345678'}</td>
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Barcode / EAN</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-mono font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.barcode || '8908012345678'}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Batch Number</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-mono font-bold text-gray-900 align-top break-words">{product.batchNumber || 'BATCH-001'}</td>
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Batch Number</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-mono font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.batchNumber || 'BATCH-001'}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">HSN Code</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-mono font-bold text-gray-900 align-top break-words">{product.hsnCode || '04059020'}</td>
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">HSN Code</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-mono font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.hsnCode || '04059020'}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Applicable GST Rate</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-emerald-800 align-top break-words">{product.taxPercent || 5}% GST Included</td>
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Applicable GST Rate</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-emerald-800 dark:text-emerald-300 align-top break-words">{product.taxPercent || 5}% GST Included</td>
                           </tr>
                         </tbody>
                       </table>
@@ -724,40 +841,40 @@ export default function ProductDetailPage() {
                 </div>
 
                 {/* Dropdown 2: Ingredients & Purity */}
-                <div className="border border-[#dfcbba] rounded-none overflow-hidden bg-white shadow-2xs transition">
+                <div className="border border-[#dfcbba] dark:border-emerald-950 rounded-none overflow-hidden bg-white dark:bg-[#121c17] shadow-2xs transition">
                   <button
                     type="button"
                     onClick={() => toggleSection('ingredients')}
-                    className="w-full p-3.5 sm:p-4 flex items-center justify-between text-left font-bold text-xs sm:text-sm text-[#01422e] bg-[#f5efe6]/70 hover:bg-[#f5efe6] transition cursor-pointer"
+                    className="w-full p-3.5 sm:p-4 flex items-center justify-between text-left font-bold text-xs sm:text-sm text-[#01422e] dark:text-emerald-300 bg-[#f5efe6]/70 dark:bg-[#121c17] hover:bg-[#f5efe6] dark:hover:bg-[#18261f] transition cursor-pointer"
                   >
                     <div className="flex items-center gap-2">
-                      <Leaf className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                      <Leaf className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
                       <span>Ingredients & Purity</span>
                     </div>
-                    <ChevronDown className={`w-4 h-4 text-gray-600 transition-transform duration-200 ${openSections.ingredients ? 'rotate-180' : ''}`} />
+                    <ChevronDown className={`w-4 h-4 text-gray-600 dark:text-gray-400 transition-transform duration-200 ${openSections.ingredients ? 'rotate-180' : ''}`} />
                   </button>
 
                   {openSections.ingredients && (
-                    <div className="border-t border-[#dfcbba]/60 animate-fade-in bg-white">
+                    <div className="border-t border-[#dfcbba]/60 dark:border-emerald-950 animate-fade-in bg-white dark:bg-[#121c17]">
                       <table className="w-full text-left border-collapse table-fixed text-xs">
-                        <tbody className="divide-y divide-gray-100">
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="w-[38%] sm:w-[32%] py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Ingredients Composition</td>
-                            <td className="w-[62%] sm:w-[68%] py-2.5 sm:py-3 px-3 sm:px-4 font-semibold text-gray-900 leading-relaxed align-top break-words">
+                        <tbody className="divide-y divide-gray-100 dark:divide-emerald-950">
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="w-[38%] sm:w-[32%] py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Ingredients Composition</td>
+                            <td className="w-[62%] sm:w-[68%] py-2.5 sm:py-3 px-3 sm:px-4 font-semibold text-gray-900 dark:text-gray-200 leading-relaxed align-top break-words">
                               {product.ingredients || '100% Pure, Unadulterated, No Preservatives, Zero Chemicals or Artificial Fragrances.'}
                             </td>
                           </tr>
                           {product.origin && (
-                            <tr className="hover:bg-[#fcfaf7] transition">
-                              <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Sacred Farm Sourcing</td>
-                              <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-semibold text-gray-900 leading-relaxed align-top break-words">
+                            <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                              <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Sacred Farm Sourcing</td>
+                              <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-semibold text-gray-900 dark:text-gray-200 leading-relaxed align-top break-words">
                                 {product.origin}
                               </td>
                             </tr>
                           )}
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Purity Verification</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-emerald-700 align-top break-words">Lab-Certified 100% Natural & Organic</td>
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Purity Verification</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-emerald-700 dark:text-emerald-300 align-top break-words">Lab-Certified 100% Natural & Organic</td>
                           </tr>
                         </tbody>
                       </table>
@@ -766,40 +883,40 @@ export default function ProductDetailPage() {
                 </div>
 
                 {/* Dropdown 3: Shipping & Dimensions */}
-                <div className="border border-[#dfcbba] rounded-none overflow-hidden bg-white shadow-2xs transition">
+                <div className="border border-[#dfcbba] dark:border-emerald-950 rounded-none overflow-hidden bg-white dark:bg-[#121c17] shadow-2xs transition">
                   <button
                     type="button"
                     onClick={() => toggleSection('shipping')}
-                    className="w-full p-3.5 sm:p-4 flex items-center justify-between text-left font-bold text-xs sm:text-sm text-[#01422e] bg-[#f5efe6]/70 hover:bg-[#f5efe6] transition cursor-pointer"
+                    className="w-full p-3.5 sm:p-4 flex items-center justify-between text-left font-bold text-xs sm:text-sm text-[#01422e] dark:text-emerald-300 bg-[#f5efe6]/70 dark:bg-[#121c17] hover:bg-[#f5efe6] dark:hover:bg-[#18261f] transition cursor-pointer"
                   >
                     <div className="flex items-center gap-2">
-                      <Truck className="w-4 h-4 text-[#01422e] flex-shrink-0" />
+                      <Truck className="w-4 h-4 text-[#01422e] dark:text-emerald-400 flex-shrink-0" />
                       <span>Shipping & Dimensions</span>
                     </div>
-                    <ChevronDown className={`w-4 h-4 text-gray-600 transition-transform duration-200 ${openSections.shipping ? 'rotate-180' : ''}`} />
+                    <ChevronDown className={`w-4 h-4 text-gray-600 dark:text-gray-400 transition-transform duration-200 ${openSections.shipping ? 'rotate-180' : ''}`} />
                   </button>
 
                   {openSections.shipping && (
-                    <div className="border-t border-[#dfcbba]/60 animate-fade-in bg-white">
+                    <div className="border-t border-[#dfcbba]/60 dark:border-emerald-950 animate-fade-in bg-white dark:bg-[#121c17]">
                       <table className="w-full text-left border-collapse table-fixed text-xs">
-                        <tbody className="divide-y divide-gray-100">
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="w-[38%] sm:w-[32%] py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Product Gross Weight</td>
-                            <td className="w-[62%] sm:w-[68%] py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 align-top break-words">{product.productWeight || '600g'}</td>
+                        <tbody className="divide-y divide-gray-100 dark:divide-emerald-950">
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="w-[38%] sm:w-[32%] py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Product Gross Weight</td>
+                            <td className="w-[62%] sm:w-[68%] py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.productWeight || '600g'}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Package Dimensions (L x W x H)</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 align-top break-words">
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Package Dimensions (L x W x H)</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 dark:text-gray-200 align-top break-words">
                               {product.packageLength || '15'} cm x {product.packageWidth || '10'} cm x {product.packageHeight || '12'} cm
                             </td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Shipping Class</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 align-top break-words">{product.shippingClass || 'Standard Express'}</td>
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Shipping Class</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.shippingClass || 'Standard Express'}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Delivery Eligibility</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-emerald-800 align-top break-words">
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Delivery Eligibility</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-emerald-800 dark:text-emerald-300 align-top break-words">
                               {product.freeShipping ? 'Free Delivery on this Item' : 'Eligible for Standard Express Courier'}
                             </td>
                           </tr>
@@ -810,30 +927,30 @@ export default function ProductDetailPage() {
                 </div>
 
                 {/* Dropdown 4: Shelf Life & Storage */}
-                <div className="border border-[#dfcbba] rounded-none overflow-hidden bg-white shadow-2xs transition">
+                <div className="border border-[#dfcbba] dark:border-emerald-950 rounded-none overflow-hidden bg-white dark:bg-[#121c17] shadow-2xs transition">
                   <button
                     type="button"
                     onClick={() => toggleSection('storage')}
-                    className="w-full p-3.5 sm:p-4 flex items-center justify-between text-left font-bold text-xs sm:text-sm text-[#01422e] bg-[#f5efe6]/70 hover:bg-[#f5efe6] transition cursor-pointer"
+                    className="w-full p-3.5 sm:p-4 flex items-center justify-between text-left font-bold text-xs sm:text-sm text-[#01422e] dark:text-emerald-300 bg-[#f5efe6]/70 dark:bg-[#121c17] hover:bg-[#f5efe6] dark:hover:bg-[#18261f] transition cursor-pointer"
                   >
                     <div className="flex items-center gap-2">
                       <Calendar className="w-4 h-4 text-agri-gold-dark flex-shrink-0" />
                       <span>Shelf Life & Storage</span>
                     </div>
-                    <ChevronDown className={`w-4 h-4 text-gray-600 transition-transform duration-200 ${openSections.storage ? 'rotate-180' : ''}`} />
+                    <ChevronDown className={`w-4 h-4 text-gray-600 dark:text-gray-400 transition-transform duration-200 ${openSections.storage ? 'rotate-180' : ''}`} />
                   </button>
 
                   {openSections.storage && (
-                    <div className="border-t border-[#dfcbba]/60 animate-fade-in bg-white">
+                    <div className="border-t border-[#dfcbba]/60 dark:border-emerald-950 animate-fade-in bg-white dark:bg-[#121c17]">
                       <table className="w-full text-left border-collapse table-fixed text-xs">
-                        <tbody className="divide-y divide-gray-100">
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="w-[38%] sm:w-[32%] py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Best Before / Shelf Life</td>
-                            <td className="w-[62%] sm:w-[68%] py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 align-top break-words">{product.shelfLife || product.bestBefore || '12 Months from packaging date'}</td>
+                        <tbody className="divide-y divide-gray-100 dark:divide-emerald-950">
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="w-[38%] sm:w-[32%] py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Best Before / Shelf Life</td>
+                            <td className="w-[62%] sm:w-[68%] py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-gray-900 dark:text-gray-200 align-top break-words">{product.shelfLife || product.bestBefore || '12 Months from packaging date'}</td>
                           </tr>
-                          <tr className="hover:bg-[#fcfaf7] transition">
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 bg-gray-50/70 align-top break-words">Storage Instructions</td>
-                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-semibold text-gray-800 leading-relaxed align-top break-words">
+                          <tr className="hover:bg-[#fcfaf7] dark:hover:bg-[#18261f]/60 transition">
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-medium text-gray-500 dark:text-gray-400 bg-gray-50/70 dark:bg-[#0c1410] align-top break-words">Storage Instructions</td>
+                            <td className="py-2.5 sm:py-3 px-3 sm:px-4 font-semibold text-gray-800 dark:text-gray-200 leading-relaxed align-top break-words">
                               {product.storageInstructions || 'Store in a cool, hygienic and dry location away from direct exposure to moisture or sunlight.'}
                             </td>
                           </tr>
@@ -849,37 +966,76 @@ export default function ProductDetailPage() {
         </div>
 
         
-        {/* YOU MAY ALSO LIKE (DYNAMIC RANDOM SELECTIONS) */}
+        {/* VIEW SIMILAR PRODUCTS SECTION (Horizontal Side-scroller of 10 category products) */}
         {relatedProducts.length > 0 && (
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 border-t border-[#dfcbba]">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 sm:mb-10 gap-3">
+          <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-12 sm:py-16 border-t border-[#dfcbba] dark:border-white/10">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
               <div>
-                <span className="text-xs font-bold text-agri-gold-dark uppercase tracking-widest flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Curated For You</span>
+                <span className="text-xs font-bold text-agri-gold-dark dark:text-agri-gold uppercase tracking-widest flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-agri-gold-dark dark:text-agri-gold" />
+                  <span>Curated From Same Category ({product.category || 'Organic'})</span>
                 </span>
-                <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#01422e] mt-1">
-                  You May Also Like
+                <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#01422e] dark:text-emerald-300 mt-1">
+                  View Similar Products
                 </h2>
-                <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-                  Handcrafted traditional staples fresh from our organic farms
+                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                  Authentic certified organic staples handcrafted with the same pure tradition
                 </p>
               </div>
-              <Link
-                href="/products"
-                className="text-xs sm:text-sm font-bold text-[#01422e] hover:underline flex items-center gap-1 self-start sm:self-auto"
-              >
-                <span>View Full Catalog</span>
-                <ChevronRight className="w-4 h-4" />
-              </Link>
+
+              <div className="flex items-center gap-3 self-start sm:self-auto">
+                {/* Side-scroller Navigation Controls */}
+                <div className="flex items-center gap-1.5 bg-[#f7f2ea] dark:bg-[#062419] p-1 rounded-full border border-[#dfcbba] dark:border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => scroll('left')}
+                    aria-label="Previous products"
+                    className="w-8 h-8 rounded-full bg-white dark:bg-[#021d14] text-[#01422e] dark:text-white flex items-center justify-center hover:bg-[#01422e] hover:text-agri-gold dark:hover:bg-emerald-600 transition shadow-xs cursor-pointer active:scale-95"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scroll('right')}
+                    aria-label="Next products"
+                    className="w-8 h-8 rounded-full bg-white dark:bg-[#021d14] text-[#01422e] dark:text-white flex items-center justify-center hover:bg-[#01422e] hover:text-agri-gold dark:hover:bg-emerald-600 transition shadow-xs cursor-pointer active:scale-95"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <Link
+                  href={product.category ? `/products?category=${encodeURIComponent(product.category)}` : '/products'}
+                  className="text-xs sm:text-sm font-bold text-[#01422e] dark:text-emerald-400 hover:underline flex items-center gap-1 ml-1"
+                >
+                  <span>View All</span>
+                  <ChevronRight className="w-4 h-4" />
+                </Link>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
+            {/* Horizontal Side-scroller Container */}
+            <div
+              ref={scrollRef}
+              className="flex gap-4 sm:gap-5 overflow-x-auto scroll-smooth pb-5 pt-1 px-1 no-scrollbar"
+              style={{
+                scrollbarWidth: 'none',
+                msOverflowStyle: 'none',
+                WebkitOverflowScrolling: 'touch',
+                scrollSnapType: 'x mandatory'
+              }}
+            >
               {relatedProducts.map((p) => (
-                <ProductCard key={p._id || p.id} product={p} />
+                <div
+                  key={p._id || p.id}
+                  className="w-[260px] sm:w-[280px] md:w-[300px] flex-shrink-0"
+                  style={{ scrollSnapAlign: 'start' }}
+                >
+                  <ProductCard product={p} />
+                </div>
               ))}
             </div>
-          </div>
+          </section>
         )}
 
       </main>

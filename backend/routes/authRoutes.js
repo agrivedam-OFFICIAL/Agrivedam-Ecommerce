@@ -256,13 +256,14 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    // Standard Password Flow
-    if (!email || !password) {
-      return res.status(400).json({ success: false, message: 'Please enter registered email and password.' });
+    // Standard Password Flow (Accepts email, phone, or identifier)
+    const targetIdentifier = String(email || identifier || req.body.phone || '').trim();
+    if (!targetIdentifier || !password) {
+      return res.status(400).json({ success: false, message: 'Please enter registered email/phone and password.' });
     }
 
-    const cleanEmail = String(email).trim().toLowerCase();
-    const user = await Storage.getUserByEmail(cleanEmail);
+    const cleanEmail = targetIdentifier.toLowerCase();
+    const user = await Storage.findUserByIdentifier(targetIdentifier) || await Storage.getUserByEmail(cleanEmail);
     if (!user) {
       return res.status(401).json({ success: false, message: 'Invalid email or password. Please check your credentials and try again.' });
     }

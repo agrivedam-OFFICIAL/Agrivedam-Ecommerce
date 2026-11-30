@@ -76,10 +76,10 @@ export default function AdminSidebar() {
       desc: 'Auto-rotating showcase slides'
     },
     {
-      title: 'About Us & Farm Life',
+      title: 'About & Know Your Farms',
       url: '/admin/about',
       icon: Info,
-      desc: 'Story, Certificates, Media & Routine'
+      desc: 'About Us & Know Your Farms (/know-your-farms)'
     },
     {
       title: 'Blog Management',

@@ -56,6 +56,16 @@ import {
   RotateCcw
 } from 'lucide-react';
 
+const TRACKING_STEPS = [
+  'Order Placed',
+  'Confirmed',
+  'Packed',
+  'Shipped',
+  'In Transit',
+  'Out for Delivery',
+  'Delivered'
+];
+
 function ProfilePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -141,7 +151,6 @@ function ProfilePageContent() {
   const [deleteAccountModal, setDeleteAccountModal] = useState(false);
   const [deleteAccountOtpSent, setDeleteAccountOtpSent] = useState(false);
   const [deleteOtp, setDeleteOtp] = useState('');
-  const [demoDeleteOtpHint, setDemoDeleteOtpHint] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteFeedback, setDeleteFeedback] = useState({ text: '', type: '' });
 
@@ -516,7 +525,6 @@ function ProfilePageContent() {
       const res = await sendDeleteOtp();
       if (res && res.success) {
         setDeleteAccountOtpSent(true);
-        if (res.testOtp) setDemoDeleteOtpHint(res.testOtp);
         setDeleteFeedback({ text: res.message, type: 'success' });
       } else {
         setDeleteFeedback({ text: res?.message || 'Failed to send OTP.', type: 'error' });
@@ -983,62 +991,68 @@ function ProfilePageContent() {
                       )}
                     </div>
 
-                    {recentOrder ? (
-                      <div>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs mb-5">
-                          <div>
-                            <span className="text-gray-400 block">Order ID</span>
-                            <span className="font-mono font-bold text-[#01422e] dark:text-emerald-400">
-                              #{recentOrder.orderNumber}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-gray-400 block">Date</span>
-                            <span className="font-semibold text-gray-800 dark:text-gray-200">
-                              {new Date(recentOrder.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-gray-400 block">Amount</span>
-                            <span className="font-bold text-[#01422e] dark:text-emerald-300">
-                              ₹{recentOrder.totalAmount}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-gray-400 block">Items</span>
-                            <span className="font-semibold text-gray-800 dark:text-gray-200">
-                              {recentOrder.items?.length || 1} staple item(s)
-                            </span>
-                          </div>
-                        </div>
+                    {recentOrder ? (() => {
+                      const firstItem = recentOrder.items && recentOrder.items.length > 0 ? recentOrder.items[0] : null;
+                      return (
+                        <div>
+                          {/* Order ID with Product Image, Name, and Quantity on the side */}
+                          <div className="pb-4 border-b border-gray-100 dark:border-emerald-950">
+                            <div className="flex items-center gap-3.5 sm:gap-4">
+                              {/* Product Image right next to Order ID */}
+                              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-[#ece8e0] dark:bg-[#18261f] border border-[#dfcbba] dark:border-emerald-950 relative flex-shrink-0 shadow-2xs">
+                                <img
+                                  src={firstItem?.image || '/logo.png'}
+                                  alt={firstItem?.name || 'Red Chilli Powder'}
+                                  className="w-full h-full object-cover object-center"
+                                />
+                              </div>
 
-                        {/* Recent order actions (Page 4 Wireframe: View Details, Track, Invoice) */}
-                        <div className="flex flex-wrap items-center gap-3 pt-2">
-                          <button
-                            onClick={() => setActiveTab('orders')}
-                            className="px-4 py-2 bg-[#01422e] hover:bg-[#02563c] text-white text-xs font-bold rounded-xl transition cursor-pointer"
-                          >
-                            View Details
-                          </button>
-                          <button
-                            onClick={() => {
-                              setActiveTab('track');
-                              handleTrackSubmit(null, recentOrder.orderNumber);
-                            }}
-                            className="px-4 py-2 bg-emerald-50 dark:bg-emerald-950 hover:bg-emerald-100 text-[#01422e] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold rounded-xl transition cursor-pointer"
-                          >
-                            Track
-                          </button>
-                          <button
-                            onClick={() => setSelectedOrderForInvoice(recentOrder)}
-                            className="px-4 py-2 bg-[#f8f5f0] dark:bg-[#0c1410] hover:bg-[#eedccd] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-emerald-950 text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1.5"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                            Invoice
-                          </button>
+                              {/* Order ID + Product details: Name and Qty • Unit */}
+                              <div className="text-xs">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <span className="text-gray-400 dark:text-gray-400 font-medium">Order ID:</span>
+                                  <span className="font-mono font-bold text-[#01422e] dark:text-emerald-400">
+                                    #{recentOrder.orderNumber}
+                                  </span>
+                                </div>
+                                <h3 className="font-serif font-bold text-sm sm:text-base text-gray-900 dark:text-white leading-tight">
+                                  {firstItem?.name || 'Red Chilli Powder'}
+                                </h3>
+                                <p className="text-gray-600 dark:text-gray-300 font-medium mt-1">
+                                  Qty: {firstItem?.quantity || 4} • {firstItem?.unit || '500 Gram (g)'}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Recent order action buttons */}
+                          <div className="flex flex-wrap items-center gap-3 pt-4">
+                            <button
+                              onClick={() => setActiveTab('orders')}
+                              className="px-4 py-2 bg-[#01422e] hover:bg-[#02563c] text-white text-xs font-bold rounded-xl transition cursor-pointer"
+                            >
+                              View Details
+                            </button>
+                            <button
+                              onClick={() => {
+                                setActiveTab('track');
+                                handleTrackSubmit(null, recentOrder.orderNumber);
+                              }}
+                              className="px-4 py-2 bg-emerald-50 dark:bg-emerald-950 hover:bg-emerald-100 text-[#01422e] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold rounded-xl transition cursor-pointer"
+                            >
+                              Track
+                            </button>
+                            <button
+                              onClick={() => setSelectedOrderForInvoice(recentOrder)}
+                              className="px-4 py-2 bg-[#f8f5f0] dark:bg-[#0c1410] hover:bg-[#eedccd] text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-emerald-950 text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1.5"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              Invoice
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ) : (
+                      );
+                    })() : (
                       <div className="py-6 text-center text-gray-500 dark:text-gray-400 text-xs">
                         <ShoppingBag className="w-8 h-8 mx-auto text-gray-300 mb-2" />
                         <p>No orders placed yet. Explore our freshly churned pure ghee and chakki fresh atta!</p>
@@ -1246,12 +1260,11 @@ function ProfilePageContent() {
                           <div className="space-y-3">
                             {ord.items?.map((it, idx) => (
                               <div key={idx} className="flex items-center gap-3.5">
-                                <div className="w-14 h-14 rounded-2xl bg-white dark:bg-[#121c17] border border-gray-200 dark:border-emerald-950 overflow-hidden relative flex-shrink-0">
-                                  <Image
-                                    src={it.image || '/images/products/ghee.png'}
+                                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-[#ece8e0] dark:bg-[#18261f] border border-[#dfcbba] dark:border-emerald-950 relative flex-shrink-0 shadow-2xs">
+                                  <img
+                                    src={it.image || '/logo.png'}
                                     alt={it.name}
-                                    fill
-                                    className="object-contain p-1"
+                                    className="w-full h-full object-cover object-center hover:scale-105 transition-transform duration-300"
                                   />
                                 </div>
                                 <div className="flex-1 min-w-0 text-xs">
@@ -1437,31 +1450,192 @@ function ProfilePageContent() {
                         </div>
                       </div>
 
-                      {/* VERTICAL TRACKING MILESTONES */}
+                      {/* SHIPMENT PROGRESS (SHOWING ALL STAGES: COMPLETED, CURRENT & PENDING) */}
                       <div>
-                        <h4 className="font-serif text-base font-bold text-[#01422e] dark:text-emerald-300 mb-4">
-                          Shipment Progress
-                        </h4>
-                        <div className="relative pl-6 space-y-6 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-[#01422e]/20">
-                          {trackingResult.trackingHistory?.map((step, idx) => (
-                            <div key={idx} className="relative">
-                              <span className="absolute -left-6 top-1 w-4 h-4 rounded-full bg-[#01422e] ring-4 ring-[#01422e]/20" />
-                              <div className="text-xs">
-                                <span className="font-bold text-sm text-[#01422e] dark:text-emerald-300 block">
-                                  {step.status}
+                        {(() => {
+                          const isCancelled = trackingResult.currentStatus === 'Cancelled';
+                          const currentStepIndex = !isCancelled && trackingResult.currentStatus
+                            ? TRACKING_STEPS.indexOf(trackingResult.currentStatus) !== -1
+                              ? TRACKING_STEPS.indexOf(trackingResult.currentStatus)
+                              : 0
+                            : 0;
+
+                          if (isCancelled) {
+                            return (
+                              <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50">
+                                <div className="flex items-center gap-2 text-red-600 dark:text-red-400 font-bold mb-2">
+                                  <XCircle className="w-5 h-5" />
+                                  <span>Order Cancelled</span>
+                                </div>
+                                <p className="text-xs text-red-700 dark:text-red-300">
+                                  This shipment was cancelled. If you requested a refund, it has been credited per your chosen method.
+                                </p>
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <div>
+                              <div className="flex items-center justify-between mb-4">
+                                <h4 className="font-serif text-base font-bold text-[#01422e] dark:text-emerald-300">
+                                  Shipment Progress
+                                </h4>
+                                <span className="text-xs font-bold text-gray-500 dark:text-gray-400">
+                                  {trackingResult.currentStatus === 'Delivered'
+                                    ? 'All 7 Milestones Completed'
+                                    : `${currentStepIndex + 1} of ${TRACKING_STEPS.length} Stages Reached`}
                                 </span>
-                                <span className="text-gray-500 block text-[11px] mt-0.5">
-                                  {new Date(step.timestamp).toLocaleString('en-IN')} • {step.location}
-                                </span>
-                                {step.note && (
-                                  <p className="text-gray-700 dark:text-gray-300 mt-1 bg-white dark:bg-[#0b1410] p-2 rounded-xl border border-gray-100 dark:border-emerald-950">
-                                    {step.note}
-                                  </p>
-                                )}
+                              </div>
+
+                              {/* Desktop/Tablet Horizontal Stepper */}
+                              <div className="hidden sm:block mb-8 p-4 rounded-2xl bg-[#fbf9f5] dark:bg-[#0c1410] border border-[#eedccd] dark:border-emerald-950">
+                                <div className="relative pt-2 pb-1">
+                                  <div className="absolute top-6 left-6 right-6 h-1 bg-stone-200 dark:bg-emerald-950" />
+                                  <div
+                                    className="absolute top-6 left-6 h-1 bg-yellow-400 transition-all duration-500"
+                                    style={{ width: `${(Math.max(0, currentStepIndex) / (TRACKING_STEPS.length - 1)) * 92}%` }}
+                                  />
+                                  <div className="grid grid-cols-7 gap-1 relative z-10 text-center">
+                                    {TRACKING_STEPS.map((step, idx) => {
+                                      const isCompleted = idx < currentStepIndex || (idx === currentStepIndex && trackingResult.currentStatus === 'Delivered');
+                                      const isCurrent = idx === currentStepIndex && trackingResult.currentStatus !== 'Delivered';
+                                      return (
+                                        <div key={step} className="flex flex-col items-center">
+                                          <div
+                                            className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
+                                              isCurrent
+                                                ? 'bg-yellow-400 text-slate-950 border-2 border-yellow-500 ring-4 ring-yellow-400/50 scale-110 shadow-md'
+                                                : isCompleted
+                                                ? 'bg-yellow-400 text-slate-950 border border-yellow-500 shadow-xs'
+                                                : 'bg-stone-100 dark:bg-[#18261f] text-stone-400 dark:text-stone-500 border border-stone-200 dark:border-emerald-950'
+                                            }`}
+                                          >
+                                            {isCurrent ? (
+                                              <Truck className="w-4 h-4 text-slate-950 stroke-[2.5]" />
+                                            ) : isCompleted ? (
+                                              <Check className="w-3.5 h-3.5 stroke-[3] text-slate-950" />
+                                            ) : (
+                                              idx + 1
+                                            )}
+                                          </div>
+                                          <p className={`text-[10px] font-bold mt-2 leading-tight ${
+                                            isCurrent
+                                              ? 'text-yellow-600 dark:text-yellow-400 font-extrabold'
+                                              : isCompleted
+                                              ? 'text-stone-900 dark:text-stone-100 font-bold'
+                                              : 'text-stone-400 dark:text-stone-500'
+                                          }`}>
+                                            {step}
+                                          </p>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* All 7 Stages Detailed Timeline */}
+                              <div className="space-y-3">
+                                {TRACKING_STEPS.map((step, idx) => {
+                                  const isCompleted = idx < currentStepIndex || (idx === currentStepIndex && trackingResult.currentStatus === 'Delivered');
+                                  const isCurrent = idx === currentStepIndex && trackingResult.currentStatus !== 'Delivered';
+                                  const isPending = idx > currentStepIndex;
+
+                                  // Match from tracking history if available
+                                  const historyItem = trackingResult.trackingHistory?.find(
+                                    (h) => h.status?.toLowerCase() === step.toLowerCase()
+                                  ) || (isCurrent ? trackingResult.trackingHistory?.[trackingResult.trackingHistory.length - 1] : null);
+
+                                  return (
+                                    <div
+                                      key={step}
+                                      className={`flex items-start gap-3.5 p-3.5 sm:p-4 rounded-2xl border transition-all ${
+                                        isCurrent
+                                          ? 'bg-yellow-50/70 dark:bg-yellow-950/20 border-yellow-400 dark:border-yellow-600/50 shadow-xs ring-1 ring-yellow-400/30'
+                                          : isCompleted
+                                          ? 'bg-[#fcfaf7] dark:bg-[#0c1410] border-[#eedccd] dark:border-emerald-950'
+                                          : 'bg-stone-50/50 dark:bg-[#0a120e] border-stone-200/70 dark:border-emerald-950/40 opacity-70'
+                                      }`}
+                                    >
+                                      <div
+                                        className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-bold text-xs flex-shrink-0 mt-0.5 ${
+                                          isCurrent
+                                            ? 'bg-yellow-400 text-slate-950 border-2 border-yellow-500 ring-2 ring-yellow-400/50 shadow-xs'
+                                            : isCompleted
+                                            ? 'bg-yellow-400 text-slate-950 border border-yellow-500 shadow-xs'
+                                            : 'bg-stone-200 dark:bg-[#18261f] text-stone-400 dark:text-stone-500 border border-stone-300 dark:border-emerald-900'
+                                        }`}
+                                      >
+                                        {isCurrent ? (
+                                          <Truck className="w-3.5 h-3.5 text-slate-950 stroke-[2.5]" />
+                                        ) : isCompleted ? (
+                                          <Check className="w-3.5 h-3.5 stroke-[3] text-slate-950" />
+                                        ) : (
+                                          <span>{idx + 1}</span>
+                                        )}
+                                      </div>
+
+                                      <div className="flex-1 min-w-0">
+                                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                                          <span
+                                            className={`text-xs sm:text-sm font-bold ${
+                                              isCurrent
+                                                ? 'text-yellow-700 dark:text-yellow-400 font-extrabold'
+                                                : isCompleted
+                                                ? 'text-[#01422e] dark:text-emerald-300'
+                                                : 'text-stone-500 dark:text-stone-400'
+                                            }`}
+                                          >
+                                            {step}
+                                          </span>
+
+                                          {isCurrent && (
+                                            <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-yellow-400 text-slate-950 border border-yellow-500 flex items-center gap-1 shadow-2xs">
+                                              <Truck className="w-2.5 h-2.5" />
+                                              <span>Current Status</span>
+                                            </span>
+                                          )}
+                                          {isCompleted && (
+                                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                              Completed
+                                            </span>
+                                          )}
+                                          {isPending && (
+                                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-stone-100 dark:bg-[#121c17] text-stone-500 dark:text-stone-400 border border-stone-200 dark:border-emerald-950">
+                                              Pending
+                                            </span>
+                                          )}
+                                        </div>
+
+                                        <div className="text-[11px] mt-1 text-stone-500 dark:text-stone-400">
+                                          {isCurrent || isCompleted ? (
+                                            historyItem ? (
+                                              <span>
+                                                {new Date(historyItem.timestamp).toLocaleString('en-IN')} • {historyItem.location || 'Jaipur Logistics Hub'}
+                                              </span>
+                                            ) : (
+                                              <span>Milestone verified • Package moving towards destination</span>
+                                            )
+                                          ) : (
+                                            <span className="text-stone-400 dark:text-stone-500">
+                                              Upcoming stage • Will be processed after {TRACKING_STEPS[idx - 1] || 'previous milestone'}
+                                            </span>
+                                          )}
+                                        </div>
+
+                                        {historyItem?.note && (
+                                          <p className="mt-1.5 text-xs text-gray-700 dark:text-gray-300 bg-white dark:bg-[#0b1410] p-2 rounded-xl border border-gray-100 dark:border-emerald-950">
+                                            {historyItem.note}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
                               </div>
                             </div>
-                          ))}
-                        </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   )}
@@ -1507,12 +1681,13 @@ function ProfilePageContent() {
                           className="p-4 rounded-3xl border border-[#eedccd] dark:border-emerald-950 bg-[#fdfcfb] dark:bg-[#0c1410] flex flex-col justify-between"
                         >
                           <div>
-                            <div className="w-full h-36 relative bg-white dark:bg-[#121c17] rounded-2xl overflow-hidden mb-3">
+                            <div className="w-full h-44 sm:h-48 relative bg-stone-100 dark:bg-[#18261f] rounded-2xl overflow-hidden mb-3 border border-stone-200/60 dark:border-emerald-950/60">
                               <Image
                                 src={item.images?.[0] || item.image || '/images/products/ghee.png'}
                                 alt={item.name}
                                 fill
-                                className="object-contain p-2"
+                                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                                className="object-cover w-full h-full hover:scale-105 transition-transform duration-500"
                               />
                             </div>
                             <h4 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white line-clamp-1">
@@ -1529,10 +1704,10 @@ function ProfilePageContent() {
                                 addToCart(item, 1);
                                 removeFromWishlist(item._id || item.id);
                               }}
-                              className="flex-1 py-2 bg-[#01422e] hover:bg-[#02563c] text-white text-xs font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5"
+                              className="move-to-cart-btn flex-1 py-2 bg-[#01422e] hover:bg-[#02563c] text-white dark:hover:!text-black text-xs font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5"
                             >
-                              <ShoppingBag className="w-3.5 h-3.5" />
-                              Move to Cart
+                              <ShoppingBag className="w-3.5 h-3.5 transition-colors dark:hover:!text-black" />
+                              <span className="transition-colors dark:hover:!text-black">Move to Cart</span>
                             </button>
                             <button
                               onClick={() => removeFromWishlist(item._id || item.id)}
@@ -2558,19 +2733,6 @@ function ProfilePageContent() {
                 deleteFeedback.type === 'success' ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'
               }`}>
                 {deleteFeedback.text}
-              </div>
-            )}
-
-            {demoDeleteOtpHint && (
-              <div className="p-2 rounded-lg bg-amber-50 text-amber-900 text-xs mb-3 flex items-center justify-between">
-                <span>Demo Code: <strong>{demoDeleteOtpHint}</strong></span>
-                <button
-                  type="button"
-                  onClick={() => setDeleteOtp(demoDeleteOtpHint)}
-                  className="text-[10px] px-1.5 py-0.5 bg-amber-200 rounded font-bold"
-                >
-                  Fill
-                </button>
               </div>
             )}
 

@@ -839,12 +839,31 @@ const Storage = {
   },
 
   async getOrderByNumber(orderNumber) {
+    if (!orderNumber) return null;
+    const clean = String(orderNumber).trim();
     if (getIsConnected()) {
       try {
-        return await OrderModel.findOne({ orderNumber });
+        const query = {
+          $or: [
+            { orderNumber: clean },
+            { orderNumber: `#${clean}` },
+            { orderNumber: clean.replace(/^#/, '') },
+            { trackingNumber: clean },
+            { trackingNumber: new RegExp(`^${clean}$`, 'i') }
+          ]
+        };
+        if (mongoose.isValidObjectId(clean)) {
+          query.$or.push({ _id: clean });
+        }
+        return await OrderModel.findOne(query);
       } catch (e) {}
     }
-    return (localDB.orders || []).find(o => o.orderNumber === orderNumber || o._id === orderNumber);
+    const cleanLower = clean.toLowerCase();
+    return (localDB.orders || []).find(o => 
+      (o.orderNumber && (o.orderNumber.toLowerCase() === cleanLower || o.orderNumber.replace(/^#/, '').toLowerCase() === cleanLower)) ||
+      (o.trackingNumber && o.trackingNumber.toLowerCase() === cleanLower) ||
+      (o._id && String(o._id) === clean)
+    );
   },
 
   async generateUniqueOrderNumber() {
@@ -1229,7 +1248,141 @@ const Storage = {
           image: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=800&q=80',
           issuedYear: '2026'
         }
-      ]
+      ],
+
+      // Know Your Farms Specification (PDF Design & Controls)
+      knowYourFarmsHero: {
+        tag: 'FROM OUR FARMS TO YOUR PLATE',
+        title: 'Know Your Farms',
+        subtitle: 'Discover the journey behind your everyday food.',
+        ctaText: 'Explore our journey',
+        ctaLink: '#journey',
+        image: 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=1600&q=80'
+      },
+      rootsAndResponsibility: {
+        tag: 'WHERE GOODNESS BEGINS',
+        title: 'Where Goodness Begins',
+        heading: 'Our Roots, Our Responsibility',
+        text: 'At Agrivedam, our farms are not commercial factories — they are sacred living sanctuaries. We partner exclusively with certified organic generational farmers who treat the soil as mother earth. From ethical Ahimsa cow care where calves drink their fill first, to heritage seed preservation and chemical-free hand harvesting, every grain and drop of ghee carries pure life energy.',
+        image: 'https://images.unsplash.com/photo-1595974482597-4b8da8879bc5?auto=format&fit=crop&w=1000&q=80'
+      },
+      farmToPlateJourney: [
+        {
+          step: '01',
+          title: 'Farm selection',
+          description: 'Fertile chemical-free soil tested for zero pesticide residue and pure groundwater.'
+        },
+        {
+          step: '02',
+          title: 'Cultivation',
+          description: 'Indigenous non-GMO heritage seeds nurtured with organic compost and solar warmth.'
+        },
+        {
+          step: '03',
+          title: 'Harvesting',
+          description: 'Hand-picked at peak natural maturity with sacred Vedic rituals and care.'
+        },
+        {
+          step: '04',
+          title: 'Processing',
+          description: 'Cold stone-milling below 35°C and wooden bilona churning in earthen clay pots.'
+        },
+        {
+          step: '05',
+          title: 'Quality checks',
+          description: 'Strict batch-wise NABL accredited laboratory testing for 100% chemical-free purity.'
+        },
+        {
+          step: '06',
+          title: 'Packaging & delivery',
+          description: 'Aroma-sealed food-grade packaging delivered fresh direct to conscious families.'
+        }
+      ],
+      farmersStories: {
+        title: 'Meet the People Behind Your Food',
+        heading: 'Guardians of Natural Wisdom',
+        description: 'Behind every harvest is a dedicated farming family preserving sustainable natural agriculture across Rajasthan, Gujarat, and Madhya Pradesh.',
+        image: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=1000&q=80',
+        farmers: [
+          {
+            name: 'Ramkishan Ji & Family',
+            location: 'Shekhawati, Rajasthan',
+            role: 'Desi Gir Cow Ahimsa Gaushala & Bilona Ghee',
+            story: 'Caring for 80+ indigenous Gir cows in free-grazing natural pastures, practicing traditional sunrise clay pot bilona churning.'
+          },
+          {
+            name: 'Devendra Patel',
+            location: 'Sehore, Madhya Pradesh',
+            role: 'Certified Sharbati & Khapli Wheat Cultivator',
+            story: '3rd generation organic farmer cultivating unpolished ancient grains with zero synthetic chemical fertilizers or pesticides.'
+          }
+        ]
+      },
+      productJourneys: [
+        {
+          category: 'Atta',
+          title: 'Grain selection, milling and packing.',
+          image: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80',
+          details: 'Heritage Sharbati and Khapli wheat grains are solar-dried, triple-sieved, and milled on slow emery stones below 35°C to preserve vital bran and wheat germ.'
+        },
+        {
+          category: 'Ghee',
+          title: 'Milk sourcing and preparation process.',
+          image: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=800&q=80',
+          details: 'Pure A2 milk is boiled over cow-dung embers, cultured into curd in clay handis, and churned bi-directionally with wooden bilonas at dawn.'
+        },
+        {
+          category: 'Oils',
+          title: 'Seed sourcing and extraction process.',
+          image: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=800&q=80',
+          details: 'Certified organic mustard, groundnut, and sesame seeds are slowly crushed in traditional wooden kohlus (lakdi ghani) without friction heat.'
+        },
+        {
+          category: 'Pulses & Spices',
+          title: 'Cleaning, sorting and preparation.',
+          image: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80',
+          details: 'Native lentils and sun-dried spices are graded by hand, unpolished, and stone pounded in gentle mortar cycles to retain natural essential oils.'
+        }
+      ],
+      qualityTransparency: [
+        {
+          title: 'Ingredient sourcing',
+          description: 'Direct procurement from certified organic farmer clusters with complete soil and seed traceability.'
+        },
+        {
+          title: 'Quality checks',
+          description: 'Every consignment undergoes multi-parameter NABL lab analysis testing for zero pesticide residue.'
+        },
+        {
+          title: 'Responsible packaging',
+          description: 'Aroma-lock airtight glass jars and eco-friendly moisture-proof kraft liners.'
+        }
+      ],
+      farmCloserLook: {
+        title: 'A Closer Look at Our Farms',
+        subtitle: 'Experience the daily rhythm of our organic Gaushalas and sun-drenched harvest fields.',
+        videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-pouring-fresh-milk-into-a-glass-42994-large.mp4',
+        coverImage: 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=1200&q=80',
+        gallery: [
+          {
+            url: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80',
+            title: 'Farm Harvest'
+          },
+          {
+            url: 'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=800&q=80',
+            title: 'Natural Fields'
+          },
+          {
+            url: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80',
+            title: 'Organic Purity'
+          }
+        ]
+      },
+      farmConversion: {
+        heading: 'Good Food Starts at the Source.',
+        buttonText: 'Explore Our Products',
+        buttonUrl: '/products'
+      }
     };
 
     if (getIsConnected()) {
@@ -1736,13 +1889,28 @@ const Storage = {
       });
     }
 
+    // Send real OTP email to registered email address asynchronously (non-blocking)
+    const recipientEmail = targetType === 'email'
+      ? cleanId.toLowerCase()
+      : (user?.email && user.email.includes('@') && !user.email.includes('@customer.agrivedam.com') ? user.email : null);
+
+    if (recipientEmail) {
+      try {
+        const { sendVerificationOtpEmail } = require('./emailService');
+        sendVerificationOtpEmail(recipientEmail, otp, 'Login', user?.name || 'Valued Customer')
+          .then(r => console.log(`[Storage] Login OTP email dispatched to ${recipientEmail}:`, r?.success))
+          .catch(e => console.warn('[Storage] Email dispatch warning:', e.message));
+      } catch (e) {
+        console.warn('[Storage] Email dispatch warning:', e.message);
+      }
+    }
+
     return {
       success: true,
       message: `OTP sent successfully to ${masked}`,
       maskedDestination: masked,
       type: targetType,
-      expiresInSeconds: 600,
-      testOtp: otp
+      expiresInSeconds: 600
     };
   },
 
@@ -1882,13 +2050,24 @@ const Storage = {
 
     Storage.regOtpStore.set(cleanKey, { code: otp, expiresAt, type: targetType });
 
+    // Send real OTP email if registering with email (non-blocking)
+    if (targetType === 'email' || cleanId.includes('@')) {
+      try {
+        const { sendVerificationOtpEmail } = require('./emailService');
+        sendVerificationOtpEmail(cleanId.toLowerCase(), otp, 'Registration', 'Customer')
+          .then(r => console.log(`[Storage] Register OTP email dispatched to ${cleanId}:`, r?.success))
+          .catch(e => console.warn('[Storage] Register email dispatch warning:', e.message));
+      } catch (e) {
+        console.warn('[Storage] Register email dispatch warning:', e.message);
+      }
+    }
+
     const masked = this.maskIdentifier(cleanId, targetType);
     return {
       success: true,
       message: `Verification OTP sent to ${masked}`,
       maskedDestination: masked,
-      type: targetType,
-      testOtp: otp
+      type: targetType
     };
   },
 
@@ -2169,12 +2348,21 @@ const Storage = {
       saveLocalDB(localDB);
     }
 
+    // Send real OTP email to registered email
+    if (user.email && user.email.includes('@') && !user.email.includes('@customer.agrivedam.com')) {
+      try {
+        const { sendVerificationOtpEmail } = require('./emailService');
+        await sendVerificationOtpEmail(user.email, otp, 'Account Deletion', user.name || 'Valued Customer');
+      } catch (e) {
+        console.warn('[Storage] Delete OTP email dispatch warning:', e.message);
+      }
+    }
+
     const masked = this.maskIdentifier(user.email || user.phone, user.email ? 'email' : 'mobile');
     return {
       success: true,
       message: `Account deletion confirmation code sent to ${masked}`,
-      maskedDestination: masked,
-      testOtp: otp
+      maskedDestination: masked
     };
   },
 

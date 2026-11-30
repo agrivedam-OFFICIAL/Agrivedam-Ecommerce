@@ -105,28 +105,28 @@ export default function Footer() {
                   href="https://www.facebook.com/share/1FGGtqfbeE/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-8 h-8 rounded-full bg-[#ece3d4] hover:bg-agri-gold text-[#01422e] flex items-center justify-center transition-all duration-200 shadow-2xs hover:scale-110"
+                  className="w-8 h-8 rounded-full bg-[#ece3d4] dark:bg-yellow-400 hover:bg-agri-gold text-[#01422e] dark:text-black flex items-center justify-center transition-all duration-200 shadow-2xs hover:scale-110"
                   aria-label="Facebook"
                 >
-                  <Facebook className="w-4 h-4" />
+                  <Facebook className="w-4 h-4 text-inherit dark:text-black" />
                 </a>
                 <a
                   href="https://www.instagram.com/agrivedam_organic?rpxt=MWVqcXVxZzFjbzI1cw=="
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-8 h-8 rounded-full bg-[#ece3d4] hover:bg-agri-gold text-[#01422e] flex items-center justify-center transition-all duration-200 shadow-2xs hover:scale-110"
+                  className="w-8 h-8 rounded-full bg-[#ece3d4] dark:bg-yellow-400 hover:bg-agri-gold text-[#01422e] dark:text-black flex items-center justify-center transition-all duration-200 shadow-2xs hover:scale-110"
                   aria-label="Instagram"
                 >
-                  <Instagram className="w-4 h-4" />
+                  <Instagram className="w-4 h-4 text-inherit dark:text-black" />
                 </a>
                 <a
                   href="https://wa.me/919610058300"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-8 h-8 rounded-full bg-[#ece3d4] hover:bg-agri-gold text-[#01422e] flex items-center justify-center transition-all duration-200 shadow-2xs hover:scale-110"
+                  className="w-8 h-8 rounded-full bg-[#ece3d4] dark:bg-yellow-400 hover:bg-agri-gold text-[#01422e] dark:text-black flex items-center justify-center transition-all duration-200 shadow-2xs hover:scale-110"
                   aria-label="WhatsApp"
                 >
-                  <WhatsAppIcon className="w-4 h-4" />
+                  <WhatsAppIcon className="w-4 h-4 text-inherit dark:text-black" />
                 </a>
               </div>
             </div>
@@ -226,7 +226,7 @@ export default function Footer() {
               />
               <button
                 type="button"
-                className="w-full py-2.5 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold text-xs rounded-none transition shadow-xs cursor-pointer"
+                className="footer-join-btn w-full py-2.5 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] dark:!text-black font-bold text-xs rounded-none transition shadow-xs cursor-pointer"
               >
                 Join Agrivedam Family
               </button>

@@ -68,7 +68,6 @@ export default function AuthModal() {
   const [maskedDestination, setMaskedDestination] = useState('');
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [resendCooldown, setResendCooldown] = useState(0);
-  const [demoOtpHint, setDemoOtpHint] = useState('');
 
   // UI state
   const [error, setError] = useState('');
@@ -84,7 +83,6 @@ export default function AuthModal() {
     setSuccess('');
     setOtpSent(false);
     setOtpDigits(['', '', '', '', '', '']);
-    setDemoOtpHint('');
   };
 
   useEffect(() => {
@@ -111,7 +109,6 @@ export default function AuthModal() {
     setOtpDigits(['', '', '', '', '', '']);
     setError('');
     setSuccess('');
-    setDemoOtpHint('');
   };
 
   const handleSwitchMode = (m) => {
@@ -120,7 +117,6 @@ export default function AuthModal() {
     setOtpDigits(['', '', '', '', '', '']);
     setError('');
     setSuccess('');
-    setDemoOtpHint('');
     setLoginWithPasswordOnly(false);
   };
 
@@ -176,7 +172,6 @@ export default function AuthModal() {
         setMaskedDestination(res.maskedDestination || identifier);
         setResendCooldown(30);
         setSuccess(`Verification code sent to ${res.maskedDestination || identifier}`);
-        if (res.testOtp) setDemoOtpHint(res.testOtp);
         setTimeout(() => otpInputRefs.current[0]?.focus(), 150);
       } else {
         setError(res?.message || 'Failed to send OTP.');
@@ -269,7 +264,6 @@ export default function AuthModal() {
         setMaskedDestination(res.maskedDestination || regPhone);
         setResendCooldown(30);
         setSuccess(`OTP sent to ${res.maskedDestination || regPhone}`);
-        if (res.testOtp) setDemoOtpHint(res.testOtp);
         setTimeout(() => otpInputRefs.current[0]?.focus(), 150);
       } else {
         setError(res?.message || 'Registration failed.');
@@ -368,20 +362,6 @@ export default function AuthModal() {
           <div className="mb-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-200 text-xs flex items-start gap-2">
             <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0 text-emerald-600" />
             <span>{success}</span>
-          </div>
-        )}
-
-        {/* DEMO OTP HINT */}
-        {demoOtpHint && (
-          <div className="mb-3 p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs flex items-center justify-between">
-            <span>Demo OTP: <strong>{demoOtpHint}</strong></span>
-            <button
-              type="button"
-              onClick={() => setOtpDigits(demoOtpHint.split(''))}
-              className="px-2 py-0.5 bg-amber-200 dark:bg-amber-800 rounded font-semibold text-[10px]"
-            >
-              Fill
-            </button>
           </div>
         )}
 

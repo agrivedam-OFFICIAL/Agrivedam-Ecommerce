@@ -659,7 +659,7 @@ export default function Navbar() {
             >
               <Heart className="w-5 h-5" />
               {wishlist.length > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-agri-gold text-[#01422e] font-bold text-[10px] flex items-center justify-center rounded-full shadow-xs border border-[#dfcbba]">
+                <span className="absolute -top-1 -right-1 w-4 h-4 bg-agri-gold text-[#01422e] dark:text-black font-bold text-[10px] flex items-center justify-center rounded-full shadow-xs border border-[#dfcbba] dark:border-[#121c17]">
                   {wishlist.length}
                 </span>
               )}
@@ -673,7 +673,7 @@ export default function Navbar() {
             >
               <ShoppingCart className="w-5 h-5" />
               {cartCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-agri-gold text-[#01422e] font-bold text-[10px] flex items-center justify-center rounded-full shadow-xs border border-[#dfcbba]">
+                <span className="absolute -top-1 -right-1 w-4 h-4 bg-agri-gold text-[#01422e] dark:text-black font-bold text-[10px] flex items-center justify-center rounded-full shadow-xs border border-[#dfcbba] dark:border-[#121c17]">
                   {cartCount}
                 </span>
               )}
@@ -695,7 +695,7 @@ export default function Navbar() {
 
                 {userDropdownOpen && (
                   <div
-                    className="absolute right-0 mt-2 w-52 bg-white rounded-2xl shadow-xl border border-agri-cream-dark py-2 z-50 animate-fade-in"
+                    className="user-profile-dropdown absolute right-0 mt-2 w-52 bg-white rounded-2xl shadow-xl border border-agri-cream-dark py-2 z-50 animate-fade-in"
                     onMouseLeave={() => setUserDropdownOpen(false)}
                   >
                     <div className="px-4 py-2 border-b border-gray-100">
@@ -707,7 +707,7 @@ export default function Navbar() {
                     <Link
                       href="/profile"
                       onClick={() => setUserDropdownOpen(false)}
-                      className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-[#f5efe6] transition"
+                      className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-[#f5efe6] dark:hover:!text-black transition"
                     >
                       <User className="w-4 h-4 text-agri-gold-dark" />
                       <span>My Profile</span>
@@ -716,7 +716,7 @@ export default function Navbar() {
                     <Link
                       href="/orders"
                       onClick={() => setUserDropdownOpen(false)}
-                      className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-[#f5efe6] transition"
+                      className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-[#f5efe6] dark:hover:!text-black transition"
                     >
                       <PackageCheck className="w-4 h-4 text-agri-gold-dark" />
                       <span>My Orders</span>
@@ -729,7 +729,7 @@ export default function Navbar() {
                         logout();
                         setUserDropdownOpen(false);
                       }}
-                      className="w-full flex items-center gap-2 px-4 py-2 text-xs text-red-600 hover:bg-red-50 transition cursor-pointer"
+                      className="w-full flex items-center gap-2 px-4 py-2 text-xs text-red-600 hover:bg-red-50 dark:hover:!text-black transition cursor-pointer"
                     >
                       <LogOut className="w-4 h-4" />
                       <span>Logout</span>
@@ -934,12 +934,12 @@ export default function Navbar() {
           </div>
 
           {user && user.role !== 'admin' && (
-            <div className="pt-2 border-t border-gray-100 space-y-1">
+            <div className="user-profile-mobile pt-2 border-t border-gray-100 space-y-1">
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">My Account</p>
               <Link
                 href="/profile"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-800 hover:bg-[#f5efe6] rounded-xl transition cursor-pointer"
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-800 hover:bg-[#f5efe6] dark:hover:!text-black rounded-xl transition cursor-pointer"
               >
                 <User className="w-4 h-4 text-agri-gold-dark" />
                 <span>My Profile</span>
@@ -947,7 +947,7 @@ export default function Navbar() {
               <Link
                 href="/orders"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-800 hover:bg-[#f5efe6] rounded-xl transition cursor-pointer"
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-800 hover:bg-[#f5efe6] dark:hover:!text-black rounded-xl transition cursor-pointer"
               >
                 <PackageCheck className="w-4 h-4 text-agri-gold-dark" />
                 <span>My Orders</span>
@@ -958,7 +958,7 @@ export default function Navbar() {
                   logout();
                   setMobileMenuOpen(false);
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-xl transition cursor-pointer text-left"
+                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:!text-black rounded-xl transition cursor-pointer text-left"
               >
                 <LogOut className="w-4 h-4" />
                 <span>Logout ({user?.name || user?.email || 'Account'})</span>

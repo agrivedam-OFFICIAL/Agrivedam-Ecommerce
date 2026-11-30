@@ -117,42 +117,59 @@ function ProductsCatalogContent() {
 
   // Total products in active category
   const categoryTotalCount = useMemo(() => {
-    if (!selectedCategory) return products.length;
+    if (!selectedCategory || selectedCategory.toLowerCase() === 'all products') return products.length;
+    const sCat = selectedCategory.toLowerCase().trim();
     return products.filter((p) => {
-      return p.category?.toLowerCase().trim() === selectedCategory.toLowerCase().trim() ||
-        p.category?.toLowerCase().includes(selectedCategory.toLowerCase().trim()) ||
-        (selectedCategory.toLowerCase().trim() === 'aata' && (
-          p.category?.toLowerCase().includes('aata') ||
-          p.category?.toLowerCase().includes('atta') ||
-          p.name?.toLowerCase().includes('aata') ||
-          p.name?.toLowerCase().includes('atta') ||
-          p.name?.toLowerCase().includes('flour')
-        )) ||
-        (selectedCategory.toLowerCase().trim() === 'ghee' && (
-          p.category?.toLowerCase().includes('ghee') ||
-          p.name?.toLowerCase().includes('ghee')
-        ));
+      const pCat = (p.category || '').toLowerCase().trim();
+      const pName = (p.name || '').toLowerCase();
+      if (pCat === sCat || pCat.includes(sCat) || sCat.includes(pCat)) return true;
+      if (sCat.includes('atta') || sCat.includes('aata') || sCat.includes('flour')) {
+        return pCat.includes('atta') || pCat.includes('aata') || pCat.includes('flour') || pName.includes('atta') || pName.includes('aata') || pName.includes('flour');
+      }
+      if (sCat.includes('ghee')) return pCat.includes('ghee') || pCat.includes('bilona') || pName.includes('ghee') || pName.includes('bilona');
+      if (sCat.includes('oil')) return pCat.includes('oil') || pCat.includes('mustard') || pName.includes('oil');
+      if (sCat.includes('dal') || sCat.includes('pulse')) return pCat.includes('dal') || pCat.includes('pulse') || pName.includes('dal') || pName.includes('chana') || pName.includes('toor') || pName.includes('moong');
+      if (sCat.includes('spice') || sCat.includes('masal')) return pCat.includes('spice') || pCat.includes('masal') || pName.includes('mirch') || pName.includes('haldi') || pName.includes('turmeric') || pName.includes('chilli');
+      if (sCat.includes('combo')) return pCat.includes('combo') || pName.includes('combo') || pName.includes('pack');
+      if (sCat.includes('deal') || sCat.includes('50%')) return Number(p.discountPercent) >= 20 || (p.badge && p.badge.toUpperCase().includes('SALE'));
+      return false;
     }).length;
   }, [products, selectedCategory]);
 
   // 100% Accurate Filter & Sort
   const filtered = products.filter((p) => {
-    const matchesCategory = selectedCategory
-      ? (
-          p.category?.toLowerCase().trim() === selectedCategory.toLowerCase().trim() ||
-          p.category?.toLowerCase().includes(selectedCategory.toLowerCase().trim()) ||
-          (selectedCategory.toLowerCase().trim() === 'aata' && (
-            p.category?.toLowerCase().includes('aata') ||
-            p.category?.toLowerCase().includes('atta') ||
-            p.name?.toLowerCase().includes('aata') ||
-            p.name?.toLowerCase().includes('atta') ||
-            p.name?.toLowerCase().includes('flour')
-          )) ||
-          (selectedCategory.toLowerCase().trim() === 'ghee' && (
-            p.category?.toLowerCase().includes('ghee') ||
-            p.name?.toLowerCase().includes('ghee')
-          ))
-        )
+    const matchesCategory = selectedCategory && selectedCategory.toLowerCase() !== 'all products'
+      ? (() => {
+          const sCat = selectedCategory.toLowerCase().trim();
+          const pCat = (p.category || '').toLowerCase().trim();
+          const pName = (p.name || '').toLowerCase();
+
+          if (pCat === sCat || pCat.includes(sCat) || sCat.includes(pCat)) return true;
+
+          if (sCat.includes('atta') || sCat.includes('aata') || sCat.includes('flour')) {
+            return pCat.includes('atta') || pCat.includes('aata') || pCat.includes('flour') || pName.includes('atta') || pName.includes('aata') || pName.includes('flour');
+          }
+          if (sCat.includes('ghee')) {
+            return pCat.includes('ghee') || pCat.includes('bilona') || pName.includes('ghee') || pName.includes('bilona');
+          }
+          if (sCat.includes('oil')) {
+            return pCat.includes('oil') || pCat.includes('mustard') || pName.includes('oil');
+          }
+          if (sCat.includes('dal') || sCat.includes('pulse')) {
+            return pCat.includes('dal') || pCat.includes('pulse') || pName.includes('dal') || pName.includes('chana') || pName.includes('toor') || pName.includes('moong');
+          }
+          if (sCat.includes('spice') || sCat.includes('masal')) {
+            return pCat.includes('spice') || pCat.includes('masal') || pName.includes('mirch') || pName.includes('haldi') || pName.includes('turmeric') || pName.includes('chilli') || pName.includes('coriander');
+          }
+          if (sCat.includes('combo')) {
+            return pCat.includes('combo') || pName.includes('combo') || pName.includes('pack');
+          }
+          if (sCat.includes('deal') || sCat.includes('50%')) {
+            return Number(p.discountPercent) >= 20 || (p.badge && p.badge.toUpperCase().includes('SALE'));
+          }
+
+          return false;
+        })()
       : true;
 
     const matchesSubCategory = selectedSubCategory
@@ -369,7 +386,7 @@ function ProductsCatalogContent() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 md:gap-5">
           {sorted.map((prod) => (
             <ProductCard key={prod._id || prod.id} product={prod} />
           ))}

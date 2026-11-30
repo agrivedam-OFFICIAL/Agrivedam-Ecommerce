@@ -15,8 +15,28 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen flex flex-col font-sans bg-[#fcfbf9] text-gray-900 antialiased selection:bg-agri-gold selection:text-agri-green pb-20 md:pb-0 overflow-x-clip">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              try {
+                if (window.location.pathname.startsWith('/admin')) {
+                  document.documentElement.classList.remove('dark');
+                } else {
+                  const t = localStorage.getItem('agrivedam_theme');
+                  if (t === 'dark' || (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark');
+                  } else {
+                    document.documentElement.classList.remove('dark');
+                  }
+                }
+              } catch (e) {}
+            `,
+          }}
+        />
+      </head>
+      <body className="min-h-screen flex flex-col font-sans bg-[#fcfbf9] dark:bg-[#0b130f] text-gray-900 dark:text-gray-100 antialiased selection:bg-agri-gold selection:text-agri-green pb-20 md:pb-0 overflow-x-clip transition-colors duration-200">
         <AuthProvider>
           <CartProvider>
             {children}

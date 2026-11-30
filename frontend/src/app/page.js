@@ -36,7 +36,7 @@ const CATEGORY_ICONS = [
   {
     id: 'All Products',
     label: 'All Products',
-    iconImage: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=400&q=80',
+    iconImage: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=400&q=85',
     bg: 'border-emerald-300'
   },
   {
@@ -367,7 +367,7 @@ export default function HomePage() {
       id: 'All Products',
       name: 'All Products',
       label: 'All Products',
-      image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=400&q=80',
+      image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=400&q=85',
       bg: 'border-emerald-300'
     };
 
@@ -599,82 +599,107 @@ export default function HomePage() {
         {/* ================= 2. HOMEPAGE INTRODUCTION ================= */}
         <section className="pt-8 sm:pt-12 pb-4 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 text-center">
           <div className="max-w-3xl mx-auto space-y-2.5">
-            <span className="inline-block text-[11px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-4 py-1 rounded-full border border-agri-gold/30">
+            <span className="inline-block text-xs sm:text-sm font-bold text-[#01422e] dark:text-emerald-300 uppercase tracking-widest bg-agri-gold/25 dark:bg-emerald-950/60 px-5 py-1.5 rounded-full border border-agri-gold/40 dark:border-emerald-800 shadow-2xs">
               {sectionHeadings.homeIntroTag || 'Welcome to Agrivedam'}
             </span>
             <h1 className="font-serif text-2xl sm:text-4xl lg:text-5xl font-bold text-[#01422e]">
               {sectionHeadings.homeIntroTitle || 'Explore the Goodness of Agrivedam'}
             </h1>
-            <p className="text-xs sm:text-sm text-gray-600 max-w-2xl mx-auto leading-relaxed">
+            <p className="text-sm sm:text-base md:text-lg text-gray-700 dark:text-gray-200 max-w-3xl mx-auto leading-relaxed font-medium mt-1">
               {sectionHeadings.homeIntroSubtitle || 'Pure Gir cow Bilona Ghee, freshly stone-milled flours, and organic spices cultivated with traditional Ahimsa wisdom.'}
             </p>
           </div>
         </section>
 
-        {/* ================= 3. CATEGORY ICONS (SIDE SCROLLER) & 10-PRODUCT GRID ================= */}
-        <section className="py-8 sm:py-12 max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+        {/* ================= 3. SHOP BY CATEGORY SECTION (MATCHING SCREENSHOT) ================= */}
+        <section className="py-6 sm:py-8 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
           
-          {/* Side Scroller for Categories with Left & Right Arrow Controls */}
-          <div className="relative group/scroller w-full px-2 sm:px-6 mb-2">
-            {/* Left Scroll Button */}
-            <button
-              type="button"
-              onClick={() => scrollCategories('left')}
-              aria-label="Scroll Categories Left"
-              className="absolute -left-2 sm:left-0 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/95 hover:bg-white text-[#01422e] border border-[#dfcbba] shadow-lg flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer"
-            >
-              <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
-            </button>
+          <div className="bg-[#fcfaf7] dark:bg-[#121c17] rounded-3xl p-4 sm:p-6 sm:p-8 border border-[#ecd9c6] dark:border-emerald-950 shadow-xs mb-8 space-y-4 sm:space-y-5">
+            
+            {/* Top Heading (Shop by Category) */}
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#ecd9c6]/60 dark:border-emerald-950/60">
+              <div className="flex items-start gap-3">
+                <span className="w-1.5 h-7 sm:h-8 bg-[#01422e] dark:bg-emerald-500 rounded-full inline-block flex-shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="font-serif text-xl sm:text-2xl md:text-3xl font-bold text-[#01422e] dark:text-emerald-300 leading-tight">
+                    Shop by Category
+                  </h2>
+                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
+                    Explore our range of pure &amp; organic essentials
+                  </p>
+                </div>
+              </div>
 
-            {/* Scrollable Category Track */}
-            <div
-              ref={categoryScrollRef}
-              className="flex items-center gap-6 sm:gap-8 md:gap-10 overflow-x-auto scrollbar-none py-4 px-6 sm:px-12 scroll-smooth"
-              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-            >
-              {displayCategories.map((cat) => {
-                const isSelected = selectedCategoryIcon.toLowerCase() === (cat.name || cat.label).toLowerCase() || selectedCategoryIcon.toLowerCase() === cat.id.toLowerCase();
-                return (
-                  <button
-                    key={cat._id || cat.id}
-                    type="button"
-                    onClick={() => setSelectedCategoryIcon(cat.name || cat.label)}
-                    className={`group flex-shrink-0 flex flex-col items-center p-3 sm:p-4 rounded-3xl transition-all duration-300 cursor-pointer min-w-[130px] sm:min-w-[150px] md:min-w-[170px] ${
-                      isSelected
-                        ? 'bg-white border-2 border-[#01422e] shadow-xl scale-105'
-                        : 'bg-white/90 border border-[#dfcbba] hover:border-agri-gold/80 hover:scale-105 hover:bg-white shadow-xs'
-                    }`}
-                  >
-                    <div className="relative w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-full overflow-hidden flex items-center justify-center border-2 border-amber-200/90 shadow-md bg-[#fbf8f3]">
-                      <Image
-                        src={cat.image}
-                        alt=""
-                        aria-hidden="true"
-                        fill
-                        sizes="160px"
-                        className="object-cover object-center group-hover:scale-110 transition-transform duration-500"
-                      />
-                    </div>
-                    <span className={`text-xs sm:text-sm font-bold tracking-tight text-center whitespace-nowrap mt-3 flex items-center justify-center gap-1 ${
-                      isSelected ? 'text-[#01422e] font-black' : 'text-gray-800'
-                    }`}>
-                      <span>{cat.name || cat.label}</span>
-                      <span className="text-gray-400 font-semibold group-hover:text-[#01422e] group-hover:translate-x-0.5 transition-all">&gt;</span>
-                    </span>
-                  </button>
-                );
-              })}
+              {/* Top Navigation Arrows for Scroller (Desktop/Tablet) */}
+              <div className="hidden sm:flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => scrollCategories('left')}
+                  aria-label="Scroll Categories Left"
+                  className="w-9 h-9 rounded-full bg-white dark:bg-[#0c1410] hover:bg-[#f5efe6] text-[#01422e] dark:text-emerald-300 border border-[#dfcbba] dark:border-emerald-950 shadow-xs flex items-center justify-center transition hover:scale-105 active:scale-95 cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollCategories('right')}
+                  aria-label="Scroll Categories Right"
+                  className="w-9 h-9 rounded-full bg-white dark:bg-[#0c1410] hover:bg-[#f5efe6] text-[#01422e] dark:text-emerald-300 border border-[#dfcbba] dark:border-emerald-950 shadow-xs flex items-center justify-center transition hover:scale-105 active:scale-95 cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
-            {/* Right Scroll Button */}
-            <button
-              type="button"
-              onClick={() => scrollCategories('right')}
-              aria-label="Scroll Categories Right"
-              className="absolute -right-2 sm:right-0 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/95 hover:bg-white text-[#01422e] border border-[#dfcbba] shadow-lg flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer"
-            >
-              <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
-            </button>
+            {/* Category Scroller Track Below the Heading */}
+            <div className="relative group/scroller">
+              <div
+                ref={categoryScrollRef}
+                className="flex items-center gap-3 sm:gap-4 overflow-x-auto scrollbar-none px-3 sm:px-4 py-2.5 scroll-smooth"
+                style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+              >
+                {displayCategories.map((cat) => {
+                  const isSelected = selectedCategoryIcon.toLowerCase() === (cat.name || cat.label).toLowerCase() || selectedCategoryIcon.toLowerCase() === cat.id.toLowerCase();
+                  const categoryUrl = cat.id === 'All Products'
+                    ? '/products'
+                    : `/products?category=${encodeURIComponent(cat.name || cat.label || cat.id)}`;
+
+                  return (
+                    <Link
+                      key={cat._id || cat.id}
+                      href={categoryUrl}
+                      onClick={() => setSelectedCategoryIcon(cat.name || cat.label)}
+                      className={`group flex-shrink-0 flex items-center gap-3 p-2 sm:p-2.5 pr-4 sm:pr-5 rounded-2xl transition-all duration-200 cursor-pointer border-2 ${
+                        isSelected
+                          ? 'bg-[#fdfaf3] dark:bg-[#0c1410] border-[#01422e] dark:border-emerald-500 shadow-sm'
+                          : 'bg-white dark:bg-[#0c1410] border-[#ecd9c6] dark:border-emerald-950/80 hover:border-[#01422e] hover:shadow-2xs'
+                      }`}
+                    >
+                      {/* Image on Left (Sharp, Crisp, Food Bowl / Product) */}
+                      <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden flex-shrink-0 bg-[#fbf8f3] dark:bg-[#18261f] border border-[#ecd9c6]/80 dark:border-emerald-950 flex items-center justify-center shadow-xs">
+                        <Image
+                          src={cat.image}
+                          alt={cat.name || cat.label}
+                          fill
+                          sizes="120px"
+                          quality={90}
+                          className="object-cover object-center group-hover:scale-108 transition-transform duration-300"
+                        />
+                      </div>
+
+                      {/* Name & Arrow on Right */}
+                      <span className={`text-xs sm:text-sm font-bold whitespace-nowrap flex items-center gap-1.5 transition-colors ${
+                        isSelected ? 'text-[#01422e] dark:text-emerald-300 font-black' : 'text-gray-900 dark:text-gray-100 group-hover:text-[#01422e] dark:group-hover:text-emerald-400'
+                      }`}>
+                        <span>{cat.name || cat.label}</span>
+                        <ChevronRight className="w-3.5 h-3.5 text-gray-400 group-hover:text-[#01422e] dark:group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all" />
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+
           </div>
 
           {/* Products Grid with New Arrivals Header */}
@@ -697,14 +722,6 @@ export default function HomePage() {
                   {sectionHeadings.newArrivalsSubtitle || 'Newly added organic essentials from our trusted farms.'}
                 </p>
               </div>
-
-              <Link
-                href="/products?section=new_arrival"
-                className="inline-flex items-center gap-1.5 self-start sm:self-auto px-4 py-2 rounded-full border border-[#dfcbba] bg-white hover:bg-[#faf7f2] text-xs font-bold text-[#01422e] shadow-xs transition hover:scale-105 active:scale-95"
-              >
-                <span>View All New Arrivals</span>
-                <ChevronRight className="w-3.5 h-3.5 text-agri-gold-dark" />
-              </Link>
             </div>
             {loading ? (
               <div className="py-20 text-center flex flex-col items-center justify-center">
@@ -878,18 +895,24 @@ export default function HomePage() {
                     {sectionHeadings.videoReviewsSubtitle || 'Watch genuine customer experiences, kitchen recipes & authentic feedback on our farm-pure staples.'}
                   </p>
                 </div>
-                <div className="hidden sm:flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>100% Verified Buyer Testimonials</span>
+                <div className="flex items-center gap-2">
+                  <div className="hidden sm:flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <span>100% Verified Buyer Testimonials</span>
+                  </div>
+                  <span className="sm:hidden text-[10px] font-bold text-amber-900 bg-amber-100 px-3 py-1 rounded-full border border-amber-300 flex items-center gap-1 self-start shadow-2xs">
+                    <span>Swipe reels ({videoReviews.length})</span>
+                    <ArrowRight className="w-3 h-3 text-amber-800" />
+                  </span>
                 </div>
               </div>
 
-              {/* Video Cards Grid */}
-              <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 overflow-x-auto sm:overflow-visible snap-x snap-mandatory gap-4 sm:gap-6 pb-4 sm:pb-0 -mx-4 sm:mx-0 px-4 sm:px-0">
-                {videoReviews.slice(0, 4).map((vid, idx) => (
+              {/* Video Cards Grid with Horizontal Peeking Layout on Mobile */}
+              <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 overflow-x-auto sm:overflow-visible snap-x snap-mandatory gap-3.5 sm:gap-6 pb-4 sm:pb-0 -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-none scroll-smooth">
+                {videoReviews.slice(0, 8).map((vid, idx) => (
                   <div
                     key={vid._id || idx}
-                    className="min-w-[280px] sm:min-w-0 flex-shrink-0 sm:flex-shrink snap-start bg-white rounded-3xl border border-[#dfcbba] overflow-hidden shadow-xs hover:shadow-md transition-all duration-300 flex flex-col group"
+                    className="w-[74vw] max-w-[285px] min-w-[240px] sm:w-auto sm:max-w-none sm:min-w-0 flex-shrink-0 snap-center bg-white dark:bg-[#121c17] rounded-3xl border border-[#dfcbba] dark:border-emerald-950 overflow-hidden shadow-xs hover:shadow-md transition-all duration-300 flex flex-col group relative"
                   >
                     <div className="relative aspect-[9/12] bg-slate-900 overflow-hidden flex items-center justify-center">
                       {vid.videoUrl ? (
@@ -962,25 +985,30 @@ export default function HomePage() {
         {/* ================= 8. DISCOUNTS & COMBO OFFERS (5 PROMOTIONAL BOXES WITH LINKS) ================= */}
         <section className="py-10 sm:py-14 bg-white border-b border-[#dfcbba]">
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-            <div className="text-left mb-6 sm:mb-8">
-              <span className="inline-block text-[11px] sm:text-xs font-bold text-purple-900 uppercase tracking-widest bg-purple-100 px-4 py-1 rounded-full border border-purple-200">
-                Seasonal Savings & Bundles
-              </span>
-              <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e] mt-2.5">
-                Discounts & Vedic Combo Offers
-              </h2>
-              <p className="text-xs sm:text-sm text-gray-600 mt-1">
-                Handcrafted pure farm hampers, value family packs, and limited-harvest pantry discounts.
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-4 sm:mb-8 gap-2">
+              <div>
+                <span className="inline-block text-[11px] sm:text-xs font-bold text-purple-900 uppercase tracking-widest bg-purple-100 px-4 py-1 rounded-full border border-purple-200">
+                  Seasonal Savings & Bundles
+                </span>
+                <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e] mt-2.5">
+                  Discounts & Vedic Combo Offers
+                </h2>
+                <p className="text-xs sm:text-sm text-gray-600 mt-1">
+                  Handcrafted pure farm hampers, value family packs, and limited-harvest pantry discounts.
+                </p>
+              </div>
+              <div className="sm:hidden flex items-center gap-1.5 text-[11px] font-bold text-purple-900 bg-purple-100/90 px-3 py-1 rounded-full border border-purple-200 w-fit self-start mt-1">
+                <span>Swipe offers →</span>
+              </div>
             </div>
 
-            {/* 5 Promotional Boxes Grid with Realistic Visuals */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-6">
+            {/* 5 Promotional Boxes: Horizontal Side Scroller on Mobile (<sm), Responsive Grid on Tablet/Desktop (sm+) */}
+            <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-6 overflow-x-auto sm:overflow-x-visible pb-4 sm:pb-0 scrollbar-none snap-x snap-mandatory -mx-4 px-4 sm:mx-0 sm:px-0 scroll-smooth">
               
               {/* Box 1: Bilona Ghee */}
               <Link
                 href="/products?category=Pure%20Desi%20Ghee"
-                className="group relative bg-[#fdf8f0] rounded-3xl border border-[#ecd9c6] p-5 sm:p-6 hover:shadow-xl hover:border-agri-gold transition-all duration-300 flex flex-col justify-between overflow-hidden"
+                className="vedic-combo-card group relative bg-[#fdf8f0] rounded-3xl border border-[#ecd9c6] p-5 sm:p-6 hover:shadow-xl hover:border-agri-gold transition-all duration-300 flex flex-col justify-between overflow-hidden dark:!text-black w-[80vw] max-w-[310px] min-w-[270px] sm:w-auto sm:max-w-none sm:min-w-0 flex-shrink-0 snap-center shadow-xs hover:shadow-xl"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -993,18 +1021,18 @@ export default function HomePage() {
                         className="object-cover group-hover:scale-110 transition-transform duration-500"
                       />
                     </div>
-                    <span className="inline-block bg-amber-100 text-amber-900 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-amber-300">
+                    <span className="inline-block bg-amber-100 text-amber-900 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-amber-300 dark:!text-black">
                       FLAT 15% OFF
                     </span>
                   </div>
-                  <h3 className="font-serif text-lg font-bold text-[#01422e] group-hover:text-agri-gold-dark transition-colors">
+                  <h3 className="font-serif text-lg font-bold text-[#01422e] dark:!text-black group-hover:text-agri-gold-dark transition-colors">
                     Gir Cow Bilona Ghee
                   </h3>
-                  <p className="text-xs text-gray-600 leading-relaxed">
+                  <p className="text-xs text-gray-600 dark:!text-black leading-relaxed">
                     Churned in clay pots with indigenous curds. Pure medicinal Vedic golden grains.
                   </p>
                 </div>
-                <div className="mt-5 pt-3 border-t border-[#dfcbba]/60 flex items-center justify-between text-xs font-bold text-[#01422e]">
+                <div className="mt-5 pt-3 border-t border-[#dfcbba]/60 flex items-center justify-between text-xs font-bold text-[#01422e] dark:!text-black">
                   <span>Claim Offer</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </div>
@@ -1013,7 +1041,7 @@ export default function HomePage() {
               {/* Box 2: Stone Milled Atta */}
               <Link
                 href="/products?category=Chakki%20Fresh%20Aata"
-                className="group relative bg-[#faf6ee] rounded-3xl border border-[#ecd9c6] p-5 sm:p-6 hover:shadow-xl hover:border-agri-gold transition-all duration-300 flex flex-col justify-between overflow-hidden"
+                className="vedic-combo-card group relative bg-[#faf6ee] rounded-3xl border border-[#ecd9c6] p-5 sm:p-6 hover:shadow-xl hover:border-agri-gold transition-all duration-300 flex flex-col justify-between overflow-hidden dark:!text-black w-[80vw] max-w-[310px] min-w-[270px] sm:w-auto sm:max-w-none sm:min-w-0 flex-shrink-0 snap-center shadow-xs hover:shadow-xl"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -1026,18 +1054,18 @@ export default function HomePage() {
                         className="object-cover group-hover:scale-110 transition-transform duration-500"
                       />
                     </div>
-                    <span className="inline-block bg-emerald-100 text-emerald-900 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-emerald-300">
+                    <span className="inline-block bg-emerald-100 text-emerald-900 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-emerald-300 dark:!text-black">
                       BUY 2 GET ₹100 OFF
                     </span>
                   </div>
-                  <h3 className="font-serif text-lg font-bold text-[#01422e] group-hover:text-agri-gold-dark transition-colors">
+                  <h3 className="font-serif text-lg font-bold text-[#01422e] dark:!text-black group-hover:text-agri-gold-dark transition-colors">
                     Stone Milled Atta
                   </h3>
-                  <p className="text-xs text-gray-600 leading-relaxed">
+                  <p className="text-xs text-gray-600 dark:!text-black leading-relaxed">
                     Freshly cold stone chakki ground without chemical bleach or removing wholesome bran.
                   </p>
                 </div>
-                <div className="mt-5 pt-3 border-t border-[#dfcbba]/60 flex items-center justify-between text-xs font-bold text-[#01422e]">
+                <div className="mt-5 pt-3 border-t border-[#dfcbba]/60 flex items-center justify-between text-xs font-bold text-[#01422e] dark:!text-black">
                   <span>Claim Offer</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </div>
@@ -1046,7 +1074,7 @@ export default function HomePage() {
               {/* Box 3: Cold-Pressed Oils */}
               <Link
                 href="/products?category=Cold-Pressed%20Oils"
-                className="group relative bg-[#f7f9f4] rounded-3xl border border-[#d5e4cf] p-5 sm:p-6 hover:shadow-xl hover:border-agri-gold transition-all duration-300 flex flex-col justify-between overflow-hidden"
+                className="vedic-combo-card group relative bg-[#f7f9f4] rounded-3xl border border-[#d5e4cf] p-5 sm:p-6 hover:shadow-xl hover:border-agri-gold transition-all duration-300 flex flex-col justify-between overflow-hidden dark:!text-black w-[80vw] max-w-[310px] min-w-[270px] sm:w-auto sm:max-w-none sm:min-w-0 flex-shrink-0 snap-center shadow-xs hover:shadow-xl"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -1059,18 +1087,18 @@ export default function HomePage() {
                         className="object-cover group-hover:scale-110 transition-transform duration-500"
                       />
                     </div>
-                    <span className="inline-block bg-lime-100 text-lime-900 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-lime-300">
+                    <span className="inline-block bg-lime-100 text-lime-900 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-lime-300 dark:!text-black">
                       WOOD CHURNED
                     </span>
                   </div>
-                  <h3 className="font-serif text-lg font-bold text-[#01422e] group-hover:text-agri-gold-dark transition-colors">
+                  <h3 className="font-serif text-lg font-bold text-[#01422e] dark:!text-black group-hover:text-agri-gold-dark transition-colors">
                     Cold Pressed Oils
                   </h3>
-                  <p className="text-xs text-gray-600 leading-relaxed">
+                  <p className="text-xs text-gray-600 dark:!text-black leading-relaxed">
                     Wood-pressed kachi ghani mustard, sesame & groundnut oils packed with natural aroma.
                   </p>
                 </div>
-                <div className="mt-5 pt-3 border-t border-[#dfcbba]/60 flex items-center justify-between text-xs font-bold text-[#01422e]">
+                <div className="mt-5 pt-3 border-t border-[#dfcbba]/60 flex items-center justify-between text-xs font-bold text-[#01422e] dark:!text-black">
                   <span>Claim Offer</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </div>
@@ -1079,7 +1107,7 @@ export default function HomePage() {
               {/* Box 4: Pantry Combo */}
               <Link
                 href="/products"
-                className="group relative bg-[#fcf5fa] rounded-3xl border border-[#edd7ea] p-5 sm:p-6 hover:shadow-xl hover:border-agri-gold transition-all duration-300 flex flex-col justify-between overflow-hidden"
+                className="vedic-combo-card group relative bg-[#fcf5fa] rounded-3xl border border-[#edd7ea] p-5 sm:p-6 hover:shadow-xl hover:border-agri-gold transition-all duration-300 flex flex-col justify-between overflow-hidden dark:!text-black w-[80vw] max-w-[310px] min-w-[270px] sm:w-auto sm:max-w-none sm:min-w-0 flex-shrink-0 snap-center shadow-xs hover:shadow-xl"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -1092,18 +1120,18 @@ export default function HomePage() {
                         className="object-cover group-hover:scale-110 transition-transform duration-500"
                       />
                     </div>
-                    <span className="inline-block bg-purple-100 text-purple-900 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-purple-300">
+                    <span className="inline-block bg-purple-100 text-purple-900 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-purple-300 dark:!text-black">
                       VALUE BUNDLE
                     </span>
                   </div>
-                  <h3 className="font-serif text-lg font-bold text-[#01422e] group-hover:text-agri-gold-dark transition-colors">
+                  <h3 className="font-serif text-lg font-bold text-[#01422e] dark:!text-black group-hover:text-agri-gold-dark transition-colors">
                     Pantry Mega Combo
                   </h3>
-                  <p className="text-xs text-gray-600 leading-relaxed">
+                  <p className="text-xs text-gray-600 dark:!text-black leading-relaxed">
                     Curated family package of Ghee, Aata, Dal & Whole Spices at unmatched festive savings.
                   </p>
                 </div>
-                <div className="mt-5 pt-3 border-t border-[#dfcbba]/60 flex items-center justify-between text-xs font-bold text-[#01422e]">
+                <div className="mt-5 pt-3 border-t border-[#dfcbba]/60 flex items-center justify-between text-xs font-bold text-[#01422e] dark:!text-black">
                   <span>Claim Offer</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </div>
@@ -1112,7 +1140,7 @@ export default function HomePage() {
               {/* Box 5: Flash Harvest Deal */}
               <Link
                 href="/products"
-                className="group relative bg-[#fff4f4] rounded-3xl border border-[#fed7d7] p-5 sm:p-6 hover:shadow-xl hover:border-agri-gold transition-all duration-300 flex flex-col justify-between overflow-hidden"
+                className="vedic-combo-card group relative bg-[#fff4f4] rounded-3xl border border-[#fed7d7] p-5 sm:p-6 hover:shadow-xl hover:border-agri-gold transition-all duration-300 flex flex-col justify-between overflow-hidden dark:!text-black w-[80vw] max-w-[310px] min-w-[270px] sm:w-auto sm:max-w-none sm:min-w-0 flex-shrink-0 snap-center shadow-xs hover:shadow-xl"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -1125,18 +1153,18 @@ export default function HomePage() {
                         className="object-cover group-hover:scale-110 transition-transform duration-500"
                       />
                     </div>
-                    <span className="inline-block bg-rose-100 text-rose-900 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-rose-300">
+                    <span className="inline-block bg-rose-100 text-rose-900 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-rose-300 dark:!text-black">
                       UP TO 50% DEAL
                     </span>
                   </div>
-                  <h3 className="font-serif text-lg font-bold text-[#01422e] group-hover:text-agri-gold-dark transition-colors">
+                  <h3 className="font-serif text-lg font-bold text-[#01422e] dark:!text-black group-hover:text-agri-gold-dark transition-colors">
                     Flash Harvest Deal
                   </h3>
-                  <p className="text-xs text-gray-600 leading-relaxed">
+                  <p className="text-xs text-gray-600 dark:!text-black leading-relaxed">
                     Limited-harvest seasonal staples directly from farm partners at steep promotional rates.
                   </p>
                 </div>
-                <div className="mt-5 pt-3 border-t border-[#dfcbba]/60 flex items-center justify-between text-xs font-bold text-[#01422e]">
+                <div className="mt-5 pt-3 border-t border-[#dfcbba]/60 flex items-center justify-between text-xs font-bold text-[#01422e] dark:!text-black">
                   <span>Claim Offer</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </div>
@@ -1184,8 +1212,8 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* Right Visual Image */}
-                <div className="lg:col-span-5 relative aspect-[4/3] lg:aspect-auto lg:h-full min-h-[300px] bg-black/20">
+                {/* Right Visual Image (Hidden on mobile as requested, shown on lg screens) */}
+                <div className="hidden lg:block lg:col-span-5 relative lg:h-full min-h-[300px] bg-black/20">
                   <Image
                     src="/logo.png"
                     alt="Agrivedam Sacred Farm Life"
@@ -1193,7 +1221,6 @@ export default function HomePage() {
                     sizes="(max-width: 1024px) 100vw, 40vw"
                     className="object-contain p-8 opacity-85"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent lg:hidden pointer-events-none" />
                 </div>
 
               </div>
