@@ -47,7 +47,7 @@ export default function MobileBottomNav() {
       title: 'Store',
       url: '/products',
       icon: ShoppingBag,
-      exact: false
+      exact: true
     },
     {
       title: 'Wishlist',

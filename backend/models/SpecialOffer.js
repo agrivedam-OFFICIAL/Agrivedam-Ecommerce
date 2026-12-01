@@ -32,8 +32,8 @@ const SpecialOfferSchema = new mongoose.Schema({
   homeIntroSubtitle: { type: String, default: 'Pure Gir cow Bilona Ghee, freshly stone-milled flours, and organic spices cultivated with traditional Ahimsa wisdom.' },
 
   categoriesTag: { type: String, default: 'Organic Staples' },
-  categoriesTitle: { type: String, default: 'Heritage Categories' },
-  categoriesSubtitle: { type: String, default: 'Pure Gir cow bilona ghee, cold stone-milled whole wheat flours, and sun-dried organic spices' },
+  categoriesTitle: { type: String, default: 'Shop by Category' },
+  categoriesSubtitle: { type: String, default: 'Explore our range of pure & organic essentials' },
 
   bestsellersTag: { type: String, default: 'Farm-Fresh Essentials' },
   bestsellersTitle: { type: String, default: 'Featured Bestsellers' },
@@ -43,21 +43,44 @@ const SpecialOfferSchema = new mongoose.Schema({
   bestSellingTitle: { type: String, default: 'Best Selling Products' },
   bestSellingSubtitle: { type: String, default: 'Our highest-reordered traditional essentials loved for authentic taste and purity.' },
 
+  // USP / Trust Highlights Bar (4 Items Editable by Admin)
+  usp1Title: { type: String, default: 'Bilona Churned' },
+  usp1Subtitle: { type: String, default: 'Wooden-bilora method' },
+  usp2Title: { type: String, default: 'Cold Stone-Milled' },
+  usp2Subtitle: { type: String, default: 'Retains bran & fibers' },
+  usp3Title: { type: String, default: 'Ahimsa Sourced' },
+  usp3Subtitle: { type: String, default: 'Cruelty-free native cows' },
+  usp4Title: { type: String, default: 'NABL Certified' },
+  usp4Subtitle: { type: String, default: 'Zero synthetic chemicals' },
+
   videoReviewsTag: { type: String, default: 'Real Video Reviews & Unboxing Reels' },
   videoReviewsTitle: { type: String, default: 'Loved by Families Across India' },
   videoReviewsSubtitle: { type: String, default: 'Watch genuine customer experiences, kitchen recipes & authentic feedback on our farm-pure staples.' },
 
   newArrivalsTag: { type: String, default: 'Fresh Harvest Batch' },
-  newArrivalsTitle: { type: String, default: 'New Harvest & New Arrivals' },
-  newArrivalsSubtitle: { type: String, default: 'Newly packaged farm batches, freshly milled stone flours & authentic whole spices' },
+  newArrivalsTitle: { type: String, default: 'New Arrivals Fresh Harvest' },
+  newArrivalsSubtitle: { type: String, default: 'Newly added organic essentials from our trusted farms.' },
+
+  comboOffersTag: { type: String, default: 'Seasonal Savings & Bundles' },
+  comboOffersTitle: { type: String, default: 'Discounts & Vedic Combo Offers' },
+  comboOffersSubtitle: { type: String, default: 'Handcrafted pure farm hampers, value family packs, and limited-harvest pantry discounts.' },
 
   onlyForYouTag: { type: String, default: 'Curated Selection' },
   onlyForYouTitle: { type: String, default: 'Only For You' },
   onlyForYouSubtitle: { type: String, default: 'Hand-selected standout pure staples — special curated picks from our organic farms.' },
 
+  knowYourFarmsTag: { type: String, default: 'Pure Soil & Native Wisdom' },
+  knowYourFarmsTitle: { type: String, default: 'Know Your Farms & Vedic Roots' },
+  knowYourFarmsSubtitle: { type: String, default: 'Step inside our Gaushalas and traditional milling grounds. See how we care for indigenous Gir cows, harvest stone-ground wheat, and preserve the pristine integrity of every staple before it reaches your family kitchen.' },
+
   customerReviewsTag: { type: String, default: 'Patron Blessings & Experiences' },
   customerReviewsTitle: { type: String, default: 'What Families Say About Agrivedam' },
   customerReviewsSubtitle: { type: String, default: 'Genuine words of trust from households relishing pure wooden-churned A2 Bilona Ghee, stone-ground flours, and indigenous spices.' },
+
+  productsPageTag: { type: String, default: 'All Natural Certified' },
+  productsPageTitle: { type: String, default: 'Our Pure Ayurvedic Pantry' },
+  categoriesPageTag: { type: String, default: 'Organic Heritage Categories' },
+  categoriesPageTitle: { type: String, default: 'All Product Categories' },
 
   footerBgImage: { type: String, default: '' },
   footerDescription: { type: String, default: 'Rooted in timeless Vedic traditions, Agrivedam brings pure, unprocessed, and ethically sourced organic staples directly from our gaushalas and natural farms to your family table.' },

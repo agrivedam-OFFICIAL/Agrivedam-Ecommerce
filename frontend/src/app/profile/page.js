@@ -53,7 +53,9 @@ import {
   EyeOff,
   ShoppingBag,
   Truck,
-  RotateCcw
+  RotateCcw,
+  ArrowDownLeft,
+  ArrowUpRight
 } from 'lucide-react';
 
 const TRACKING_STEPS = [
@@ -238,6 +240,12 @@ function ProfilePageContent() {
       loadPaymentHistory();
     }
   }, [token]);
+
+  useEffect(() => {
+    if (token && activeTab === 'orders') {
+      loadOrders();
+    }
+  }, [activeTab, token]);
 
   // Handle URL tab changes
   useEffect(() => {
@@ -608,8 +616,8 @@ function ProfilePageContent() {
       <main className="min-h-screen bg-[#fcfbf9] dark:bg-[#0b130f] transition-colors duration-200">
         {/* TOP BREADCRUMB / HERO */}
         <div className="bg-[#f7f2ea] dark:bg-[#121c17] border-b border-[#dfcbba] dark:border-emerald-950 py-3 sm:py-4 transition-colors">
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-600 dark:text-gray-400">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-end sm:justify-between">
+            <div className="hidden sm:flex items-center gap-2 text-xs sm:text-sm text-gray-600 dark:text-gray-400">
               <Link href="/" className="hover:text-[#01422e] dark:hover:text-emerald-400">Home</Link>
               <span>/</span>
               <span className="text-[#01422e] dark:text-emerald-300 font-bold">My Account</span>
@@ -617,11 +625,19 @@ function ProfilePageContent() {
 
             {/* QUICK WALLET PILL */}
             <button
+              type="button"
               onClick={() => setActiveTab('wallet')}
-              className="flex items-center gap-1.5 px-3 py-1 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-full text-xs font-bold text-[#01422e] dark:text-amber-200 hover:scale-105 transition cursor-pointer"
+              className="group inline-flex items-center gap-2 pl-2 pr-1.5 py-1 bg-white dark:bg-[#0c1410] border border-[#dfcbba] dark:border-emerald-800/80 rounded-full shadow-xs hover:shadow-sm hover:border-[#ecac10] dark:hover:border-emerald-500 transition-all cursor-pointer whitespace-nowrap"
             >
-              <Wallet className="w-3.5 h-3.5 text-[#ecac10]" />
-              <span>Agrivedam Wallet: ₹{user?.wallet?.balance || 0}</span>
+              <span className="w-6 h-6 rounded-full bg-[#ecac10]/20 dark:bg-emerald-950 flex items-center justify-center text-[#b78103] dark:text-[#ecac10] flex-shrink-0">
+                <Wallet className="w-3.5 h-3.5" />
+              </span>
+              <span className="text-[11px] sm:text-xs font-semibold text-gray-700 dark:text-gray-200 tracking-tight whitespace-nowrap">
+                <span className="hidden sm:inline">Agrivedam </span>Wallet
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#01422e] dark:bg-emerald-500/20 text-white dark:text-emerald-300 text-[11px] sm:text-xs font-extrabold tabular-nums border border-transparent dark:border-emerald-500/30">
+                ₹{Number(user?.wallet?.balance || 0).toLocaleString('en-IN')}
+              </span>
             </button>
           </div>
         </div>
@@ -1727,67 +1743,221 @@ function ProfilePageContent() {
               {/* --------------------------------------------------------- */}
               {/* TAB 5: AGRIVEDAM WALLET                                    */}
               {/* --------------------------------------------------------- */}
-              {activeTab === 'wallet' && (
-                <div className="bg-white dark:bg-[#121c17] rounded-3xl p-6 sm:p-8 shadow-sm border border-[#eedccd] dark:border-emerald-950 space-y-6">
-                  <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-emerald-950">
-                    <div>
-                      <h2 className="font-serif text-2xl font-bold text-[#01422e] dark:text-emerald-300">
-                        Agrivedam Wallet
-                      </h2>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        Store credit ledger, prepaid return refunds & checkout savings
-                      </p>
-                    </div>
-                  </div>
+              {activeTab === 'wallet' && (() => {
+                const walletBalance = Number(user?.wallet?.balance || 0);
+                const walletTx = Array.isArray(user?.wallet?.transactions) ? user.wallet.transactions : [];
+                const totalCredited = walletTx
+                  .filter(t => t.type === 'credit')
+                  .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+                const totalRedeemed = walletTx
+                  .filter(t => t.type !== 'credit')
+                  .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
 
-                  {/* WALLET BALANCE HERO CARD */}
-                  <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#01422e] via-[#02563c] to-[#013524] text-white shadow-lg relative overflow-hidden">
-                    <div className="absolute right-0 bottom-0 opacity-10 translate-x-4 translate-y-4">
-                      <Wallet className="w-48 h-48" />
-                    </div>
-                    <span className="text-xs uppercase tracking-widest text-[#ecac10] font-bold block mb-1">
-                      AVAILABLE BALANCE
-                    </span>
-                    <div className="font-serif text-4xl sm:text-5xl font-extrabold tracking-tight">
-                      ₹{user?.wallet?.balance || 0}
-                    </div>
-                    <p className="text-xs text-emerald-100/90 mt-2 max-w-md">
-                      Your store credit is automatically applied at checkout to pay for pure organic staples.
-                    </p>
-                  </div>
-
-                  {/* LEDGER TRANSACTION HISTORY (Page 3 Requirement 09) */}
-                  <div>
-                    <h3 className="font-serif text-lg font-bold text-[#01422e] dark:text-emerald-300 mb-3">
-                      Wallet Transaction History
-                    </h3>
-
-                    {(!user?.wallet?.transactions || user.wallet.transactions.length === 0) ? (
-                      <p className="text-xs text-gray-500 py-4">No wallet transactions logged yet.</p>
-                    ) : (
-                      <div className="divide-y divide-gray-100 dark:divide-emerald-950 rounded-2xl border border-[#eedccd] dark:border-emerald-950 overflow-hidden">
-                        {user.wallet.transactions.map((tx, idx) => (
-                          <div key={tx.id || idx} className="p-4 bg-white dark:bg-[#0c1410] flex items-center justify-between text-xs">
-                            <div>
-                              <div className="font-bold text-gray-900 dark:text-white">
-                                {tx.description || (tx.type === 'credit' ? 'Store Credit Added' : 'Applied to Order')}
-                              </div>
-                              <div className="text-[11px] text-gray-400 mt-0.5">
-                                {new Date(tx.date).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                              </div>
-                            </div>
-                            <span className={`font-mono font-extrabold text-sm ${
-                              tx.type === 'credit' ? 'text-emerald-600' : 'text-red-500'
-                            }`}>
-                              {tx.type === 'credit' ? '+' : '-'}₹{tx.amount}
-                            </span>
-                          </div>
-                        ))}
+                return (
+                  <div className="bg-white dark:bg-[#121c17] rounded-3xl p-5 sm:p-8 shadow-sm border border-[#eedccd] dark:border-emerald-950 space-y-6">
+                    {/* Header Row */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-gray-100 dark:border-emerald-950">
+                      <div className="flex items-center gap-3">
+                        <div className="w-11 h-11 rounded-2xl bg-[#f7f2ea] dark:bg-[#0c1410] border border-[#dfcbba] dark:border-emerald-900 flex items-center justify-center text-[#01422e] dark:text-emerald-300 flex-shrink-0">
+                          <Wallet className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#01422e] dark:text-white leading-tight">
+                            <span className="hidden sm:inline">Agrivedam </span>Wallet
+                          </h2>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                            Store credit balance, instant order refunds &amp; checkout savings
+                          </p>
+                        </div>
                       </div>
-                    )}
+
+                      <Link
+                        href="/products"
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#01422e] hover:bg-[#02563c] text-white text-xs font-bold shadow-xs transition self-start sm:self-auto"
+                      >
+                        <ShoppingBag className="w-3.5 h-3.5 text-[#ecac10]" />
+                        <span>Redeem at Store</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+
+                    {/* WALLET HERO BALANCE CARD + SUMMARY STATS */}
+                    <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+                      {/* Primary Balance Card */}
+                      <div className="xl:col-span-7 p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-[#01422e] via-[#025038] to-[#01291d] text-white shadow-lg border border-[#ecac10]/30 relative overflow-hidden flex flex-col justify-between min-h-[210px]">
+                        <div className="absolute -right-8 -top-8 w-44 h-44 rounded-full bg-[#ecac10]/10 blur-2xl pointer-events-none" />
+                        <div className="absolute right-4 bottom-3 opacity-[0.07] pointer-events-none">
+                          <Wallet className="w-36 h-36" />
+                        </div>
+
+                        <div className="flex items-start justify-between gap-3 relative z-10">
+                          <div>
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-widest text-[#ecac10]">
+                              <ShieldCheck className="w-3 h-3 text-[#ecac10]" />
+                              <span>Active Store Credit</span>
+                            </span>
+                            <div className="font-serif text-4xl sm:text-5xl font-extrabold tracking-tight text-white mt-3 tabular-nums">
+                              ₹{walletBalance.toLocaleString('en-IN')}
+                            </div>
+                            <p className="text-xs text-emerald-100/85 mt-1.5 max-w-md leading-relaxed">
+                              Available balance ready to apply directly during checkout on any organic order.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="relative z-10 mt-6 pt-4 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-100/90">
+                          <div className="flex items-center gap-2">
+                            <span className="text-white/60">Account Holder:</span>
+                            <span className="font-bold text-white">{user?.name || 'Valued Patron'}</span>
+                          </div>
+                          <span className="inline-flex items-center gap-1 font-semibold text-[#ecac10]">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Zero Expiry on Refunds</span>
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Right Metrics & Benefits Column */}
+                      <div className="xl:col-span-5 grid grid-cols-2 xl:grid-cols-1 gap-3.5">
+                        <div className="p-4 rounded-2xl bg-[#fcfaf7] dark:bg-[#0c1410] border border-[#eedccd] dark:border-emerald-950 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-xl bg-emerald-100/80 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
+                              <ArrowDownLeft className="w-5 h-5" />
+                            </div>
+                            <div className="min-w-0">
+                              <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block">
+                                Total Credited
+                              </span>
+                              <span className="font-serif text-lg sm:text-xl font-bold text-[#01422e] dark:text-emerald-300 tabular-nums">
+                                ₹{totalCredited.toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                          </div>
+                          <span className="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900">
+                            Credits
+                          </span>
+                        </div>
+
+                        <div className="p-4 rounded-2xl bg-[#fcfaf7] dark:bg-[#0c1410] border border-[#eedccd] dark:border-emerald-950 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-xl bg-amber-100/80 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center flex-shrink-0">
+                              <ArrowUpRight className="w-5 h-5" />
+                            </div>
+                            <div className="min-w-0">
+                              <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block">
+                                Total Redeemed
+                              </span>
+                              <span className="font-serif text-lg sm:text-xl font-bold text-gray-900 dark:text-gray-100 tabular-nums">
+                                ₹{totalRedeemed.toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                          </div>
+                          <span className="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-[#18261f] text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-emerald-900">
+                            Spent
+                          </span>
+                        </div>
+
+                        <div className="col-span-2 xl:col-span-1 p-4 rounded-2xl bg-[#f7f2ea]/70 dark:bg-[#0c1410] border border-[#dfcbba]/80 dark:border-emerald-950 flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-[#ecac10]/20 text-[#b78103] dark:text-[#ecac10] flex items-center justify-center flex-shrink-0">
+                            <Sparkles className="w-4 h-4" />
+                          </div>
+                          <p className="text-[11px] text-gray-700 dark:text-gray-300 leading-snug">
+                            <strong className="text-[#01422e] dark:text-emerald-300">100% Usable:</strong> Select &ldquo;Apply Agrivedam Wallet Credit&rdquo; on the checkout page with zero minimum cart limit.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* LEDGER TRANSACTION HISTORY */}
+                    <div className="pt-2">
+                      <div className="flex items-center justify-between mb-3.5">
+                        <div>
+                          <h3 className="font-serif text-lg font-bold text-[#01422e] dark:text-white">
+                            Wallet Transaction History
+                          </h3>
+                          <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                            Complete chronological statement of store credits &amp; redemptions
+                          </p>
+                        </div>
+                        <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-[#f7f2ea] dark:bg-[#0c1410] text-[#01422e] dark:text-emerald-300 border border-[#dfcbba] dark:border-emerald-900">
+                          {walletTx.length} {walletTx.length === 1 ? 'Transaction' : 'Transactions'}
+                        </span>
+                      </div>
+
+                      {walletTx.length === 0 ? (
+                        <div className="py-10 px-4 text-center rounded-2xl border border-dashed border-[#dfcbba] dark:border-emerald-950 bg-[#fcfaf7] dark:bg-[#0c1410]">
+                          <Receipt className="w-9 h-9 text-gray-300 dark:text-emerald-900 mx-auto mb-2" />
+                          <p className="text-xs font-bold text-gray-700 dark:text-gray-300">No wallet transactions logged yet</p>
+                          <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                            Rewards and instant order refunds will appear here automatically.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-gray-100 dark:divide-emerald-950 rounded-2xl border border-[#eedccd] dark:border-emerald-950 overflow-hidden bg-white dark:bg-[#0c1410]">
+                          {walletTx.map((tx, idx) => {
+                            const isCredit = tx.type === 'credit';
+                            return (
+                              <div
+                                key={tx.id || idx}
+                                className="p-4 sm:px-5 flex items-center justify-between gap-4 hover:bg-[#fcfaf7] dark:hover:bg-[#121c17] transition-colors"
+                              >
+                                <div className="flex items-center gap-3.5 min-w-0">
+                                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 border ${
+                                    isCredit
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-900 text-emerald-600 dark:text-emerald-400'
+                                      : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400'
+                                  }`}>
+                                    {isCredit ? <ArrowDownLeft className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
+                                  </div>
+
+                                  <div className="min-w-0">
+                                    <div className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white truncate">
+                                      {tx.description || (isCredit ? 'Store Credit Added' : 'Applied to Order')}
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                                      <span>
+                                        {tx.date
+                                          ? new Date(tx.date).toLocaleString('en-IN', {
+                                              day: 'numeric',
+                                              month: 'short',
+                                              year: 'numeric',
+                                              hour: '2-digit',
+                                              minute: '2-digit'
+                                            })
+                                          : 'Recent'}
+                                      </span>
+                                      {tx.referenceId && (
+                                        <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-gray-100 dark:bg-[#18261f] text-gray-600 dark:text-gray-300">
+                                          Ref: {tx.referenceId}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="text-right flex-shrink-0">
+                                  <span className={`font-mono font-extrabold text-sm sm:text-base tabular-nums block ${
+                                    isCredit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                                  }`}>
+                                    {isCredit ? '+' : '-'}₹{Number(tx.amount || 0).toLocaleString('en-IN')}
+                                  </span>
+                                  <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-0.5 ${
+                                    isCredit
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
+                                      : 'bg-stone-100 dark:bg-[#18261f] text-gray-600 dark:text-gray-300'
+                                  }`}>
+                                    {isCredit ? 'Credited' : 'Redeemed'}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* --------------------------------------------------------- */}
               {/* TAB 6: PAYMENT HISTORY                                    */}

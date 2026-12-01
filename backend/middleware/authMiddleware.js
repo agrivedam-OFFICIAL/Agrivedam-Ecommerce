@@ -26,16 +26,49 @@ const protect = async (req, res, next) => {
   }
 };
 
+const ADMIN_ROLES = ['admin', 'head', 'manager'];
+const HEAD_ROLES = ['admin', 'head'];
+
+const normalizeRole = (role) => String(role || 'user').toLowerCase();
+
 const adminOnly = (req, res, next) => {
-  if (req.user && (req.user.role === 'admin' || String(req.user.role).toLowerCase() === 'admin')) {
+  if (req.user && ADMIN_ROLES.includes(normalizeRole(req.user.role))) {
     return next();
   }
   return res.status(403).json({ success: false, message: 'Access denied: Admin privileges required' });
 };
 
+const headOnly = (req, res, next) => {
+  if (req.user && HEAD_ROLES.includes(normalizeRole(req.user.role))) {
+    return next();
+  }
+  return res.status(403).json({ success: false, message: 'Access denied: Head privileges required' });
+};
+
+const requireModule = (moduleKey) => (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({ success: false, message: 'Not authorized' });
+  }
+  const role = normalizeRole(req.user.role);
+  if (HEAD_ROLES.includes(role)) {
+    return next();
+  }
+  if (role === 'manager') {
+    const modules = Array.isArray(req.user.assignedModules) ? req.user.assignedModules : [];
+    if (!modules.length || modules.includes(moduleKey)) {
+      return next();
+    }
+  }
+  return res.status(403).json({ success: false, message: `Access denied: Missing permission for ${moduleKey}` });
+};
+
 module.exports = {
   protect,
   adminOnly,
+  headOnly,
+  requireModule,
+  ADMIN_ROLES,
+  HEAD_ROLES,
   requireAuth: protect,
   requireAdmin: adminOnly
 };

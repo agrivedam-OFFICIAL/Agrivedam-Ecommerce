@@ -25,9 +25,13 @@ export async function fetchAPI(endpoint, options = {}) {
          endpoint.startsWith('/feedback')))
     ) {
       // In Admin dashboard or admin mutation endpoints, strictly use the admin token
-      token = getCookie('agrivedam_admin_token');
+      token = getCookie('agrivedam_admin_token') || (() => {
+        try { return localStorage.getItem('agrivedam_admin_token'); } catch (e) { return null; }
+      })();
     } else {
-      token = getCookie('agrivedam_token');
+      token = getCookie('agrivedam_token') || (() => {
+        try { return localStorage.getItem('agrivedam_token'); } catch (e) { return null; }
+      })();
     }
   }
   
@@ -66,12 +70,21 @@ export async function fetchAPI(endpoint, options = {}) {
         window.dispatchEvent(new CustomEvent('agrivedam_admin_session_expired', {
           detail: { message: 'Your admin session has expired. Please sign in again.' }
         }));
+      } else if (!window.location.pathname.startsWith('/admin') && token) {
+        deleteCookie('agrivedam_token');
+        try {
+          localStorage.removeItem('agrivedam_token');
+          localStorage.removeItem('agrivedam_user');
+        } catch (e) {}
+        window.dispatchEvent(new CustomEvent('agrivedam_customer_session_expired', {
+          detail: { message: 'Your session has expired. Please sign in again.' }
+        }));
       }
     }
 
     const data = await res.json();
 
-    // Secondary check: unauthorized message in response payload on admin context
+    // Secondary check: unauthorized message in response payload on admin/customer context
     if (data && data.success === false && typeof data.message === 'string' && typeof window !== 'undefined') {
       const msg = data.message.toLowerCase();
       if (msg.includes('token failed') || msg.includes('jwt expired')) {
@@ -87,6 +100,15 @@ export async function fetchAPI(endpoint, options = {}) {
           } catch (e) {}
           window.dispatchEvent(new CustomEvent('agrivedam_admin_session_expired', {
             detail: { message: 'Your admin session has expired. Please sign in again.' }
+          }));
+        } else if (!window.location.pathname.startsWith('/admin') && token) {
+          deleteCookie('agrivedam_token');
+          try {
+            localStorage.removeItem('agrivedam_token');
+            localStorage.removeItem('agrivedam_user');
+          } catch (e) {}
+          window.dispatchEvent(new CustomEvent('agrivedam_customer_session_expired', {
+            detail: { message: 'Your session has expired. Please sign in again.' }
           }));
         }
       }
@@ -172,8 +194,38 @@ export const api = {
   updateOrderTracking: (id, updateInfo) => fetchAPI(`/orders/${id}/tracking`, { method: 'PUT', body: JSON.stringify(updateInfo) }),
   deleteOrder: (id) => fetchAPI(`/orders/${id}`, { method: 'DELETE' }),
 
-  // Admin Stats
+  // Admin Stats & Dashboard Overview
   getAdminStats: () => fetchAPI('/admin/stats'),
+  getDashboardOverview: (params = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, String(v));
+    });
+    const qs = query.toString();
+    return fetchAPI(`/admin/dashboard-overview${qs ? `?${qs}` : ''}`);
+  },
+  markAlertRead: (alertKey, category = '') =>
+    fetchAPI(`/admin/alerts/${encodeURIComponent(alertKey)}/read`, {
+      method: 'PUT',
+      body: JSON.stringify({ category })
+    }),
+  resolveAlert: (alertKey, category = '') =>
+    fetchAPI(`/admin/alerts/${encodeURIComponent(alertKey)}/resolve`, {
+      method: 'PUT',
+      body: JSON.stringify({ category })
+    }),
+  logDashboardExport: (data) =>
+    fetchAPI('/admin/dashboard-export-log', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    }),
+  getAdminActivityLogs: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.actionType && params.actionType !== 'all') query.append('actionType', params.actionType);
+    if (params.limit) query.append('limit', String(params.limit));
+    const qs = query.toString();
+    return fetchAPI(`/admin/activity-logs${qs ? `?${qs}` : ''}`);
+  },
   getDeliverySettings: () => fetchAPI('/admin/delivery-settings'),
   updateDeliverySettings: (data) => fetchAPI('/admin/delivery-settings', { method: 'PUT', body: JSON.stringify(data) }),
 

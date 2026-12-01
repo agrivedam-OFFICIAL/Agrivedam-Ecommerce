@@ -124,6 +124,12 @@ export default function AdminSidebar() {
       desc: 'Users info & orders data'
     },
     {
+      title: 'Activity Logs',
+      url: '/admin/activity-logs',
+      icon: ShieldCheck,
+      desc: 'Cancellations, exports & audit trail'
+    },
+    {
       title: 'Admin Profile',
       url: '/admin/profile',
       icon: User,

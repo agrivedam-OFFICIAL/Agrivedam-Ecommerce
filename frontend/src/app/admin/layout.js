@@ -77,7 +77,7 @@ export default function AdminLayout({ children }) {
 
   // When admin logs out (adminUser becomes null), automatically reset view to 'login'
   useEffect(() => {
-    if (!adminUser && !(user && user?.role === 'admin')) {
+    if (!adminUser && !(user && ['admin', 'head', 'manager'].includes(user?.role))) {
       if (adminExists) {
         setAuthView('login');
       }

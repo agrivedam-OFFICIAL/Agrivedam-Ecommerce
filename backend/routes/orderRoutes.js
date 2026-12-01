@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Storage = require('../services/storage');
-const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { protect, adminOnly, headOnly, requireModule } = require('../middleware/authMiddleware');
 
 // @route POST /api/orders (Create order)
 router.post('/', protect, async (req, res) => {
@@ -151,7 +151,11 @@ router.get('/', protect, async (req, res) => {
     if (req.user.role === 'admin') {
       orders = await Storage.getOrders();
     } else {
-      orders = await Storage.getOrders({ userId: req.user._id, userEmail: req.user.email });
+      orders = await Storage.getOrders({
+        userId: req.user._id,
+        userEmail: req.user.email,
+        userPhone: req.user.phone
+      });
     }
     return res.json({ success: true, count: orders.length, orders });
   } catch (error) {
@@ -172,10 +176,27 @@ router.get('/track/:orderNumber', async (req, res) => {
   }
 });
 
-// @route PUT /api/orders/:id/tracking (Admin manual tracking update)
-router.put('/:id/tracking', protect, adminOnly, async (req, res) => {
+// @route PUT /api/orders/:id/tracking (Admin manual tracking, cancellation & return/refund update)
+router.put('/:id/tracking', protect, adminOnly, requireModule('orders'), async (req, res) => {
   try {
-    const { status, location, note, courierPartner, estimatedDelivery, paymentStatus } = req.body;
+    const {
+      status,
+      location,
+      note,
+      courierPartner,
+      estimatedDelivery,
+      paymentStatus,
+      trackingNumber,
+      cancellationReason,
+      initiatorType,
+      refundStatus,
+      refundMethod,
+      refundAmount,
+      refundReference,
+      returnStatus,
+      returnAmount,
+      returnReason
+    } = req.body;
     if (!status) {
       return res.status(400).json({ success: false, message: 'Status is required to update tracking.' });
     }
@@ -187,6 +208,19 @@ router.put('/:id/tracking', protect, adminOnly, async (req, res) => {
       courierPartner,
       estimatedDelivery,
       paymentStatus,
+      trackingNumber,
+      cancellationReason,
+      initiatorType,
+      refundStatus,
+      refundMethod,
+      refundAmount,
+      refundReference,
+      returnStatus,
+      returnAmount,
+      returnReason,
+      actorId: String(req.user._id || ''),
+      actorName: req.user.name || 'Admin',
+      actorRole: req.user.role || 'admin',
       updatedBy: req.user.name || 'Admin'
     });
 
@@ -204,13 +238,23 @@ router.put('/:id/tracking', protect, adminOnly, async (req, res) => {
   }
 });
 
-// @route DELETE /api/orders/:id (Admin delete order)
-router.delete('/:id', protect, adminOnly, async (req, res) => {
+// @route DELETE /api/orders/:id (Head only permanent delete order)
+router.delete('/:id', protect, headOnly, async (req, res) => {
   try {
     const deleted = await Storage.deleteOrder(req.params.id);
     if (!deleted) {
       return res.status(404).json({ success: false, message: 'Order not found for deletion.' });
     }
+    await Storage.logAdminActivity({
+      actionType: 'ORDER_DELETED',
+      actorId: String(req.user._id || ''),
+      actorName: req.user.name || 'Admin',
+      actorRole: req.user.role || 'admin',
+      entityType: 'Order',
+      entityId: String(req.params.id),
+      entityRef: String(req.params.id),
+      summary: `Deleted order record ${req.params.id}`
+    });
     return res.json({
       success: true,
       message: 'Order consignment permanently deleted successfully.'
