@@ -109,6 +109,21 @@ const orderSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
+  cancelledAt: {
+    type: Date,
+    default: null,
+  },
+  cancellationDetails: {
+    initiatorType: {
+      type: String,
+      enum: ['None', 'Manager', 'Head', 'Customer', 'System', 'Other'],
+      default: 'None',
+    },
+    actorId: { type: String, default: '' },
+    actorName: { type: String, default: '' },
+    reason: { type: String, default: '' },
+    previousStatus: { type: String, default: '' },
+  },
   refundStatus: {
     type: String,
     enum: ['None', 'Requested', 'Approved', 'Refunded', 'Rejected'],
@@ -128,6 +143,39 @@ const orderSchema = new mongoose.Schema({
     default: '',
   },
   refundRequestedAt: {
+    type: Date,
+    default: null,
+  },
+  refundedAt: {
+    type: Date,
+    default: null,
+  },
+  returnStatus: {
+    type: String,
+    enum: ['None', 'Requested', 'Approved', 'Completed', 'Rejected'],
+    default: 'None',
+  },
+  returnAmount: {
+    type: Number,
+    default: 0,
+  },
+  returnReason: {
+    type: String,
+    default: '',
+  },
+  returnRequestedAt: {
+    type: Date,
+    default: null,
+  },
+  returnedAt: {
+    type: Date,
+    default: null,
+  },
+  gstAmount: {
+    type: Number,
+    default: 0,
+  },
+  dispatchedAt: {
     type: Date,
     default: null,
   },

@@ -736,7 +736,7 @@ export default function ProductDetailPage() {
                     type="button"
                     onClick={handleAddToCart}
                     disabled={product.stock <= 0}
-                    className="w-full py-3 px-4 bg-amber-50 active:bg-agri-gold border-2 border-agri-gold text-[#01422e] font-black text-xs rounded-none shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98"
+                    className="w-full py-3 px-4 bg-agri-gold active:bg-agri-gold-dark border-2 border-agri-gold text-[#01422e] font-black text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98"
                   >
                     <ShoppingCart className="w-4 h-4 text-[#01422e] flex-shrink-0" />
                     <span className="text-[#01422e] font-black">Add To Cart • ₹{sellPrice * quantity}</span>
@@ -748,7 +748,7 @@ export default function ProductDetailPage() {
                   type="button"
                   onClick={handleBuyNow}
                   disabled={product.stock <= 0}
-                  className="relative overflow-hidden group w-full py-3 sm:py-3.5 px-4 sm:px-6 bg-[#01422e] sm:bg-[#eef5f1] border-2 border-[#01422e] text-agri-gold sm:text-[#01422e] font-bold text-xs sm:text-sm rounded-none shadow-md transition-colors duration-300 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-98"
+                  className="relative overflow-hidden group w-full py-3 sm:py-3.5 px-4 sm:px-6 bg-[#01422e] sm:bg-[#eef5f1] border-2 border-[#01422e] text-agri-gold sm:text-[#01422e] font-bold text-xs sm:text-sm rounded-xl sm:rounded-none shadow-md transition-colors duration-300 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-98"
                 >
                   <span className="hidden sm:block absolute inset-0 w-0 bg-[#01422e] transition-all duration-300 ease-out group-hover:w-full" />
                   <span className="relative z-10 transition-colors sm:group-hover:text-agri-gold">Instant Checkout (Buy Now)</span>

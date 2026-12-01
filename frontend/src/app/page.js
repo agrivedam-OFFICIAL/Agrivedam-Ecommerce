@@ -702,11 +702,92 @@ export default function HomePage() {
       <Navbar />
 
       <main className="flex-1 bg-[#fdfbf9]">
-        {/* ================= 1. HERO SLIDER (Preserve Current Slider Height) ================= */}
+        {/* ================= MOBILE ONLY: SHOP BY CATEGORY ABOVE HERO (Image top, Text bottom) ================= */}
+        <section className="block sm:hidden bg-[#fdfbf9] px-3 pt-2.5 pb-2 border-b border-[#ecd9c6]/60">
+          <div
+            className="flex items-start gap-2.5 overflow-x-auto scrollbar-none py-1 scroll-smooth"
+            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          >
+            {displayCategories.map((cat) => {
+              const categoryUrl = cat.id === 'All Products'
+                ? '/products'
+                : `/products?category=${encodeURIComponent(cat.name || cat.label || cat.id)}`;
+              return (
+                <Link
+                  key={`mobile-cat-${cat._id || cat.id}`}
+                  href={categoryUrl}
+                  className="group flex-shrink-0 flex flex-col items-center min-w-[72px] px-1"
+                >
+                  <div className="relative w-[68px] h-[54px] rounded-xl overflow-hidden bg-white border border-[#ecd9c6] shadow-xs flex items-center justify-center">
+                    <Image
+                      src={cat.image}
+                      alt={cat.name || cat.label}
+                      fill
+                      sizes="80px"
+                      quality={90}
+                      className="object-cover object-center group-active:scale-105 transition-transform duration-200"
+                    />
+                  </div>
+                  <span className="mt-1.5 text-[11px] font-bold text-gray-900 leading-tight text-center flex items-center justify-center gap-0.5 whitespace-nowrap">
+                    <span>{cat.name || cat.label}</span>
+                    <ChevronRight className="w-3 h-3 text-gray-500 flex-shrink-0" />
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ================= 1. HERO SLIDER ================= */}
         <HeroSlider />
 
-        {/* ================= 2. HOMEPAGE INTRODUCTION ================= */}
-        <section className="pt-8 sm:pt-12 pb-4 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 text-center">
+        {/* ================= MOBILE ONLY: USP / TRUST BAR JUST BELOW HERO ================= */}
+        <section className="block sm:hidden border-b border-[#dfcbba]/70 py-2.5 bg-[#f7f4ec] px-3">
+          <div className="flex items-center gap-2 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-1.5 flex-shrink-0 shadow-2xs">
+              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
+                <ShieldCheck className="w-3.5 h-3.5" />
+              </div>
+              <div className="leading-tight">
+                <h4 className="text-[10.5px] font-bold text-[#01422e] whitespace-nowrap">{sectionHeadings.usp1Title || 'Bilona Churned'}</h4>
+                <p className="text-[9.5px] text-gray-600 whitespace-nowrap">{sectionHeadings.usp1Subtitle || 'Wooden-bilora method'}</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-1.5 flex-shrink-0 shadow-2xs">
+              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
+                <Leaf className="w-3.5 h-3.5 text-emerald-700" />
+              </div>
+              <div className="leading-tight">
+                <h4 className="text-[10.5px] font-bold text-[#01422e] whitespace-nowrap">{sectionHeadings.usp2Title || 'Cold Stone-Milled'}</h4>
+                <p className="text-[9.5px] text-gray-600 whitespace-nowrap">{sectionHeadings.usp2Subtitle || 'Retains bran & fibers'}</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-1.5 flex-shrink-0 shadow-2xs">
+              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
+                <HeartHandshake className="w-3.5 h-3.5 text-agri-gold-dark" />
+              </div>
+              <div className="leading-tight">
+                <h4 className="text-[10.5px] font-bold text-[#01422e] whitespace-nowrap">{sectionHeadings.usp3Title || 'Ahimsa Sourced'}</h4>
+                <p className="text-[9.5px] text-gray-600 whitespace-nowrap">{sectionHeadings.usp3Subtitle || 'Cruelty-free native cows'}</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-1.5 flex-shrink-0 shadow-2xs">
+              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
+                <Award className="w-3.5 h-3.5" />
+              </div>
+              <div className="leading-tight">
+                <h4 className="text-[10.5px] font-bold text-[#01422e] whitespace-nowrap">{sectionHeadings.usp4Title || 'NABL Certified'}</h4>
+                <p className="text-[9.5px] text-gray-600 whitespace-nowrap">{sectionHeadings.usp4Subtitle || 'Zero synthetic chemicals'}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ================= 2. HOMEPAGE INTRODUCTION (Hidden on mobile so New Arrivals shows directly) ================= */}
+        <section className="hidden sm:block pt-8 sm:pt-12 pb-4 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 text-center">
           <div className="max-w-3xl mx-auto space-y-2.5">
             <span className="inline-block text-xs sm:text-sm font-bold text-[#01422e] dark:text-emerald-300 uppercase tracking-widest bg-agri-gold/25 dark:bg-emerald-950/60 px-5 py-1.5 rounded-full border border-agri-gold/40 dark:border-emerald-800 shadow-2xs">
               {sectionHeadings.homeIntroTag || 'Welcome to Agrivedam'}
@@ -720,10 +801,10 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ================= 3. SHOP BY CATEGORY SECTION (MATCHING SCREENSHOT) ================= */}
-        <section className="py-6 sm:py-8 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+        {/* ================= 3. SHOP BY CATEGORY SECTION (Desktop / Tablet below Hero; Mobile above Hero) ================= */}
+        <section className="py-2 sm:py-8 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
           
-          <div className="bg-[#fcfaf7] dark:bg-[#121c17] rounded-3xl p-4 sm:p-6 sm:p-8 border border-[#ecd9c6] dark:border-emerald-950 shadow-xs mb-8 space-y-4 sm:space-y-5">
+          <div className="hidden sm:block bg-[#fcfaf7] dark:bg-[#121c17] rounded-3xl p-4 sm:p-6 sm:p-8 border border-[#ecd9c6] dark:border-emerald-950 shadow-xs mb-8 space-y-4 sm:space-y-5">
             
             {/* Top Heading (Shop by Category) */}
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#ecd9c6]/60 dark:border-emerald-950/60">
@@ -811,20 +892,28 @@ export default function HomePage() {
           </div>
 
           {/* Products Grid with New Arrivals Header */}
-          <div className="mt-8 sm:mt-10">
-            {/* New Arrivals Heading Section (Matching User Brief & Reference Design) */}
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 mb-6 sm:mb-8 pb-3 border-b border-[#dfcbba]/50">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <span className="w-1.5 h-6 sm:h-7 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
-                  <h2 className="font-serif text-xl sm:text-2xl md:text-3xl font-bold text-[#01422e] tracking-tight">
-                    {sectionHeadings.newArrivalsTitle || 'New Arrivals Fresh Harvest'}
+          <div className="mt-2 sm:mt-10">
+            {/* New Arrivals Heading Section (Mobile has short non-cut heading aligned with View All Products pill) */}
+            <div className="mb-5 sm:mb-8 pb-3 border-b border-[#dfcbba]/50">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-1.5 h-5 sm:h-7 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
+                  <h2 className="font-serif text-lg sm:text-2xl md:text-3xl font-bold text-[#01422e] tracking-tight whitespace-nowrap">
+                    <span className="sm:hidden">New Arrival</span>
+                    <span className="hidden sm:inline">{sectionHeadings.newArrivalsTitle || 'New Arrivals Fresh Harvest'}</span>
                   </h2>
                 </div>
-                <p className="text-xs sm:text-sm text-gray-600 pl-4">
-                  {sectionHeadings.newArrivalsSubtitle || 'Newly added organic essentials from our trusted farms.'}
-                </p>
+                <Link
+                  href="/products"
+                  className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
+                >
+                  <span>View All Products</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
               </div>
+              <p className="text-[11px] sm:text-sm text-gray-600 pl-3.5 sm:pl-4 mt-1">
+                {sectionHeadings.newArrivalsSubtitle || 'Newly added organic essentials from our trusted farms.'}
+              </p>
             </div>
             {loading ? (
               <div className="py-20 text-center flex flex-col items-center justify-center">
@@ -847,8 +936,8 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* See All Products Button beneath category grid */}
-            <div className="mt-8 sm:mt-10 text-center">
+            {/* See All Products Button beneath category grid (Desktop/Tablet) */}
+            <div className="hidden sm:block mt-8 sm:mt-10 text-center">
               <Link
                 href="/products"
                 className="relative inline-flex items-center justify-center gap-2.5 w-full max-w-[300px] sm:w-[300px] px-5 py-3.5 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold whitespace-nowrap overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
@@ -866,14 +955,27 @@ export default function HomePage() {
         {/* ================= 4. FEATURED / BEST SELLER PRODUCTS (5 CARDS ON DESKTOP) ================= */}
         <section className="py-8 sm:py-12 bg-white border-t border-agri-cream-dark">
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-            <div className="mb-6 sm:mb-8 text-left">
-              <span className="inline-block text-[11px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-4 py-1 rounded-full border border-agri-gold/30">
+            <div className="mb-5 sm:mb-8 text-left">
+              <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30">
                 {sectionHeadings.bestsellersTag || 'Farm-Fresh Essentials'}
               </span>
-              <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e] mt-2.5">
-                {sectionHeadings.bestsellersTitle || 'Featured Bestsellers'}
-              </h2>
-              <p className="text-xs sm:text-sm text-gray-600 mt-1">
+              <div className="flex items-center justify-between gap-2 mt-2 sm:mt-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
+                  <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e] whitespace-nowrap">
+                    <span className="sm:hidden">Best Seller</span>
+                    <span className="hidden sm:inline">{sectionHeadings.bestsellersTitle || 'Featured Bestsellers'}</span>
+                  </h2>
+                </div>
+                <Link
+                  href="/products"
+                  className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
+                >
+                  <span>View All Products</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+              <p className="text-[11px] sm:text-sm text-gray-600 mt-1 pl-3.5 sm:pl-0">
                 {sectionHeadings.bestsellersSubtitle || 'Hand-picked customer favorites, freshly packed and delivered direct from pure Vedic farms'}
               </p>
             </div>
@@ -889,7 +991,7 @@ export default function HomePage() {
               ))}
             </div>
 
-            <div className="mt-8 sm:mt-10 text-center">
+            <div className="hidden sm:block mt-8 sm:mt-10 text-center">
               <Link
                 href="/products"
                 className="relative inline-flex items-center justify-center gap-2.5 w-full max-w-[300px] sm:w-[300px] px-5 py-3.5 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold whitespace-nowrap overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
@@ -904,8 +1006,8 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ================= 5. USP / TRUST BAR (DIRECTLY AFTER FEATURED SECTION) ================= */}
-        <section className="border-y border-[#dfcbba] py-6 sm:py-8 bg-[#ece3d4]/70">
+        {/* ================= 5. USP / TRUST BAR (Desktop/Tablet below Featured; Mobile above directly under Hero) ================= */}
+        <section className="hidden sm:block border-y border-[#dfcbba] py-6 sm:py-8 bg-[#ece3d4]/70">
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
               
@@ -956,14 +1058,27 @@ export default function HomePage() {
         {/* ================= 6. BEST SELLING PRODUCTS (SEPARATE SECTION IMMEDIATELY AFTER TRUST BAR) ================= */}
         <section className="py-8 sm:py-12 bg-[#fdfbf9] border-b border-agri-cream-dark">
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-            <div className="mb-6 sm:mb-8 text-left">
-              <span className="inline-block text-[11px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-4 py-1 rounded-full border border-agri-gold/30">
+            <div className="mb-5 sm:mb-8 text-left">
+              <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30">
                 {sectionHeadings.bestSellingTag || 'Top Rated by Families'}
               </span>
-              <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e] mt-2.5">
-                {sectionHeadings.bestSellingTitle || 'Best Selling Products'}
-              </h2>
-              <p className="text-xs sm:text-sm text-gray-600 mt-1">
+              <div className="flex items-center justify-between gap-2 mt-2 sm:mt-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
+                  <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e] whitespace-nowrap">
+                    <span className="sm:hidden">Best Selling</span>
+                    <span className="hidden sm:inline">{sectionHeadings.bestSellingTitle || 'Best Selling Products'}</span>
+                  </h2>
+                </div>
+                <Link
+                  href="/products?bestseller=true"
+                  className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
+                >
+                  <span>View All Products</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+              <p className="text-[11px] sm:text-sm text-gray-600 mt-1 pl-3.5 sm:pl-0">
                 {sectionHeadings.bestSellingSubtitle || 'Our highest-reordered traditional essentials loved for authentic taste and purity.'}
               </p>
             </div>
@@ -979,7 +1094,7 @@ export default function HomePage() {
               ))}
             </div>
 
-            <div className="mt-8 sm:mt-10 text-center">
+            <div className="hidden sm:block mt-8 sm:mt-10 text-center">
               <Link
                 href="/products?bestseller=true"
                 className="relative inline-flex items-center justify-center gap-2.5 w-full max-w-[300px] sm:w-[300px] px-5 py-3.5 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold whitespace-nowrap overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
@@ -1471,7 +1586,7 @@ export default function HomePage() {
                         <button
                           type="button"
                           onClick={() => handleBuyNow(currentPopularItem.product)}
-                          className="relative overflow-hidden group w-full sm:w-auto px-8 py-3.5 bg-amber-50 dark:bg-amber-400 active:bg-agri-gold border-2 border-agri-gold text-[#01422e] dark:!text-black text-xs sm:text-sm font-bold rounded-none shadow-sm transition-colors duration-300 flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+                          className="relative overflow-hidden group w-full sm:w-auto px-8 py-3.5 bg-agri-gold md:bg-amber-50 dark:bg-amber-400 active:bg-agri-gold border-2 border-agri-gold text-[#01422e] dark:!text-black text-xs sm:text-sm font-bold rounded-xl md:rounded-none shadow-sm transition-colors duration-300 flex items-center justify-center gap-2 cursor-pointer active:scale-95"
                         >
                           <span className="hidden md:block absolute inset-0 w-0 bg-agri-gold transition-all duration-300 ease-out group-hover:w-full" />
                           <Zap className="relative z-10 w-4 h-4 fill-[#01422e] dark:fill-black text-[#01422e] dark:text-black transition-colors" />
@@ -1482,7 +1597,7 @@ export default function HomePage() {
 
                         <Link
                           href={currentPopularItem.product.buttonLink || `/products/${currentPopularItem.product._id || currentPopularItem.product.id || currentPopularItem.product.slug}`}
-                          className="relative overflow-hidden group w-full sm:w-auto px-6 py-3.5 bg-[#01422e] md:bg-[#eef5f1] border-2 border-[#01422e] text-white md:text-[#01422e] text-xs sm:text-sm font-bold rounded-none shadow-xs transition-colors duration-300 flex items-center justify-center gap-2 active:scale-95"
+                          className="relative overflow-hidden group w-full sm:w-auto px-6 py-3.5 bg-[#01422e] md:bg-[#eef5f1] border-2 border-[#01422e] text-white md:text-[#01422e] text-xs sm:text-sm font-bold rounded-xl md:rounded-none shadow-xs transition-colors duration-300 flex items-center justify-center gap-2 active:scale-95"
                         >
                           <span className="hidden md:block absolute inset-0 w-0 bg-[#01422e] transition-all duration-300 ease-out group-hover:w-full" />
                           <ShoppingBag className="relative z-10 w-4 h-4 text-white md:text-[#01422e] md:group-hover:text-white transition-colors" />
@@ -1592,9 +1707,9 @@ export default function HomePage() {
 
         {/* Part B: Text-Based Customer Reviews */}
         {feedbackVisible && customerReviews && customerReviews.length > 0 && (
-          <section className="py-12 sm:py-16 bg-[#fdfbf9] border-b border-[#dfcbba]">
+          <section className="py-10 sm:py-16 bg-[#fdfbf9] border-b border-[#dfcbba]">
             <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-              <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
+              <div className="text-center max-w-2xl mx-auto mb-6 sm:mb-12">
                 <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-4 py-1 rounded-full border border-agri-gold/30">
                   <Star className="w-3.5 h-3.5 text-agri-gold-dark fill-agri-gold" />
                   <span>{sectionHeadings.customerReviewsTag || 'Patron Blessings & Experiences'}</span>
@@ -1607,12 +1722,14 @@ export default function HomePage() {
                 </p>
               </div>
 
-              {/* 3 Review Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
-                {customerReviews.slice(0, 3).map((review, rIdx) => (
+              {/* Horizontal Side Scroller on Mobile, 3-Column Grid on Tablet/Desktop */}
+              <div className="flex md:grid md:grid-cols-3 gap-4 sm:gap-8 overflow-x-auto md:overflow-visible snap-x snap-mandatory pb-2 md:pb-0 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] scroll-smooth">
+                {customerReviews.slice(0, 6).map((review, rIdx) => (
                   <div
                     key={review._id || rIdx}
-                    className="bg-white rounded-3xl p-6 sm:p-7 border border-[#dfcbba] shadow-xs hover:shadow-md transition flex flex-col justify-between space-y-4"
+                    className={`w-[82vw] max-w-[320px] min-w-[260px] md:w-auto md:max-w-none md:min-w-0 flex-shrink-0 snap-center overflow-hidden bg-white rounded-3xl p-5 sm:p-7 border border-[#dfcbba] shadow-xs hover:shadow-md transition flex flex-col justify-between space-y-4 ${
+                      rIdx >= 3 ? 'md:hidden' : ''
+                    }`}
                   >
                     <div className="space-y-3">
                       <div className="flex items-center gap-1">
@@ -1629,9 +1746,9 @@ export default function HomePage() {
                       </p>
                     </div>
 
-                    <div className="pt-4 border-t border-gray-100 flex items-center justify-between gap-3">
-                      <div>
-                        <h4 className="font-serif font-bold text-sm text-gray-900">
+                    <div className="pt-4 border-t border-gray-100 flex items-center justify-between gap-2 min-w-0">
+                      <div className="min-w-0 flex-1">
+                        <h4 className="font-serif font-bold text-sm text-gray-900 truncate">
                           {review.userName}
                         </h4>
                         {review.productName && (
@@ -1641,7 +1758,7 @@ export default function HomePage() {
                         )}
                       </div>
 
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex-shrink-0">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex-shrink-0 whitespace-nowrap">
                         <ShieldCheck className="w-3 h-3 text-emerald-600" />
                         <span>Verified Buyer</span>
                       </span>

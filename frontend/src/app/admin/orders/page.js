@@ -86,8 +86,13 @@ function OrdersAdminContent() {
   const [location, setLocation] = useState('Agrivedam Quality Assurance Hub, Jaipur');
   const [note, setNote] = useState('');
   const [courierPartner, setCourierPartner] = useState('');
+  const [trackingNumber, setTrackingNumber] = useState('');
   const [estimatedDelivery, setEstimatedDelivery] = useState('');
   const [paymentStatus, setPaymentStatus] = useState('Pending');
+  const [cancellationReason, setCancellationReason] = useState('');
+  const [initiatorType, setInitiatorType] = useState('Head');
+  const [refundStatus, setRefundStatus] = useState('None');
+  const [returnStatus, setReturnStatus] = useState('None');
 
   const loadOrders = async () => {
     try {
@@ -119,8 +124,17 @@ function OrdersAdminContent() {
     setLocation(order.trackingHistory?.[order.trackingHistory.length - 1]?.location || 'Agrivedam Logistics Terminal');
     setNote(`Inspection passed and order marked as ${order.currentStatus}.`);
     setCourierPartner(order.courierPartner || 'Agrivedam Express (BlueDart)');
+    setTrackingNumber(order.trackingNumber || '');
     setEstimatedDelivery(order.estimatedDelivery || 'Within 2 - 4 Days');
     setPaymentStatus(order.paymentStatus || 'Pending');
+    setCancellationReason(order.cancellationReason || '');
+    setInitiatorType(
+      order.cancellationDetails?.initiatorType && order.cancellationDetails.initiatorType !== 'None'
+        ? order.cancellationDetails.initiatorType
+        : 'Head'
+    );
+    setRefundStatus(order.refundStatus || 'None');
+    setReturnStatus(order.returnStatus || 'None');
     setModalOpen(true);
   };
 
@@ -135,8 +149,12 @@ function OrdersAdminContent() {
       location,
       note,
       courierPartner,
+      trackingNumber,
       estimatedDelivery,
       paymentStatus,
+      refundStatus,
+      returnStatus,
+      ...(status === 'Cancelled' ? { cancellationReason, initiatorType } : {}),
     };
 
     try {
@@ -616,8 +634,8 @@ function OrdersAdminContent() {
                   />
                 </div>
 
-                {/* Courier & Delivery Date */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Courier, AWB & Delivery Date */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block font-bold text-gray-700 mb-1">Courier Partner</label>
                     <input
@@ -625,6 +643,16 @@ function OrdersAdminContent() {
                       value={courierPartner}
                       onChange={(e) => setCourierPartner(e.target.value)}
                       placeholder="e.g. Agrivedam Express (BlueDart)"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">AWB / Tracking No.</label>
+                    <input
+                      type="text"
+                      value={trackingNumber}
+                      onChange={(e) => setTrackingNumber(e.target.value)}
+                      placeholder="e.g. AWB9928371"
                       className="w-full px-3 py-2 rounded-xl border border-gray-300"
                     />
                   </div>
@@ -640,18 +668,79 @@ function OrdersAdminContent() {
                   </div>
                 </div>
 
-                {/* Payment Status */}
-                <div>
-                  <label className="block font-bold text-gray-700 mb-1">Payment Status</label>
-                  <select
-                    value={paymentStatus}
-                    onChange={(e) => setPaymentStatus(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-300"
-                  >
-                    <option value="Pending">Pending</option>
-                    <option value="Completed">Completed / Received</option>
-                    <option value="Refunded">Refunded</option>
-                  </select>
+                {/* Cancellation Accountability Fields (visible when Cancelled) */}
+                {status === 'Cancelled' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-rose-50 border border-rose-200">
+                    <div>
+                      <label className="block font-bold text-rose-800 mb-1">Cancelled By (Initiator)</label>
+                      <select
+                        value={initiatorType}
+                        onChange={(e) => setInitiatorType(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white font-semibold"
+                      >
+                        <option value="Manager">Manager</option>
+                        <option value="Head">Head / Owner</option>
+                        <option value="Customer">Customer</option>
+                        <option value="System">System</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-rose-800 mb-1">Cancellation Reason</label>
+                      <input
+                        type="text"
+                        value={cancellationReason}
+                        onChange={(e) => setCancellationReason(e.target.value)}
+                        placeholder="Mandatory accountability reason"
+                        className="w-full px-3 py-2 rounded-xl border border-rose-200 bg-white"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Payment, Refund & Return Status */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Payment Status</label>
+                    <select
+                      value={paymentStatus}
+                      onChange={(e) => setPaymentStatus(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                    >
+                      <option value="Pending">Pending</option>
+                      <option value="Completed">Completed / Received</option>
+                      <option value="Refunded">Refunded</option>
+                      <option value="Failed">Failed</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Refund Status</label>
+                    <select
+                      value={refundStatus}
+                      onChange={(e) => setRefundStatus(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                    >
+                      <option value="None">None</option>
+                      <option value="Requested">Requested</option>
+                      <option value="Approved">Approved</option>
+                      <option value="Refunded">Refunded</option>
+                      <option value="Rejected">Rejected</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Return Status</label>
+                    <select
+                      value={returnStatus}
+                      onChange={(e) => setReturnStatus(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                    >
+                      <option value="None">None</option>
+                      <option value="Requested">Requested</option>
+                      <option value="Approved">Approved</option>
+                      <option value="Completed">Completed</option>
+                      <option value="Rejected">Rejected</option>
+                    </select>
+                  </div>
                 </div>
 
                 {/* Previous Tracking History View */}

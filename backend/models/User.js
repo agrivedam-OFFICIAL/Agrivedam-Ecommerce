@@ -40,8 +40,12 @@ const userSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ['user', 'admin'],
+    enum: ['user', 'admin', 'head', 'manager'],
     default: 'user',
+  },
+  assignedModules: {
+    type: [String],
+    default: ['overview', 'orders', 'products', 'sales', 'alerts', 'users'],
   },
   isBlocked: {
     type: Boolean,

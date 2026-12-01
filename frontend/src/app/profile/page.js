@@ -616,8 +616,8 @@ function ProfilePageContent() {
       <main className="min-h-screen bg-[#fcfbf9] dark:bg-[#0b130f] transition-colors duration-200">
         {/* TOP BREADCRUMB / HERO */}
         <div className="bg-[#f7f2ea] dark:bg-[#121c17] border-b border-[#dfcbba] dark:border-emerald-950 py-3 sm:py-4 transition-colors">
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-600 dark:text-gray-400">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-end sm:justify-between">
+            <div className="hidden sm:flex items-center gap-2 text-xs sm:text-sm text-gray-600 dark:text-gray-400">
               <Link href="/" className="hover:text-[#01422e] dark:hover:text-emerald-400">Home</Link>
               <span>/</span>
               <span className="text-[#01422e] dark:text-emerald-300 font-bold">My Account</span>
@@ -627,13 +627,13 @@ function ProfilePageContent() {
             <button
               type="button"
               onClick={() => setActiveTab('wallet')}
-              className="group inline-flex items-center gap-2 pl-2 pr-1.5 py-1 bg-white dark:bg-[#0c1410] border border-[#dfcbba] dark:border-emerald-800/80 rounded-full shadow-xs hover:shadow-sm hover:border-[#ecac10] dark:hover:border-emerald-500 transition-all cursor-pointer"
+              className="group inline-flex items-center gap-2 pl-2 pr-1.5 py-1 bg-white dark:bg-[#0c1410] border border-[#dfcbba] dark:border-emerald-800/80 rounded-full shadow-xs hover:shadow-sm hover:border-[#ecac10] dark:hover:border-emerald-500 transition-all cursor-pointer whitespace-nowrap"
             >
-              <span className="w-6 h-6 rounded-full bg-[#ecac10]/20 dark:bg-emerald-950 flex items-center justify-center text-[#b78103] dark:text-[#ecac10]">
+              <span className="w-6 h-6 rounded-full bg-[#ecac10]/20 dark:bg-emerald-950 flex items-center justify-center text-[#b78103] dark:text-[#ecac10] flex-shrink-0">
                 <Wallet className="w-3.5 h-3.5" />
               </span>
-              <span className="text-[11px] sm:text-xs font-semibold text-gray-700 dark:text-gray-200 tracking-tight">
-                Agrivedam Wallet
+              <span className="text-[11px] sm:text-xs font-semibold text-gray-700 dark:text-gray-200 tracking-tight whitespace-nowrap">
+                <span className="hidden sm:inline">Agrivedam </span>Wallet
               </span>
               <span className="px-2.5 py-0.5 rounded-full bg-[#01422e] dark:bg-emerald-500/20 text-white dark:text-emerald-300 text-[11px] sm:text-xs font-extrabold tabular-nums border border-transparent dark:border-emerald-500/30">
                 ₹{Number(user?.wallet?.balance || 0).toLocaleString('en-IN')}
@@ -1763,7 +1763,7 @@ function ProfilePageContent() {
                         </div>
                         <div>
                           <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#01422e] dark:text-white leading-tight">
-                            Agrivedam Wallet
+                            <span className="hidden sm:inline">Agrivedam </span>Wallet
                           </h2>
                           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                             Store credit balance, instant order refunds &amp; checkout savings

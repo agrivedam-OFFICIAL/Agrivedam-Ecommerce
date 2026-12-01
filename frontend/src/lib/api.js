@@ -194,8 +194,38 @@ export const api = {
   updateOrderTracking: (id, updateInfo) => fetchAPI(`/orders/${id}/tracking`, { method: 'PUT', body: JSON.stringify(updateInfo) }),
   deleteOrder: (id) => fetchAPI(`/orders/${id}`, { method: 'DELETE' }),
 
-  // Admin Stats
+  // Admin Stats & Dashboard Overview
   getAdminStats: () => fetchAPI('/admin/stats'),
+  getDashboardOverview: (params = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, String(v));
+    });
+    const qs = query.toString();
+    return fetchAPI(`/admin/dashboard-overview${qs ? `?${qs}` : ''}`);
+  },
+  markAlertRead: (alertKey, category = '') =>
+    fetchAPI(`/admin/alerts/${encodeURIComponent(alertKey)}/read`, {
+      method: 'PUT',
+      body: JSON.stringify({ category })
+    }),
+  resolveAlert: (alertKey, category = '') =>
+    fetchAPI(`/admin/alerts/${encodeURIComponent(alertKey)}/resolve`, {
+      method: 'PUT',
+      body: JSON.stringify({ category })
+    }),
+  logDashboardExport: (data) =>
+    fetchAPI('/admin/dashboard-export-log', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    }),
+  getAdminActivityLogs: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.actionType && params.actionType !== 'all') query.append('actionType', params.actionType);
+    if (params.limit) query.append('limit', String(params.limit));
+    const qs = query.toString();
+    return fetchAPI(`/admin/activity-logs${qs ? `?${qs}` : ''}`);
+  },
   getDeliverySettings: () => fetchAPI('/admin/delivery-settings'),
   updateDeliverySettings: (data) => fetchAPI('/admin/delivery-settings', { method: 'PUT', body: JSON.stringify(data) }),
 

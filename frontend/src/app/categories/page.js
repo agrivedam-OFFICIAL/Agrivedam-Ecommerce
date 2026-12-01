@@ -57,7 +57,7 @@ export default function CategoriesPage() {
         {/* HERO BANNER */}
         <div className="bg-[#f7f2ea] border-b border-[#dfcbba] py-4 sm:py-6">
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-            <div className="flex items-center gap-2 text-xs text-gray-500 mb-1.5">
+            <div className="hidden sm:flex items-center gap-2 text-xs text-gray-500 mb-1.5">
               <Link href="/" className="hover:text-[#01422e]">Home</Link>
               <span>/</span>
               <span className="text-[#01422e] font-semibold">Categories</span>

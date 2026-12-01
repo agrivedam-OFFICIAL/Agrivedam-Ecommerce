@@ -18,7 +18,10 @@ import {
   ChevronDown,
   LogOut,
   PackageCheck,
-  LayoutDashboard
+  LayoutDashboard,
+  MapPin,
+  Truck,
+  Mic
 } from 'lucide-react';
 
 export default function Navbar() {
@@ -185,18 +188,24 @@ export default function Navbar() {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Prevent background scroll when mobile sidebar/drawer is open
+  // Prevent background scroll on both html and body when mobile drawer is open
   useEffect(() => {
     if (typeof window !== 'undefined') {
       if (mobileMenuOpen) {
+        document.documentElement.style.overflow = 'hidden';
         document.body.style.overflow = 'hidden';
+        document.body.style.overscrollBehavior = 'none';
       } else {
+        document.documentElement.style.overflow = '';
         document.body.style.overflow = '';
+        document.body.style.overscrollBehavior = '';
       }
     }
     return () => {
       if (typeof window !== 'undefined') {
+        document.documentElement.style.overflow = '';
         document.body.style.overflow = '';
+        document.body.style.overscrollBehavior = '';
       }
     };
   }, [mobileMenuOpen]);
@@ -311,6 +320,39 @@ export default function Navbar() {
     }
   };
 
+  const handleVoiceSearch = () => {
+    if (typeof window === 'undefined') return;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'en-IN';
+      recognition.onresult = (event) => {
+        const spoken = event.results?.[0]?.[0]?.transcript || '';
+        if (spoken.trim()) {
+          setSearchQuery(spoken.trim());
+          router.push(`/products?search=${encodeURIComponent(spoken.trim())}`);
+        }
+      };
+      recognition.start();
+    } catch (e) {}
+  };
+
+  const defaultUserAddr = useMemo(() => {
+    if (!user || user.role === 'admin') return null;
+    if (Array.isArray(user.addresses) && user.addresses.length > 0) {
+      return user.addresses.find((a) => a.isDefault) || user.addresses[0];
+    }
+    return user.address || null;
+  }, [user]);
+
+  const mobileDeliveryLabel = useMemo(() => {
+    const tagOrCity = defaultUserAddr?.tag || defaultUserAddr?.city || '';
+    const pin = defaultUserAddr?.pincode || '';
+    if (tagOrCity && pin) return `${String(tagOrCity).toUpperCase()} – ${pin}`;
+    return pin || tagOrCity || 'Select Address';
+  }, [defaultUserAddr]);
+
   // Compute dynamic top marquee announcement with product discounts & sales
   const offerMarqueeText = useMemo(() => {
     const discountedProducts = allProducts.filter((p) => {
@@ -353,6 +395,7 @@ export default function Navbar() {
   }, [allProducts, topOffer]);
 
   return (
+    <>
     <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md shadow-xs border-b border-agri-cream-dark transition-all">
       
       {/* Dynamic Running Marquee Top Announcement Strip with Enhanced Font Size */}
@@ -365,9 +408,67 @@ export default function Navbar() {
         </marquee>
       </div>
 
-      {/* Main Navbar (h-20 for spacious, visible branding, Expanded max-w-[1600px]) */}
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-        <div className="flex items-center justify-between h-16 sm:h-20 gap-2 sm:gap-4">
+      {/* Main Navbar (Mobile custom app header + Desktop navbar) */}
+      <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-12">
+        {/* ================= MOBILE TOP HEADER ROW (Matches Reference Image) ================= */}
+        <div className="flex md:hidden items-center justify-between pt-2.5 pb-2 gap-2">
+          {/* Left: Hamburger Menu Button */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="p-2 -ml-1 rounded-xl text-[#01422e] hover:bg-agri-cream/60 active:scale-95 transition flex-shrink-0 cursor-pointer"
+            aria-label="Open navigation menu"
+          >
+            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+
+          {/* Center: Brand Logo & Tagline */}
+          <Link href="/" className="flex flex-col items-center justify-center text-center group">
+            <div className="flex items-center gap-1.5">
+              <div className="relative w-6 h-6 flex items-center justify-center flex-shrink-0">
+                <Image
+                  src="/logo.png"
+                  alt="Agrivedam Logo"
+                  fill
+                  sizes="28px"
+                  className="object-contain"
+                  priority
+                />
+              </div>
+              <span
+                style={{ fontFamily: '"The Seasons", "Playfair Display", "Cinzel", Georgia, serif' }}
+                className="font-agrivedam-logo text-xl font-extrabold tracking-wider text-[#01422e] leading-none"
+              >
+                AGRIVEDAM
+              </span>
+            </div>
+            <span
+              style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
+              className="text-[7.5px] tracking-[0.18em] text-[#3a4d3f] font-bold uppercase mt-1 leading-none"
+            >
+              PURE • ORGANIC • WHOLESOME
+            </span>
+          </Link>
+
+          {/* Right: Wishlist Icon (Cart is in Bottom Nav on mobile) */}
+          <div className="flex items-center justify-end w-9 flex-shrink-0">
+            <Link
+              href="/wishlist"
+              className="relative p-2 -mr-1 rounded-full text-[#1f2937] hover:bg-agri-cream/60 transition flex items-center justify-center"
+              aria-label="Wishlist"
+            >
+              <Heart className="w-5 h-5 stroke-[1.8]" />
+              {wishlist.length > 0 && (
+                <span className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 bg-agri-gold text-[#01422e] font-bold text-[9px] flex items-center justify-center rounded-full border border-white">
+                  {wishlist.length}
+                </span>
+              )}
+            </Link>
+          </div>
+        </div>
+
+        {/* ================= DESKTOP / TABLET MAIN NAVBAR ROW (Unchanged) ================= */}
+        <div className="hidden md:flex items-center justify-between h-20 gap-4">
           
           {/* Brand Logo & Name (No Border Box, Emblem + Tagline) */}
           <Link href="/" className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0 group">
@@ -763,24 +864,70 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* App-Style Search Bar on Mobile */}
-        <div className="md:hidden pb-2.5 pt-0 relative">
-          <form onSubmit={handleSearchSubmit} className="relative">
+        {/* Mobile Delivery Strip + Pill Search Bar (Matches Reference Image) */}
+        <div className="md:hidden pb-2.5 pt-0.5 space-y-2 relative">
+          {/* Delivery Location & Fast Delivery Pill Strip */}
+          <div className="flex items-center justify-between gap-2 bg-[#eef3ec] border border-[#dce6d8] rounded-xl px-3 py-1.5 text-[11px] text-[#01422e]">
+            {user && user.role !== 'admin' ? (
+              <Link
+                href="/profile"
+                className="flex items-center gap-1 min-w-0 font-medium truncate"
+              >
+                <MapPin className="w-3.5 h-3.5 text-[#01422e] flex-shrink-0" />
+                <span className="text-gray-700 truncate">
+                  Deliver to <strong className="font-bold text-gray-900">{mobileDeliveryLabel}</strong>
+                </span>
+                <ChevronDown className="w-3 h-3 text-gray-600 flex-shrink-0" />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (setAuthModalMessage) setAuthModalMessage('Sign in to select your saved delivery address.');
+                  setAuthModalOpen(true);
+                }}
+                className="flex items-center gap-1 min-w-0 font-medium truncate cursor-pointer"
+              >
+                <MapPin className="w-3.5 h-3.5 text-[#01422e] flex-shrink-0" />
+                <span className="text-gray-700 truncate">
+                  Deliver to <strong className="font-bold text-gray-900">Select Location</strong>
+                </span>
+                <ChevronDown className="w-3 h-3 text-gray-600 flex-shrink-0" />
+              </button>
+            )}
+
+            <div className="flex items-center gap-1 text-[10.5px] font-semibold text-[#1f2937] flex-shrink-0">
+              <Truck className="w-3.5 h-3.5 text-[#01422e] flex-shrink-0" />
+              <span>Fast &amp; Reliable Delivery</span>
+            </div>
+          </div>
+
+          <form onSubmit={handleSearchSubmit} className="relative flex items-center bg-white border border-[#d6ded4] rounded-full shadow-2xs focus-within:ring-1 focus-within:ring-[#01422e]">
+            <Search className="w-4 h-4 ml-3.5 text-[#01422e]/75 flex-shrink-0" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="search ghee,aata"
-              className="w-full pl-9 pr-8 py-2 text-xs bg-[#f5efe6]/70 focus:bg-white border border-[#dfcbba] rounded-full focus:outline-none focus:ring-1 focus:ring-agri-gold text-gray-800 placeholder-gray-500 shadow-2xs"
+              placeholder="Search for organic foods (e.g. ghee, atta, dal...)"
+              className="w-full pl-2.5 pr-2 py-2 text-xs bg-transparent rounded-full focus:outline-none text-gray-800 placeholder-gray-500"
             />
-            <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#01422e]/70" />
-            {searchQuery && (
+            {searchQuery ? (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-2.5 text-gray-400"
+                className="p-2 pr-3 text-gray-400 hover:text-gray-600"
+                aria-label="Clear search"
               >
                 <X className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleVoiceSearch}
+                className="pl-2.5 pr-3.5 py-1.5 border-l border-gray-200 text-[#1f2937] hover:text-[#01422e] flex-shrink-0"
+                aria-label="Voice search"
+              >
+                <Mic className="w-4 h-4" />
               </button>
             )}
           </form>
@@ -820,10 +967,52 @@ export default function Navbar() {
         </div>
 
       </div>
+    </header>
 
-      {/* Mobile Drawer Menu */}
+      {/* Full-Screen Mobile Drawer Overlay (Rendered outside header so background page is never visible or scrollable) */}
       {mobileMenuOpen && (
-        <div className="xl:hidden border-t border-agri-cream-dark bg-white px-4 py-4 space-y-2 shadow-lg animate-fade-in max-h-[85vh] overflow-y-auto">
+        <div className="xl:hidden fixed inset-0 z-[9999] bg-white flex flex-col w-full h-[100dvh] overflow-hidden overscroll-contain animate-fade-in">
+          {/* Drawer Top Header Bar */}
+          <div className="flex items-center justify-between px-4 py-3.5 border-b border-agri-cream-dark bg-[#fcfaf7] flex-shrink-0">
+            <Link
+              href="/"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-2"
+            >
+              <div className="relative w-7 h-7 flex items-center justify-center flex-shrink-0">
+                <Image
+                  src="/logo.png"
+                  alt="Agrivedam Logo"
+                  fill
+                  sizes="28px"
+                  className="object-contain"
+                />
+              </div>
+              <div className="flex flex-col">
+                <span
+                  style={{ fontFamily: '"The Seasons", "Playfair Display", "Cinzel", Georgia, serif' }}
+                  className="text-lg font-extrabold tracking-wider text-[#01422e] leading-none"
+                >
+                  AGRIVEDAM
+                </span>
+                <span className="text-[7px] tracking-[0.16em] text-[#3a4d3f] font-bold uppercase mt-0.5 leading-none">
+                  PURE • ORGANIC • WHOLESOME
+                </span>
+              </div>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="p-2 rounded-xl bg-white border border-agri-cream-dark text-[#01422e] hover:bg-agri-cream/50 transition cursor-pointer"
+              aria-label="Close navigation menu"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Scrollable Drawer Content */}
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-2 pb-10">
           <div className="pb-2 border-b border-gray-100">
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Navigation</p>
             <div className="flex flex-col space-y-1">
@@ -831,7 +1020,7 @@ export default function Navbar() {
               <Link
                 href="/"
                 onClick={() => setMobileMenuOpen(false)}
-                className={`px-3 py-2 rounded-xl text-xs font-bold transition ${
+                className={`px-3 py-2.5 rounded-xl text-xs font-bold transition ${
                   pathname === '/' ? 'bg-[#01422e] text-white' : 'text-gray-800 hover:bg-agri-cream/40'
                 }`}
               >
@@ -843,7 +1032,7 @@ export default function Navbar() {
                 <button
                   type="button"
                   onClick={() => setMobileCategoryExpanded(!mobileCategoryExpanded)}
-                  className={`w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                  className={`w-full px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between transition cursor-pointer ${
                     mobileCategoryExpanded || pathname.startsWith('/products') || pathname.startsWith('/categories')
                       ? 'bg-[#f5efe6] text-[#01422e]'
                       : 'text-gray-800 hover:bg-agri-cream/40'
@@ -891,7 +1080,7 @@ export default function Navbar() {
               <Link
                 href="/about"
                 onClick={() => setMobileMenuOpen(false)}
-                className={`px-3 py-2 rounded-xl text-xs font-bold transition ${
+                className={`px-3 py-2.5 rounded-xl text-xs font-bold transition ${
                   pathname === '/about' ? 'bg-[#01422e] text-white' : 'text-gray-800 hover:bg-agri-cream/40'
                 }`}
               >
@@ -902,7 +1091,7 @@ export default function Navbar() {
               <Link
                 href="/blogs"
                 onClick={() => setMobileMenuOpen(false)}
-                className={`px-3 py-2 rounded-xl text-xs font-bold transition ${
+                className={`px-3 py-2.5 rounded-xl text-xs font-bold transition ${
                   pathname.startsWith('/blogs') ? 'bg-[#01422e] text-white' : 'text-gray-800 hover:bg-agri-cream/40'
                 }`}
               >
@@ -913,7 +1102,7 @@ export default function Navbar() {
               <Link
                 href="/track"
                 onClick={() => setMobileMenuOpen(false)}
-                className={`px-3 py-2 rounded-xl text-xs font-bold transition ${
+                className={`px-3 py-2.5 rounded-xl text-xs font-bold transition ${
                   pathname === '/track' ? 'bg-[#01422e] text-white' : 'text-gray-800 hover:bg-agri-cream/40'
                 }`}
               >
@@ -924,7 +1113,7 @@ export default function Navbar() {
               <Link
                 href="/farm-life"
                 onClick={() => setMobileMenuOpen(false)}
-                className={`px-3 py-2 rounded-xl text-xs font-bold transition ${
+                className={`px-3 py-2.5 rounded-xl text-xs font-bold transition ${
                   pathname === '/farm-life' || pathname === '/know-your-farms' ? 'bg-[#01422e] text-white' : 'text-gray-800 hover:bg-agri-cream/40'
                 }`}
               >
@@ -939,7 +1128,7 @@ export default function Navbar() {
               <Link
                 href="/profile"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-800 hover:bg-[#f5efe6] dark:hover:!text-black rounded-xl transition cursor-pointer"
+                className="w-full flex items-center gap-2 px-3 py-2.5 text-xs font-semibold text-gray-800 hover:bg-[#f5efe6] dark:hover:!text-black rounded-xl transition cursor-pointer"
               >
                 <User className="w-4 h-4 text-agri-gold-dark" />
                 <span>My Profile</span>
@@ -947,7 +1136,7 @@ export default function Navbar() {
               <Link
                 href="/orders"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-800 hover:bg-[#f5efe6] dark:hover:!text-black rounded-xl transition cursor-pointer"
+                className="w-full flex items-center gap-2 px-3 py-2.5 text-xs font-semibold text-gray-800 hover:bg-[#f5efe6] dark:hover:!text-black rounded-xl transition cursor-pointer"
               >
                 <PackageCheck className="w-4 h-4 text-agri-gold-dark" />
                 <span>My Orders</span>
@@ -958,16 +1147,16 @@ export default function Navbar() {
                   logout();
                   setMobileMenuOpen(false);
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:!text-black rounded-xl transition cursor-pointer text-left"
+                className="w-full flex items-center gap-2 px-3 py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:!text-black rounded-xl transition cursor-pointer text-left"
               >
                 <LogOut className="w-4 h-4" />
                 <span>Logout ({user?.name || user?.email || 'Account'})</span>
               </button>
             </div>
           )}
+          </div>
         </div>
       )}
-
-    </header>
+    </>
   );
 }

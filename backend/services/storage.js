@@ -16,6 +16,9 @@ const OnlyForYouModel = require('../models/OnlyForYou');
 const PolicyModel = require('../models/Policy');
 const BlogModel = require('../models/Blog');
 const DeliverySettingsModel = require('../models/DeliverySettings');
+const AdminActivityLogModel = require('../models/AdminActivityLog');
+const AlertStateModel = require('../models/AlertState');
+const { generateDashboardOverview } = require('./dashboardAnalytics');
 
 const DB_FILE = path.join(__dirname, '..', 'data', 'db_store.json');
 
@@ -1060,7 +1063,7 @@ const Storage = {
   },
 
   async updateOrderTracking(orderIdOrNumber, updateInfo) {
-    // updateInfo: { status, location, note, courierPartner, estimatedDelivery, paymentStatus }
+    // updateInfo: { status, location, note, courierPartner, estimatedDelivery, paymentStatus, trackingNumber, cancellationReason, initiatorType, actorId, actorName, actorRole, refundStatus, refundMethod, refundAmount, refundReference, returnStatus, returnAmount, returnReason }
     const statusNote = updateInfo.note || `Status updated to ${updateInfo.status}`;
     const location = updateInfo.location || 'Hub';
     const timestamp = new Date().toISOString();
@@ -1070,7 +1073,66 @@ const Storage = {
       location,
       note: statusNote,
       timestamp,
-      updatedBy: updateInfo.updatedBy || 'Admin'
+      updatedBy: updateInfo.updatedBy || updateInfo.actorName || 'Admin'
+    };
+
+    const applyOrderUpdates = (order) => {
+      const prevStatus = order.currentStatus || 'Order Placed';
+      order.currentStatus = updateInfo.status || prevStatus;
+      if (updateInfo.courierPartner !== undefined) order.courierPartner = updateInfo.courierPartner;
+      if (updateInfo.estimatedDelivery !== undefined) order.estimatedDelivery = updateInfo.estimatedDelivery;
+      if (updateInfo.paymentStatus !== undefined) order.paymentStatus = updateInfo.paymentStatus;
+      if (updateInfo.trackingNumber !== undefined) order.trackingNumber = String(updateInfo.trackingNumber).trim();
+
+      if (updateInfo.status === 'Shipped' && !order.dispatchedAt) {
+        order.dispatchedAt = new Date();
+      }
+
+      if (updateInfo.status === 'Cancelled' && prevStatus !== 'Cancelled') {
+        order.cancelledAt = new Date();
+        const roleNorm = String(updateInfo.actorRole || '').toLowerCase();
+        const resolvedInitiator = updateInfo.initiatorType && ['Manager', 'Head', 'Customer', 'System', 'Other'].includes(updateInfo.initiatorType)
+          ? updateInfo.initiatorType
+          : (roleNorm === 'manager' ? 'Manager' : 'Head');
+        const reasonText = updateInfo.cancellationReason || updateInfo.note || 'Cancelled from admin panel';
+        order.cancellationReason = reasonText;
+        order.cancellationDetails = {
+          initiatorType: resolvedInitiator,
+          actorId: String(updateInfo.actorId || ''),
+          actorName: updateInfo.actorName || updateInfo.updatedBy || 'Admin',
+          reason: reasonText,
+          previousStatus: prevStatus,
+        };
+      }
+
+      if (updateInfo.refundStatus) {
+        order.refundStatus = updateInfo.refundStatus;
+        if (updateInfo.refundMethod) order.refundMethod = updateInfo.refundMethod;
+        if (updateInfo.refundAmount !== undefined) order.refundAmount = Number(updateInfo.refundAmount) || 0;
+        if (updateInfo.refundReference !== undefined) order.refundReference = updateInfo.refundReference;
+        if (['Requested', 'Approved'].includes(updateInfo.refundStatus) && !order.refundRequestedAt) {
+          order.refundRequestedAt = new Date();
+        }
+        if (updateInfo.refundStatus === 'Refunded' && !order.refundedAt) {
+          order.refundedAt = new Date();
+        }
+      }
+
+      if (updateInfo.returnStatus) {
+        order.returnStatus = updateInfo.returnStatus;
+        if (updateInfo.returnAmount !== undefined) order.returnAmount = Number(updateInfo.returnAmount) || 0;
+        if (updateInfo.returnReason !== undefined) order.returnReason = updateInfo.returnReason;
+        if (['Requested', 'Approved'].includes(updateInfo.returnStatus) && !order.returnRequestedAt) {
+          order.returnRequestedAt = new Date();
+        }
+        if (updateInfo.returnStatus === 'Completed' && !order.returnedAt) {
+          order.returnedAt = new Date();
+        }
+      }
+
+      if (!Array.isArray(order.trackingHistory)) order.trackingHistory = [];
+      order.trackingHistory.push(newHistoryEntry);
+      return prevStatus;
     };
 
     if (getIsConnected()) {
@@ -1079,12 +1141,27 @@ const Storage = {
           $or: [{ _id: mongoose.isValidObjectId(orderIdOrNumber) ? orderIdOrNumber : null }, { orderNumber: orderIdOrNumber }]
         });
         if (order) {
-          order.currentStatus = updateInfo.status || order.currentStatus;
-          if (updateInfo.courierPartner) order.courierPartner = updateInfo.courierPartner;
-          if (updateInfo.estimatedDelivery) order.estimatedDelivery = updateInfo.estimatedDelivery;
-          if (updateInfo.paymentStatus) order.paymentStatus = updateInfo.paymentStatus;
-          order.trackingHistory.push(newHistoryEntry);
-          return await order.save();
+          const prevStatus = applyOrderUpdates(order);
+          const saved = await order.save();
+          await this.logAdminActivity({
+            actionType: saved.currentStatus === 'Cancelled' && prevStatus !== 'Cancelled' ? 'ORDER_CANCELLED' : 'TRACKING_UPDATED',
+            actorId: String(updateInfo.actorId || ''),
+            actorName: updateInfo.actorName || updateInfo.updatedBy || 'Admin',
+            actorRole: updateInfo.actorRole || 'admin',
+            entityType: 'Order',
+            entityId: String(saved._id),
+            entityRef: saved.orderNumber,
+            summary: `Order #${saved.orderNumber}: ${prevStatus} → ${saved.currentStatus}${updateInfo.trackingNumber ? ` (AWB: ${updateInfo.trackingNumber})` : ''}`,
+            details: {
+              previousStatus: prevStatus,
+              newStatus: saved.currentStatus,
+              paymentStatus: saved.paymentStatus,
+              refundStatus: saved.refundStatus,
+              returnStatus: saved.returnStatus,
+              reason: saved.cancellationReason || updateInfo.note || '',
+            }
+          });
+          return saved;
         }
       } catch (e) {}
     }
@@ -1093,15 +1170,21 @@ const Storage = {
     if (index === -1) return null;
 
     const order = localDB.orders[index];
-    order.currentStatus = updateInfo.status || order.currentStatus;
-    if (updateInfo.courierPartner) order.courierPartner = updateInfo.courierPartner;
-    if (updateInfo.estimatedDelivery) order.estimatedDelivery = updateInfo.estimatedDelivery;
-    if (updateInfo.paymentStatus) order.paymentStatus = updateInfo.paymentStatus;
-    if (!order.trackingHistory) order.trackingHistory = [];
-    order.trackingHistory.push(newHistoryEntry);
+    const prevStatus = applyOrderUpdates(order);
 
     localDB.orders[index] = order;
     saveLocalDB(localDB);
+    await this.logAdminActivity({
+      actionType: order.currentStatus === 'Cancelled' && prevStatus !== 'Cancelled' ? 'ORDER_CANCELLED' : 'TRACKING_UPDATED',
+      actorId: String(updateInfo.actorId || ''),
+      actorName: updateInfo.actorName || updateInfo.updatedBy || 'Admin',
+      actorRole: updateInfo.actorRole || 'admin',
+      entityType: 'Order',
+      entityId: String(order._id),
+      entityRef: order.orderNumber,
+      summary: `Order #${order.orderNumber}: ${prevStatus} → ${order.currentStatus}`,
+      details: { previousStatus: prevStatus, newStatus: order.currentStatus }
+    });
     return order;
   },
 
@@ -2408,13 +2491,23 @@ const Storage = {
           return { success: false, message: `Order is already ${order.currentStatus} and cannot be cancelled.` };
         }
 
+        const prevStatus = order.currentStatus || 'Order Placed';
         order.currentStatus = 'Cancelled';
+        order.cancelledAt = new Date();
         order.cancellationReason = reason || 'Customer requested cancellation';
+        order.cancellationDetails = {
+          initiatorType: 'Customer',
+          actorId: String(userId || ''),
+          actorName: order.customerDetails?.name || 'Customer',
+          reason: order.cancellationReason,
+          previousStatus: prevStatus,
+        };
         order.refundMethod = refundMethod;
         order.refundRequestedAt = new Date();
 
         if (refundMethod === 'wallet') {
           order.refundStatus = 'Refunded';
+          order.refundedAt = new Date();
           order.refundAmount = order.totalAmount;
           order.refundReference = `wt_refund_${order.orderNumber}`;
           await this.creditWallet(userId, order.totalAmount, `Refund for Cancelled Order #${order.orderNumber}`, order._id);
@@ -2433,6 +2526,17 @@ const Storage = {
         });
 
         await order.save();
+        await this.logAdminActivity({
+          actionType: 'ORDER_CANCELLED',
+          actorId: String(userId || ''),
+          actorName: order.customerDetails?.name || 'Customer',
+          actorRole: 'customer',
+          entityType: 'Order',
+          entityId: String(order._id),
+          entityRef: order.orderNumber,
+          summary: `Order #${order.orderNumber} cancelled by customer (${refundMethod})`,
+          details: { previousStatus: prevStatus, newStatus: 'Cancelled', initiatorType: 'Customer', reason: order.cancellationReason, refundStatus: order.refundStatus }
+        });
         return { success: true, message: `Order #${order.orderNumber} cancelled successfully.`, order };
       } catch (e) {
         console.warn('Fallback to local for cancelOrderWithRefund:', e.message);
@@ -2450,13 +2554,23 @@ const Storage = {
       return { success: false, message: `Order is already ${order.currentStatus} and cannot be cancelled.` };
     }
 
+    const prevStatus = order.currentStatus || 'Order Placed';
     order.currentStatus = 'Cancelled';
+    order.cancelledAt = new Date().toISOString();
     order.cancellationReason = reason || 'Customer requested cancellation';
+    order.cancellationDetails = {
+      initiatorType: 'Customer',
+      actorId: String(userId || ''),
+      actorName: order.customerDetails?.name || 'Customer',
+      reason: order.cancellationReason,
+      previousStatus: prevStatus,
+    };
     order.refundMethod = refundMethod;
     order.refundRequestedAt = new Date().toISOString();
 
     if (refundMethod === 'wallet') {
       order.refundStatus = 'Refunded';
+      order.refundedAt = new Date().toISOString();
       order.refundAmount = order.totalAmount;
       order.refundReference = `wt_refund_${order.orderNumber}`;
       await this.creditWallet(userId, order.totalAmount, `Refund for Cancelled Order #${order.orderNumber}`, order._id);
@@ -2568,6 +2682,241 @@ const Storage = {
     }
 
     return { success: false, message: 'Failed to process account deletion request.' };
+  },
+
+  // ==========================================
+  // DASHBOARD OVERVIEW, ALERTS & ACTIVITY LOGS
+  // ==========================================
+  async logAdminActivity(entry = {}) {
+    const record = {
+      actionType: entry.actionType || 'ADMIN_ACTION',
+      actorId: String(entry.actorId || ''),
+      actorName: entry.actorName || 'Admin',
+      actorRole: entry.actorRole || 'admin',
+      entityType: entry.entityType || 'Order',
+      entityId: String(entry.entityId || ''),
+      entityRef: String(entry.entityRef || ''),
+      summary: entry.summary || 'Admin action recorded',
+      details: entry.details || {},
+      createdAt: new Date(),
+    };
+
+    if (getIsConnected()) {
+      try {
+        return await AdminActivityLogModel.create(record);
+      } catch (e) {
+        console.warn('AdminActivityLog DB save warning:', e.message);
+      }
+    }
+
+    if (!Array.isArray(localDB.activityLogs)) localDB.activityLogs = [];
+    const localRec = { _id: 'log_' + Date.now(), ...record, createdAt: new Date().toISOString() };
+    localDB.activityLogs.unshift(localRec);
+    localDB.activityLogs = localDB.activityLogs.slice(0, 500);
+    saveLocalDB(localDB);
+    return localRec;
+  },
+
+  async getAdminActivityLogs({ actionType, limit = 100 } = {}) {
+    const safeLimit = Math.min(500, Math.max(1, Number(limit) || 100));
+    if (getIsConnected()) {
+      try {
+        const query = {};
+        if (actionType && actionType !== 'all') {
+          query.actionType = actionType;
+        }
+        return await AdminActivityLogModel.find(query).sort({ createdAt: -1 }).limit(safeLimit);
+      } catch (e) {
+        console.warn('getAdminActivityLogs DB warning:', e.message);
+      }
+    }
+    let logs = localDB.activityLogs || [];
+    if (actionType && actionType !== 'all') {
+      logs = logs.filter((l) => l.actionType === actionType);
+    }
+    return logs.slice(0, safeLimit);
+  },
+
+  async getAlertStates() {
+    if (getIsConnected()) {
+      try {
+        return await AlertStateModel.find();
+      } catch (e) {
+        console.warn('getAlertStates DB warning:', e.message);
+      }
+    }
+    return localDB.alertStates || [];
+  },
+
+  async markAlertRead(alertKey, category = '', actor = {}) {
+    const now = new Date();
+    const actorName = actor.name || 'Admin';
+    if (getIsConnected()) {
+      try {
+        const updated = await AlertStateModel.findOneAndUpdate(
+          { alertKey },
+          {
+            $set: {
+              category,
+              isRead: true,
+              readAt: now,
+              readBy: actorName,
+              updatedAt: now,
+            },
+          },
+          { new: true, upsert: true }
+        );
+        return { success: true, alertState: updated };
+      } catch (e) {
+        console.warn('markAlertRead DB warning:', e.message);
+      }
+    }
+
+    if (!Array.isArray(localDB.alertStates)) localDB.alertStates = [];
+    const idx = localDB.alertStates.findIndex((s) => s.alertKey === alertKey);
+    const payload = {
+      alertKey,
+      category,
+      isRead: true,
+      readAt: now.toISOString(),
+      readBy: actorName,
+      isResolved: idx !== -1 ? Boolean(localDB.alertStates[idx].isResolved) : false,
+      updatedAt: now.toISOString(),
+    };
+    if (idx !== -1) localDB.alertStates[idx] = { ...localDB.alertStates[idx], ...payload };
+    else localDB.alertStates.push(payload);
+    saveLocalDB(localDB);
+    return { success: true, alertState: payload };
+  },
+
+  async verifyAlertIssueResolved(alertKey) {
+    const parts = String(alertKey || '').split('_');
+    const prefix = parts[0];
+    const entityId = parts.slice(1).join('_');
+    if (!entityId) return { resolved: true, reason: '' };
+
+    if (['new', 'pending', 'shipping', 'dispatch'].includes(prefix)) {
+      const orders = await this.getOrders();
+      const ord = orders.find((o) => String(o._id) === entityId || String(o.orderNumber) === entityId);
+      if (!ord) return { resolved: true, reason: '' };
+
+      if (prefix === 'new' && ord.currentStatus === 'Order Placed') {
+        return { resolved: false, reason: `Order #${ord.orderNumber} is still at "Order Placed". Confirm or process it first.` };
+      }
+      if (prefix === 'pending' && !['Delivered', 'Cancelled'].includes(ord.currentStatus)) {
+        return { resolved: false, reason: `Order #${ord.orderNumber} is still "${ord.currentStatus}". Mark it Delivered or Cancelled to clear pending status.` };
+      }
+      if (prefix === 'shipping' && ['Confirmed', 'Packed'].includes(ord.currentStatus) && !String(ord.trackingNumber || '').trim()) {
+        return { resolved: false, reason: `Order #${ord.orderNumber} still lacks an AWB / tracking number.` };
+      }
+      if (prefix === 'dispatch' && ord.currentStatus === 'Packed') {
+        return { resolved: false, reason: `Order #${ord.orderNumber} is still "Packed". Transition status to "Shipped" once handed to courier.` };
+      }
+      return { resolved: true, reason: '' };
+    }
+
+    if (['lowstock', 'outofstock'].includes(prefix)) {
+      const products = await this.getProducts();
+      const prod = products.find((p) => String(p._id) === entityId || String(p.id) === entityId || String(p.slug) === entityId);
+      if (!prod) return { resolved: true, reason: '' };
+      const stock = Number(prod.stock || 0);
+      const minAlert = Number(prod.minStockAlert ?? 10);
+
+      if (prefix === 'outofstock' && (stock <= 0 || prod.inStock === false || prod.stockStatus === 'Out of Stock')) {
+        return { resolved: false, reason: `"${prod.name}" is still out of stock. Replenish stock quantity first.` };
+      }
+      if (prefix === 'lowstock' && stock <= minAlert) {
+        return { resolved: false, reason: `"${prod.name}" still has low stock (${stock} <= ${minAlert}). Update stock above ${minAlert} first.` };
+      }
+      return { resolved: true, reason: '' };
+    }
+
+    return { resolved: true, reason: '' };
+  },
+
+  async resolveAlert(alertKey, category = '', actor = {}) {
+    const check = await this.verifyAlertIssueResolved(alertKey);
+    if (!check.resolved) {
+      return {
+        success: false,
+        needsAction: true,
+        message: check.reason,
+      };
+    }
+
+    const now = new Date();
+    const actorName = actor.name || 'Admin';
+    if (getIsConnected()) {
+      try {
+        const updated = await AlertStateModel.findOneAndUpdate(
+          { alertKey },
+          {
+            $set: {
+              category,
+              isRead: true,
+              isResolved: true,
+              resolvedAt: now,
+              resolvedBy: actorName,
+              updatedAt: now,
+            },
+          },
+          { new: true, upsert: true }
+        );
+        await this.logAdminActivity({
+          actionType: 'ALERT_RESOLVED',
+          actorId: String(actor._id || actor.id || ''),
+          actorName,
+          actorRole: actor.role || 'admin',
+          entityType: 'Alert',
+          entityId: alertKey,
+          entityRef: category || alertKey,
+          summary: `Verified & resolved alert [${category || alertKey}]`,
+          details: { alertKey, category },
+        });
+        return { success: true, alertState: updated };
+      } catch (e) {
+        console.warn('resolveAlert DB warning:', e.message);
+      }
+    }
+
+    if (!Array.isArray(localDB.alertStates)) localDB.alertStates = [];
+    const idx = localDB.alertStates.findIndex((s) => s.alertKey === alertKey);
+    const payload = {
+      alertKey,
+      category,
+      isRead: true,
+      isResolved: true,
+      resolvedAt: now.toISOString(),
+      resolvedBy: actorName,
+      updatedAt: now.toISOString(),
+    };
+    if (idx !== -1) localDB.alertStates[idx] = { ...localDB.alertStates[idx], ...payload };
+    else localDB.alertStates.push(payload);
+    saveLocalDB(localDB);
+    return { success: true, alertState: payload };
+  },
+
+  async getDashboardOverview({ queryParams = {}, user = {} } = {}) {
+    const [orders, products, categories, users, alertStates, activityLogs] = await Promise.all([
+      this.getOrders(),
+      this.getProducts(),
+      this.getCategories(),
+      this.getUsers(),
+      this.getAlertStates(),
+      this.getAdminActivityLogs({ limit: 25 }),
+    ]);
+
+    return generateDashboardOverview({
+      orders,
+      products,
+      categories,
+      users,
+      alertStates,
+      activityLogs,
+      queryParams,
+      userRole: user.role || 'head',
+      assignedModules: user.assignedModules || [],
+    });
   }
 };
 

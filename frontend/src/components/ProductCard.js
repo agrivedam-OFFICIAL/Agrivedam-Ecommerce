@@ -178,7 +178,7 @@ export default function ProductCard({ product, isWishlist = false }) {
               }
             }}
             disabled={isOutOfStock}
-            className="relative overflow-hidden group w-full py-2 px-1.5 sm:px-3 bg-amber-50 md:bg-amber-50 active:bg-agri-gold border-2 border-agri-gold text-[#01422e] rounded-none text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 shadow-xs transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap active:scale-[0.98]"
+            className="relative overflow-hidden group w-full py-2 px-1.5 sm:px-3 bg-agri-gold md:bg-amber-50 active:bg-agri-gold border-2 border-agri-gold text-[#01422e] rounded-xl md:rounded-none text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 shadow-xs transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap active:scale-[0.98]"
           >
             <span className="hidden md:block absolute inset-0 w-0 bg-agri-gold transition-all duration-300 ease-out group-hover:w-full" />
             <ShoppingCart className="move-to-cart-icon relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#01422e] dark:group-hover:!text-black transition-colors flex-shrink-0" />

@@ -269,7 +269,7 @@ router.post('/login', async (req, res) => {
     }
 
     // STRICT ISOLATION: Admin accounts cannot sign in through customer store!
-    if (user.role === 'admin') {
+    if (['admin', 'head', 'manager'].includes(String(user.role || '').toLowerCase())) {
       return res.status(401).json({ success: false, message: 'Invalid email or password. Please check your credentials and try again.' });
     }
 
@@ -316,8 +316,8 @@ router.post('/admin-login', async (req, res) => {
       return res.status(401).json({ success: false, message: 'Invalid admin credentials. Please check and try again.' });
     }
 
-    // STRICT ISOLATION: Only accounts with admin role can sign in here!
-    if (user.role !== 'admin') {
+    // STRICT ISOLATION: Only accounts with admin, head, or manager role can sign in here!
+    if (!['admin', 'head', 'manager'].includes(String(user.role || '').toLowerCase())) {
       return res.status(403).json({ success: false, message: 'Access Denied: This account does not possess Admin privileges.' });
     }
 
@@ -325,6 +325,17 @@ router.post('/admin-login', async (req, res) => {
     if (!isMatch) {
       return res.status(401).json({ success: false, message: 'Invalid admin credentials. Please check and try again.' });
     }
+
+    await Storage.logAdminActivity({
+      actionType: 'ADMIN_LOGIN',
+      actorId: String(user._id || ''),
+      actorName: user.name || 'Admin',
+      actorRole: user.role || 'admin',
+      entityType: 'Auth',
+      entityId: String(user._id || ''),
+      entityRef: user.email || '',
+      summary: `${user.name || 'Admin'} signed into Admin Portal (${user.role})`,
+    });
 
     const token = generateToken(user._id, '24h');
     const safeUser = typeof user.toObject === 'function' ? user.toObject() : { ...user };
