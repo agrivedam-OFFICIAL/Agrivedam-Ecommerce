@@ -34,29 +34,39 @@ const TRACKING_STEPS = [
 
 function TrackOrderContent() {
   const searchParams = useSearchParams();
-  const urlOrderNumber = searchParams.get('orderNumber') || '';
+  const urlOrderNumber = searchParams.get('orderNumber') || searchParams.get('order') || searchParams.get('awb') || searchParams.get('id') || '';
+  const initialMode = searchParams.get('mode') === 'awb' || searchParams.get('awb') ? 'awb' : 'orderId';
 
+  const [trackingMode, setTrackingMode] = useState(initialMode); // 'orderId' | 'awb'
   const [orderQuery, setOrderQuery] = useState(urlOrderNumber);
   const [orderData, setOrderData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [copiedId, setCopiedId] = useState(false);
+  const [copiedAwb, setCopiedAwb] = useState(false);
 
-  const fetchTracking = async (numberToTrack) => {
-    if (!numberToTrack) return;
+  const fetchTracking = async (numberToTrack, mode = trackingMode) => {
+    if (!numberToTrack || !numberToTrack.trim()) {
+      setError(mode === 'awb' ? 'Please enter a valid AWB / Shipment Tracking Number.' : 'Please enter a valid Order ID.');
+      return;
+    }
     setLoading(true);
     setError('');
     setOrderData(null);
 
     try {
       const res = await api.trackOrder(numberToTrack.trim());
-      if (res.success && res.order) {
+      if (res && res.success && res.order) {
         setOrderData(res.order);
       } else {
-        setError(res.message || 'No order found with this Order ID or Tracking Number. Please check and try again.');
+        setError(
+          mode === 'awb'
+            ? 'No shipment consignment found with this AWB / Tracking ID. Please verify the shipment number or try tracking by Order ID.'
+            : 'No order found with this Order ID. Please check your confirmation SMS/email and try again.'
+        );
       }
     } catch (err) {
-      setError('Connection error. Please try again.');
+      setError('Connection error while querying logistics provider. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -65,20 +75,25 @@ function TrackOrderContent() {
   useEffect(() => {
     if (urlOrderNumber) {
       setOrderQuery(urlOrderNumber);
-      fetchTracking(urlOrderNumber);
+      fetchTracking(urlOrderNumber, initialMode);
     }
   }, [urlOrderNumber]);
 
   const handleSearch = (e) => {
     e.preventDefault();
-    fetchTracking(orderQuery);
+    fetchTracking(orderQuery, trackingMode);
   };
 
-  const copyToClipboard = (text) => {
+  const copyToClipboard = (text, type = 'id') => {
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text);
-      setCopiedId(true);
-      setTimeout(() => setCopiedId(false), 2000);
+      if (type === 'awb') {
+        setCopiedAwb(true);
+        setTimeout(() => setCopiedAwb(false), 2000);
+      } else {
+        setCopiedId(true);
+        setTimeout(() => setCopiedId(false), 2000);
+      }
     }
   };
 
@@ -98,33 +113,76 @@ function TrackOrderContent() {
       <div className="text-center max-w-xl mx-auto">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-agri-gold/20 text-[#01422e] text-[11px] font-bold tracking-wider uppercase mb-2 border border-agri-gold/30">
           <Truck className="w-3.5 h-3.5 text-agri-gold-dark" />
-          <span>Live Order Tracking</span>
+          <span>Independent Shipment Tracking</span>
         </div>
         <h1 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e] leading-tight">
           Track Your Order
         </h1>
         <p className="text-xs sm:text-sm text-stone-500 mt-1.5">
-          Enter your Order ID or Courier Tracking Number to view real-time delivery status.
+          Choose your preferred lookup method to view real-time delivery status and consignment history.
         </p>
 
+        {/* Section 10 & 12: Wireframe Tab Selectors (Track by Order ID vs Track by AWB / Shipment ID) */}
+        <div className="grid grid-cols-2 gap-2 mt-6 p-1 bg-[#f0e8dc]/60 rounded-2xl border border-[#dfcbba] max-w-lg mx-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setTrackingMode('orderId');
+              setError('');
+            }}
+            className={`track-order-tab py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer dark:!text-white dark:hover:!text-white ${
+              trackingMode === 'orderId'
+                ? 'bg-[#01422e] text-agri-gold shadow-xs'
+                : 'text-stone-600 hover:text-stone-900 hover:bg-white/50'
+            }`}
+          >
+            <Package className="w-4 h-4 dark:text-white" />
+            <span className="dark:!text-white">Track by Order ID</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setTrackingMode('awb');
+              setError('');
+            }}
+            className={`track-awb-tab py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 cursor-pointer dark:!text-white dark:hover:!text-white ${
+              trackingMode === 'awb'
+                ? 'bg-[#01422e] text-agri-gold shadow-xs'
+                : 'text-stone-600 hover:text-stone-900 hover:bg-white/50'
+            }`}
+          >
+            <Truck className="w-4 h-4 dark:text-white" />
+            <span className="dark:!text-white">Track by AWB / Shipment ID</span>
+          </button>
+        </div>
+
         {/* Search Input Box */}
-        <form onSubmit={handleSearch} className="mt-6 flex flex-col sm:flex-row gap-2 max-w-lg mx-auto">
+        <form onSubmit={handleSearch} className="mt-3 flex flex-col sm:flex-row gap-2 max-w-lg mx-auto">
           <div className="relative flex-1">
             <input
               type="text"
               value={orderQuery}
               onChange={(e) => setOrderQuery(e.target.value)}
-              placeholder="e.g. AGRI-882341"
-              className="w-full pl-10 pr-4 py-3 bg-white text-stone-900 placeholder-stone-400 rounded-xl text-xs sm:text-sm font-medium border border-[#dfcbba] focus:outline-none focus:ring-2 focus:ring-[#01422e]/20 focus:border-[#01422e] shadow-2xs"
+              placeholder={
+                trackingMode === 'awb'
+                  ? 'Enter AWB / Consignment No. (e.g. AGRITRK882341)'
+                  : 'Enter 9-digit Order ID (e.g. AGRI-882341)'
+              }
+              className="w-full pl-10 pr-4 py-3 bg-white text-stone-900 placeholder-stone-400 rounded-xl text-xs sm:text-sm font-medium border border-[#dfcbba] focus:outline-hidden focus:ring-2 focus:ring-[#01422e]/20 focus:border-[#01422e] shadow-2xs"
               required
             />
-            <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-stone-400" />
+            {trackingMode === 'awb' ? (
+              <Truck className="w-4 h-4 absolute left-3.5 top-3.5 text-stone-400" />
+            ) : (
+              <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-stone-400" />
+            )}
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="py-3 px-6 bg-[#01422e] hover:bg-[#023324] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50 shrink-0"
+            className="py-3 px-6 bg-[#01422e] hover:bg-[#023324] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50 shrink-0 active:scale-98"
           >
             {loading ? (
               <span>Tracking...</span>
@@ -136,6 +194,12 @@ function TrackOrderContent() {
             )}
           </button>
         </form>
+
+        <p className="text-[11px] text-stone-400 mt-2">
+          {trackingMode === 'awb'
+            ? 'Air Waybill (AWB) is the official shipment number assigned by the logistics courier.'
+            : 'Order ID is generated upon checkout and sent to your registered mobile and email.'}
+        </p>
       </div>
 
       {/* Error Message */}
@@ -178,23 +242,44 @@ function TrackOrderContent() {
                 </button>
               </div>
 
-              <p className="text-xs text-stone-500 font-mono mt-1">
-                Tracking Number:{' '}
-                <span className="font-bold text-stone-800">
-                  {orderData.trackingNumber || 'Pending Allocation'}
-                </span>
-              </p>
+              <div className="flex items-center gap-2 mt-1 flex-wrap">
+                <p className="text-xs text-stone-500 font-mono">
+                  AWB / Shipment ID:{' '}
+                  <span className="font-bold text-stone-800">
+                    {orderData.trackingNumber || 'Pending Courier Allocation'}
+                  </span>
+                </p>
+                {orderData.trackingNumber && (
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(orderData.trackingNumber, 'awb')}
+                    className="p-1 rounded-md bg-stone-100 hover:bg-stone-200 text-stone-600 transition cursor-pointer text-[10px] flex items-center gap-1 font-semibold"
+                    title="Copy AWB Tracking Number"
+                  >
+                    {copiedAwb ? <Check className="w-2.5 h-2.5 text-emerald-600" /> : <Copy className="w-2.5 h-2.5" />}
+                    <span>{copiedAwb ? 'Copied' : 'Copy'}</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Destination City Protection */}
+              {orderData.customerDetails?.city && (
+                <p className="text-[11px] text-stone-500 mt-1 flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-[#01422e]" />
+                  <span>Destination Hub: <strong className="text-stone-700">{orderData.customerDetails.city}, {orderData.customerDetails.state}</strong></span>
+                </p>
+              )}
             </div>
 
-            {/* Estimated Delivery Box */}
+            {/* Estimated Delivery Box (Never fabricate dates) */}
             <div className="bg-[#f5efe6] p-3.5 sm:p-4 rounded-2xl border border-[#dfcbba] text-left sm:text-right shrink-0">
               <p className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">Estimated Delivery</p>
               <p className="font-serif text-sm sm:text-base font-bold text-[#01422e] mt-0.5">
-                {orderData.estimatedDelivery || '3 - 5 Business Days'}
+                {orderData.estimatedDelivery || (orderData.currentStatus === 'Delivered' ? 'Delivered' : 'Will be confirmed upon dispatch')}
               </p>
               <p className="text-[10px] text-stone-600 font-medium mt-0.5 flex items-center sm:justify-end gap-1">
                 <Truck className="w-3.5 h-3.5 text-agri-gold-dark" />
-                <span>Carrier: {orderData.courierPartner || 'Agrivedam Express'}</span>
+                <span>Courier: {orderData.courierPartner || 'Agrivedam Express'}</span>
               </p>
             </div>
           </div>
@@ -245,31 +330,43 @@ function TrackOrderContent() {
 
             {/* Desktop Stepper */}
             <div className="hidden sm:block relative">
-              <div className="absolute top-4 left-6 right-6 h-0.5 bg-stone-200" />
+              <div className="absolute top-4 left-6 right-6 h-1 bg-stone-200" />
               <div
-                className="absolute top-4 left-6 h-0.5 bg-[#01422e] transition-all duration-500"
+                className="absolute top-4 left-6 h-1 bg-yellow-400 transition-all duration-500"
                 style={{ width: `${(currentStepIndex / (TRACKING_STEPS.length - 1)) * 92}%` }}
               />
 
               <div className="grid grid-cols-7 gap-1 relative z-10 text-center">
                 {TRACKING_STEPS.map((step, idx) => {
-                  const isCompleted = idx <= currentStepIndex;
-                  const isCurrent = idx === currentStepIndex;
+                  const isCompleted = idx < currentStepIndex || (idx === currentStepIndex && step === 'Delivered');
+                  const isCurrent = idx === currentStepIndex && step !== 'Delivered';
 
                   return (
                     <div key={step} className="flex flex-col items-center">
                       <div
-                        className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
+                        className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
                           isCurrent
-                            ? 'bg-agri-gold text-[#01422e] ring-4 ring-agri-gold/25 font-bold scale-110 shadow-xs'
+                            ? 'bg-yellow-400 text-slate-950 border-2 border-yellow-500 ring-4 ring-yellow-400/50 font-bold scale-110 shadow-lg'
                             : isCompleted
-                            ? 'bg-[#01422e] text-white shadow-2xs'
-                            : 'bg-stone-100 text-stone-400 border border-stone-200'
+                            ? 'bg-yellow-400 text-slate-950 border border-yellow-500 shadow-xs'
+                            : 'bg-stone-100 dark:bg-[#18261f] text-stone-400 dark:text-stone-500 border border-stone-200 dark:border-emerald-950'
                         }`}
                       >
-                        {isCompleted ? <Check className="w-4 h-4" /> : idx + 1}
+                        {isCurrent ? (
+                          <Truck className="w-5 h-5 text-slate-950 animate-pulse stroke-[2.5]" />
+                        ) : isCompleted ? (
+                          <Check className="w-4 h-4 stroke-[3] text-slate-950" />
+                        ) : (
+                          idx + 1
+                        )}
                       </div>
-                      <p className={`text-[11px] font-bold mt-2 leading-tight ${isCurrent ? 'text-[#01422e]' : isCompleted ? 'text-stone-800' : 'text-stone-400'}`}>
+                      <p className={`text-[11px] font-bold mt-2 leading-tight ${
+                        isCurrent 
+                          ? 'text-yellow-600 dark:text-yellow-400 font-extrabold' 
+                          : isCompleted 
+                          ? 'text-stone-900 dark:text-stone-100 font-extrabold' 
+                          : 'text-stone-400 dark:text-stone-500'
+                      }`}>
                         {step}
                       </p>
                     </div>
@@ -281,37 +378,44 @@ function TrackOrderContent() {
             {/* Mobile Stepper */}
             <div className="sm:hidden space-y-2">
               {TRACKING_STEPS.map((step, idx) => {
-                const isCompleted = idx <= currentStepIndex;
-                const isCurrent = idx === currentStepIndex;
+                const isCompleted = idx < currentStepIndex || (idx === currentStepIndex && step === 'Delivered');
+                const isCurrent = idx === currentStepIndex && step !== 'Delivered';
 
                 return (
                   <div
                     key={step}
                     className={`flex items-center gap-3 p-2.5 rounded-xl border ${
                       isCurrent
-                        ? 'bg-amber-50/50 border-agri-gold/40'
+                        ? 'bg-yellow-50 dark:bg-yellow-950/40 border-yellow-400 shadow-xs'
                         : isCompleted
-                        ? 'bg-stone-50/70 border-stone-200'
-                        : 'bg-white border-stone-100 opacity-50'
+                        ? 'bg-yellow-50/70 dark:bg-yellow-950/20 border-yellow-300 dark:border-yellow-800'
+                        : 'bg-white dark:bg-[#121c17] border-stone-100 dark:border-emerald-950 opacity-50'
                     }`}
                   >
                     <div
-                      className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${
+                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${
                         isCurrent
-                          ? 'bg-agri-gold text-[#01422e]'
+                          ? 'bg-yellow-400 text-slate-950 border-2 border-yellow-500 ring-2 ring-yellow-400/50'
                           : isCompleted
-                          ? 'bg-[#01422e] text-white'
-                          : 'bg-stone-200 text-stone-400'
+                          ? 'bg-yellow-400 text-slate-950 border border-yellow-500'
+                          : 'bg-stone-200 dark:bg-stone-800 text-stone-400'
                       }`}
                     >
-                      {isCompleted ? <Check className="w-3 h-3" /> : idx + 1}
+                      {isCurrent ? (
+                        <Truck className="w-4 h-4 text-slate-950 stroke-[2.5]" />
+                      ) : isCompleted ? (
+                        <Check className="w-3.5 h-3.5 stroke-[3] text-slate-950" />
+                      ) : (
+                        idx + 1
+                      )}
                     </div>
-                    <span className={`text-xs ${isCurrent ? 'font-bold text-[#01422e]' : isCompleted ? 'font-semibold text-stone-800' : 'text-stone-400'}`}>
+                    <span className={`text-xs ${isCurrent ? 'font-black text-yellow-600 dark:text-yellow-400' : isCompleted ? 'font-bold text-stone-900 dark:text-stone-100' : 'text-stone-400'}`}>
                       {step}
                     </span>
                     {isCurrent && (
-                      <span className="ml-auto text-[9px] bg-agri-gold text-[#01422e] font-bold px-1.5 py-0.2 rounded-full uppercase">
-                        Current
+                      <span className="ml-auto text-[9px] bg-yellow-400 text-slate-950 font-black px-2 py-0.5 rounded-full uppercase flex items-center gap-1 shadow-2xs border border-yellow-500">
+                        <Truck className="w-2.5 h-2.5" />
+                        <span>Current</span>
                       </span>
                     )}
                   </div>

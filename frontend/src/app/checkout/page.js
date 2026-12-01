@@ -52,6 +52,9 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(null);
   const [error, setError] = useState('');
+  const [addressSaveSuccess, setAddressSaveSuccess] = useState('');
+  const [addressSaveError, setAddressSaveError] = useState('');
+  const [savingAddress, setSavingAddress] = useState(false);
 
   // Agrivedam Wallet & GST checkout states
   const [applyWallet, setApplyWallet] = useState(false);
@@ -181,6 +184,41 @@ export default function CheckoutPage() {
       await updateUserProfile({ addresses: updated });
     } catch (e) {
       console.warn('Failed to persist edited address to profile:', e);
+    }
+  };
+
+  // Save new custom address explicitly
+  const handleSaveNewAddress = async () => {
+    setAddressSaveError('');
+    setAddressSaveSuccess('');
+    if (!name.trim() || !phone.trim() || !street.trim() || !city.trim() || !pincode.trim()) {
+      setAddressSaveError('Please fill in all address fields to save.');
+      return;
+    }
+    setSavingAddress(true);
+    const newAddressObj = {
+      _id: 'addr_' + Date.now(),
+      tag: addressTag || 'Home',
+      fullName: name.trim(),
+      phone: phone.trim(),
+      street: street.trim(),
+      city: city.trim(),
+      state: state,
+      pincode: pincode.trim(),
+      country: 'India',
+      isDefault: savedAddresses.length === 0
+    };
+    const updated = [...savedAddresses, newAddressObj];
+    setSavedAddresses(updated);
+    setSelectedAddressId(newAddressObj._id);
+    setAddressSaveSuccess('Address saved successfully!');
+    try {
+      await updateUserProfile({ addresses: updated });
+    } catch (e) {
+      console.warn('Failed to persist new address to profile:', e);
+    } finally {
+      setSavingAddress(false);
+      setTimeout(() => setAddressSaveSuccess(''), 3000);
     }
   };
 
@@ -334,7 +372,8 @@ export default function CheckoutPage() {
     <>
       <Navbar />
 
-      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-8 sm:py-12">
+      <main className="min-h-screen bg-[#fcfbf9] dark:bg-[#0b130f]">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-8 sm:py-12">
         {orderSuccess ? (
           /* Order Confirmation Screen */
           <div className="max-w-xl mx-auto bg-white rounded-3xl border border-agri-cream-dark p-6 sm:p-10 text-center shadow-lg animate-fade-in">
@@ -346,10 +385,10 @@ export default function CheckoutPage() {
               Order Confirmed & Sealed
             </span>
 
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#01422e] mt-3 mb-1">
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#01422e] dark:!text-white mt-3 mb-1">
               Thank You, {name}!
             </h2>
-            <p className="text-xs sm:text-sm text-gray-600 mb-4">
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-4">
               Your Agrivedam consignment has been booked and dispatched to our packaging hub.
             </p>
 
@@ -395,10 +434,10 @@ export default function CheckoutPage() {
         ) : (
           /* Checkout Form */
           <div>
-            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#01422e] mb-1">
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#01422e] dark:!text-white mb-1">
               Secure Checkout
             </h1>
-            <p className="text-xs text-gray-500 mb-8">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-8">
               Purity guaranteed packaging directly dispatched to your chosen doorstep address.
             </p>
 
@@ -413,17 +452,11 @@ export default function CheckoutPage() {
               {/* Shipping Address Section */}
               <div className="lg:col-span-7 space-y-6">
                 <div className="bg-white p-6 rounded-3xl border border-[#dfcbba] shadow-xs space-y-5">
-                  <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                    <h3 className="font-serif font-bold text-base text-[#01422e] flex items-center gap-2">
+                  <div className="flex items-center justify-between border-b border-gray-100 dark:border-emerald-950/60 pb-3">
+                    <h3 className="font-serif font-bold text-base text-[#01422e] dark:!text-white flex items-center gap-2">
                       <MapPin className="w-4 h-4 text-agri-gold-dark" />
                       <span>Select Delivery Address</span>
                     </h3>
-                    <Link
-                      href="/profile?tab=address"
-                      className="text-[11px] font-bold text-[#01422e] hover:underline"
-                    >
-                      Manage in Profile →
-                    </Link>
                   </div>
 
                   {/* 1. Multiple Saved Addresses Options */}
@@ -444,8 +477,8 @@ export default function CheckoutPage() {
                               key={addrId}
                               className={`p-4 rounded-2xl border transition ${
                                 isSelected
-                                  ? 'border-[#01422e] bg-[#f5efe6]/40 ring-1 ring-[#01422e]'
-                                  : 'border-gray-200 hover:border-gray-300 bg-white'
+                                  ? 'border-[#01422e] dark:border-emerald-500 bg-[#f5efe6]/40 dark:bg-[#18261f] ring-1 ring-[#01422e] dark:ring-emerald-500'
+                                  : 'border-gray-200 dark:border-emerald-950/80 hover:border-gray-300 dark:hover:border-emerald-800 bg-white dark:bg-[#0c1410]'
                               }`}
                             >
                               <div className="flex items-start justify-between gap-3">
@@ -455,27 +488,27 @@ export default function CheckoutPage() {
                                     name="selectedAddress"
                                     checked={isSelected && !isEditing}
                                     onChange={() => handleSelectAddress(addr)}
-                                    className="mt-1 text-[#01422e] focus:ring-[#01422e]"
+                                    className="mt-1 text-[#01422e] dark:text-emerald-500 focus:ring-[#01422e]"
                                   />
-                                  <div className="text-xs text-gray-700 space-y-0.5">
+                                  <div className="text-xs text-gray-700 dark:text-gray-300 space-y-0.5">
                                     <div className="flex items-center gap-2">
-                                      <span className="font-bold text-gray-900 text-sm">
+                                      <span className="font-bold text-gray-900 dark:text-white text-sm">
                                         {addr.fullName || user?.name || 'Customer'}
                                       </span>
-                                      <span className="text-[10px] font-bold px-2 py-0.5 bg-gray-100 rounded-md text-gray-600">
+                                      <span className="text-[10px] font-bold px-2 py-0.5 bg-gray-100 dark:bg-[#18261f] rounded-md text-gray-600 dark:text-gray-300 border border-transparent dark:border-emerald-950">
                                         {addr.tag || 'Home'}
                                       </span>
                                       {addr.isDefault && (
-                                        <span className="text-[9px] font-bold px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md">
+                                        <span className="text-[9px] font-bold px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 rounded-md border border-transparent dark:border-emerald-800">
                                           Default
                                         </span>
                                       )}
                                     </div>
-                                    <p className="text-gray-600 pt-0.5">{addr.street}</p>
-                                    <p className="text-gray-600">
-                                      {addr.city}, <strong className="text-gray-800">{addr.state}</strong> - {addr.pincode}
+                                    <p className="text-gray-600 dark:text-gray-300 pt-0.5">{addr.street}</p>
+                                    <p className="text-gray-600 dark:text-gray-300">
+                                      {addr.city}, <strong className="text-gray-800 dark:text-white">{addr.state}</strong> - {addr.pincode}
                                     </p>
-                                    <p className="text-gray-500 text-[11px] pt-0.5 flex items-center gap-1">
+                                    <p className="text-gray-500 dark:text-gray-400 text-[11px] pt-0.5 flex items-center gap-1">
                                       <Phone className="w-3 h-3 text-gray-400" />
                                       <span>{addr.phone || user?.phone || 'No phone'}</span>
                                     </p>
@@ -567,14 +600,14 @@ export default function CheckoutPage() {
                                     <button
                                       type="button"
                                       onClick={() => setEditingAddressId(null)}
-                                      className="px-3 py-1 bg-gray-100 text-gray-600 text-xs font-semibold rounded-lg"
+                                      className="cancel-address-btn px-3.5 py-1.5 bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-200 dark:hover:bg-gray-300 dark:!text-black text-xs font-bold rounded-lg transition cursor-pointer"
                                     >
                                       Cancel
                                     </button>
                                     <button
                                       type="button"
                                       onClick={handleSaveEditedAddress}
-                                      className="px-4 py-1 bg-[#01422e] text-agri-gold text-xs font-bold rounded-lg"
+                                      className="px-4 py-1.5 bg-[#01422e] text-agri-gold text-xs font-bold rounded-lg transition cursor-pointer"
                                     >
                                       Save & Use
                                     </button>
@@ -590,8 +623,8 @@ export default function CheckoutPage() {
                       <label
                         className={`flex items-center gap-3 p-3.5 rounded-2xl border cursor-pointer transition ${
                           selectedAddressId === 'new'
-                            ? 'border-[#01422e] bg-[#f5efe6]/40 ring-1 ring-[#01422e]'
-                            : 'border-dashed border-gray-300 hover:border-gray-400 bg-white'
+                            ? 'border-[#01422e] dark:border-emerald-500 bg-[#f5efe6]/40 dark:bg-[#18261f] ring-1 ring-[#01422e] dark:ring-emerald-500'
+                            : 'border-dashed border-gray-300 dark:border-emerald-950/80 hover:border-gray-400 dark:hover:border-emerald-800 bg-white dark:bg-[#0c1410]'
                         }`}
                       >
                         <input
@@ -599,9 +632,9 @@ export default function CheckoutPage() {
                           name="selectedAddress"
                           checked={selectedAddressId === 'new'}
                           onChange={handleSelectNewAddress}
-                          className="text-[#01422e] focus:ring-[#01422e]"
+                          className="text-[#01422e] dark:text-emerald-500 focus:ring-[#01422e]"
                         />
-                        <span className="text-xs font-bold text-[#01422e] flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-[#01422e] dark:text-emerald-300 flex items-center gap-1.5">
                           <Plus className="w-4 h-4" />
                           <span>Deliver to a New / Custom Address</span>
                         </span>
@@ -714,18 +747,43 @@ export default function CheckoutPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 pt-1">
-                        <input
-                          type="checkbox"
-                          id="saveProfileCheck"
-                          checked={saveToProfile}
-                          onChange={(e) => setSaveToProfile(e.target.checked)}
-                          className="w-4 h-4 rounded text-[#01422e] focus:ring-[#01422e]"
-                        />
-                        <label htmlFor="saveProfileCheck" className="text-xs text-gray-700 font-semibold cursor-pointer">
-                          Save this delivery address to my Agrivedam profile for future orders
-                        </label>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            id="saveProfileCheck"
+                            checked={saveToProfile}
+                            onChange={(e) => setSaveToProfile(e.target.checked)}
+                            className="w-4 h-4 rounded text-[#01422e] dark:text-emerald-500 focus:ring-[#01422e]"
+                          />
+                          <label htmlFor="saveProfileCheck" className="text-xs text-gray-700 dark:text-gray-300 font-semibold cursor-pointer">
+                            Save this delivery address to my Agrivedam profile for future orders
+                          </label>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleSaveNewAddress}
+                          disabled={savingAddress}
+                          className="px-5 py-2.5 bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold text-xs rounded-xl shadow-xs transition cursor-pointer self-start sm:self-auto flex items-center gap-1.5 active:scale-98 disabled:opacity-50"
+                        >
+                          <Bookmark className="w-3.5 h-3.5 text-agri-gold" />
+                          <span>{savingAddress ? 'Saving Address...' : 'Save Address'}</span>
+                        </button>
                       </div>
+
+                      {addressSaveSuccess && (
+                        <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                          <span>{addressSaveSuccess}</span>
+                        </div>
+                      )}
+
+                      {addressSaveError && (
+                        <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs font-semibold">
+                          {addressSaveError}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -777,7 +835,7 @@ export default function CheckoutPage() {
 
                 {/* Payment Selection */}
                 <div className="bg-white p-6 rounded-3xl border border-[#dfcbba] shadow-xs space-y-4">
-                  <h3 className="font-serif font-bold text-base text-[#01422e] flex items-center gap-2 border-b border-gray-100 pb-3">
+                  <h3 className="font-serif font-bold text-base text-[#01422e] dark:!text-white flex items-center gap-2 border-b border-gray-100 dark:border-emerald-950/60 pb-3">
                     <Banknote className="w-4 h-4 text-agri-gold-dark" />
                     <span>Choose Payment Option</span>
                   </h3>
@@ -786,8 +844,8 @@ export default function CheckoutPage() {
                     <label
                       className={`flex items-start gap-3 p-3.5 rounded-2xl border cursor-pointer transition ${
                         paymentMethod === 'COD'
-                          ? 'border-[#01422e] bg-[#f5efe6]/40 ring-1 ring-[#01422e]'
-                          : 'border-gray-200 hover:border-gray-300'
+                          ? 'border-[#01422e] dark:border-emerald-500 bg-[#f5efe6]/40 dark:bg-[#18261f] ring-1 ring-[#01422e] dark:ring-emerald-500'
+                          : 'border-gray-200 dark:border-emerald-950/80 hover:border-gray-300 dark:hover:border-emerald-800 bg-white dark:bg-[#0c1410]'
                       }`}
                     >
                       <input
@@ -796,14 +854,14 @@ export default function CheckoutPage() {
                         value="COD"
                         checked={paymentMethod === 'COD'}
                         onChange={(e) => setPaymentMethod(e.target.value)}
-                        className="mt-0.5 text-[#01422e] focus:ring-[#01422e]"
+                        className="mt-0.5 text-[#01422e] dark:text-emerald-500 focus:ring-[#01422e]"
                       />
                       <div>
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900">
-                          <Banknote className="w-4 h-4 text-emerald-600" />
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-white">
+                          <Banknote className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                           <span>Cash on Delivery (COD)</span>
                         </div>
-                        <p className="text-[11px] text-gray-500 mt-0.5 leading-snug">
+                        <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">
                           Pay cash or UPI upon pure consignment arrival at your doorstep.
                         </p>
                       </div>
@@ -812,8 +870,8 @@ export default function CheckoutPage() {
                     <label
                       className={`flex items-start gap-3 p-3.5 rounded-2xl border cursor-pointer transition ${
                         paymentMethod === 'Online'
-                          ? 'border-[#01422e] bg-[#f5efe6]/40 ring-1 ring-[#01422e]'
-                          : 'border-gray-200 hover:border-gray-300'
+                          ? 'border-[#01422e] dark:border-emerald-500 bg-[#f5efe6]/40 dark:bg-[#18261f] ring-1 ring-[#01422e] dark:ring-emerald-500'
+                          : 'border-gray-200 dark:border-emerald-950/80 hover:border-gray-300 dark:hover:border-emerald-800 bg-white dark:bg-[#0c1410]'
                       }`}
                     >
                       <input
@@ -822,14 +880,14 @@ export default function CheckoutPage() {
                         value="Online"
                         checked={paymentMethod === 'Online'}
                         onChange={(e) => setPaymentMethod(e.target.value)}
-                        className="mt-0.5 text-[#01422e] focus:ring-[#01422e]"
+                        className="mt-0.5 text-[#01422e] dark:text-emerald-500 focus:ring-[#01422e]"
                       />
                       <div>
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900">
-                          <CreditCard className="w-4 h-4 text-blue-600" />
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-white">
+                          <CreditCard className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                           <span>Online Payment / UPI / Razorpay</span>
                         </div>
-                        <p className="text-[11px] text-gray-500 mt-0.5 leading-snug">
+                        <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">
                           Instant UPI, NetBanking, GPay, PhonePe, Debit/Credit Cards.
                         </p>
                       </div>
@@ -841,7 +899,7 @@ export default function CheckoutPage() {
               {/* Order Summary Sidebar (5 cols) */}
               <div className="lg:col-span-5 space-y-6">
                 <div className="bg-[#f5efe6] p-6 rounded-3xl border border-[#dfcbba] shadow-xs space-y-4">
-                  <h3 className="font-serif font-bold text-base text-[#01422e] border-b border-[#dfcbba] pb-3">
+                  <h3 className="font-serif font-bold text-base text-[#01422e] dark:!text-white border-b border-[#dfcbba] dark:border-emerald-950/60 pb-3">
                     Order Summary ({cart.length} {cart.length === 1 ? 'item' : 'items'})
                   </h3>
 
@@ -862,26 +920,26 @@ export default function CheckoutPage() {
 
                   {/* AGRIVEDAM WALLET BALANCE TOGGLE */}
                   {userWalletBalance > 0 && (
-                    <div className="p-3.5 bg-amber-50/80 rounded-2xl border border-amber-200">
+                    <div className="p-3.5 bg-amber-50/80 dark:bg-[#0c1410] rounded-2xl border border-amber-200 dark:border-emerald-950">
                       <label className="flex items-center justify-between cursor-pointer">
                         <div className="flex items-center gap-2">
                           <input
                             type="checkbox"
                             checked={applyWallet}
                             onChange={(e) => setApplyWallet(e.target.checked)}
-                            className="w-4 h-4 text-[#01422e] rounded"
+                            className="w-4 h-4 text-[#01422e] dark:text-emerald-500 rounded"
                           />
                           <div>
-                            <span className="text-xs font-bold text-[#01422e] block">
+                            <span className="text-xs font-bold text-[#01422e] dark:text-emerald-300 block">
                               Apply Agrivedam Wallet Credit
                             </span>
-                            <span className="text-[11px] text-gray-500">
+                            <span className="text-[11px] text-gray-500 dark:text-gray-400">
                               Available: ₹{userWalletBalance}
                             </span>
                           </div>
                         </div>
                         {applyWallet && (
-                          <span className="font-extrabold text-xs text-emerald-700">
+                          <span className="font-extrabold text-xs text-emerald-700 dark:text-emerald-400">
                             -₹{walletDeduction}
                           </span>
                         )}
@@ -890,40 +948,40 @@ export default function CheckoutPage() {
                   )}
 
                   {/* Price Breakdown */}
-                  <div className="border-t border-[#dfcbba] pt-3 space-y-2 text-xs">
-                    <div className="flex justify-between text-gray-600">
+                  <div className="border-t border-[#dfcbba] dark:border-emerald-950/60 pt-3 space-y-2 text-xs">
+                    <div className="flex justify-between text-gray-600 dark:text-gray-300">
                       <span>Subtotal:</span>
-                      <span className="font-semibold text-gray-900">₹{cartSubtotal}</span>
+                      <span className="font-semibold text-gray-900 dark:text-white">₹{cartSubtotal}</span>
                     </div>
 
                     {appliedCoupon && (
-                      <div className="flex justify-between text-purple-700 font-semibold">
+                      <div className="flex justify-between text-purple-700 dark:text-purple-400 font-semibold">
                         <span>Coupon ({appliedCoupon.code}):</span>
                         <span>-₹{discountAmount}</span>
                       </div>
                     )}
 
                     {applyWallet && walletDeduction > 0 && (
-                      <div className="flex justify-between text-amber-700 font-semibold">
+                      <div className="flex justify-between text-amber-700 dark:text-amber-400 font-semibold">
                         <span>Agrivedam Wallet Applied:</span>
                         <span>-₹{walletDeduction}</span>
                       </div>
                     )}
 
-                    <div className="flex justify-between text-gray-600">
+                    <div className="flex justify-between text-gray-600 dark:text-gray-300">
                       <span>Express Delivery:</span>
-                      <span className="font-semibold text-gray-900">
+                      <span className="font-semibold text-gray-900 dark:text-white">
                         {deliveryCharge === 0 ? (
-                          <strong className="text-emerald-700 uppercase">FREE</strong>
+                          <strong className="text-emerald-700 dark:text-emerald-400 uppercase">FREE</strong>
                         ) : (
                           `₹${deliveryCharge}`
                         )}
                       </span>
                     </div>
 
-                    <div className="border-t border-[#dfcbba] pt-2 flex justify-between text-sm font-black text-[#01422e]">
+                    <div className="border-t border-[#dfcbba] dark:border-emerald-950/60 pt-2 flex justify-between text-sm font-black text-[#01422e] dark:text-white">
                       <span>Grand Total:</span>
-                      <span className="text-base text-[#01422e]">₹{totalAmount}</span>
+                      <span className="text-base text-[#01422e] dark:text-emerald-300">₹{totalAmount}</span>
                     </div>
                   </div>
 
@@ -945,6 +1003,7 @@ export default function CheckoutPage() {
             </form>
           </div>
         )}
+        </div>
       </main>
 
       <Footer />

@@ -198,18 +198,12 @@ export default function FireworksCelebration({ active, onComplete }) {
     <div className="fixed inset-0 pointer-events-none z-50 flex items-start justify-center pt-24 animate-in fade-in duration-300">
       <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
       
-      {/* Celebration Pop Banner */}
-      <div className="relative z-10 px-6 py-3.5 bg-[#01422e]/95 text-agri-gold border-2 border-agri-gold rounded-2xl shadow-2xl backdrop-blur-md flex items-center gap-3 animate-bounce">
-        <span className="text-2xl animate-spin">✨</span>
-        <div className="text-center">
-          <p className="text-xs font-black tracking-widest uppercase text-emerald-300">
-            Congratulations Patron!
-          </p>
-          <p className="font-serif font-bold text-sm sm:text-base text-white">
-            🎉 FREE EXPRESS DELIVERY UNLOCKED! 🚚💨
-          </p>
-        </div>
-        <span className="text-2xl animate-spin">🎆</span>
+      {/* Normal Clean Celebration Badge */}
+      <div className="relative z-10 px-5 py-2.5 bg-[#01422e]/95 text-white border border-agri-gold/70 rounded-full shadow-2xl backdrop-blur-md flex items-center gap-2">
+        <span className="text-base">🎉</span>
+        <span className="font-bold text-xs sm:text-sm text-white tracking-wide">
+          Free Delivery Unlocked
+        </span>
       </div>
     </div>
   );

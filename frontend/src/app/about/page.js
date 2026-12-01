@@ -220,13 +220,13 @@ export default function AboutPage() {
             </div>
 
             {/* Core Values Checklist */}
-            <div className="pt-4 border-t border-gray-100">
-              <p className="text-[11px] font-bold text-[#01422e] uppercase tracking-wider mb-3">Our Core Principles:</p>
+            <div className="pt-4 border-t border-gray-100 dark:border-emerald-950/40">
+              <p className="text-[11px] font-bold text-[#01422e] dark:!text-emerald-400 uppercase tracking-wider mb-3">Our Core Principles:</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {aboutValues.map((val, idx) => (
-                  <div key={idx} className="flex items-center gap-2 p-3 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba]/60 text-xs font-bold text-gray-800">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                    <span>{val}</span>
+                  <div key={idx} className="core-principle-item flex items-center gap-2 p-3 rounded-2xl bg-[#fcfaf7] dark:bg-[#121c17] border border-[#dfcbba]/60 dark:border-emerald-950 text-xs font-bold text-gray-800 dark:!text-emerald-400">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                    <span className="dark:!text-emerald-400">{val}</span>
                   </div>
                 ))}
               </div>

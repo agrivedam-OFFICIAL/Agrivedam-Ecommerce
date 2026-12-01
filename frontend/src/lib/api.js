@@ -1,4 +1,4 @@
-import { getCookie } from './cookieHelper';
+import { getCookie, deleteCookie } from './cookieHelper';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
@@ -27,7 +27,7 @@ export async function fetchAPI(endpoint, options = {}) {
       // In Admin dashboard or admin mutation endpoints, strictly use the admin token
       token = getCookie('agrivedam_admin_token');
     } else {
-      token = getCookie('agrivedam_token') || getCookie('agrivedam_admin_token');
+      token = getCookie('agrivedam_token');
     }
   }
   
@@ -38,7 +38,8 @@ export async function fetchAPI(endpoint, options = {}) {
   };
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeoutId = controller ? setTimeout(() => controller.abort(), options.timeout || 3500) : null;
+  const timeoutMs = options.timeout || 30000;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   const config = {
     ...options,
@@ -49,10 +50,55 @@ export async function fetchAPI(endpoint, options = {}) {
   try {
     const res = await fetch(`${API_BASE}${endpoint}`, config);
     if (timeoutId) clearTimeout(timeoutId);
+
+    // Auto-logout admin when session expires (401 Unauthorized strictly on admin routes)
+    if (res.status === 401 && typeof window !== 'undefined') {
+      const isAdminContext = (
+        (window.location.pathname.startsWith('/admin') && window.location.pathname !== '/admin/login') &&
+        (endpoint.startsWith('/admin') || endpoint.startsWith('/sales') || endpoint.startsWith('/auth/admin'))
+      );
+      if (isAdminContext) {
+        deleteCookie('agrivedam_admin_token');
+        try {
+          localStorage.removeItem('agrivedam_admin_token');
+          localStorage.removeItem('agrivedam_admin_user');
+        } catch (e) {}
+        window.dispatchEvent(new CustomEvent('agrivedam_admin_session_expired', {
+          detail: { message: 'Your admin session has expired. Please sign in again.' }
+        }));
+      }
+    }
+
     const data = await res.json();
+
+    // Secondary check: unauthorized message in response payload on admin context
+    if (data && data.success === false && typeof data.message === 'string' && typeof window !== 'undefined') {
+      const msg = data.message.toLowerCase();
+      if (msg.includes('token failed') || msg.includes('jwt expired')) {
+        const isAdminContext = (
+          (window.location.pathname.startsWith('/admin') && window.location.pathname !== '/admin/login') &&
+          (endpoint.startsWith('/admin') || endpoint.startsWith('/sales') || endpoint.startsWith('/auth/admin'))
+        );
+        if (isAdminContext) {
+          deleteCookie('agrivedam_admin_token');
+          try {
+            localStorage.removeItem('agrivedam_admin_token');
+            localStorage.removeItem('agrivedam_admin_user');
+          } catch (e) {}
+          window.dispatchEvent(new CustomEvent('agrivedam_admin_session_expired', {
+            detail: { message: 'Your admin session has expired. Please sign in again.' }
+          }));
+        }
+      }
+    }
+
     return data;
   } catch (error) {
     if (timeoutId) clearTimeout(timeoutId);
+    if (error.name === 'AbortError' || error.message?.toLowerCase().includes('abort')) {
+      console.warn(`Request timed out on ${endpoint}`);
+      return { success: false, message: 'Server response took too long. Please check your internet or try again.' };
+    }
     console.warn(`API Error on ${endpoint}:`, error.message);
     return { success: false, message: error.message || 'Network request failed' };
   }
@@ -195,6 +241,7 @@ export const api = {
 
   // Customer Feedback & Reviews
   getHomeReviews: () => fetchAPI('/feedback/home'),
+  getProductReviews: (idOrSlug) => fetchAPI(`/feedback/product/${encodeURIComponent(idOrSlug)}`),
   getFeedback: () => fetchAPI('/feedback'),
   submitFeedback: (data) => fetchAPI('/feedback', { method: 'POST', body: JSON.stringify(data) }),
   createVideoFeedback: (data) => fetchAPI('/feedback/video', { method: 'POST', body: JSON.stringify(data) }),

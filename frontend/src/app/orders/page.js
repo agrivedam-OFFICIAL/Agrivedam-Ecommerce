@@ -256,11 +256,11 @@ function OrdersPageContent() {
                                 title="Click to view authentic product details & buy again"
                               >
                                 {/* Full Cover Image Container */}
-                                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-stone-100 relative flex-shrink-0 border border-[#dfcbba] shadow-2xs">
+                                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-[#ece8e0] dark:bg-[#18261f] relative flex-shrink-0 border border-[#dfcbba] dark:border-emerald-950 shadow-2xs">
                                   <img
                                     src={item.image || '/logo.png'}
                                     alt={item.name}
-                                    className="w-full h-full object-cover group-hover/prod:scale-105 transition-transform duration-300"
+                                    className="w-full h-full object-cover object-center group-hover/prod:scale-105 transition-transform duration-300"
                                   />
                                   {discountPercent > 0 && (
                                     <span className="absolute top-1 left-1 bg-emerald-700 text-white text-[8px] font-bold px-1.5 py-0.2 rounded shadow-2xs">

@@ -84,6 +84,34 @@ export default function AdminLayout({ children }) {
     }
   }, [adminUser, user, adminExists]);
 
+  // Strictly enforce that Admin Dashboard is NEVER affected by dark theme (Light theme only)
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.remove('dark');
+    }
+
+    return () => {
+      try {
+        const savedTheme = localStorage.getItem('agrivedam_theme');
+        if (savedTheme === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    };
+  }, []);
+
+  // When admin session expires, automatically switch to login view and show friendly notice
+  useEffect(() => {
+    const handleExpired = (e) => {
+      setAuthView('login');
+      setErrorMsg(e?.detail?.message || 'Your admin session has expired. Please sign in again.');
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('agrivedam_admin_session_expired', handleExpired);
+      return () => window.removeEventListener('agrivedam_admin_session_expired', handleExpired);
+    }
+  }, []);
+
   useEffect(() => {
     if (authView === 'otp') {
       setOtp('');
@@ -218,7 +246,7 @@ export default function AdminLayout({ children }) {
   // If admin exists in DB and user is authenticated as Admin, render Admin Layout with Sidebar
   if (adminExists && (adminUser || (user && user.role === 'admin'))) {
     return (
-      <div className="min-h-screen bg-[#fcfbf9] flex flex-col lg:flex-row antialiased">
+      <div data-admin-root="true" className="min-h-screen bg-[#fcfbf9] flex flex-col lg:flex-row antialiased">
         <AdminSidebar />
         <div className="flex-1 flex flex-col min-w-0 overflow-y-auto max-h-screen">
           {children}
@@ -229,7 +257,7 @@ export default function AdminLayout({ children }) {
 
   // Otherwise, render dedicated Admin Dashboard Gate
   return (
-    <div className="min-h-screen bg-[#f7f4ee] flex flex-col items-center justify-center p-4 antialiased">
+    <div data-admin-root="true" className="min-h-screen bg-[#f7f4ee] flex flex-col items-center justify-center p-4 antialiased">
       <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-agri-cream-dark overflow-hidden animate-fade-in">
         
         {/* Top Brand Banner: Clean White / Warm Cream Theme */}

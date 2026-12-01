@@ -22,12 +22,12 @@ export default function WishlistPage() {
 
       <main className="min-h-screen bg-[#fcfbf9]">
         {/* HERO BANNER */}
-        <div className="bg-[#f7f2ea] border-b border-[#dfcbba] py-2.5 sm:py-3.5">
+        <div className="wishlist-heading-banner bg-[#f7f2ea] dark:bg-[#0b130f] border-b border-[#dfcbba] dark:border-emerald-950/60 py-2.5 sm:py-3.5">
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-            <h1 className="font-serif text-xl sm:text-2xl font-bold text-[#01422e]">
+            <h1 className="font-serif text-xl sm:text-2xl font-bold text-[#01422e] dark:!text-white">
               My Wishlist
             </h1>
-            <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-0.5">
               Review and manage your saved pure organic staples.
             </p>
           </div>

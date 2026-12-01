@@ -19,9 +19,530 @@ html.dark {
   color-scheme: dark;
 }
 
+/* ===================================================
+   AGRIVEDAM GLOBAL FOREST-EMERALD DARK THEME
+   Matches the exact palette & aesthetic of My Profile:
+   - Deep canvas: #0b130f
+   - Card surfaces: #121c17
+   - Inset/sub-cards/inputs: #0c1410 / #18261f
+   - Borders: #132c20 (border-emerald-950)
+   - Accent greens: #6ee7b7 (emerald-300), #34d399 (emerald-400)
+   - Accent gold: #ecac10
+   - Headings/titles: #ffffff / #f3f4f6
+   - Body/secondary text: #d1d5db / #9ca3af
+   =================================================== */
+
 html.dark body {
-  background-color: #0d1511;
-  color: #f3f4f6;
+  background-color: #0b130f !important;
+  color: #f3f4f6 !important;
+}
+
+/* Global Canvas / Main Page Backgrounds */
+html.dark main,
+html.dark .bg-\[\#fcfbf9\],
+html.dark .bg-\[\#fdfbf9\],
+html.dark .bg-\[\#fdfbf7\],
+html.dark .bg-\[\#fbf9f5\],
+html.dark .bg-\[\#faf8f5\] {
+  background-color: #0b130f !important;
+  color: #f3f4f6 !important;
+}
+
+/* Card Surfaces, Modals & Floating Containers */
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/80,
+html.dark .bg-\[\#f5efe6\],
+html.dark .bg-\[\#f8f5f0\],
+html.dark .bg-stone-50,
+html.dark .bg-gray-50,
+html.dark .bg-amber-50\/40,
+html.dark .bg-amber-50\/30 {
+  background-color: #121c17 !important;
+}
+
+/* Inset Boxes, Sub-Cards, Table Rows, Secondary Containers & Insets */
+html.dark .bg-\[\#ece8e0\],
+html.dark .bg-\[\#faf7f2\],
+html.dark .bg-\[\#f4f1ea\],
+html.dark .bg-\[\#eedccd\],
+html.dark .bg-\[\#eedccd\]\/30,
+html.dark .bg-\[\#eedccd\]\/40,
+html.dark .bg-\[\#eedccd\]\/50,
+html.dark .bg-\[\#eedccd\]\/60,
+html.dark .bg-\[\#eedccd\]\/70,
+html.dark .bg-\[\#f3eedf\],
+html.dark .bg-\[\#ece3d4\]\/70,
+html.dark .bg-\[\#fbf8f3\],
+html.dark .bg-stone-100,
+html.dark .bg-emerald-50,
+html.dark .bg-amber-50,
+html.dark .bg-agri-cream\/60,
+html.dark .bg-agri-cream\/40,
+html.dark .bg-agri-cream\/20 {
+  background-color: #0c1410 !important;
+}
+
+/* Dark Green / Inset hover states */
+html.dark .hover\:bg-\[\#faf7f2\]:hover,
+html.dark .hover\:bg-\[\#f8f5f0\]:hover,
+html.dark .hover\:bg-\[\#f5f0e8\]:hover,
+html.dark .hover\:bg-gray-50:hover,
+html.dark .hover\:bg-stone-50:hover,
+html.dark .hover\:bg-emerald-50:hover {
+  background-color: #18261f !important;
+}
+
+/* All Borders -> Profile Forest Border (#132c20 / emerald-950) */
+html.dark .border-agri-cream-dark,
+html.dark .border-agri-cream-dark\/80,
+html.dark .border-agri-cream-dark\/60,
+html.dark .border-\[\#eedccd\],
+html.dark .border-\[\#eedccd\]\/80,
+html.dark .border-\[\#eedccd\]\/60,
+html.dark .border-\[\#dfcbba\],
+html.dark .border-\[\#dfcbba\]\/80,
+html.dark .border-\[\#dfcbba\]\/60,
+html.dark .border-\[\#dfcbba\]\/40,
+html.dark .border-\[\#dfcbba\]\/30,
+html.dark .border-\[\#e5dfd5\],
+html.dark .border-\[\#d4c5b3\],
+html.dark .border-stone-200,
+html.dark .border-stone-300,
+html.dark .border-gray-100,
+html.dark .border-gray-200,
+html.dark .border-gray-300,
+html.dark .divide-gray-100 > * + *,
+html.dark .divide-gray-200 > * + *,
+html.dark .divide-stone-200 > * + * {
+  border-color: #132c20 !important;
+}
+
+/* Primary Headings & Bold Text */
+html.dark h1,
+html.dark h2,
+html.dark h3,
+html.dark h4,
+html.dark h5,
+html.dark h6,
+html.dark .text-gray-900,
+html.dark .text-stone-900,
+html.dark .text-gray-800,
+html.dark .text-stone-800 {
+  color: #f3f4f6 !important;
+}
+
+/* Secondary & Body Text */
+html.dark .text-gray-700,
+html.dark .text-stone-700 {
+  color: #d1d5db !important;
+}
+
+html.dark .text-gray-600,
+html.dark .text-gray-500,
+html.dark .text-stone-600,
+html.dark .text-stone-500 {
+  color: #9ca3af !important;
+}
+
+/* Brand Green Text -> Forest Emerald Glow (#6ee7b7 / emerald-300) */
+html.dark .text-\[\#01422e\],
+html.dark .text-agri-green {
+  color: #6ee7b7 !important;
+}
+
+/* Headings in Dark Theme should be White even if defined with text-[#01422e] */
+html.dark h1.text-\[\#01422e\],
+html.dark h2.text-\[\#01422e\],
+html.dark h3.text-\[\#01422e\] {
+  color: #ffffff !important;
+}
+
+/* Brand Gold Text -> Pure Golden Accent */
+html.dark .text-agri-gold-dark,
+html.dark .text-\[\#ecac10\] {
+  color: #ecac10 !important;
+}
+
+/* Navbar & Top Announcement Bar */
+html.dark header {
+  background-color: rgba(18, 28, 23, 0.96) !important;
+  border-bottom-color: #132c20 !important;
+}
+
+html.dark header marquee {
+  color: #ecac10 !important;
+}
+
+html.dark .font-agrivedam-logo {
+  color: #6ee7b7 !important;
+}
+
+/* Outline Buttons (e.g. View All, Read More) */
+html.dark .bg-\[\#eef5f1\] {
+  background-color: #0c1410 !important;
+  border-color: #059669 !important;
+  color: #6ee7b7 !important;
+}
+
+/* Action Buttons across all pages matching My Profile */
+html.dark button.bg-\[\#01422e\],
+html.dark a.bg-\[\#01422e\],
+html.dark .btn-primary {
+  background-color: #01422e !important;
+  color: #ffffff !important;
+  border-color: #065f46 !important;
+}
+
+html.dark button.bg-\[\#01422e\]:hover,
+html.dark a.bg-\[\#01422e\]:hover {
+  background-color: #02563c !important;
+  color: #ffffff !important;
+}
+
+/* Secondary Action Buttons (e.g. Track, View Details) */
+html.dark button.bg-emerald-50,
+html.dark a.bg-emerald-50,
+html.dark .bg-emerald-50 {
+  background-color: #062419 !important;
+  color: #6ee7b7 !important;
+  border-color: #064e3b !important;
+}
+
+html.dark button.bg-emerald-50:hover,
+html.dark a.bg-emerald-50:hover {
+  background-color: #093b2a !important;
+  color: #a7f3d0 !important;
+}
+
+/* Neutral / Secondary Buttons (e.g. Invoice, Light tabs) */
+html.dark button.bg-\[\#f8f5f0\],
+html.dark a.bg-\[\#f8f5f0\],
+html.dark button.bg-white,
+html.dark a.bg-white:not([class*="text-"]):not([class*="bg-amber"]):not([class*="bg-yellow"]) {
+  background-color: #0c1410 !important;
+  color: #d1d5db !important;
+  border-color: #132c20 !important;
+}
+
+html.dark button.bg-\[\#f8f5f0\]:hover,
+html.dark a.bg-\[\#f8f5f0\]:hover {
+  background-color: #18261f !important;
+  color: #ffffff !important;
+  border-color: #064e3b !important;
+}
+
+/* ===================================================
+   DARK THEME: BUTTONS ON YELLOW BACKGROUND -> BLACK COLOR
+   DARK THEME: SOCIAL ICONS -> BLACK COLOR
+   =================================================== */
+
+/* Buttons on Yellow Background / Yellow Buttons must have pure BLACK text & icons */
+html.dark button.bg-yellow-400,
+html.dark a.bg-yellow-400,
+html.dark button.bg-yellow-500,
+html.dark a.bg-yellow-500,
+html.dark button.bg-amber-400,
+html.dark a.bg-amber-400,
+html.dark button.bg-amber-300,
+html.dark a.bg-amber-300,
+html.dark button.bg-agri-gold,
+html.dark a.bg-agri-gold,
+html.dark .bg-yellow-400 button,
+html.dark .bg-yellow-400 a,
+html.dark .bg-yellow-500 button,
+html.dark .bg-yellow-500 a,
+html.dark .bg-amber-400 button,
+html.dark .bg-amber-400 a,
+html.dark .bg-agri-gold button,
+html.dark .bg-agri-gold a {
+  color: #000000 !important;
+}
+
+html.dark button.bg-yellow-400 svg,
+html.dark a.bg-yellow-400 svg,
+html.dark button.bg-yellow-500 svg,
+html.dark a.bg-yellow-500 svg,
+html.dark button.bg-amber-400 svg,
+html.dark a.bg-amber-400 svg,
+html.dark button.bg-amber-300 svg,
+html.dark a.bg-amber-300 svg,
+html.dark button.bg-agri-gold svg,
+html.dark a.bg-agri-gold svg,
+html.dark .bg-yellow-400 button svg,
+html.dark .bg-yellow-400 a svg,
+html.dark .bg-yellow-500 button svg,
+html.dark .bg-yellow-500 a svg,
+html.dark .bg-amber-400 button svg,
+html.dark .bg-amber-400 a svg,
+html.dark .bg-agri-gold button svg,
+html.dark .bg-agri-gold a svg {
+  color: #000000 !important;
+  stroke: #000000 !important;
+}
+
+/* Social Media Icons in Dark Theme -> Pure BLACK color */
+html.dark [aria-label="Facebook"],
+html.dark [aria-label="Instagram"],
+html.dark [aria-label="WhatsApp"],
+html.dark [aria-label="Twitter"],
+html.dark [aria-label="YouTube"],
+html.dark [aria-label*="social" i],
+html.dark .social-icon,
+html.dark a[href*="facebook.com"],
+html.dark a[href*="instagram.com"],
+html.dark a[href*="wa.me"],
+html.dark a[href*="whatsapp.com"],
+html.dark a[href*="twitter.com"],
+html.dark a[href*="youtube.com"] {
+  color: #000000 !important;
+}
+
+html.dark [aria-label="Facebook"] svg,
+html.dark [aria-label="Instagram"] svg,
+html.dark [aria-label="WhatsApp"] svg,
+html.dark [aria-label="Twitter"] svg,
+html.dark [aria-label="YouTube"] svg,
+html.dark [aria-label*="social" i] svg,
+html.dark .social-icon svg,
+html.dark a[href*="facebook.com"] svg,
+html.dark a[href*="instagram.com"] svg,
+html.dark a[href*="wa.me"] svg,
+html.dark a[href*="whatsapp.com"] svg,
+html.dark a[href*="twitter.com"] svg,
+html.dark a[href*="youtube.com"] svg {
+  color: #000000 !important;
+  stroke: #000000 !important;
+}
+
+html.dark a[href*="wa.me"] svg path,
+html.dark a[href*="whatsapp.com"] svg path {
+  fill: #000000 !important;
+}
+
+/* Cart & Wishlist Count Badges in Dark Theme -> Pure BLACK text */
+html.dark a[href="/cart"] span.bg-agri-gold,
+html.dark a[href="/wishlist"] span.bg-agri-gold,
+html.dark [title="Shopping Cart"] span,
+html.dark [title="My Wishlist"] span,
+html.dark nav span.bg-agri-gold {
+  color: #000000 !important;
+}
+
+/* Product Detail: Reviews count & SKU badge in Dark Theme -> Pure BLACK text */
+html.dark .product-reviews-count,
+html.dark .product-sku-badge,
+html.dark .dark\:text-black {
+  color: #000000 !important;
+}
+
+/* Footer "Join Agrivedam Family" button text in Dark Theme -> Pure BLACK */
+html.dark .footer-join-btn,
+html.dark footer button.bg-agri-gold {
+  color: #000000 !important;
+}
+
+/* "Move to Cart" button & icon hover in Dark Theme -> Pure BLACK */
+html.dark .move-to-cart-btn:hover,
+html.dark .move-to-cart-btn:hover *,
+html.dark .move-to-cart-btn:hover svg,
+html.dark .group:hover .move-to-cart-text,
+html.dark .group:hover .move-to-cart-icon,
+html.dark button:hover .move-to-cart-text,
+html.dark button:hover .move-to-cart-icon {
+  color: #000000 !important;
+  stroke: #000000 !important;
+}
+
+/* User Profile Dropdown & Mobile Menu hover in Dark Theme -> Pure BLACK */
+html.dark .user-profile-dropdown a:hover,
+html.dark .user-profile-dropdown a:hover *,
+html.dark .user-profile-dropdown button:hover,
+html.dark .user-profile-dropdown button:hover *,
+html.dark .user-profile-mobile a:hover,
+html.dark .user-profile-mobile a:hover *,
+html.dark .user-profile-mobile button:hover,
+html.dark .user-profile-mobile button:hover * {
+  color: #000000 !important;
+  stroke: #000000 !important;
+}
+
+/* Wishlist & Cart page heading banner in Dark Theme -> Match page background & text */
+html.dark .cart-heading-banner,
+html.dark .wishlist-heading-banner,
+html.dark .bg-\[\#f7f2ea\] {
+  background-color: #0b130f !important;
+  border-bottom-color: #132c20 !important;
+}
+
+html.dark .cart-heading-banner h1,
+html.dark .wishlist-heading-banner h1 {
+  color: #ffffff !important;
+}
+
+html.dark .cart-heading-banner p,
+html.dark .wishlist-heading-banner p {
+  color: #9ca3af !important;
+}
+
+/* Cart page product row hover in Dark Theme: Do NOT turn white, keep dark card background */
+html.dark .cart-item-row:hover,
+html.dark .hover\:bg-\[\#fcfbf9\]:hover {
+  background-color: #121c17 !important;
+}
+
+/* Quantity - and + buttons: do NOT change background color on hover in Dark Theme */
+html.dark .quantity-btn:hover,
+html.dark .quantity-stepper button:hover {
+  background-color: transparent !important;
+}
+
+/* Cancel button in checkout address edit -> Pure Black text */
+html.dark .cancel-address-btn,
+html.dark button.cancel-address-btn {
+  color: #000000 !important;
+}
+
+/* Apply button in Discount Coupon Section -> Yellow background and Black text */
+.coupon-apply-btn,
+html.dark .coupon-apply-btn,
+html.dark button.coupon-apply-btn {
+  background-color: #facc15 !important;
+  color: #000000 !important;
+}
+
+.coupon-apply-btn:hover,
+html.dark .coupon-apply-btn:hover,
+html.dark button.coupon-apply-btn:hover {
+  background-color: #eab308 !important;
+  color: #000000 !important;
+}
+
+/* Discounts & Vedic Combo Offers cards in Dark Theme -> Pure Black text */
+html.dark .vedic-combo-card,
+html.dark .vedic-combo-card h3,
+html.dark .vedic-combo-card p,
+html.dark .vedic-combo-card span,
+html.dark .vedic-combo-card div,
+html.dark .vedic-combo-card svg {
+  color: #000000 !important;
+  stroke: #000000 !important;
+}
+
+/* Product Detail Wishlist / Wishlisted button in Dark Theme -> Match page background */
+html.dark .product-wishlist-btn,
+html.dark button.product-wishlist-btn {
+  background-color: #0b130f !important;
+  border-color: #064e3b !important;
+}
+
+/* About Us "Our Core Principles" in Dark Theme -> Green text */
+html.dark .core-principle-item,
+html.dark .core-principle-item span,
+html.dark .core-principle-item svg {
+  color: #34d399 !important;
+  stroke: #34d399 !important;
+}
+
+/* Track Order "Track by Order ID" & "Track by AWB / Shipment ID" tab text in Dark Theme -> Pure White */
+html.dark .track-order-tab,
+html.dark .track-order-tab span,
+html.dark .track-order-tab svg,
+html.dark .track-awb-tab,
+html.dark .track-awb-tab span,
+html.dark .track-awb-tab svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+/* Inputs, Selects, Textareas across all forms */
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea {
+  background-color: #0c1410 !important;
+  border-color: #132c20 !important;
+  color: #f3f4f6 !important;
+}
+
+html.dark input:focus,
+html.dark select:focus,
+html.dark textarea:focus {
+  border-color: #10b981 !important;
+  outline: none !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #6b7280 !important;
+}
+
+/* Product Card Styling in Dark Theme */
+html.dark .group.bg-white {
+  background-color: #121c17 !important;
+  border-color: #132c20 !important;
+}
+
+html.dark .group.bg-white:hover {
+  border-color: #059669 !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Footer in Dark Theme */
+html.dark footer {
+  background-color: #09100d !important;
+  border-top-color: #132c20 !important;
+  color: #d1d5db !important;
+}
+
+html.dark footer .text-\[\#01422e\] {
+  color: #6ee7b7 !important;
+}
+
+/* Mobile Bottom Nav in Dark Theme */
+html.dark .fixed.bottom-0 {
+  background-color: #121c17 !important;
+  border-top-color: #132c20 !important;
+}
+
+/* Dark Scrollbars */
+html.dark ::-webkit-scrollbar-track {
+  background: #0b130f !important;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #132c20 !important;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #047857 !important;
+}
+
+/* ===================================================
+   ADMIN DASHBOARD: STRICTLY LIGHT THEME
+   Ensures ZERO dark theme effects bleed into Admin side.
+   =================================================== */
+[data-admin-root],
+[data-admin-root] *,
+html.dark [data-admin-root],
+html.dark [data-admin-root] * {
+  color-scheme: light !important;
+}
+
+html.dark body:has([data-admin-root]),
+html.dark [data-admin-root] {
+  background-color: #fcfbf9 !important;
+  color: #111827 !important;
+}
+
+html.dark [data-admin-root] .bg-white {
+  background-color: #ffffff !important;
+}
+
+html.dark [data-admin-root] input,
+html.dark [data-admin-root] select,
+html.dark [data-admin-root] textarea {
+  background-color: #ffffff !important;
+  color: #111827 !important;
+  border-color: #dfcbba !important;
 }
 
 body {

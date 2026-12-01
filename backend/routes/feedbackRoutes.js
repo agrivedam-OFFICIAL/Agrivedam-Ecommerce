@@ -85,6 +85,41 @@ router.get('/home', async (req, res) => {
   }
 });
 
+// @route GET /api/feedback/product/:idOrSlug
+// @desc  Get reviews linked exclusively to the currently viewed product ID
+router.get('/product/:idOrSlug', async (req, res) => {
+  try {
+    const { idOrSlug } = req.params;
+    if (!idOrSlug) {
+      return res.status(400).json({ success: false, message: 'Product identifier is required' });
+    }
+
+    const reviews = await Feedback.find({
+      status: 'approved',
+      $or: [
+        { productId: idOrSlug },
+        { productName: new RegExp('^' + idOrSlug.replace(/[-_]/g, ' ') + '$', 'i') }
+      ]
+    }).sort({ createdAt: -1 });
+
+    const totalReviews = reviews.length;
+    const avgRating = totalReviews > 0
+      ? Number((reviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / totalReviews).toFixed(1))
+      : 0;
+
+    return res.json({
+      success: true,
+      productId: idOrSlug,
+      count: totalReviews,
+      averageRating: avgRating,
+      reviews
+    });
+  } catch (err) {
+    console.error('Error fetching product reviews:', err);
+    return res.status(500).json({ success: false, message: 'Server error fetching product reviews' });
+  }
+});
+
 // @route GET /api/feedback
 // @desc  Get all reviews (Admin)
 router.get('/', protect, adminOnly, async (req, res) => {
