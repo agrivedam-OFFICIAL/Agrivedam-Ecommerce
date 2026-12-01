@@ -25,9 +25,13 @@ export async function fetchAPI(endpoint, options = {}) {
          endpoint.startsWith('/feedback')))
     ) {
       // In Admin dashboard or admin mutation endpoints, strictly use the admin token
-      token = getCookie('agrivedam_admin_token');
+      token = getCookie('agrivedam_admin_token') || (() => {
+        try { return localStorage.getItem('agrivedam_admin_token'); } catch (e) { return null; }
+      })();
     } else {
-      token = getCookie('agrivedam_token');
+      token = getCookie('agrivedam_token') || (() => {
+        try { return localStorage.getItem('agrivedam_token'); } catch (e) { return null; }
+      })();
     }
   }
   
@@ -66,12 +70,21 @@ export async function fetchAPI(endpoint, options = {}) {
         window.dispatchEvent(new CustomEvent('agrivedam_admin_session_expired', {
           detail: { message: 'Your admin session has expired. Please sign in again.' }
         }));
+      } else if (!window.location.pathname.startsWith('/admin') && token) {
+        deleteCookie('agrivedam_token');
+        try {
+          localStorage.removeItem('agrivedam_token');
+          localStorage.removeItem('agrivedam_user');
+        } catch (e) {}
+        window.dispatchEvent(new CustomEvent('agrivedam_customer_session_expired', {
+          detail: { message: 'Your session has expired. Please sign in again.' }
+        }));
       }
     }
 
     const data = await res.json();
 
-    // Secondary check: unauthorized message in response payload on admin context
+    // Secondary check: unauthorized message in response payload on admin/customer context
     if (data && data.success === false && typeof data.message === 'string' && typeof window !== 'undefined') {
       const msg = data.message.toLowerCase();
       if (msg.includes('token failed') || msg.includes('jwt expired')) {
@@ -87,6 +100,15 @@ export async function fetchAPI(endpoint, options = {}) {
           } catch (e) {}
           window.dispatchEvent(new CustomEvent('agrivedam_admin_session_expired', {
             detail: { message: 'Your admin session has expired. Please sign in again.' }
+          }));
+        } else if (!window.location.pathname.startsWith('/admin') && token) {
+          deleteCookie('agrivedam_token');
+          try {
+            localStorage.removeItem('agrivedam_token');
+            localStorage.removeItem('agrivedam_user');
+          } catch (e) {}
+          window.dispatchEvent(new CustomEvent('agrivedam_customer_session_expired', {
+            detail: { message: 'Your session has expired. Please sign in again.' }
           }));
         }
       }

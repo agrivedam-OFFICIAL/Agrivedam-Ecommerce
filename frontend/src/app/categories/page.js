@@ -11,17 +11,32 @@ import { Layers, ArrowRight, Sparkles, ChevronRight, ShoppingBag, ShieldCheck } 
 export default function CategoriesPage() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [pageHeadings, setPageHeadings] = useState({
+    categoriesPageTag: 'Organic Heritage Categories',
+    categoriesPageTitle: 'All Product Categories'
+  });
 
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const data = await api.getCategories();
+        const [data, offerRes] = await Promise.all([
+          api.getCategories(),
+          api.getOfferSettings().catch(() => ({ settings: null }))
+        ]);
         if (data && data.success && Array.isArray(data.categories)) {
           setCategories(data.categories);
         } else if (Array.isArray(data)) {
           setCategories(data);
         } else {
           setCategories([]);
+        }
+        if (offerRes && offerRes.success && offerRes.settings) {
+          const s = offerRes.settings;
+          setPageHeadings(prev => ({
+            ...prev,
+            categoriesPageTag: s.categoriesPageTag || prev.categoriesPageTag,
+            categoriesPageTitle: s.categoriesPageTitle || prev.categoriesPageTitle
+          }));
         }
       } catch (err) {
         console.error('Failed to load categories:', err);
@@ -52,10 +67,10 @@ export default function CategoriesPage() {
               <div>
                 <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 py-0.5 rounded-full border border-agri-gold/30">
                   <Sparkles className="w-3 h-3 text-agri-gold-dark" />
-                  <span>Organic Heritage Categories</span>
+                  <span>{pageHeadings.categoriesPageTag || 'Organic Heritage Categories'}</span>
                 </span>
                 <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#01422e] mt-1.5">
-                  All Product Categories
+                  {pageHeadings.categoriesPageTitle || 'All Product Categories'}
                 </h1>
               </div>
 

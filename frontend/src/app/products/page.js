@@ -14,6 +14,10 @@ function ProductsCatalogContent() {
   const categoryParam = searchParams.get('category') || '';
   const subCategoryParam = searchParams.get('subCategory') || '';
   const searchParam = searchParams.get('search') || '';
+  const bestsellerParam = searchParams.get('bestseller') || '';
+  const sectionParam = searchParams.get('section') || '';
+  const isBestsellerFilter = bestsellerParam === 'true' || bestsellerParam === '1' || sectionParam === 'bestseller';
+  const isNewArrivalFilter = sectionParam === 'new_arrival';
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -22,6 +26,12 @@ function ProductsCatalogContent() {
   const [searchTerm, setSearchTerm] = useState(searchParam);
   const [sortBy, setSortBy] = useState('featured');
   const [loading, setLoading] = useState(true);
+  const [pageHeadings, setPageHeadings] = useState({
+    productsPageTag: 'All Natural Certified',
+    productsPageTitle: 'Our Pure Ayurvedic Pantry',
+    bestSellingTitle: 'Best Selling Products',
+    newArrivalsTitle: 'New Arrivals Fresh Harvest'
+  });
 
   // Sync state if URL changes
   useEffect(() => {
@@ -40,12 +50,23 @@ function ProductsCatalogContent() {
     async function load() {
       try {
         setLoading(true);
-        const [prodRes, catRes] = await Promise.all([
+        const [prodRes, catRes, offerRes] = await Promise.all([
           api.getProducts(),
           api.getCategories(),
+          api.getOfferSettings().catch(() => ({ settings: null }))
         ]);
         if (prodRes.success) setProducts((prodRes.products || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
         if (catRes.success) setCategories((catRes.categories || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
+        if (offerRes && offerRes.success && offerRes.settings) {
+          const s = offerRes.settings;
+          setPageHeadings(prev => ({
+            ...prev,
+            productsPageTag: s.productsPageTag || prev.productsPageTag,
+            productsPageTitle: s.productsPageTitle || prev.productsPageTitle,
+            bestSellingTitle: s.bestSellingTitle || prev.bestSellingTitle,
+            newArrivalsTitle: s.newArrivalsTitle || prev.newArrivalsTitle
+          }));
+        }
       } catch (err) {
         console.error('Products catalog error:', err);
       } finally {
@@ -180,7 +201,13 @@ function ProductsCatalogContent() {
         )
       : true;
 
-    if (!searchTerm || !searchTerm.trim()) return matchesCategory && matchesSubCategory;
+    const matchesSpecialSection = isBestsellerFilter
+      ? Boolean(p.isBestseller || p.isTopRated || p.salesCount > 0 || p.section === 'bestseller' || p.section === 'both' || (p.badge && p.badge.toUpperCase().includes('BESTSELLER')))
+      : isNewArrivalFilter
+        ? Boolean(p.isNewArrival || p.section === 'new_arrival' || p.section === 'both')
+        : true;
+
+    if (!searchTerm || !searchTerm.trim()) return matchesCategory && matchesSubCategory && matchesSpecialSection;
 
     const queryWords = searchTerm.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const searchTarget = [
@@ -194,7 +221,7 @@ function ProductsCatalogContent() {
     ].join(' ').toLowerCase();
 
     const matchesSearch = queryWords.every((word) => searchTarget.includes(word));
-    return matchesCategory && matchesSubCategory && matchesSearch;
+    return matchesCategory && matchesSubCategory && matchesSpecialSection && matchesSearch;
   });
 
   const sorted = [...filtered].sort((a, b) => {
@@ -212,10 +239,10 @@ function ProductsCatalogContent() {
       <div className="bg-[#01422e] text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 mb-6 relative overflow-hidden shadow-md border border-[#dfcbba]/30">
         <div className="relative z-10 max-w-2xl">
           <span className="text-[10px] font-bold text-agri-gold uppercase tracking-widest bg-white/10 px-3 py-0.5 rounded-full inline-block">
-            All Natural Certified
+            {pageHeadings.productsPageTag || 'All Natural Certified'}
           </span>
           <h1 className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold mt-1 text-white">
-            {selectedCategory || 'Our Pure Ayurvedic Pantry'}
+            {selectedCategory || (isBestsellerFilter ? (pageHeadings.bestSellingTitle || 'Best Selling Products') : isNewArrivalFilter ? (pageHeadings.newArrivalsTitle || 'New Arrivals Fresh Harvest') : (pageHeadings.productsPageTitle || 'Our Pure Ayurvedic Pantry'))}
           </h1>
         </div>
       </div>
@@ -302,13 +329,22 @@ function ProductsCatalogContent() {
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-6 bg-white p-3 sm:p-4 rounded-2xl shadow-xs">
         
         {/* Left Side: Category Title / All Products Title with Item Count */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <span className="font-serif font-bold text-sm sm:text-base text-[#01422e]">
-            {selectedCategory || 'All Products'}
+            {selectedCategory || (isBestsellerFilter ? (pageHeadings.bestSellingTitle || 'Best Selling Products') : isNewArrivalFilter ? (pageHeadings.newArrivalsTitle || 'New Arrivals Fresh Harvest') : 'All Products')}
           </span>
           <span className="text-[10px] sm:text-xs text-gray-500 bg-agri-cream/60 px-2 py-0.5 rounded-full font-medium">
             {sorted.length} {sorted.length === 1 ? 'item' : 'items'}
           </span>
+          {(isBestsellerFilter || isNewArrivalFilter) && (
+            <button
+              type="button"
+              onClick={handleClearCategory}
+              className="text-[11px] font-bold text-emerald-700 hover:underline ml-1 cursor-pointer"
+            >
+              Show All Products
+            </button>
+          )}
         </div>
 
         {/* Right Sort & Search */}
@@ -372,7 +408,7 @@ function ProductsCatalogContent() {
                 ? `Fresh pure staples for "${selectedCategory}" are currently being prepared and will be available soon.`
                 : 'Our authentic organic staples and farm-fresh harvest are currently being prepared and will be available here soon.'}
           </p>
-          {(searchTerm || selectedCategory) && (
+          {(searchTerm || selectedCategory || isBestsellerFilter || isNewArrivalFilter) && (
             <button
               type="button"
               onClick={() => {

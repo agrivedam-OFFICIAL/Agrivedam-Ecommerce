@@ -6,9 +6,9 @@ const Storage = require('../services/storage');
 const { sendPasswordResetOtpEmail } = require('../services/emailService');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
 
-const generateToken = (id) => {
+const generateToken = (id, expiresIn = '365d') => {
   return jwt.sign({ id }, process.env.JWT_SECRET || 'agrivedam_super_secret_jwt_key_2026_vedic_purity', {
-    expiresIn: '24h',
+    expiresIn,
   });
 };
 
@@ -58,7 +58,7 @@ router.post('/admin-register', async (req, res) => {
       phone: req.body.phone || ''
     });
 
-    const token = generateToken(newAdmin._id);
+    const token = generateToken(newAdmin._id, '24h');
     return res.status(201).json({
       success: true,
       message: 'Admin registered successfully! You now have permanent administrative control.',
@@ -326,7 +326,7 @@ router.post('/admin-login', async (req, res) => {
       return res.status(401).json({ success: false, message: 'Invalid admin credentials. Please check and try again.' });
     }
 
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, '24h');
     const safeUser = typeof user.toObject === 'function' ? user.toObject() : { ...user };
     delete safeUser.password;
 
@@ -392,7 +392,7 @@ router.post('/verify-otp-login', async (req, res) => {
     }
 
     const user = result.user;
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, user.role === 'admin' ? '24h' : '365d');
     const safeUser = typeof user.toObject === 'function' ? user.toObject() : { ...user };
     delete safeUser.password;
 
@@ -544,7 +544,7 @@ router.put('/profile', protect, async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    const token = generateToken(updatedUser._id);
+    const token = generateToken(updatedUser._id, updatedUser.role === 'admin' ? '24h' : '365d');
     return res.json({
       success: true,
       message: 'Profile updated successfully!',
@@ -601,7 +601,11 @@ router.post('/orders/:id/cancel-refund', protect, async (req, res) => {
 // @route GET /api/auth/payment-history (Transaction log with masked references)
 router.get('/payment-history', protect, async (req, res) => {
   try {
-    const orders = await Storage.getOrders({ userId: req.user._id, userEmail: req.user.email });
+    const orders = await Storage.getOrders({
+      userId: req.user._id,
+      userEmail: req.user.email,
+      userPhone: req.user.phone
+    });
     const transactions = orders.map(ord => {
       let maskedPaymentMethod = ord.paymentMethod || 'COD';
       if (ord.paymentMethod === 'Online' || ord.razorpayPaymentId) {

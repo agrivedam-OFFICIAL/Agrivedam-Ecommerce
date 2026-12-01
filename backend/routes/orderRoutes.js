@@ -151,7 +151,11 @@ router.get('/', protect, async (req, res) => {
     if (req.user.role === 'admin') {
       orders = await Storage.getOrders();
     } else {
-      orders = await Storage.getOrders({ userId: req.user._id, userEmail: req.user.email });
+      orders = await Storage.getOrders({
+        userId: req.user._id,
+        userEmail: req.user.email,
+        userPhone: req.user.phone
+      });
     }
     return res.json({ success: true, count: orders.length, orders });
   } catch (error) {

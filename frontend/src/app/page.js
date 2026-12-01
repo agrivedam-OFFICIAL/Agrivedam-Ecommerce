@@ -349,6 +349,8 @@ export default function HomePage() {
   const [feedbackVisible, setFeedbackVisible] = useState(true);
   const [categories, setCategories] = useState([]);
   const [allProducts, setAllProducts] = useState(INITIAL_REALISTIC_PRODUCTS);
+  const [adminOnlyForYou, setAdminOnlyForYou] = useState([]);
+  const [popularIndex, setPopularIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [selectedCategoryIcon, setSelectedCategoryIcon] = useState('All Products');
   const categoryScrollRef = useRef(null);
@@ -399,20 +401,37 @@ export default function HomePage() {
     homeIntroTitle: 'Explore the Goodness of Agrivedam',
     homeIntroSubtitle: 'Pure Gir cow Bilona Ghee, freshly stone-milled flours, and organic spices cultivated with traditional Ahimsa wisdom.',
     categoriesTag: 'Organic Staples',
-    categoriesTitle: 'Heritage Categories',
-    categoriesSubtitle: 'Pure Gir cow bilona ghee, cold stone-milled whole wheat flours, and sun-dried organic spices',
+    categoriesTitle: 'Shop by Category',
+    categoriesSubtitle: 'Explore our range of pure & organic essentials',
     bestsellersTag: 'Farm-Fresh Essentials',
     bestsellersTitle: 'Featured Bestsellers',
     bestsellersSubtitle: 'Hand-picked customer favorites, freshly packed and delivered direct from pure Vedic farms',
     bestSellingTag: 'Top Rated by Families',
     bestSellingTitle: 'Best Selling Products',
     bestSellingSubtitle: 'Our highest-reordered traditional essentials loved for authentic taste and purity.',
+    usp1Title: 'Bilona Churned',
+    usp1Subtitle: 'Wooden-bilora method',
+    usp2Title: 'Cold Stone-Milled',
+    usp2Subtitle: 'Retains bran & fibers',
+    usp3Title: 'Ahimsa Sourced',
+    usp3Subtitle: 'Cruelty-free native cows',
+    usp4Title: 'NABL Certified',
+    usp4Subtitle: 'Zero synthetic chemicals',
     videoReviewsTag: 'Real Video Reviews & Unboxing Reels',
     videoReviewsTitle: 'Loved by Families Across India',
     videoReviewsSubtitle: 'Watch genuine customer experiences, kitchen recipes & authentic feedback on our farm-pure staples.',
     newArrivalsTag: 'Fresh Harvest Batch',
-    newArrivalsTitle: 'New Harvest & New Arrivals',
-    newArrivalsSubtitle: 'Newly packaged farm batches, freshly milled stone flours & authentic whole spices',
+    newArrivalsTitle: 'New Arrivals Fresh Harvest',
+    newArrivalsSubtitle: 'Newly added organic essentials from our trusted farms.',
+    comboOffersTag: 'Seasonal Savings & Bundles',
+    comboOffersTitle: 'Discounts & Vedic Combo Offers',
+    comboOffersSubtitle: 'Handcrafted pure farm hampers, value family packs, and limited-harvest pantry discounts.',
+    onlyForYouTag: 'Curated Selection',
+    onlyForYouTitle: 'Only For You',
+    onlyForYouSubtitle: 'Hand-selected standout pure staples — special curated picks from our organic farms.',
+    knowYourFarmsTag: 'Pure Soil & Native Wisdom',
+    knowYourFarmsTitle: 'Know Your Farms & Vedic Roots',
+    knowYourFarmsSubtitle: 'Step inside our Gaushalas and traditional milling grounds. See how we care for indigenous Gir cows, harvest stone-ground wheat, and preserve the pristine integrity of every staple before it reaches your family kitchen.',
     customerReviewsTag: 'Patron Blessings & Experiences',
     customerReviewsTitle: 'What Families Say About Agrivedam',
     customerReviewsSubtitle: 'Genuine words of trust from households relishing pure wooden-churned A2 Bilona Ghee, stone-ground flours, and indigenous spices.'
@@ -478,15 +497,19 @@ export default function HomePage() {
 
     async function loadData() {
       try {
-        const [catRes, prodRes, offerRes] = await Promise.all([
+        const [catRes, prodRes, ofyRes, offerRes] = await Promise.all([
           api.getCategories(),
           api.getProducts(),
+          api.getOnlyForYou().catch(() => ({ items: [] })),
           api.getOfferSettings().catch(() => ({ settings: null }))
         ]);
 
         if (catRes.success && catRes.categories && catRes.categories.length > 0) setCategories(catRes.categories);
         if (prodRes.success && prodRes.products && prodRes.products.length > 0) {
           setAllProducts(prodRes.products);
+        }
+        if (ofyRes && ofyRes.success && Array.isArray(ofyRes.items) && ofyRes.items.length > 0) {
+          setAdminOnlyForYou(ofyRes.items.filter(i => i.isActive !== false));
         }
 
         if (offerRes && offerRes.success && offerRes.settings) {
@@ -505,12 +528,29 @@ export default function HomePage() {
             bestSellingTag: s.bestSellingTag || prev.bestSellingTag,
             bestSellingTitle: s.bestSellingTitle || prev.bestSellingTitle,
             bestSellingSubtitle: s.bestSellingSubtitle || prev.bestSellingSubtitle,
+            usp1Title: s.usp1Title || prev.usp1Title,
+            usp1Subtitle: s.usp1Subtitle || prev.usp1Subtitle,
+            usp2Title: s.usp2Title || prev.usp2Title,
+            usp2Subtitle: s.usp2Subtitle || prev.usp2Subtitle,
+            usp3Title: s.usp3Title || prev.usp3Title,
+            usp3Subtitle: s.usp3Subtitle || prev.usp3Subtitle,
+            usp4Title: s.usp4Title || prev.usp4Title,
+            usp4Subtitle: s.usp4Subtitle || prev.usp4Subtitle,
             videoReviewsTag: s.videoReviewsTag || prev.videoReviewsTag,
             videoReviewsTitle: s.videoReviewsTitle || prev.videoReviewsTitle,
             videoReviewsSubtitle: s.videoReviewsSubtitle || prev.videoReviewsSubtitle,
             newArrivalsTag: s.newArrivalsTag || prev.newArrivalsTag,
             newArrivalsTitle: s.newArrivalsTitle || prev.newArrivalsTitle,
             newArrivalsSubtitle: s.newArrivalsSubtitle || prev.newArrivalsSubtitle,
+            comboOffersTag: s.comboOffersTag || prev.comboOffersTag,
+            comboOffersTitle: s.comboOffersTitle || prev.comboOffersTitle,
+            comboOffersSubtitle: s.comboOffersSubtitle || prev.comboOffersSubtitle,
+            onlyForYouTag: s.onlyForYouTag || prev.onlyForYouTag,
+            onlyForYouTitle: s.onlyForYouTitle || prev.onlyForYouTitle,
+            onlyForYouSubtitle: s.onlyForYouSubtitle || prev.onlyForYouSubtitle,
+            knowYourFarmsTag: s.knowYourFarmsTag || prev.knowYourFarmsTag,
+            knowYourFarmsTitle: s.knowYourFarmsTitle || prev.knowYourFarmsTitle,
+            knowYourFarmsSubtitle: s.knowYourFarmsSubtitle || prev.knowYourFarmsSubtitle,
             customerReviewsTag: s.customerReviewsTag || prev.customerReviewsTag,
             customerReviewsTitle: s.customerReviewsTitle || prev.customerReviewsTitle,
             customerReviewsSubtitle: s.customerReviewsSubtitle || prev.customerReviewsSubtitle
@@ -581,12 +621,81 @@ export default function HomePage() {
     return sorted.slice(0, 5);
   }, [allProducts]);
 
-  // Section 6: Best Selling Products (5 cards on desktop after USP bar)
+  // Section 6: Best Selling Products (Screen-responsive count after USP bar)
   const bestSellingProducts = useMemo(() => {
-    const list = allProducts.filter(p => p.isBestseller || p.isTopRated || p.salesCount > 0);
+    const list = allProducts.filter(p => p.isBestseller || p.isTopRated || p.salesCount > 0 || p.section === 'bestseller' || p.section === 'both' || (p.badge && p.badge.toUpperCase().includes('BESTSELLER')));
     const sorted = [...(list.length > 0 ? list : allProducts.slice().reverse())];
     return sorted.slice(0, 5);
   }, [allProducts]);
+
+  // Curated Showcase ("Only For You") - Uses Admin configured items, or curated top products as fallback
+  const showcaseList = useMemo(() => {
+    if (adminOnlyForYou && adminOnlyForYou.length > 0) {
+      return adminOnlyForYou.map((item) => ({
+        category: item.category || 'Curated Selection',
+        product: {
+          _id: item._id,
+          id: item._id,
+          name: item.title,
+          description: item.description,
+          image: item.image,
+          images: [item.image],
+          price: item.price,
+          originalPrice: item.originalPrice,
+          discountPercent: item.discountPercent,
+          badge: item.badge,
+          weight: item.weight,
+          features: Array.isArray(item.features) && item.features.length > 0
+            ? item.features
+            : (typeof item.features === 'string' && item.features.length > 0
+                ? item.features.split(',').map(s => s.trim()).filter(Boolean)
+                : []),
+          buttonText: item.buttonText || 'Buy Now',
+          buttonLink: item.buttonLink || '/products'
+        }
+      }));
+    }
+
+    const fallbackList = (allProducts || []).filter(p => p.featured || p.isBestseller).slice(0, 3);
+    const items = fallbackList.length > 0 ? fallbackList : (allProducts || []).slice(0, 3);
+    return items.map((p) => ({
+      category: p.category || 'Curated Selection',
+      product: {
+        ...p,
+        features: Array.isArray(p.benefits) && p.benefits.length > 0
+          ? p.benefits
+          : [
+              '100% Purity Certified',
+              'Zero Chemical Preservatives',
+              'Fresh Direct Farm Batch',
+              'Lab Tested Quality'
+            ],
+        buttonText: 'Buy Now',
+        buttonLink: `/products/${p._id || p.id || p.slug}`
+      }
+    }));
+  }, [adminOnlyForYou, allProducts]);
+
+  const handlePrevPopular = () => {
+    if (showcaseList.length <= 1) return;
+    setPopularIndex((prev) => (prev - 1 + showcaseList.length) % showcaseList.length);
+  };
+
+  const handleNextPopular = () => {
+    if (showcaseList.length <= 1) return;
+    setPopularIndex((prev) => (prev + 1) % showcaseList.length);
+  };
+
+  const handleBuyNow = (product) => {
+    if (!product) return;
+    const added = addToCart(product, 1);
+    if (added) {
+      router.push('/cart');
+    }
+  };
+
+  const safePopularIndex = showcaseList.length > 0 ? (popularIndex % showcaseList.length) : 0;
+  const currentPopularItem = showcaseList[safePopularIndex] || null;
 
   return (
     <>
@@ -622,10 +731,10 @@ export default function HomePage() {
                 <span className="w-1.5 h-7 sm:h-8 bg-[#01422e] dark:bg-emerald-500 rounded-full inline-block flex-shrink-0 mt-0.5" />
                 <div>
                   <h2 className="font-serif text-xl sm:text-2xl md:text-3xl font-bold text-[#01422e] dark:text-emerald-300 leading-tight">
-                    Shop by Category
+                    {sectionHeadings.categoriesTitle || 'Shop by Category'}
                   </h2>
                   <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
-                    Explore our range of pure &amp; organic essentials
+                    {sectionHeadings.categoriesSubtitle || 'Explore our range of pure & organic essentials'}
                   </p>
                 </div>
               </div>
@@ -668,7 +777,6 @@ export default function HomePage() {
                     <Link
                       key={cat._id || cat.id}
                       href={categoryUrl}
-                      onClick={() => setSelectedCategoryIcon(cat.name || cat.label)}
                       className={`group flex-shrink-0 flex items-center gap-3 p-2 sm:p-2.5 pr-4 sm:pr-5 rounded-2xl transition-all duration-200 cursor-pointer border-2 ${
                         isSelected
                           ? 'bg-[#fdfaf3] dark:bg-[#0c1410] border-[#01422e] dark:border-emerald-500 shadow-sm'
@@ -712,11 +820,6 @@ export default function HomePage() {
                   <h2 className="font-serif text-xl sm:text-2xl md:text-3xl font-bold text-[#01422e] tracking-tight">
                     {sectionHeadings.newArrivalsTitle || 'New Arrivals Fresh Harvest'}
                   </h2>
-                  {selectedCategoryIcon && selectedCategoryIcon.toLowerCase() !== 'all products' && (
-                    <span className="text-[11px] sm:text-xs font-bold text-[#01422e] bg-emerald-100 px-3 py-0.5 rounded-full border border-emerald-300">
-                      {selectedCategoryIcon}
-                    </span>
-                  )}
                 </div>
                 <p className="text-xs sm:text-sm text-gray-600 pl-4">
                   {sectionHeadings.newArrivalsSubtitle || 'Newly added organic essentials from our trusted farms.'}
@@ -748,7 +851,7 @@ export default function HomePage() {
             <div className="mt-8 sm:mt-10 text-center">
               <Link
                 href="/products"
-                className="relative inline-flex items-center justify-center gap-3 w-full max-w-xs sm:max-w-none sm:w-auto px-8 py-3.5 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
+                className="relative inline-flex items-center justify-center gap-2.5 w-full max-w-[300px] sm:w-[300px] px-5 py-3.5 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold whitespace-nowrap overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
               >
                 <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-500 ease-out group-hover:w-full" />
                 <span className="relative z-10 transition-colors duration-500 group-hover:text-white">
@@ -789,7 +892,7 @@ export default function HomePage() {
             <div className="mt-8 sm:mt-10 text-center">
               <Link
                 href="/products"
-                className="relative inline-flex items-center justify-center gap-3 w-full max-w-xs sm:max-w-none sm:w-auto px-8 py-3 sm:px-10 sm:py-3.5 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
+                className="relative inline-flex items-center justify-center gap-2.5 w-full max-w-[300px] sm:w-[300px] px-5 py-3.5 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold whitespace-nowrap overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
               >
                 <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-500 ease-out group-hover:w-full" />
                 <span className="relative z-10 transition-colors duration-500 group-hover:text-white">
@@ -811,8 +914,8 @@ export default function HomePage() {
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">Bilona Churned</h4>
-                  <p className="text-[10px] sm:text-xs text-gray-600">Wooden-bilora method</p>
+                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">{sectionHeadings.usp1Title || 'Bilona Churned'}</h4>
+                  <p className="text-[10px] sm:text-xs text-gray-600">{sectionHeadings.usp1Subtitle || 'Wooden-bilora method'}</p>
                 </div>
               </div>
 
@@ -821,8 +924,8 @@ export default function HomePage() {
                   <Leaf className="w-5 h-5 text-emerald-700" />
                 </div>
                 <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">Cold Stone-Milled</h4>
-                  <p className="text-[10px] sm:text-xs text-gray-600">Retains bran & fibers</p>
+                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">{sectionHeadings.usp2Title || 'Cold Stone-Milled'}</h4>
+                  <p className="text-[10px] sm:text-xs text-gray-600">{sectionHeadings.usp2Subtitle || 'Retains bran & fibers'}</p>
                 </div>
               </div>
 
@@ -831,8 +934,8 @@ export default function HomePage() {
                   <HeartHandshake className="w-5 h-5 text-agri-gold-dark" />
                 </div>
                 <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">Ahimsa Sourced</h4>
-                  <p className="text-[10px] sm:text-xs text-gray-600">Cruelty-free native cows</p>
+                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">{sectionHeadings.usp3Title || 'Ahimsa Sourced'}</h4>
+                  <p className="text-[10px] sm:text-xs text-gray-600">{sectionHeadings.usp3Subtitle || 'Cruelty-free native cows'}</p>
                 </div>
               </div>
 
@@ -841,8 +944,8 @@ export default function HomePage() {
                   <Award className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">NABL Certified</h4>
-                  <p className="text-[10px] sm:text-xs text-gray-600">Zero synthetic chemicals</p>
+                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">{sectionHeadings.usp4Title || 'NABL Certified'}</h4>
+                  <p className="text-[10px] sm:text-xs text-gray-600">{sectionHeadings.usp4Subtitle || 'Zero synthetic chemicals'}</p>
                 </div>
               </div>
 
@@ -874,6 +977,19 @@ export default function HomePage() {
                   <ProductCard product={product} />
                 </div>
               ))}
+            </div>
+
+            <div className="mt-8 sm:mt-10 text-center">
+              <Link
+                href="/products?bestseller=true"
+                className="relative inline-flex items-center justify-center gap-2.5 w-full max-w-[300px] sm:w-[300px] px-5 py-3.5 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold whitespace-nowrap overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
+              >
+                <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-500 ease-out group-hover:w-full" />
+                <span className="relative z-10 transition-colors duration-500 group-hover:text-white">
+                  View All Best Sellers
+                </span>
+                <ChevronRight className="relative z-10 w-4 h-4 transition-transform duration-500 group-hover:translate-x-1 group-hover:text-white" />
+              </Link>
             </div>
           </div>
         </section>
@@ -988,13 +1104,13 @@ export default function HomePage() {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-4 sm:mb-8 gap-2">
               <div>
                 <span className="inline-block text-[11px] sm:text-xs font-bold text-purple-900 uppercase tracking-widest bg-purple-100 px-4 py-1 rounded-full border border-purple-200">
-                  Seasonal Savings & Bundles
+                  {sectionHeadings.comboOffersTag || 'Seasonal Savings & Bundles'}
                 </span>
                 <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e] mt-2.5">
-                  Discounts & Vedic Combo Offers
+                  {sectionHeadings.comboOffersTitle || 'Discounts & Vedic Combo Offers'}
                 </h2>
                 <p className="text-xs sm:text-sm text-gray-600 mt-1">
-                  Handcrafted pure farm hampers, value family packs, and limited-harvest pantry discounts.
+                  {sectionHeadings.comboOffersSubtitle || 'Handcrafted pure farm hampers, value family packs, and limited-harvest pantry discounts.'}
                 </p>
               </div>
               <div className="sm:hidden flex items-center gap-1.5 text-[11px] font-bold text-purple-900 bg-purple-100/90 px-3 py-1 rounded-full border border-purple-200 w-fit self-start mt-1">
@@ -1174,6 +1290,252 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* ================= SECTION: ONLY FOR YOU (EXPANSIVE LUXURY SHOWCASE) ================= */}
+        {currentPopularItem && (
+          <section className="py-14 sm:py-20 bg-white dark:bg-[#0c1410] border-b border-[#dfcbba] dark:border-emerald-950">
+            <div className="max-w-[1540px] mx-auto px-4 sm:px-6 lg:px-8">
+
+              {/* Header with Title */}
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 sm:mb-10 gap-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-4 py-1 rounded-full border border-agri-gold/30">
+                    <Sparkles className="w-3.5 h-3.5 text-agri-gold-dark" />
+                    <span>{sectionHeadings.onlyForYouTag || 'Curated Selection'}</span>
+                  </span>
+                  <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e] mt-3">
+                    {sectionHeadings.onlyForYouTitle || 'Only For You'}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-gray-600 mt-1 max-w-xl">
+                    {sectionHeadings.onlyForYouSubtitle || 'Hand-selected standout pure staples — special curated picks from our organic farms.'}
+                  </p>
+                </div>
+
+                {/* Dot Indicators on Top for Multi-Items */}
+                {showcaseList.length > 1 && (
+                  <div className="hidden sm:flex items-center gap-2 bg-[#f5efe6] dark:bg-[#121c17] px-4 py-2 rounded-full border border-[#dfcbba] dark:border-emerald-950">
+                    <span className="text-[11px] font-bold text-gray-600 dark:text-gray-300 mr-1">
+                      Selection {safePopularIndex + 1} of {showcaseList.length}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {showcaseList.map((_, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setPopularIndex(idx)}
+                          className={`h-2 transition-all rounded-full cursor-pointer ${
+                            idx === safePopularIndex ? 'w-5 bg-[#01422e] dark:bg-emerald-400' : 'w-2 bg-gray-300 dark:bg-emerald-900 hover:bg-gray-400'
+                          }`}
+                          aria-label={`Go to item ${idx + 1}`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* EXPANDED SHOWCASE CARD WITH DESKTOP SIDE BUTTONS */}
+              <div className="relative">
+                {/* Desktop Left Scroll Button */}
+                {showcaseList.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={handlePrevPopular}
+                    className="hidden md:flex absolute -left-4 lg:-left-6 top-1/2 -translate-y-1/2 z-20 w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-amber-50 dark:bg-[#121c17] hover:bg-agri-gold text-[#01422e] dark:text-emerald-300 border-2 border-[#dfcbba] dark:border-emerald-900 hover:border-agri-gold shadow-xl items-center justify-center transition active:scale-90 cursor-pointer group"
+                    title="Previous Selection"
+                    aria-label="Previous Item"
+                  >
+                    <ChevronLeft className="w-6 h-6 group-hover:-translate-x-0.5 transition-transform" />
+                  </button>
+                )}
+
+                {/* Desktop Right Scroll Button */}
+                {showcaseList.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={handleNextPopular}
+                    className="hidden md:flex absolute -right-4 lg:-right-6 top-1/2 -translate-y-1/2 z-20 w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-amber-50 dark:bg-[#121c17] hover:bg-agri-gold text-[#01422e] dark:text-emerald-300 border-2 border-[#dfcbba] dark:border-emerald-900 hover:border-agri-gold shadow-xl items-center justify-center transition active:scale-90 cursor-pointer group"
+                    title="Next Selection"
+                    aria-label="Next Item"
+                  >
+                    <ChevronRight className="w-6 h-6 group-hover:translate-x-0.5 transition-transform" />
+                  </button>
+                )}
+
+                {/* Main Wide Card */}
+                <div className="bg-gradient-to-br from-[#fcfbf9] via-white to-[#f7f2ea] dark:from-[#121c17] dark:via-[#0c1410] dark:to-[#121c17] rounded-3xl sm:rounded-[36px] border border-[#dfcbba] dark:border-emerald-950 p-5 sm:p-8 lg:p-12 shadow-sm">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
+
+                    {/* Image Column */}
+                    <div className="lg:col-span-5 relative">
+                      <Link
+                        href={currentPopularItem.product.buttonLink || `/products/${currentPopularItem.product._id || currentPopularItem.product.id || currentPopularItem.product.slug}`}
+                        className="block relative w-full aspect-[4/3] sm:aspect-square rounded-2xl sm:rounded-3xl overflow-hidden bg-[#f7f2ea] dark:bg-[#18261f] border border-[#dfcbba] dark:border-emerald-950 group shadow-sm hover:shadow-md transition"
+                      >
+                        <Image
+                          src={
+                            currentPopularItem.product.images && currentPopularItem.product.images.length > 0
+                              ? currentPopularItem.product.images[0]
+                              : currentPopularItem.product.image || '/logo.png'
+                          }
+                          alt={currentPopularItem.product.name}
+                          fill
+                          sizes="(max-width: 1024px) 100vw, 40vw"
+                          className="object-cover group-hover:scale-105 transition-transform duration-700"
+                        />
+                        {currentPopularItem.product.discountPercent > 0 && (
+                          <div className="absolute top-3.5 left-3.5 sm:top-4 sm:left-4 bg-emerald-600 text-white px-3 sm:px-3.5 py-1 rounded-full text-[10px] sm:text-xs font-black uppercase tracking-wider shadow-md border border-white/30 z-10">
+                            {currentPopularItem.product.discountPercent}% OFF
+                          </div>
+                        )}
+                      </Link>
+                    </div>
+
+                    {/* Details Column */}
+                    <div className="lg:col-span-7 space-y-4 text-left">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-black uppercase tracking-wider px-3.5 py-1 bg-agri-gold text-[#01422e] dark:!text-black rounded-full shadow-2xs">
+                          Category: {currentPopularItem.category}
+                        </span>
+                        {(currentPopularItem.product.isSale || (currentPopularItem.product.badge && currentPopularItem.product.badge.toUpperCase().includes('SALE'))) && (
+                          <span className="text-xs font-black uppercase tracking-wider px-3 py-1 bg-yellow-400 text-slate-950 rounded-full shadow-2xs border border-yellow-500/50">
+                            ⚡ SALE
+                          </span>
+                        )}
+                        {currentPopularItem.product.badge && !currentPopularItem.product.badge.toUpperCase().includes('SALE') && (
+                          <span className="text-xs font-bold uppercase tracking-wider px-3 py-1 bg-[#01422e] text-agri-gold rounded-full shadow-2xs">
+                            {currentPopularItem.product.badge}
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e] leading-snug">
+                        {currentPopularItem.product.name}
+                      </h3>
+
+                      <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 leading-relaxed max-w-2xl">
+                        {currentPopularItem.product.description ||
+                          'Handcrafted with pristine traditional methods, cold processed without chemical solvents or synthetic preservatives.'}
+                      </p>
+
+                      {/* Bullets */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs text-gray-800 dark:text-gray-200 font-semibold max-w-lg">
+                        {(currentPopularItem.product.features && currentPopularItem.product.features.length > 0
+                          ? currentPopularItem.product.features
+                          : [
+                              '100% Purity Certified',
+                              'Zero Chemical Preservatives',
+                              'Fresh Direct Farm Batch',
+                              'Lab Tested Quality'
+                            ]
+                        ).map((feat, fIdx) => (
+                          <div key={fIdx} className="flex items-center gap-2">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                            <span>{feat}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Pricing & Customer Savings Highlight */}
+                      {(() => {
+                        const orig = Number(currentPopularItem.product.originalPrice) || 0;
+                        const curr = Number(currentPopularItem.product.price) || orig;
+                        const disc = Number(currentPopularItem.product.discountPercent) || (orig > curr ? Math.round(((orig - curr) / orig) * 100) : 0);
+                        const saves = orig > curr ? orig - curr : 0;
+
+                        return (
+                          <div className="pt-2 flex items-center gap-3 flex-wrap">
+                            <span className="font-serif text-3xl sm:text-4xl font-black text-[#01422e] dark:text-emerald-300">
+                              ₹{curr}
+                            </span>
+                            {orig > curr && (
+                              <span className="text-base sm:text-xl text-gray-400 line-through font-semibold">
+                                ₹{orig}
+                              </span>
+                            )}
+                            {saves > 0 && (
+                              <span className="bg-emerald-100 text-emerald-800 text-xs sm:text-sm font-black px-3.5 py-1 rounded-full border border-emerald-300 shadow-2xs flex items-center gap-1">
+                                <span>🎉</span> Save ₹{saves} ({disc}% OFF)
+                              </span>
+                            )}
+                            {currentPopularItem.product.weight && (
+                              <span className="text-xs font-semibold text-gray-700 dark:text-gray-200 bg-white dark:bg-[#18261f] px-3 py-1 rounded-full border border-[#dfcbba] dark:border-emerald-900">
+                                {currentPopularItem.product.weight}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                      {/* Actions */}
+                      <div className="pt-3 flex items-center gap-3 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => handleBuyNow(currentPopularItem.product)}
+                          className="relative overflow-hidden group w-full sm:w-auto px-8 py-3.5 bg-amber-50 dark:bg-amber-400 active:bg-agri-gold border-2 border-agri-gold text-[#01422e] dark:!text-black text-xs sm:text-sm font-bold rounded-none shadow-sm transition-colors duration-300 flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+                        >
+                          <span className="hidden md:block absolute inset-0 w-0 bg-agri-gold transition-all duration-300 ease-out group-hover:w-full" />
+                          <Zap className="relative z-10 w-4 h-4 fill-[#01422e] dark:fill-black text-[#01422e] dark:text-black transition-colors" />
+                          <span className="relative z-10 font-bold text-[#01422e] dark:!text-black transition-colors">
+                            {currentPopularItem.product.buttonText || 'Buy Now'}
+                          </span>
+                        </button>
+
+                        <Link
+                          href={currentPopularItem.product.buttonLink || `/products/${currentPopularItem.product._id || currentPopularItem.product.id || currentPopularItem.product.slug}`}
+                          className="relative overflow-hidden group w-full sm:w-auto px-6 py-3.5 bg-[#01422e] md:bg-[#eef5f1] border-2 border-[#01422e] text-white md:text-[#01422e] text-xs sm:text-sm font-bold rounded-none shadow-xs transition-colors duration-300 flex items-center justify-center gap-2 active:scale-95"
+                        >
+                          <span className="hidden md:block absolute inset-0 w-0 bg-[#01422e] transition-all duration-300 ease-out group-hover:w-full" />
+                          <ShoppingBag className="relative z-10 w-4 h-4 text-white md:text-[#01422e] md:group-hover:text-white transition-colors" />
+                          <span className="relative z-10 transition-colors md:group-hover:text-white">
+                            View Full Details
+                          </span>
+                        </Link>
+                      </div>
+
+                      {/* Mobile App Style Bottom Slider Navigation (md:hidden) */}
+                      {showcaseList.length > 1 && (
+                        <div className="flex md:hidden items-center justify-between pt-4 border-t border-[#dfcbba]/60 dark:border-emerald-950 mt-4">
+                          <button
+                            type="button"
+                            onClick={handlePrevPopular}
+                            className="px-3.5 py-2 rounded-full bg-white dark:bg-[#18261f] border border-[#dfcbba] dark:border-emerald-900 text-[#01422e] dark:text-emerald-300 font-bold text-xs flex items-center gap-1 shadow-2xs active:scale-95"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                            <span>Prev</span>
+                          </button>
+                          <div className="flex items-center gap-1.5">
+                            {showcaseList.map((_, idx) => (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => setPopularIndex(idx)}
+                                className={`h-2 rounded-full transition-all ${
+                                  idx === safePopularIndex ? 'w-5 bg-[#01422e] dark:bg-emerald-400' : 'w-2 bg-gray-300 dark:bg-emerald-900'
+                                }`}
+                                aria-label={`Slide ${idx + 1}`}
+                              />
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleNextPopular}
+                            className="px-3.5 py-2 rounded-full bg-white dark:bg-[#18261f] border border-[#dfcbba] dark:border-emerald-900 text-[#01422e] dark:text-emerald-300 font-bold text-xs flex items-center gap-1 shadow-2xs active:scale-95"
+                          >
+                            <span>Next</span>
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+
+                    </div>
+
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* ================= 9. KNOW YOUR FARMS & TEXT REVIEWS ================= */}
         
         {/* Part A: Know Your Farms Image-Led Section with Button Linking to /farm-life */}
@@ -1186,13 +1548,13 @@ export default function HomePage() {
                 <div className="lg:col-span-7 p-8 sm:p-12 lg:p-16 space-y-5">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-agri-gold uppercase tracking-widest bg-white/10 px-4 py-1.5 rounded-full border border-agri-gold/30">
                     <Leaf className="w-3.5 h-3.5 text-agri-gold" />
-                    <span>Pure Soil & Native Wisdom</span>
+                    <span>{sectionHeadings.knowYourFarmsTag || 'Pure Soil & Native Wisdom'}</span>
                   </span>
                   <h2 className="font-serif text-3xl sm:text-5xl font-bold leading-tight">
-                    Know Your Farms & Vedic Roots
+                    {sectionHeadings.knowYourFarmsTitle || 'Know Your Farms & Vedic Roots'}
                   </h2>
                   <p className="text-xs sm:text-sm text-gray-200 leading-relaxed max-w-xl">
-                    Step inside our Gaushalas and traditional milling grounds. See how we care for indigenous Gir cows, harvest stone-ground wheat, and preserve the pristine integrity of every staple before it reaches your family kitchen.
+                    {sectionHeadings.knowYourFarmsSubtitle || 'Step inside our Gaushalas and traditional milling grounds. See how we care for indigenous Gir cows, harvest stone-ground wheat, and preserve the pristine integrity of every staple before it reaches your family kitchen.'}
                   </p>
 
                   <div className="pt-2 flex flex-wrap gap-4">

@@ -32,8 +32,8 @@ export default function AdminHeroPage() {
     homeIntroSubtitle: 'Pure Gir cow Bilona Ghee, freshly stone-milled flours, and organic spices cultivated with traditional Ahimsa wisdom.',
 
     categoriesTag: 'Organic Staples',
-    categoriesTitle: 'Heritage Categories',
-    categoriesSubtitle: 'Pure Gir cow bilona ghee, cold stone-milled whole wheat flours, and sun-dried organic spices',
+    categoriesTitle: 'Shop by Category',
+    categoriesSubtitle: 'Explore our range of pure & organic essentials',
 
     bestsellersTag: 'Farm-Fresh Essentials',
     bestsellersTitle: 'Featured Bestsellers',
@@ -43,21 +43,43 @@ export default function AdminHeroPage() {
     bestSellingTitle: 'Best Selling Products',
     bestSellingSubtitle: 'Our highest-reordered traditional essentials loved for authentic taste and purity.',
 
+    usp1Title: 'Bilona Churned',
+    usp1Subtitle: 'Wooden-bilora method',
+    usp2Title: 'Cold Stone-Milled',
+    usp2Subtitle: 'Retains bran & fibers',
+    usp3Title: 'Ahimsa Sourced',
+    usp3Subtitle: 'Cruelty-free native cows',
+    usp4Title: 'NABL Certified',
+    usp4Subtitle: 'Zero synthetic chemicals',
+
     videoReviewsTag: 'Real Video Reviews & Unboxing Reels',
     videoReviewsTitle: 'Loved by Families Across India',
     videoReviewsSubtitle: 'Watch genuine customer experiences, kitchen recipes & authentic feedback on our farm-pure staples.',
 
     newArrivalsTag: 'Fresh Harvest Batch',
-    newArrivalsTitle: 'New Harvest & New Arrivals',
-    newArrivalsSubtitle: 'Newly packaged farm batches, freshly milled stone flours & authentic whole spices',
+    newArrivalsTitle: 'New Arrivals Fresh Harvest',
+    newArrivalsSubtitle: 'Newly added organic essentials from our trusted farms.',
+
+    comboOffersTag: 'Seasonal Savings & Bundles',
+    comboOffersTitle: 'Discounts & Vedic Combo Offers',
+    comboOffersSubtitle: 'Handcrafted pure farm hampers, value family packs, and limited-harvest pantry discounts.',
 
     onlyForYouTag: 'Curated Selection',
     onlyForYouTitle: 'Only For You',
     onlyForYouSubtitle: 'Hand-selected standout pure staples — special curated picks from our organic farms.',
 
+    knowYourFarmsTag: 'Pure Soil & Native Wisdom',
+    knowYourFarmsTitle: 'Know Your Farms & Vedic Roots',
+    knowYourFarmsSubtitle: 'Step inside our Gaushalas and traditional milling grounds. See how we care for indigenous Gir cows, harvest stone-ground wheat, and preserve the pristine integrity of every staple before it reaches your family kitchen.',
+
     customerReviewsTag: 'Patron Blessings & Experiences',
     customerReviewsTitle: 'What Families Say About Agrivedam',
-    customerReviewsSubtitle: 'Genuine words of trust from households relishing pure wooden-churned A2 Bilona Ghee, stone-ground flours, and indigenous spices.'
+    customerReviewsSubtitle: 'Genuine words of trust from households relishing pure wooden-churned A2 Bilona Ghee, stone-ground flours, and indigenous spices.',
+
+    productsPageTag: 'All Natural Certified',
+    productsPageTitle: 'Our Pure Ayurvedic Pantry',
+    categoriesPageTag: 'Organic Heritage Categories',
+    categoriesPageTitle: 'All Product Categories'
   });
   const [savingHeadings, setSavingHeadings] = useState(false);
 
@@ -116,18 +138,36 @@ export default function AdminHeroPage() {
           bestSellingTag: s.bestSellingTag || prev.bestSellingTag,
           bestSellingTitle: s.bestSellingTitle || prev.bestSellingTitle,
           bestSellingSubtitle: s.bestSellingSubtitle || prev.bestSellingSubtitle,
+          usp1Title: s.usp1Title || prev.usp1Title,
+          usp1Subtitle: s.usp1Subtitle || prev.usp1Subtitle,
+          usp2Title: s.usp2Title || prev.usp2Title,
+          usp2Subtitle: s.usp2Subtitle || prev.usp2Subtitle,
+          usp3Title: s.usp3Title || prev.usp3Title,
+          usp3Subtitle: s.usp3Subtitle || prev.usp3Subtitle,
+          usp4Title: s.usp4Title || prev.usp4Title,
+          usp4Subtitle: s.usp4Subtitle || prev.usp4Subtitle,
           videoReviewsTag: s.videoReviewsTag || prev.videoReviewsTag,
           videoReviewsTitle: s.videoReviewsTitle || prev.videoReviewsTitle,
           videoReviewsSubtitle: s.videoReviewsSubtitle || prev.videoReviewsSubtitle,
           newArrivalsTag: s.newArrivalsTag || prev.newArrivalsTag,
           newArrivalsTitle: s.newArrivalsTitle || prev.newArrivalsTitle,
           newArrivalsSubtitle: s.newArrivalsSubtitle || prev.newArrivalsSubtitle,
+          comboOffersTag: s.comboOffersTag || prev.comboOffersTag,
+          comboOffersTitle: s.comboOffersTitle || prev.comboOffersTitle,
+          comboOffersSubtitle: s.comboOffersSubtitle || prev.comboOffersSubtitle,
           onlyForYouTag: s.onlyForYouTag || prev.onlyForYouTag,
           onlyForYouTitle: s.onlyForYouTitle || prev.onlyForYouTitle,
           onlyForYouSubtitle: s.onlyForYouSubtitle || prev.onlyForYouSubtitle,
+          knowYourFarmsTag: s.knowYourFarmsTag || prev.knowYourFarmsTag,
+          knowYourFarmsTitle: s.knowYourFarmsTitle || prev.knowYourFarmsTitle,
+          knowYourFarmsSubtitle: s.knowYourFarmsSubtitle || prev.knowYourFarmsSubtitle,
           customerReviewsTag: s.customerReviewsTag || prev.customerReviewsTag,
           customerReviewsTitle: s.customerReviewsTitle || prev.customerReviewsTitle,
           customerReviewsSubtitle: s.customerReviewsSubtitle || prev.customerReviewsSubtitle,
+          productsPageTag: s.productsPageTag || prev.productsPageTag,
+          productsPageTitle: s.productsPageTitle || prev.productsPageTitle,
+          categoriesPageTag: s.categoriesPageTag || prev.categoriesPageTag,
+          categoriesPageTitle: s.categoriesPageTitle || prev.categoriesPageTitle,
         }));
       }
       if (heroRes.success && heroRes.slides && heroRes.slides.length > 0) {
@@ -706,7 +746,7 @@ export default function AdminHeroPage() {
                     type="text"
                     value={headings.categoriesTitle}
                     onChange={(e) => setHeadings(prev => ({ ...prev, categoriesTitle: e.target.value }))}
-                    placeholder="e.g. Heritage Categories"
+                    placeholder="e.g. Shop by Category"
                     className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
                   />
                 </div>
@@ -718,7 +758,7 @@ export default function AdminHeroPage() {
                   type="text"
                   value={headings.categoriesSubtitle}
                   onChange={(e) => setHeadings(prev => ({ ...prev, categoriesSubtitle: e.target.value }))}
-                  placeholder="e.g. Pure Gir cow bilona ghee, cold stone-milled whole wheat flours, and sun-dried organic spices"
+                  placeholder="e.g. Explore our range of pure & organic essentials"
                   className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
                 />
               </div>
@@ -814,6 +854,90 @@ export default function AdminHeroPage() {
               </div>
             </div>
 
+            {/* Section: USP / Trust Highlights Bar (4 Items) */}
+            <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-teal-600" />
+                <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
+                  USP / Trust Highlights Bar (4 Badges)
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-3.5 rounded-xl bg-white border border-gray-200 space-y-2.5">
+                  <label className="block text-[11px] font-bold text-[#01422e] uppercase">Trust Item 1 Heading &amp; Subheading</label>
+                  <input
+                    type="text"
+                    value={headings.usp1Title}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, usp1Title: e.target.value }))}
+                    placeholder="e.g. Bilona Churned"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                  <input
+                    type="text"
+                    value={headings.usp1Subtitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, usp1Subtitle: e.target.value }))}
+                    placeholder="e.g. Wooden-bilora method"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-white border border-gray-200 space-y-2.5">
+                  <label className="block text-[11px] font-bold text-[#01422e] uppercase">Trust Item 2 Heading &amp; Subheading</label>
+                  <input
+                    type="text"
+                    value={headings.usp2Title}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, usp2Title: e.target.value }))}
+                    placeholder="e.g. Cold Stone-Milled"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                  <input
+                    type="text"
+                    value={headings.usp2Subtitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, usp2Subtitle: e.target.value }))}
+                    placeholder="e.g. Retains bran & fibers"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-white border border-gray-200 space-y-2.5">
+                  <label className="block text-[11px] font-bold text-[#01422e] uppercase">Trust Item 3 Heading &amp; Subheading</label>
+                  <input
+                    type="text"
+                    value={headings.usp3Title}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, usp3Title: e.target.value }))}
+                    placeholder="e.g. Ahimsa Sourced"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                  <input
+                    type="text"
+                    value={headings.usp3Subtitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, usp3Subtitle: e.target.value }))}
+                    placeholder="e.g. Cruelty-free native cows"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-white border border-gray-200 space-y-2.5">
+                  <label className="block text-[11px] font-bold text-[#01422e] uppercase">Trust Item 4 Heading &amp; Subheading</label>
+                  <input
+                    type="text"
+                    value={headings.usp4Title}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, usp4Title: e.target.value }))}
+                    placeholder="e.g. NABL Certified"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                  <input
+                    type="text"
+                    value={headings.usp4Subtitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, usp4Subtitle: e.target.value }))}
+                    placeholder="e.g. Zero synthetic chemicals"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
             {/* Section 2: Loved by Families Across India (Customer Video Reviews) */}
             <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
               <div className="flex items-center gap-2">
@@ -898,7 +1022,52 @@ export default function AdminHeroPage() {
                   type="text"
                   value={headings.newArrivalsSubtitle}
                   onChange={(e) => setHeadings(prev => ({ ...prev, newArrivalsSubtitle: e.target.value }))}
-                  placeholder="e.g. Newly packaged farm batches, freshly milled stone flours &amp; authentic whole spices"
+                  placeholder="e.g. Newly added organic essentials from our trusted farms."
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Section: Discounts & Vedic Combo Offers */}
+            <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-fuchsia-500" />
+                <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
+                  Section: Discounts &amp; Vedic Combo Offers
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tag / Badge Line</label>
+                  <input
+                    type="text"
+                    value={headings.comboOffersTag}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, comboOffersTag: e.target.value }))}
+                    placeholder="e.g. Seasonal Savings &amp; Bundles"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Main Section Title</label>
+                  <input
+                    type="text"
+                    value={headings.comboOffersTitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, comboOffersTitle: e.target.value }))}
+                    placeholder="e.g. Discounts &amp; Vedic Combo Offers"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Subtitle / Description Line</label>
+                <input
+                  type="text"
+                  value={headings.comboOffersSubtitle}
+                  onChange={(e) => setHeadings(prev => ({ ...prev, comboOffersSubtitle: e.target.value }))}
+                  placeholder="e.g. Handcrafted pure farm hampers, value family packs, and limited-harvest pantry discounts."
                   className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
                 />
               </div>
@@ -949,6 +1118,51 @@ export default function AdminHeroPage() {
               </div>
             </div>
 
+            {/* Section: Know Your Farms & Vedic Roots (Homepage Banner) */}
+            <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-green-700" />
+                <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
+                  Section: Know Your Farms &amp; Vedic Roots (Homepage)
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tag / Badge Line</label>
+                  <input
+                    type="text"
+                    value={headings.knowYourFarmsTag}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, knowYourFarmsTag: e.target.value }))}
+                    placeholder="e.g. Pure Soil &amp; Native Wisdom"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Main Section Title</label>
+                  <input
+                    type="text"
+                    value={headings.knowYourFarmsTitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, knowYourFarmsTitle: e.target.value }))}
+                    placeholder="e.g. Know Your Farms &amp; Vedic Roots"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Subtitle / Description Line</label>
+                <textarea
+                  rows={2}
+                  value={headings.knowYourFarmsSubtitle}
+                  onChange={(e) => setHeadings(prev => ({ ...prev, knowYourFarmsSubtitle: e.target.value }))}
+                  placeholder="e.g. Step inside our Gaushalas and traditional milling grounds..."
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+            </div>
+
             {/* Section 5: Patron Blessings & Customer Reviews */}
             <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
               <div className="flex items-center gap-2">
@@ -991,6 +1205,62 @@ export default function AdminHeroPage() {
                   placeholder="e.g. Genuine words of trust from households relishing pure wooden-churned A2 Bilona Ghee, stone-ground flours, and indigenous spices."
                   className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
                 />
+              </div>
+            </div>
+
+            {/* Storefront Inner Pages (Products & Categories Banners) */}
+            <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
+                <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
+                  Inner Store Pages: All Products &amp; All Categories Page Headings
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Products Page Badge Tag</label>
+                  <input
+                    type="text"
+                    value={headings.productsPageTag}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, productsPageTag: e.target.value }))}
+                    placeholder="e.g. All Natural Certified"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Products Page Main Heading</label>
+                  <input
+                    type="text"
+                    value={headings.productsPageTitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, productsPageTitle: e.target.value }))}
+                    placeholder="e.g. Our Pure Ayurvedic Pantry"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Categories Page Badge Tag</label>
+                  <input
+                    type="text"
+                    value={headings.categoriesPageTag}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, categoriesPageTag: e.target.value }))}
+                    placeholder="e.g. Organic Heritage Categories"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Categories Page Main Heading</label>
+                  <input
+                    type="text"
+                    value={headings.categoriesPageTitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, categoriesPageTitle: e.target.value }))}
+                    placeholder="e.g. All Product Categories"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
               </div>
             </div>
 

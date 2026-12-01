@@ -151,11 +151,47 @@ export function AuthProvider({ children }) {
         }
 
         if (userTok) {
-          // Validate Customer User in MongoDB with explicit user token
-          try {
-            const meRes = await api.getMe(userTok);
-            if (meRes && meRes.success && meRes.user && meRes.user.role !== 'admin') {
-              if (meRes.user.isBlocked) {
+          if (isTokenExpired(userTok)) {
+            deleteCookie('agrivedam_token');
+            try {
+              localStorage.removeItem('agrivedam_token');
+              localStorage.removeItem('agrivedam_user');
+            } catch (e) {}
+            setToken(null);
+            setUser(null);
+          } else {
+            // Validate Customer User in MongoDB with explicit user token
+            try {
+              const meRes = await api.getMe(userTok);
+              if (meRes && meRes.success && meRes.user && meRes.user.role !== 'admin') {
+                if (meRes.user.isBlocked) {
+                  deleteCookie('agrivedam_token');
+                  try {
+                    localStorage.removeItem('agrivedam_token');
+                    localStorage.removeItem('agrivedam_user');
+                  } catch (e) {}
+                  setToken(null);
+                  setUser(null);
+                  setAuthModalMessage('Your account is temporary blocked');
+                  setAuthModalOpen(true);
+                } else {
+                  setToken(userTok);
+                  setUser(meRes.user);
+                  try {
+                    localStorage.setItem('agrivedam_token', userTok);
+                    localStorage.setItem('agrivedam_user', JSON.stringify(meRes.user));
+                  } catch (e) {}
+                }
+              } else if (
+                meRes &&
+                (meRes.message === 'User not found' ||
+                 meRes.status === 401 ||
+                 (meRes.message && (
+                   meRes.message.toLowerCase().includes('token failed') ||
+                   meRes.message.toLowerCase().includes('jwt expired') ||
+                   meRes.message.toLowerCase().includes('not authorized')
+                 )))
+              ) {
                 deleteCookie('agrivedam_token');
                 try {
                   localStorage.removeItem('agrivedam_token');
@@ -163,30 +199,12 @@ export function AuthProvider({ children }) {
                 } catch (e) {}
                 setToken(null);
                 setUser(null);
-                setAuthModalMessage('Your account is temporary blocked');
-                setAuthModalOpen(true);
-              } else {
-                setToken(userTok);
-                setUser(meRes.user);
-                try {
-                  localStorage.setItem('agrivedam_token', userTok);
-                  localStorage.setItem('agrivedam_user', JSON.stringify(meRes.user));
-                } catch (e) {}
+                setAuthModalMessage('');
               }
-            } else if (meRes && (meRes.message === 'User not found' || meRes.status === 401)) {
-              // Only remove session if user was actually deleted from database
-              deleteCookie('agrivedam_token');
-              try {
-                localStorage.removeItem('agrivedam_token');
-                localStorage.removeItem('agrivedam_user');
-              } catch (e) {}
-              setToken(null);
-              setUser(null);
-              setAuthModalMessage('');
+            } catch (e) {
+              // Network failure or temporary delay - DO NOT log out customer
+              console.warn('Session verification delayed, keeping cached login session');
             }
-          } catch (e) {
-            // Network failure or temporary delay - DO NOT log out customer
-            console.warn('Session verification delayed, keeping cached login session');
           }
         }
       } catch (err) {
@@ -262,9 +280,24 @@ export function AuthProvider({ children }) {
     const handleAdminSessionExpired = () => {
       adminLogout();
     };
+    const handleCustomerSessionExpired = (e) => {
+      deleteCookie('agrivedam_token');
+      try {
+        localStorage.removeItem('agrivedam_token');
+        localStorage.removeItem('agrivedam_user');
+      } catch (err) {}
+      setToken(null);
+      setUser(null);
+      setAuthModalMessage(e?.detail?.message || 'Your session has expired. Please sign in again.');
+      setAuthModalOpen(true);
+    };
     if (typeof window !== 'undefined') {
       window.addEventListener('agrivedam_admin_session_expired', handleAdminSessionExpired);
-      return () => window.removeEventListener('agrivedam_admin_session_expired', handleAdminSessionExpired);
+      window.addEventListener('agrivedam_customer_session_expired', handleCustomerSessionExpired);
+      return () => {
+        window.removeEventListener('agrivedam_admin_session_expired', handleAdminSessionExpired);
+        window.removeEventListener('agrivedam_customer_session_expired', handleCustomerSessionExpired);
+      };
     }
   }, []);
 

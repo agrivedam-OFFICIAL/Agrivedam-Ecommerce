@@ -15,6 +15,7 @@ const AboutContentModel = require('../models/AboutContent');
 const OnlyForYouModel = require('../models/OnlyForYou');
 const PolicyModel = require('../models/Policy');
 const BlogModel = require('../models/Blog');
+const DeliverySettingsModel = require('../models/DeliverySettings');
 
 const DB_FILE = path.join(__dirname, '..', 'data', 'db_store.json');
 
@@ -824,18 +825,60 @@ const Storage = {
 
   // ---- ORDERS & TRACKING ----
   async getOrders(filter = {}) {
+    const normalizePhone = (p) => {
+      const digits = String(p || '').replace(/\D/g, '');
+      return digits.length >= 10 ? digits.slice(-10) : '';
+    };
+    const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    const hasUserFilter = Boolean(filter.userId || filter.userEmail || filter.userPhone);
+    const cleanEmail = filter.userEmail ? String(filter.userEmail).trim().toLowerCase() : '';
+    let cleanPhone = normalizePhone(filter.userPhone);
+    if (!cleanPhone && cleanEmail && cleanEmail.endsWith('@customer.agrivedam.com')) {
+      cleanPhone = normalizePhone(cleanEmail.split('@')[0]);
+    }
+
+    const matchesLocalOrder = (o) => {
+      if (!hasUserFilter) return true;
+      if (filter.userId && o.user && String(o.user) === String(filter.userId)) return true;
+      if (cleanEmail && o.customerDetails && o.customerDetails.email) {
+        if (String(o.customerDetails.email).trim().toLowerCase() === cleanEmail) return true;
+      }
+      if (cleanPhone && o.customerDetails && o.customerDetails.phone) {
+        const orderEmail = String(o.customerDetails.email || '').trim().toLowerCase();
+        if (orderEmail !== 'test@agrivedam.com' && normalizePhone(o.customerDetails.phone) === cleanPhone) return true;
+      }
+      return false;
+    };
+
     if (getIsConnected()) {
       try {
-        const q = {};
-        if (filter.userId) q.user = filter.userId;
-        return await OrderModel.find(q).sort({ createdAt: -1 });
-      } catch (e) {}
+        if (!hasUserFilter) {
+          return await OrderModel.find({}).sort({ createdAt: -1 });
+        }
+        const orConditions = [];
+        if (filter.userId && mongoose.isValidObjectId(filter.userId)) {
+          orConditions.push({ user: filter.userId });
+        }
+        if (cleanEmail) {
+          orConditions.push({ 'customerDetails.email': new RegExp(`^${escapeRegex(cleanEmail)}$`, 'i') });
+        }
+        if (cleanPhone) {
+          orConditions.push({
+            'customerDetails.phone': new RegExp(`${cleanPhone}$`),
+            'customerDetails.email': { $ne: 'test@agrivedam.com' }
+          });
+        }
+        if (orConditions.length > 0) {
+          return await OrderModel.find({ $or: orConditions }).sort({ createdAt: -1 });
+        }
+        return [];
+      } catch (e) {
+        console.warn('Error querying orders from MongoDB, using local fallback:', e.message);
+      }
     }
-    let list = [...(localDB.orders || [])];
-    if (filter.userId) {
-      list = list.filter(o => o.user === filter.userId || (o.customerDetails && o.customerDetails.email === filter.userEmail));
-    }
-    return list.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+    return (localDB.orders || []).filter(matchesLocalOrder).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   },
 
   async getOrderByNumber(orderNumber) {
@@ -1562,6 +1605,24 @@ const Storage = {
 
   // ---- DELIVERY SETTINGS ----
   async getDeliverySettings() {
+    if (getIsConnected()) {
+      try {
+        let settings = await DeliverySettingsModel.findOne();
+        if (!settings) {
+          const initial = localDB.deliverySettings || {
+            freeDeliveryThreshold: 999,
+            standardDeliveryCharge: 70
+          };
+          settings = await DeliverySettingsModel.create({
+            freeDeliveryThreshold: Number(initial.freeDeliveryThreshold) || 999,
+            standardDeliveryCharge: Number(initial.standardDeliveryCharge) || 70
+          });
+        }
+        return settings;
+      } catch (e) {
+        console.warn('Fallback to local for getDeliverySettings:', e.message);
+      }
+    }
     if (!localDB.deliverySettings) {
       localDB.deliverySettings = {
         freeDeliveryThreshold: 999,
@@ -1573,6 +1634,27 @@ const Storage = {
   },
 
   async updateDeliverySettings(data) {
+    if (getIsConnected()) {
+      try {
+        let settings = await DeliverySettingsModel.findOne();
+        if (!settings) {
+          settings = new DeliverySettingsModel({
+            freeDeliveryThreshold: 999,
+            standardDeliveryCharge: 70
+          });
+        }
+        if (data.freeDeliveryThreshold !== undefined) {
+          settings.freeDeliveryThreshold = Number(data.freeDeliveryThreshold) || 0;
+        }
+        if (data.standardDeliveryCharge !== undefined) {
+          settings.standardDeliveryCharge = Number(data.standardDeliveryCharge) || 0;
+        }
+        await settings.save();
+        return settings;
+      } catch (e) {
+        console.warn('Fallback to local for updateDeliverySettings:', e.message);
+      }
+    }
     if (!localDB.deliverySettings) {
       localDB.deliverySettings = {
         freeDeliveryThreshold: 999,
@@ -1587,6 +1669,84 @@ const Storage = {
     }
     saveLocalDB(localDB);
     return localDB.deliverySettings;
+  },
+
+  // ---- OFFER & SECTION HEADINGS SETTINGS ----
+  async getOfferSettings() {
+    if (getIsConnected()) {
+      try {
+        const SpecialOfferModel = require('../models/SpecialOffer');
+        const settings = await SpecialOfferModel.findOne();
+        if (settings) return settings;
+      } catch (e) {
+        console.warn('Fallback to local for getOfferSettings:', e.message);
+      }
+    }
+    return localDB.offerSettings || null;
+  },
+
+  async updateOfferSettings(data) {
+    const allowedKeys = [
+      'topStripText', 'freeDeliveryText', 'freeDeliveryThreshold', 'promoBadge',
+      'feedbackSectionVisible', 'feedbackMode',
+      'homeIntroTag', 'homeIntroTitle', 'homeIntroSubtitle',
+      'categoriesTag', 'categoriesTitle', 'categoriesSubtitle',
+      'bestsellersTag', 'bestsellersTitle', 'bestsellersSubtitle',
+      'bestSellingTag', 'bestSellingTitle', 'bestSellingSubtitle',
+      'usp1Title', 'usp1Subtitle', 'usp2Title', 'usp2Subtitle',
+      'usp3Title', 'usp3Subtitle', 'usp4Title', 'usp4Subtitle',
+      'videoReviewsTag', 'videoReviewsTitle', 'videoReviewsSubtitle',
+      'newArrivalsTag', 'newArrivalsTitle', 'newArrivalsSubtitle',
+      'comboOffersTag', 'comboOffersTitle', 'comboOffersSubtitle',
+      'onlyForYouTag', 'onlyForYouTitle', 'onlyForYouSubtitle',
+      'knowYourFarmsTag', 'knowYourFarmsTitle', 'knowYourFarmsSubtitle',
+      'customerReviewsTag', 'customerReviewsTitle', 'customerReviewsSubtitle',
+      'productsPageTag', 'productsPageTitle',
+      'categoriesPageTag', 'categoriesPageTitle',
+      'footerBgImage', 'footerDescription', 'footerCopyright'
+    ];
+
+    if (getIsConnected()) {
+      try {
+        const SpecialOfferModel = require('../models/SpecialOffer');
+        let settings = await SpecialOfferModel.findOne();
+        if (!settings) {
+          settings = new SpecialOfferModel();
+        }
+        for (const key of allowedKeys) {
+          if (data[key] !== undefined) {
+            if (key === 'freeDeliveryThreshold') {
+              settings[key] = Number(data[key]);
+            } else if (key === 'feedbackSectionVisible') {
+              settings[key] = Boolean(data[key]);
+            } else {
+              settings[key] = data[key];
+            }
+          }
+        }
+        await settings.save();
+        return settings;
+      } catch (e) {
+        console.warn('Fallback to local for updateOfferSettings:', e.message);
+      }
+    }
+
+    if (!localDB.offerSettings) {
+      localDB.offerSettings = {};
+    }
+    for (const key of allowedKeys) {
+      if (data[key] !== undefined) {
+        if (key === 'freeDeliveryThreshold') {
+          localDB.offerSettings[key] = Number(data[key]);
+        } else if (key === 'feedbackSectionVisible') {
+          localDB.offerSettings[key] = Boolean(data[key]);
+        } else {
+          localDB.offerSettings[key] = data[key];
+        }
+      }
+    }
+    saveLocalDB(localDB);
+    return localDB.offerSettings;
   },
 
   // ---- USER CART, WISHLIST & COUPON (DIRECT DATABASE PERSISTENCE) ----
