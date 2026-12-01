@@ -522,7 +522,7 @@ export default function Navbar() {
               <Link
                 href="/categories"
                 className={`relative py-1 transition-colors whitespace-nowrap flex items-center gap-1 cursor-pointer ${
-                  categoryDropdownOpen || pathname.startsWith('/categories') || pathname.startsWith('/products')
+                  categoryDropdownOpen || pathname.startsWith('/categories') || pathname === '/products'
                     ? 'text-agri-gold-dark font-black'
                     : 'text-gray-700 hover:text-[#01422e]'
                 }`}
@@ -531,7 +531,7 @@ export default function Navbar() {
               >
                 <span>Shop by Category</span>
                 <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${categoryDropdownOpen ? 'rotate-180 text-agri-gold-dark' : 'text-gray-500'}`} />
-                {(pathname.startsWith('/categories') || (pathname.startsWith('/products') && !categoryDropdownOpen)) && (
+                {(pathname.startsWith('/categories') || (pathname === '/products' && !categoryDropdownOpen)) && (
                   <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-agri-gold rounded-full" />
                 )}
               </Link>
@@ -1033,7 +1033,7 @@ export default function Navbar() {
                   type="button"
                   onClick={() => setMobileCategoryExpanded(!mobileCategoryExpanded)}
                   className={`w-full px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between transition cursor-pointer ${
-                    mobileCategoryExpanded || pathname.startsWith('/products') || pathname.startsWith('/categories')
+                    mobileCategoryExpanded || pathname.startsWith('/categories') || pathname === '/products'
                       ? 'bg-[#f5efe6] text-[#01422e]'
                       : 'text-gray-800 hover:bg-agri-cream/40'
                   }`}
