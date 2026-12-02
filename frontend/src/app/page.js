@@ -449,7 +449,7 @@ export default function HomePage() {
         {/* ================= 3. SHOP BY CATEGORY SECTION (Desktop / Tablet below Hero; Mobile above Hero) ================= */}
         <section className="py-2 sm:py-8 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
           
-          <div className="hidden sm:block py-4 mb-8 space-y-6">
+          <div className="hidden sm:block pt-4 pb-2 mb-2 space-y-6">
             
             {/* Minimalist Editorial Header (No Border, No Heavy Box) */}
             <div className="flex items-end justify-between gap-4">
@@ -540,8 +540,14 @@ export default function HomePage() {
 
           </div>
 
+          {/* Full-Width Subtle Light Divider Between Categories & Products */}
+          <div
+            className="hidden sm:block w-screen relative left-1/2 -translate-x-1/2 h-[1px] my-4"
+            style={{ backgroundColor: '#e5d8c5' }}
+          />
+
           {/* Single-Row Filtered Products Directly Beneath Selected Category */}
-          <div className="mt-2 sm:-mt-2">
+          <div className="mt-2 sm:mt-0">
             {/* Header kept only on mobile; hidden on sm+ so products start directly beneath categories */}
             <div className="sm:hidden mb-4 pb-2.5 border-b border-[#dfcbba]/50">
               <div className="flex items-center justify-between gap-2">
