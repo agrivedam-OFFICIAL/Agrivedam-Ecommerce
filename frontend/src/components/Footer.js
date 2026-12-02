@@ -60,10 +60,7 @@ export default function Footer() {
                 />
               </div>
               <div className="flex flex-col">
-                <h3
-                  style={{ fontFamily: '"The Seasons", "Playfair Display", "Cinzel", Georgia, serif' }}
-                  className="font-agrivedam-logo text-xl sm:text-2xl font-bold text-[#01422e] tracking-widest leading-none"
-                >
+                <h3 className="font-agrivedam-logo text-xl sm:text-2xl text-[#113c1a] leading-none">
                   AGRIVEDAM
                 </h3>
                 <p
@@ -91,7 +88,9 @@ export default function Footer() {
               </div>
               <div className="flex items-center gap-2">
                 <Mail className="w-3.5 h-3.5 text-agri-gold-dark flex-shrink-0" />
-                <span>care@agrivedam.com</span>
+                <a href="mailto:care.agrivedam@gmail.com" className="hover:text-[#01422e] transition-colors">
+                  care.agrivedam@gmail.com
+                </a>
               </div>
             </div>
 

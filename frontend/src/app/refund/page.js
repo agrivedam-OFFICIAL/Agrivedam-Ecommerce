@@ -69,7 +69,7 @@ export default function RefundPolicyPage() {
             <section className="space-y-3 pt-4 border-t border-gray-100">
               <h2 className="font-serif text-xl font-bold text-[#01422e]">3. How to Request a Refund</h2>
               <p>
-                To raise a refund request, simply write to us at <a href="mailto:care@agrivedam.com" className="font-bold text-[#01422e] underline">care@agrivedam.com</a> or WhatsApp our support line at <span className="font-bold text-[#01422e]">+91 9610058300</span> with your Order ID and photo/video of the issue.
+                To raise a refund request, simply write to us at <a href="mailto:care.agrivedam@gmail.com" className="font-bold text-[#01422e] underline">care.agrivedam@gmail.com</a> or WhatsApp our support line at <span className="font-bold text-[#01422e]">+91 9610058300</span> with your Order ID and photo/video of the issue.
               </p>
             </section>
           </div>

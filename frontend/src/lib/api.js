@@ -187,10 +187,12 @@ export const api = {
   updateNavbarSection: (id, data) => fetchAPI(`/navbar/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteNavbarSection: (id) => fetchAPI(`/navbar/${id}`, { method: 'DELETE' }),
 
-  // Orders & Tracking
+  // Orders & Tracking + Razorpay Standard Checkout
   getOrders: () => fetchAPI('/orders'),
   trackOrder: (orderNumber) => fetchAPI(`/orders/track/${orderNumber}`),
   createOrder: (orderData) => fetchAPI('/orders', { method: 'POST', body: JSON.stringify(orderData) }),
+  createRazorpayOrder: (data) => fetchAPI('/orders/razorpay/create-order', { method: 'POST', body: JSON.stringify(data) }),
+  verifyRazorpayPayment: (data) => fetchAPI('/orders/razorpay/verify-payment', { method: 'POST', body: JSON.stringify(data) }),
   updateOrderTracking: (id, updateInfo) => fetchAPI(`/orders/${id}/tracking`, { method: 'PUT', body: JSON.stringify(updateInfo) }),
   deleteOrder: (id) => fetchAPI(`/orders/${id}`, { method: 'DELETE' }),
 

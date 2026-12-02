@@ -78,14 +78,16 @@ router.post('/apply', async (req, res) => {
       }
     }
 
-    let discount = 0;
+    const subtotalPaise = Math.max(0, Math.round((Number(orderSubtotal) + Number.EPSILON) * 100));
+    let discountPaise = 0;
     if (coupon.discountType === 'percentage') {
-      discount = Math.round((orderSubtotal * coupon.discountAmount) / 100);
+      discountPaise = Math.round((subtotalPaise * Number(coupon.discountAmount || 0)) / 100);
     } else {
-      discount = coupon.discountAmount;
+      discountPaise = Math.round((Number(coupon.discountAmount || 0) + Number.EPSILON) * 100);
     }
     // Cannot discount more than subtotal
-    discount = Math.min(discount, orderSubtotal);
+    discountPaise = Math.max(0, Math.min(discountPaise, subtotalPaise));
+    const discount = discountPaise / 100;
 
     return res.json({
       success: true,

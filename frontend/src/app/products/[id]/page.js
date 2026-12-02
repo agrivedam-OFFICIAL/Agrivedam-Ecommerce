@@ -9,6 +9,7 @@ import Footer from '../../../components/Footer';
 import ProductCard from '../../../components/ProductCard';
 import { api } from '../../../lib/api';
 import { useCart } from '../../../context/CartContext';
+import { computeProductPricing, fromPaise, toPaise, formatRupee } from '../../../lib/pricing';
 import {
   Star,
   ShoppingCart,
@@ -30,7 +31,8 @@ import {
   Check,
   Edit3,
   User,
-  ShieldCheck
+  ShieldCheck,
+  Package
 } from 'lucide-react';
 
 export default function ProductDetailPage() {
@@ -232,12 +234,18 @@ export default function ProductDetailPage() {
     : [rawImages[0], rawImages[0], rawImages[0]];
 
   const currentVariant = selectedVariant;
-  const origPrice = currentVariant ? (Number(currentVariant.originalPrice) || Number(currentVariant.price) || 0) : (Number(product.originalPrice) || Number(product.price) || 0);
-  const sellPrice = currentVariant ? (Number(currentVariant.price) || origPrice) : (Number(product.price) || origPrice);
-  const discountPct = currentVariant && currentVariant.discountPercent !== undefined
-    ? Number(currentVariant.discountPercent)
-    : (Number(product.discountPercent) || (origPrice > sellPrice ? Math.round(((origPrice - sellPrice) / origPrice) * 100) : 0));
-  const savings = origPrice > sellPrice ? origPrice - sellPrice : 0;
+  const pricingInfo = computeProductPricing({
+    price: currentVariant ? (currentVariant.price ?? product.price) : product.price,
+    originalPrice: currentVariant ? (currentVariant.originalPrice ?? product.originalPrice) : product.originalPrice,
+    discountPercent: currentVariant && currentVariant.discountPercent !== undefined
+      ? currentVariant.discountPercent
+      : product.discountPercent
+  });
+  const origPrice = pricingInfo.origPrice;
+  const sellPrice = pricingInfo.currentPrice;
+  const discountPct = pricingInfo.discountPct;
+  const savings = pricingInfo.savings;
+  const lineTotalPrice = fromPaise(toPaise(sellPrice) * Math.max(1, Number(quantity) || 1));
   const currentSku = (currentVariant && currentVariant.sku) ? currentVariant.sku : (product.sku || '');
   const currentWeightLabel = currentVariant ? (currentVariant.label || `${currentVariant.weight} ${currentVariant.unit}`) : `${product.netQuantity || '500'} ${product.quantityUnit || product.unit || 'Gram (g)'}`;
 
@@ -452,15 +460,22 @@ export default function ProductDetailPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 bg-gradient-to-r from-amber-50 to-orange-50 px-3.5 py-1.5 rounded-full border border-amber-300 shadow-2xs">
-                    <div className="flex items-center gap-0.5 text-amber-500">
-                      {[...Array(5)].map((_, i) => (
-                        <Star key={i} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                      ))}
-                    </div>
-                    <span className="font-black text-amber-950 dark:text-black text-sm">{product.rating || 4.8}</span>
-                    <span className="product-reviews-count text-gray-700 dark:text-black font-bold text-xs">({product.numReviews || 124} reviews)</span>
-                  </div>
+                  {(() => {
+                    const liveCount = reviewCount > 0 ? reviewCount : (Number(product.numReviews) > 0 ? Number(product.numReviews) : 0);
+                    const liveRating = reviewCount > 0 && avgRating > 0 ? avgRating : (liveCount > 0 && Number(product.rating) > 0 ? Number(product.rating) : 0);
+                    if (liveCount <= 0 || liveRating <= 0) return null;
+                    return (
+                      <div className="flex items-center gap-2 bg-gradient-to-r from-amber-50 to-orange-50 px-3.5 py-1.5 rounded-full border border-amber-300 shadow-2xs">
+                        <div className="flex items-center gap-0.5 text-amber-500">
+                          {[...Array(5)].map((_, i) => (
+                            <Star key={i} className={`w-3.5 h-3.5 ${i < Math.round(liveRating) ? 'fill-amber-400 text-amber-400' : 'text-amber-300'}`} />
+                          ))}
+                        </div>
+                        <span className="font-black text-amber-950 dark:text-black text-sm">{Number(liveRating).toFixed(1).replace(/\.0$/, '')}</span>
+                        <span className="product-reviews-count text-gray-700 dark:text-black font-bold text-xs">({liveCount} {liveCount === 1 ? 'review' : 'reviews'})</span>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Product Name */}
@@ -503,9 +518,14 @@ export default function ProductDetailPage() {
                       const isSelected = selectedVariant
                         ? (selectedVariant.sku ? selectedVariant.sku === v.sku : (selectedVariant.weight === v.weight && selectedVariant.unit === v.unit))
                         : idx === 0;
-                      const vPrice = Number(v.price) || 0;
-                      const vOrig = Number(v.originalPrice) || 0;
-                      const vDisc = Number(v.discountPercent) || (vOrig > vPrice ? Math.round(((vOrig - vPrice) / vOrig) * 100) : 0);
+                      const vPricing = computeProductPricing({
+                        price: v.price ?? product.price,
+                        originalPrice: v.originalPrice ?? product.originalPrice,
+                        discountPercent: v.discountPercent !== undefined ? v.discountPercent : product.discountPercent
+                      });
+                      const vPrice = vPricing.currentPrice;
+                      const vOrig = vPricing.origPrice;
+                      const vDisc = vPricing.hasDiscount ? vPricing.discountPct : 0;
 
                       return (
                         <button
@@ -530,11 +550,11 @@ export default function ProductDetailPage() {
                           </div>
                           <div className="flex items-baseline gap-1.5">
                             <span className={`text-sm font-extrabold ${isSelected ? 'text-amber-300' : 'text-[#01422e] dark:text-emerald-300'}`}>
-                              ₹{vPrice}
+                              ₹{formatRupee(vPrice)}
                             </span>
-                            {vOrig > vPrice && (
+                            {vPricing.hasDiscount && vOrig > vPrice && (
                               <span className={`text-[10px] line-through ${isSelected ? 'text-gray-300' : 'text-gray-400'}`}>
-                                ₹{vOrig}
+                                ₹{formatRupee(vOrig)}
                               </span>
                             )}
                           </div>
@@ -554,11 +574,11 @@ export default function ProductDetailPage() {
               <div className="p-4 sm:p-5 rounded-2xl bg-[#f5efe6]/70 dark:bg-[#121c17] border border-[#dfcbba] dark:border-emerald-950">
                 <div className="flex items-center gap-3 flex-wrap">
                   <span className="text-3xl sm:text-4xl font-extrabold text-[#01422e] dark:text-emerald-300 tracking-tight tabular-nums">
-                    ₹{sellPrice}
+                    ₹{formatRupee(sellPrice)}
                   </span>
                   {origPrice > sellPrice && (
                     <span className="text-base sm:text-lg text-gray-400 line-through font-medium tabular-nums">
-                      ₹{origPrice}
+                      ₹{formatRupee(origPrice)}
                     </span>
                   )}
                   {discountPct > 0 && (
@@ -571,7 +591,7 @@ export default function ProductDetailPage() {
                 <div className="flex flex-wrap items-center justify-between text-xs mt-2.5 pt-2 border-t border-[#dfcbba]/60 dark:border-emerald-950 gap-2">
                   {savings > 0 ? (
                     <span className="text-sm font-black text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5">
-                      <span>🎉</span> You Save ₹{savings} ({discountPct}% OFF)
+                      <span>🎉</span> You Save ₹{formatRupee(savings)} ({discountPct}% OFF)
                     </span>
                   ) : (
                     <span className="text-xs font-bold text-emerald-800 dark:text-emerald-400">Farm-Fresh Pure Price Guarantee</span>
@@ -671,7 +691,7 @@ export default function ProductDetailPage() {
                   >
                     <span className="absolute inset-0 w-0 bg-agri-gold transition-all duration-300 ease-out group-hover:w-full" />
                     <ShoppingCart className="relative z-10 w-4 h-4 text-[#01422e] transition-colors flex-shrink-0" />
-                    <span className="relative z-10 transition-colors text-[#01422e]">Add To Cart • ₹{sellPrice * quantity}</span>
+                    <span className="relative z-10 transition-colors text-[#01422e]">Add To Cart • ₹{formatRupee(lineTotalPrice)}</span>
                   </button>
 
                   {/* Wishlist Button (Right) */}
@@ -739,7 +759,7 @@ export default function ProductDetailPage() {
                     className="w-full py-3 px-4 bg-agri-gold active:bg-agri-gold-dark border-2 border-agri-gold text-[#01422e] font-black text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98"
                   >
                     <ShoppingCart className="w-4 h-4 text-[#01422e] flex-shrink-0" />
-                    <span className="text-[#01422e] font-black">Add To Cart • ₹{sellPrice * quantity}</span>
+                    <span className="text-[#01422e] font-black">Add To Cart • ₹{formatRupee(lineTotalPrice)}</span>
                   </button>
                 </div>
 

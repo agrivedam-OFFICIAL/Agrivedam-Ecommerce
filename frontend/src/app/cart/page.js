@@ -456,7 +456,7 @@ export default function CartPage() {
 
                   <div className="border-t border-gray-100 pt-3 flex justify-between text-base font-bold text-[#01422e]">
                     <span>Total Amount</span>
-                    <span className="font-serif text-xl font-black">₹{finalTotal}</span>
+                    <span className="font-sans text-xl font-extrabold tabular-nums">₹{finalTotal}</span>
                   </div>
                 </div>
 

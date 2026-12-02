@@ -367,9 +367,10 @@ export default function AdminProductModal({
     const disc = parseFloat(discountPercent) || 0;
     const gst = parseFloat(taxPercent) || 0;
     if (orig > 0) {
-      const discounted = disc > 0 ? (orig - (orig * disc / 100)) : orig;
-      const withGst = gst > 0 ? (discounted + (discounted * gst / 100)) : discounted;
-      setPrice(String(Math.round(withGst)));
+      const origPaise = Math.round(orig * 100);
+      const discountedPaise = disc > 0 && disc < 100 ? Math.round(origPaise * (100 - disc) / 100) : origPaise;
+      const withGstPaise = gst > 0 ? Math.round(discountedPaise + (discountedPaise * gst / 100)) : discountedPaise;
+      setPrice(String(withGstPaise / 100));
     }
   }, [originalPrice, discountPercent, taxPercent]);
 
@@ -444,8 +445,16 @@ export default function AdminProductModal({
       if (field === 'price' || field === 'originalPrice') {
         const origVal = field === 'originalPrice' ? parseFloat(value) : parseFloat(current.originalPrice);
         const prVal = field === 'price' ? parseFloat(value) : parseFloat(current.price);
-        if (origVal > 0 && prVal > 0 && origVal >= prVal) {
+        if (origVal > 0 && prVal > 0 && origVal > prVal) {
           current.discountPercent = String(Math.round(((origVal - prVal) / origVal) * 100));
+        } else if (origVal > 0 && prVal >= origVal) {
+          current.discountPercent = '0';
+        }
+      } else if (field === 'discountPercent') {
+        const origVal = parseFloat(current.originalPrice);
+        const discVal = parseFloat(value);
+        if (origVal > 0 && discVal >= 0 && discVal < 100) {
+          current.price = String(Math.round(origVal * (100 - discVal)) / 100);
         }
       }
 
@@ -511,11 +520,11 @@ export default function AdminProductModal({
     const isNewArrival = section === 'new_arrival' || section === 'both';
     const isFeaturedFinal = Boolean(featured || isBestseller);
 
-    // Format variants
+    // Format variants with 1-paise accuracy (reset stale discountPercent if MRP <= selling price)
     const formattedVariants = variants.map((v, i) => {
-      const origV = parseFloat(v.originalPrice) || orig;
-      const priceV = parseFloat(v.price) || (parseFloat(price) || orig);
-      const discV = parseFloat(v.discountPercent) || (origV > priceV ? Math.round(((origV - priceV) / origV) * 100) : 0);
+      const origV = Math.round((parseFloat(v.originalPrice) || orig) * 100) / 100;
+      const priceV = Math.round((parseFloat(v.price) || parseFloat(price) || orig) * 100) / 100;
+      const discV = origV > priceV && origV > 0 ? Math.round(((origV - priceV) / origV) * 100) : 0;
       return {
         weight: String(v.weight || '').trim(),
         unit: String(v.unit || quantityUnit || 'Gram (g)').trim(),
@@ -530,6 +539,8 @@ export default function AdminProductModal({
     });
 
     const defVariant = formattedVariants.find((v) => v.isDefault) || formattedVariants[0];
+    const topPrice = Math.round((parseFloat(price) || orig) * 100) / 100;
+    const topDisc = orig > topPrice && orig > 0 ? Math.round(((orig - topPrice) / orig) * 100) : 0;
 
     const payload = {
       name: name.trim(),
@@ -542,8 +553,8 @@ export default function AdminProductModal({
       tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
 
       originalPrice: defVariant ? defVariant.originalPrice : orig,
-      discountPercent: defVariant ? defVariant.discountPercent : (parseFloat(discountPercent) || 0),
-      price: defVariant ? defVariant.price : (parseFloat(price) || orig),
+      discountPercent: defVariant ? defVariant.discountPercent : topDisc,
+      price: defVariant ? defVariant.price : topPrice,
       taxPercent: parseFloat(taxPercent) || 5,
       hsnCode: hsnCode.trim(),
       costPrice: parseFloat(costPrice) || 0,
@@ -614,9 +625,8 @@ export default function AdminProductModal({
 
   const origNum = parseFloat(originalPrice) || 0;
   const priceNum = parseFloat(price) || 0;
-  const discNum = parseFloat(discountPercent) || 0;
   const costNum = parseFloat(costPrice) || 0;
-  const savings = discNum > 0 ? Math.round(origNum * discNum / 100) : (origNum > priceNum ? origNum - priceNum : 0);
+  const savings = origNum > priceNum ? Math.round((origNum - priceNum) * 100) / 100 : 0;
   const sellerProfit = (priceNum > 0 && costNum > 0) ? (priceNum - costNum) : null;
 
   const TABS = [

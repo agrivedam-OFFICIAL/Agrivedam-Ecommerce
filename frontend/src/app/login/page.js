@@ -43,11 +43,7 @@ export default function LoginPage() {
   // Mode: 'login' | 'register' | 'forgot'
   const [mode, setMode] = useState('login');
 
-  // Login identifier tab: 'mobile' | 'email'
-  const [loginTab, setLoginTab] = useState('mobile');
-
   // Input states
-  const [mobileNumber, setMobileNumber] = useState('');
   const [emailAddress, setEmailAddress] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -98,7 +94,7 @@ export default function LoginPage() {
     return () => clearTimeout(timer);
   }, [resendCooldown]);
 
-  // Reset states on mode/tab switch
+  // Reset states on mode switch
   const handleSwitchMode = (newMode) => {
     setMode(newMode);
     setOtpSent(false);
@@ -106,14 +102,6 @@ export default function LoginPage() {
     setError('');
     setSuccess('');
     setLoginWithPasswordOnly(false);
-  };
-
-  const handleSwitchTab = (tab) => {
-    setLoginTab(tab);
-    setOtpSent(false);
-    setOtpDigits(['', '', '', '', '', '']);
-    setError('');
-    setSuccess('');
   };
 
   // OTP Box change handler
@@ -150,30 +138,22 @@ export default function LoginPage() {
     }
   };
 
-  // --- 1. SEND LOGIN OTP ---
+  // --- 1. SEND LOGIN OTP (Email OTP Only) ---
   const handleSendLoginOtp = async (e) => {
     if (e) e.preventDefault();
     setError('');
     setSuccess('');
 
-    const identifier = loginTab === 'mobile' ? mobileNumber.trim() : emailAddress.trim();
+    const identifier = emailAddress.trim();
 
-    if (!identifier) {
-      setError(loginTab === 'mobile' ? 'Please enter your 10-digit mobile number.' : 'Please enter your registered email address.');
+    if (!identifier || !identifier.includes('@')) {
+      setError('Please enter your registered email address.');
       return;
-    }
-
-    if (loginTab === 'mobile') {
-      const cleanPhone = identifier.replace(/\D/g, '');
-      if (cleanPhone.length < 10) {
-        setError('Please enter a valid 10-digit mobile number.');
-        return;
-      }
     }
 
     setLoading(true);
     try {
-      const res = await sendLoginOtp({ identifier, type: loginTab });
+      const res = await sendLoginOtp({ identifier, type: 'email' });
       if (res && res.success) {
         setOtpSent(true);
         setMaskedDestination(res.maskedDestination || identifier);
@@ -181,7 +161,7 @@ export default function LoginPage() {
         setSuccess(`Verification code sent to ${res.maskedDestination || identifier}`);
         setTimeout(() => otpInputRefs.current[0]?.focus(), 150);
       } else {
-        setError(res?.message || 'Failed to send OTP. Please check your credentials.');
+        setError(res?.message || 'Failed to send OTP. Please check your email address.');
       }
     } catch (err) {
       setError('Connection error. Please try again.');
@@ -202,11 +182,11 @@ export default function LoginPage() {
       return;
     }
 
-    const identifier = loginTab === 'mobile' ? mobileNumber.trim() : emailAddress.trim();
+    const identifier = emailAddress.trim();
 
     setLoading(true);
     try {
-      const res = await verifyLoginOtp({ identifier, otp: otpCode, type: loginTab });
+      const res = await verifyLoginOtp({ identifier, otp: otpCode, type: 'email' });
       if (res && res.success) {
         setSuccess('Login successful! Redirecting to your account...');
         setTimeout(() => router.push('/profile'), 400);
@@ -226,9 +206,9 @@ export default function LoginPage() {
     setError('');
     setSuccess('');
 
-    const identifier = loginTab === 'mobile' ? mobileNumber.trim() : emailAddress.trim();
+    const identifier = emailAddress.trim();
     if (!identifier || !password) {
-      setError('Please enter both your identifier and password.');
+      setError('Please enter both your email address and password.');
       return;
     }
 
@@ -410,13 +390,13 @@ export default function LoginPage() {
                   className="h-10 sm:h-12 w-auto object-contain flex-shrink-0"
                   priority
                 />
-                <span className="font-serif text-2xl sm:text-3xl font-extrabold tracking-tight text-[#01422e] dark:text-emerald-400">
+                <span className="font-agrivedam-logo text-2xl sm:text-3xl text-[#113c1a] dark:text-emerald-400 leading-none">
                   AGRIVEDAM
                 </span>
               </div>
             </Link>
-            <p className="text-xs uppercase tracking-widest text-[#ecac10] font-semibold mt-1">
-              Pure • Organic • Wholesome
+            <p className="font-agrivedam-tagline text-[10px] sm:text-xs uppercase text-[#ecac10] font-semibold mt-1">
+              For Better Tomorrow
             </p>
           </div>
 
@@ -456,80 +436,32 @@ export default function LoginPage() {
 
                 {!otpSent ? (
                   <>
-                    {/* MOBILE / EMAIL TABS */}
-                    <div className="grid grid-cols-2 p-1 bg-[#f4ece1] dark:bg-[#0b130f] rounded-2xl mb-6">
-                      <button
-                        type="button"
-                        onClick={() => handleSwitchTab('mobile')}
-                        className={`py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
-                          loginTab === 'mobile'
-                            ? 'bg-[#01422e] text-white shadow-md'
-                            : 'text-gray-700 dark:text-gray-300 hover:text-[#01422e]'
-                        }`}
-                      >
-                        Mobile
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleSwitchTab('email')}
-                        className={`py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
-                          loginTab === 'email'
-                            ? 'bg-[#01422e] text-white shadow-md'
-                            : 'text-gray-700 dark:text-gray-300 hover:text-[#01422e]'
-                        }`}
-                      >
-                        Email
-                      </button>
-                    </div>
-
                     {!loginWithPasswordOnly ? (
-                      /* OTP LOGIN FORM */
+                      /* EMAIL OTP LOGIN FORM ONLY */
                       <form onSubmit={handleSendLoginOtp} className="space-y-4">
-                        {loginTab === 'mobile' ? (
-                          <div>
-                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                              Mobile Number
-                            </label>
-                            <div className="flex items-center rounded-2xl border border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0a120e] overflow-hidden focus-within:border-[#01422e] focus-within:ring-2 focus-within:ring-[#01422e]/20 transition">
-                              <span className="px-3.5 py-3 bg-[#f8f5f0] dark:bg-[#121c17] text-gray-600 dark:text-gray-300 font-bold text-sm border-r border-gray-200 dark:border-emerald-900 flex-shrink-0">
-                                +91
-                              </span>
-                              <input
-                                type="tel"
-                                maxLength={10}
-                                value={mobileNumber}
-                                onChange={(e) => setMobileNumber(e.target.value.replace(/\D/g, ''))}
-                                placeholder="Enter 10-digit mobile number"
-                                className="w-full px-3.5 py-3 text-sm text-gray-900 dark:text-white bg-transparent outline-none tracking-wider font-medium placeholder-gray-400"
-                                required
-                              />
-                            </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
+                            Email Address (for Email OTP Login)
+                          </label>
+                          <div className="relative">
+                            <input
+                              type="email"
+                              value={emailAddress}
+                              onChange={(e) => setEmailAddress(e.target.value)}
+                              placeholder="name@example.com"
+                              className="w-full pl-10 pr-4 py-3 rounded-2xl border border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0a120e] text-sm text-gray-900 dark:text-white outline-none focus:border-[#01422e] focus:ring-2 focus:ring-[#01422e]/20 transition"
+                              required
+                            />
+                            <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                           </div>
-                        ) : (
-                          <div>
-                            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                              Email Address
-                            </label>
-                            <div className="relative">
-                              <input
-                                type="email"
-                                value={emailAddress}
-                                onChange={(e) => setEmailAddress(e.target.value)}
-                                placeholder="name@example.com"
-                                className="w-full pl-10 pr-4 py-3 rounded-2xl border border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0a120e] text-sm text-gray-900 dark:text-white outline-none focus:border-[#01422e] focus:ring-2 focus:ring-[#01422e]/20 transition"
-                                required
-                              />
-                              <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                            </div>
-                          </div>
-                        )}
+                        </div>
 
                         <button
                           type="submit"
                           disabled={loading}
                           className="w-full py-3.5 bg-[#01422e] hover:bg-[#02563c] text-white font-bold rounded-2xl text-sm transition-all shadow-md hover:shadow-lg disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
                         >
-                          {loading ? 'Sending OTP...' : 'Send OTP'}
+                          {loading ? 'Sending OTP...' : 'Send Email OTP'}
                           {!loading && <ArrowRight className="w-4 h-4" />}
                         </button>
 
@@ -544,17 +476,17 @@ export default function LoginPage() {
                         </div>
                       </form>
                     ) : (
-                      /* PASSWORD FALLBACK LOGIN */
+                      /* PASSWORD FALLBACK LOGIN (Email Only) */
                       <form onSubmit={handlePasswordLogin} className="space-y-4">
                         <div>
                           <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                            {loginTab === 'mobile' ? 'Mobile Number' : 'Email Address'}
+                            Email Address
                           </label>
                           <input
-                            type={loginTab === 'mobile' ? 'tel' : 'email'}
-                            value={loginTab === 'mobile' ? mobileNumber : emailAddress}
-                            onChange={(e) => loginTab === 'mobile' ? setMobileNumber(e.target.value) : setEmailAddress(e.target.value)}
-                            placeholder={loginTab === 'mobile' ? 'Mobile number' : 'Email address'}
+                            type="email"
+                            value={emailAddress}
+                            onChange={(e) => setEmailAddress(e.target.value)}
+                            placeholder="Email address"
                             className="w-full px-4 py-3 rounded-2xl border border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0a120e] text-sm text-gray-900 dark:text-white outline-none focus:border-[#01422e]"
                             required
                           />
@@ -651,7 +583,7 @@ export default function LoginPage() {
                         className="text-[#01422e] dark:text-emerald-400 font-semibold hover:underline flex items-center gap-1"
                       >
                         <ArrowLeft className="w-3 h-3" />
-                        Change {loginTab === 'mobile' ? 'number' : 'email'}
+                        Change email
                       </button>
 
                       {resendCooldown > 0 ? (

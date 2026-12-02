@@ -83,7 +83,7 @@ export default function ContactPage() {
                     </div>
                     <div>
                       <h4 className="font-bold text-gray-900">Email Customer Care</h4>
-                      <p className="text-gray-600 mt-0.5">care@agrivedam.com</p>
+                      <p className="text-gray-600 mt-0.5">care.agrivedam@gmail.com</p>
                       <p className="text-[11px] text-gray-500 mt-0.5">Replies within 12 business hours</p>
                     </div>
                   </div>

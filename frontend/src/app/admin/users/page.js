@@ -221,7 +221,7 @@ export default function AdminUsersPage() {
               <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
                 Total Registered Customers
               </span>
-              <h3 className="font-serif text-2xl font-bold text-[#01422e]">
+              <h3 className="font-sans text-2xl font-bold tabular-nums text-[#01422e]">
                 {totalCustomers}
               </h3>
               <p className="text-[10px] text-gray-400">Database user accounts</p>
@@ -237,7 +237,7 @@ export default function AdminUsersPage() {
               <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
                 Active Customers
               </span>
-              <h3 className="font-serif text-2xl font-bold text-emerald-800">
+              <h3 className="font-sans text-2xl font-bold tabular-nums text-emerald-800">
                 {activeCustomers}
               </h3>
               <p className="text-[10px] text-gray-400">Can login & place orders</p>
@@ -253,7 +253,7 @@ export default function AdminUsersPage() {
               <span className="text-[11px] font-bold uppercase tracking-wider text-red-600">
                 Blocked Customers
               </span>
-              <h3 className="font-serif text-2xl font-bold text-red-700">
+              <h3 className="font-sans text-2xl font-bold tabular-nums text-red-700">
                 {blockedCustomers}
               </h3>
               <p className="text-[10px] text-gray-400">Temporarily restricted from login</p>

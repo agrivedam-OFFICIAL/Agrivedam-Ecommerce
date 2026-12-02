@@ -88,7 +88,7 @@ export default function TermsOfServicePage() {
                 <span>Legally Binding Digital Consumer Agreement</span>
               </div>
               <div>
-                Questions? Email us at <a href="mailto:care@agrivedam.com" className="text-agri-green font-semibold underline">care@agrivedam.com</a>
+                Questions? Email us at <a href="mailto:care.agrivedam@gmail.com" className="text-agri-green font-semibold underline">care.agrivedam@gmail.com</a>
               </div>
             </div>
           </div>

@@ -88,7 +88,7 @@ export default function PrivacyPolicyPage() {
                 <span>256-Bit SSL Encrypted & Certified Secure</span>
               </div>
               <div>
-                Questions? Email us at <a href="mailto:care@agrivedam.com" className="text-agri-green font-semibold underline">care@agrivedam.com</a>
+                Questions? Email us at <a href="mailto:care.agrivedam@gmail.com" className="text-agri-green font-semibold underline">care.agrivedam@gmail.com</a>
               </div>
             </div>
           </div>

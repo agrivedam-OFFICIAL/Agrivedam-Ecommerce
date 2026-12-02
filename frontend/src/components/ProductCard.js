@@ -1,14 +1,19 @@
 "use client";
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Star, ShoppingCart, Heart, Check, Sparkles, Trash2 } from 'lucide-react';
+import { Star, ShoppingCart, Heart, Sparkles, Trash2, ChevronDown } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { computeProductPricing, formatRupee } from '../lib/pricing';
 
 export default function ProductCard({ product, isWishlist = false }) {
   const { addToCart, toggleWishlist, isInWishlist } = useCart();
   const isWish = isInWishlist(product._id || product.id);
+
+  const variantsList = Array.isArray(product.variants) ? product.variants.filter(Boolean) : [];
+  const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+  const activeVariant = variantsList.length > 0 ? (variantsList[selectedVariantIdx] || variantsList[0]) : null;
 
   const primaryImage = product.images && product.images.length > 0 
     ? product.images[0] 
@@ -18,16 +23,32 @@ export default function ProductCard({ product, isWishlist = false }) {
     ? product.images[1]
     : (product.secondaryImage && product.secondaryImage !== primaryImage ? product.secondaryImage : null);
 
-  const origPrice = Number(product.originalPrice) || 0;
-  const currentPrice = Number(product.price) || origPrice;
-  const discountPct = Number(product.discountPercent) || (origPrice > currentPrice ? Math.round(((origPrice - currentPrice) / origPrice) * 100) : 0);
-  const savings = origPrice > currentPrice ? origPrice - currentPrice : 0;
+  const {
+    currentPrice,
+    origPrice,
+    savings,
+    discountPct,
+    hasDiscount
+  } = computeProductPricing({
+    price: activeVariant ? (activeVariant.price ?? product.price) : product.price,
+    originalPrice: activeVariant ? (activeVariant.originalPrice ?? product.originalPrice) : product.originalPrice,
+    discountPercent: activeVariant && activeVariant.discountPercent !== undefined
+      ? activeVariant.discountPercent
+      : product.discountPercent
+  });
   const packSize = product.unit || product.weight || 'Standard Pack';
+  const activeVariantLabel = activeVariant
+    ? (activeVariant.label || `${activeVariant.weight || ''} ${activeVariant.unit || ''}`.trim() || packSize)
+    : packSize;
+  const activeSku = activeVariant?.sku || product.sku || '';
+  const activeStock = activeVariant && activeVariant.stock !== undefined
+    ? Number(activeVariant.stock)
+    : Number(product.stock || 0);
   const hasSaleBadge = product.isSale || (product.badge && product.badge.toUpperCase().includes('SALE')) || discountPct >= 15;
-  const isOutOfStock = product.inStock === false || Number(product.stock) <= 0 || product.stockStatus === 'Out of Stock';
+  const isOutOfStock = product.inStock === false || activeStock <= 0 || product.stockStatus === 'Out of Stock';
 
   return (
-    <div className="group bg-white rounded-2xl border border-agri-cream-dark/80 hover:border-agri-green/40 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col overflow-hidden relative">
+    <div className="group bg-white rounded-2xl border border-agri-cream-dark/80 hover:border-agri-green/40 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col overflow-hidden relative max-w-[172px] sm:max-w-[244px] mx-auto w-full">
       
       {/* Top Promotional & Sale Badges */}
       <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 z-10 flex flex-col gap-1 items-start max-w-[70%]">
@@ -71,8 +92,8 @@ export default function ProductCard({ product, isWishlist = false }) {
         )}
       </button>
 
-      {/* Image container - compact aspect-square with full object-cover and smooth secondary image hover */}
-      <Link href={`/products/${product._id || product.id || product.slug}`} className="block relative w-full aspect-square bg-[#ece8e0] overflow-hidden">
+      {/* Image container - slightly compact height */}
+      <Link href={`/products/${product._id || product.id || product.slug}`} className="block relative w-full aspect-[10/9] bg-[#ece8e0] overflow-hidden">
         {/* Primary Product Image */}
         <Image
           src={primaryImage}
@@ -106,22 +127,10 @@ export default function ProductCard({ product, isWishlist = false }) {
         )}
       </Link>
 
-      {/* Product Information - Compact height */}
-      <div className="p-2.5 sm:p-3 flex-1 flex flex-col justify-between">
+      {/* Product Information - Product name directly below image, compact height */}
+      <div className="p-2 sm:p-2.5 flex-1 flex flex-col justify-between">
         <div>
-          {/* Category & Rating */}
-          <div className="flex items-center justify-between text-[10px] sm:text-[11px] mb-1 gap-1">
-            <span className="text-agri-green/80 font-semibold uppercase tracking-wider text-[9px] sm:text-[10px] truncate" title={product.subCategory ? `${product.category} • ${product.subCategory}` : product.category}>
-              {product.category}{product.subCategory ? ` • ${product.subCategory}` : ''}
-            </span>
-            <div className="flex items-center gap-0.5 sm:gap-1 text-amber-500 font-bold flex-shrink-0">
-              <Star className="w-2.5 h-2.5 sm:w-3 sm:h-3 fill-amber-400 text-amber-400" />
-              <span>{product.rating || 4.9}</span>
-              <span className="text-gray-400 text-[9px] sm:text-[10px]">({product.numReviews || 98})</span>
-            </div>
-          </div>
-
-          {/* Product Name */}
+          {/* Product Name immediately under image */}
           <Link
             href={`/products/${product._id || product.id || product.slug}`}
             className="block font-serif font-bold text-xs sm:text-sm text-gray-900 hover:text-agri-green line-clamp-2 transition-colors mb-1 leading-snug"
@@ -129,56 +138,98 @@ export default function ProductCard({ product, isWishlist = false }) {
             {product.name}
           </Link>
 
-          {/* Unit / Pack Size */}
-          <p className="text-[10px] sm:text-[11px] text-gray-500 font-medium mb-1.5 sm:mb-2 truncate">
-            {Array.isArray(product.variants) && product.variants.length > 1 ? (
-              <>
-                <span className="text-gray-500 font-medium">Packs: </span>
-                <span className="text-emerald-800 font-bold">
-                  {product.variants.map((v) => v.label || `${v.weight} ${v.unit}`.trim()).filter(Boolean).join(', ')}
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="text-gray-500 font-medium">Pack: </span>
-                <span className="text-gray-700 font-semibold">{packSize}</span>
-              </>
+          {/* Category & Rating */}
+          <div className="flex items-center justify-between text-[10px] sm:text-[11px] mb-1 gap-1">
+            <span className="text-agri-green/80 font-semibold uppercase tracking-wider text-[9px] sm:text-[10px] truncate" title={product.subCategory ? `${product.category} • ${product.subCategory}` : product.category}>
+              {product.category}{product.subCategory ? ` • ${product.subCategory}` : ''}
+            </span>
+            {Number(product.numReviews) > 0 && Number(product.rating) > 0 && (
+              <div className="flex items-center gap-0.5 sm:gap-1 text-amber-500 font-bold flex-shrink-0">
+                <Star className="w-2.5 h-2.5 sm:w-3 sm:h-3 fill-amber-400 text-amber-400" />
+                <span>{Number(product.rating).toFixed(1).replace(/\.0$/, '')}</span>
+                <span className="text-gray-400 text-[9px] sm:text-[10px]">({product.numReviews})</span>
+              </div>
             )}
-          </p>
+          </div>
         </div>
 
         <div>
-          {/* Price & Discount Section */}
-          <div className="flex items-baseline gap-1 sm:gap-2 mb-2 sm:mb-2.5 flex-wrap">
+          {/* Price & Discount Section (updates dynamically with selected pack variant, 1-paise exact) */}
+          <div className="flex items-baseline gap-1 sm:gap-2 mb-1.5 flex-wrap">
             <span className="text-sm sm:text-base font-bold text-agri-green">
-              ₹{currentPrice}
+              ₹{formatRupee(currentPrice)}
             </span>
-            {origPrice > currentPrice && (
+            {hasDiscount && origPrice > currentPrice && (
               <span className="text-[10px] sm:text-xs text-gray-400 line-through">
-                ₹{origPrice}
+                ₹{formatRupee(origPrice)}
               </span>
             )}
-            {savings > 0 && (
+            {hasDiscount && savings > 0 && (
               <span className="text-[9px] sm:text-[11px] font-semibold text-emerald-700">
-                Save ₹{savings}
+                Save ₹{formatRupee(savings)}
               </span>
+            )}
+          </div>
+
+          {/* Pack Selector Dropdown (when multiple packs exist) or Single Pack Label */}
+          <div className="mb-1.5">
+            {variantsList.length > 1 ? (
+              <div className="relative">
+                <select
+                  value={selectedVariantIdx}
+                  onChange={(e) => setSelectedVariantIdx(Number(e.target.value))}
+                  onClick={(e) => e.stopPropagation()}
+                  aria-label="Select Pack Size"
+                  className="w-full appearance-none bg-white border border-[#d8cbb8] hover:border-[#01422e] focus:border-[#01422e] rounded-lg px-2.5 py-1.5 pr-7 text-[11px] sm:text-xs font-semibold text-gray-800 cursor-pointer focus:outline-none transition shadow-2xs truncate"
+                >
+                  {variantsList.map((v, idx) => {
+                    const vLabel = v.label || `${v.weight || ''} ${v.unit || ''}`.trim() || `Pack ${idx + 1}`;
+                    const vPricing = computeProductPricing({
+                      price: v.price ?? product.price,
+                      originalPrice: v.originalPrice ?? product.originalPrice,
+                      discountPercent: v.discountPercent !== undefined ? v.discountPercent : product.discountPercent
+                    });
+                    return (
+                      <option key={v._id || idx} value={idx}>
+                        {vLabel}{vPricing.currentPrice > 0 ? ` — ₹${formatRupee(vPricing.currentPrice)}` : ''}{vPricing.hasDiscount ? ` (${vPricing.discountPct}% OFF)` : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-gray-500 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            ) : (
+              <p className="text-[10px] sm:text-[11px] text-gray-500 font-medium py-0.5 truncate">
+                <span className="text-gray-500 font-medium">Pack: </span>
+                <span className="text-gray-700 font-semibold">{activeVariantLabel}</span>
+              </p>
             )}
           </div>
 
           {/* Action Button (Add to Cart vs Move to Cart) */}
           <button
             onClick={() => {
+              const itemToAdd = {
+                ...product,
+                price: currentPrice,
+                originalPrice: origPrice,
+                discountPercent: discountPct,
+                sku: activeSku,
+                weight: activeVariantLabel,
+                unit: activeVariantLabel,
+                ...(activeVariant ? { selectedVariant: activeVariantLabel } : {})
+              };
               if (isWishlist) {
-                const added = addToCart(product, 1);
+                const added = addToCart(itemToAdd, 1);
                 if (added !== false) {
                   toggleWishlist(product);
                 }
               } else {
-                addToCart(product, 1);
+                addToCart(itemToAdd, 1);
               }
             }}
             disabled={isOutOfStock}
-            className="relative overflow-hidden group w-full py-2 px-1.5 sm:px-3 bg-agri-gold md:bg-amber-50 active:bg-agri-gold border-2 border-agri-gold text-[#01422e] rounded-xl md:rounded-none text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 shadow-xs transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap active:scale-[0.98]"
+            className="relative overflow-hidden group w-full py-1.5 px-1.5 sm:px-3 bg-agri-gold md:bg-amber-50 active:bg-agri-gold border-2 border-agri-gold text-[#01422e] rounded-xl md:rounded-none text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 shadow-xs transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap active:scale-[0.98]"
           >
             <span className="hidden md:block absolute inset-0 w-0 bg-agri-gold transition-all duration-300 ease-out group-hover:w-full" />
             <ShoppingCart className="move-to-cart-icon relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#01422e] dark:group-hover:!text-black transition-colors flex-shrink-0" />

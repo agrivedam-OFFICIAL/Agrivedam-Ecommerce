@@ -25,6 +25,19 @@ app.use(morgan('dev'));
 // Static files for uploads (images, logo)
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
+const { protect } = require('./middleware/authMiddleware');
+const { createRazorpayOrder, verifyRazorpaySignature } = require('./services/razorpayService');
+
+// Standard Razorpay Checkout aliases (/api/create-order & /api/verify-payment)
+app.post('/api/create-order', protect, async (req, res) => {
+  const result = await createRazorpayOrder(req.body);
+  return res.status(result.status).json(result.body);
+});
+app.post('/api/verify-payment', protect, (req, res) => {
+  const result = verifyRazorpaySignature(req.body);
+  return res.status(result.status).json(result.body);
+});
+
 // Routes
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/products', require('./routes/productRoutes'));

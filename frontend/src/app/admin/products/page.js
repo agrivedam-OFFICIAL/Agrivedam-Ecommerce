@@ -501,7 +501,7 @@ function ProductsAdminContent() {
                 <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">
                   Total Catalog Products
                 </span>
-                <span className="text-xl sm:text-2xl font-serif font-bold text-[#01422e]">
+                <span className="text-xl sm:text-2xl font-sans font-bold tabular-nums text-[#01422e]">
                   {products.length}
                 </span>
                 <span className="text-[11px] text-gray-500 block mt-1">Unique item listings</span>
@@ -511,7 +511,7 @@ function ProductsAdminContent() {
                 <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">
                   Total Stock Quantity
                 </span>
-                <span className="text-xl sm:text-2xl font-serif font-bold text-[#01422e]">
+                <span className="text-xl sm:text-2xl font-sans font-bold tabular-nums text-[#01422e]">
                   {totalStockUnits} <span className="text-xs font-sans font-medium text-gray-600">units</span>
                 </span>
                 <span className="text-[11px] text-amber-700 block mt-1 font-semibold">
@@ -523,7 +523,7 @@ function ProductsAdminContent() {
                 <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">
                   Total Cost Investment
                 </span>
-                <span className="text-xl sm:text-2xl font-serif font-bold text-amber-900">
+                <span className="text-xl sm:text-2xl font-sans font-bold tabular-nums text-amber-900">
                   ₹{totalCostValue.toLocaleString('en-IN')}
                 </span>
                 <span className="text-[11px] text-gray-500 block mt-1">Based on purchase rate</span>
@@ -533,7 +533,7 @@ function ProductsAdminContent() {
                 <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">
                   Total Retail Valuation
                 </span>
-                <span className="text-xl sm:text-2xl font-serif font-bold text-emerald-800">
+                <span className="text-xl sm:text-2xl font-sans font-bold tabular-nums text-emerald-800">
                   ₹{totalRetailValue.toLocaleString('en-IN')}
                 </span>
                 <span className="text-[11px] text-emerald-700 block mt-1 font-semibold">
