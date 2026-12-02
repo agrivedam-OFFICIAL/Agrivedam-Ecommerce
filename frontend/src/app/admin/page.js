@@ -285,7 +285,7 @@ export default function AdminDashboardOverview() {
         subtitle="Live financials, operational alerts, cancellation accountability & multi-sheet reporting"
       />
 
-      <main className="p-4 sm:p-6 lg:p-8 max-w-[1440px] mx-auto space-y-6">
+      <main className="w-full p-4 sm:p-6 lg:p-8 xl:px-10 space-y-6">
         {feedback.text && (
           <FeedbackBanner
             message={feedback.text}
@@ -498,7 +498,7 @@ export default function AdminDashboardOverview() {
               </div>
             </div>
             <div className="mt-3">
-              <div className="text-2xl font-serif font-bold text-gray-900">
+              <div className="text-2xl font-sans font-bold tabular-nums text-gray-900">
                 {loading ? '...' : formatINR(kpis.totalSales?.value)}
               </div>
               <div className="mt-1.5 flex items-center justify-between gap-2">
@@ -520,7 +520,7 @@ export default function AdminDashboardOverview() {
               </div>
             </div>
             <div className="mt-3">
-              <div className="text-2xl font-serif font-bold text-agri-green">
+              <div className="text-2xl font-sans font-bold tabular-nums text-agri-green">
                 {loading ? '...' : formatINR(kpis.netRevenue?.value)}
               </div>
               <div className="mt-1.5 flex items-center justify-between gap-2">
@@ -544,7 +544,7 @@ export default function AdminDashboardOverview() {
               </div>
             </div>
             <div className="mt-3">
-              <div className="text-2xl font-serif font-bold text-gray-900">
+              <div className="text-2xl font-sans font-bold tabular-nums text-gray-900">
                 {loading ? '...' : (kpis.totalOrders?.value ?? 0)}
               </div>
               <div className="mt-1.5 flex items-center justify-between gap-2">
@@ -566,7 +566,7 @@ export default function AdminDashboardOverview() {
               </div>
             </div>
             <div className="mt-3">
-              <div className="text-2xl font-serif font-bold text-gray-900">
+              <div className="text-2xl font-sans font-bold tabular-nums text-gray-900">
                 {loading ? '...' : (kpis.totalCustomers?.value ?? 0)}
               </div>
               <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
@@ -589,7 +589,7 @@ export default function AdminDashboardOverview() {
               </div>
             </div>
             <div className="mt-3">
-              <div className="text-2xl font-serif font-bold text-gray-900">
+              <div className="text-2xl font-sans font-bold tabular-nums text-gray-900">
                 {loading ? '...' : (kpis.deliveredOrders?.value ?? 0)}
               </div>
               <div className="mt-1.5 flex items-center justify-between gap-2">
@@ -615,7 +615,7 @@ export default function AdminDashboardOverview() {
               </div>
             </div>
             <div className="mt-3 w-full">
-              <div className="text-2xl font-serif font-bold text-amber-700">
+              <div className="text-2xl font-sans font-bold tabular-nums text-amber-700">
                 {loading ? '...' : (kpis.pendingOrders?.value ?? 0)}
               </div>
               <div className="mt-1.5 flex items-center justify-between text-[11px] font-semibold">
@@ -643,7 +643,7 @@ export default function AdminDashboardOverview() {
               </div>
             </div>
             <div className="mt-3 w-full">
-              <div className="text-2xl font-serif font-bold text-rose-700">
+              <div className="text-2xl font-sans font-bold tabular-nums text-rose-700">
                 {loading ? '...' : (kpis.cancelledOrders?.value ?? 0)}
               </div>
               <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px] font-bold">
@@ -669,7 +669,7 @@ export default function AdminDashboardOverview() {
               </div>
             </div>
             <div className="mt-3">
-              <div className="text-2xl font-serif font-bold text-gray-900">
+              <div className="text-2xl font-sans font-bold tabular-nums text-gray-900">
                 {loading ? '...' : formatINR(kpis.totalRefunds?.value)}
               </div>
               <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px] text-gray-500 font-semibold">
@@ -693,7 +693,7 @@ export default function AdminDashboardOverview() {
               </div>
             </div>
             <div className="mt-3">
-              <div className="text-2xl font-serif font-bold text-gray-900">
+              <div className="text-2xl font-sans font-bold tabular-nums text-gray-900">
                 {loading ? '...' : (kpis.totalReturns?.value ?? 0)}
               </div>
               <div className="mt-1.5 flex items-center justify-between text-[10px] font-semibold">
@@ -718,7 +718,7 @@ export default function AdminDashboardOverview() {
               </div>
             </div>
             <div className="mt-3">
-              <div className="text-2xl font-serif font-bold text-gray-900">
+              <div className="text-2xl font-sans font-bold tabular-nums text-gray-900">
                 {loading ? '...' : (kpis.stockProducts?.totalProducts ?? 0)}
               </div>
               <div className="mt-1.5 flex items-center justify-between text-[10px] font-bold">
@@ -750,7 +750,7 @@ export default function AdminDashboardOverview() {
               </div>
             </div>
             <div className="mt-3 w-full">
-              <div className="text-2xl font-serif font-bold text-rose-700">
+              <div className="text-2xl font-sans font-bold tabular-nums text-rose-700">
                 {loading ? '...' : (kpis.cancelledOrders?.cancelledByManager ?? 0)}
               </div>
               <div className="mt-1.5 flex items-center justify-between text-[10px] font-semibold">
@@ -779,7 +779,7 @@ export default function AdminDashboardOverview() {
               </div>
             </div>
             <div className="mt-3 w-full">
-              <div className="text-2xl font-serif font-bold text-gray-900">
+              <div className="text-2xl font-sans font-bold tabular-nums text-gray-900">
                 {loading ? '...' : (kpis.cancelledOrders?.otherCancellations ?? 0)}
               </div>
               <div className="mt-1.5 flex items-center justify-between text-[10px] font-semibold text-gray-500">

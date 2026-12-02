@@ -2556,12 +2556,12 @@ function ProfilePageContent() {
                     </a>
 
                     <a
-                      href="mailto:support@agrivedam.com"
+                      href="mailto:care.agrivedam@gmail.com"
                       className="p-4 rounded-2xl bg-[#f8f5f0] dark:bg-[#0c1410] border border-[#eedccd] dark:border-emerald-950 text-center hover:border-[#01422e] transition"
                     >
                       <Mail className="w-5 h-5 text-[#01422e] dark:text-emerald-400 mx-auto mb-1.5" />
                       <div className="font-bold text-xs text-gray-900 dark:text-white">Email Helpdesk</div>
-                      <div className="text-[11px] text-gray-500 mt-0.5">support@agrivedam.com</div>
+                      <div className="text-[11px] text-gray-500 mt-0.5">care.agrivedam@gmail.com</div>
                     </a>
 
                     <a

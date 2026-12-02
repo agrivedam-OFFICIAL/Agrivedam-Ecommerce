@@ -385,7 +385,7 @@ export function PaymentModeChart({ paymentBreakdown }) {
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
               <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Collected</span>
-              <span className="text-sm font-serif font-bold text-gray-900 leading-tight">{formatINR(totalCollected)}</span>
+              <span className="text-sm font-sans font-bold tabular-nums text-gray-900 leading-tight">{formatINR(totalCollected)}</span>
             </div>
           </div>
 

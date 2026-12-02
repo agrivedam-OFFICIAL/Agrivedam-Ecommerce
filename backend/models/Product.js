@@ -149,11 +149,11 @@ const productSchema = new mongoose.Schema({
 
   rating: {
     type: Number,
-    default: 4.8,
+    default: 0,
   },
   numReviews: {
     type: Number,
-    default: 124,
+    default: 0,
   },
   createdAt: {
     type: Date,
@@ -161,14 +161,32 @@ const productSchema = new mongoose.Schema({
   }
 });
 
-// Calculate discounted price before saving if discountPercent provided
+// Calculate discounted price in exact integer paise when price is omitted, and clear stale discountPercent
 productSchema.pre('save', function(next) {
-  if (this.originalPrice && this.discountPercent >= 0) {
-    if (this.discountPercent > 0) {
-      this.price = Math.round(this.originalPrice - (this.originalPrice * this.discountPercent / 100));
+  if (this.originalPrice > 0) {
+    if (!this.price && this.discountPercent > 0) {
+      const origPaise = Math.round(this.originalPrice * 100);
+      const discPaise = Math.round((origPaise * this.discountPercent) / 100);
+      this.price = (origPaise - discPaise) / 100;
     } else if (!this.price) {
       this.price = this.originalPrice;
     }
+  }
+  if (this.originalPrice > 0 && this.price > 0) {
+    const origPaise = Math.round(this.originalPrice * 100);
+    const sellPaise = Math.round(this.price * 100);
+    this.discountPercent = origPaise > sellPaise ? Math.round(((origPaise - sellPaise) / origPaise) * 100) : 0;
+  }
+  if (Array.isArray(this.variants)) {
+    this.variants.forEach((v) => {
+      const origVPaise = Math.round((Number(v.originalPrice) || 0) * 100);
+      const sellVPaise = Math.round((Number(v.price) || 0) * 100);
+      if (origVPaise > 0 && sellVPaise > 0) {
+        v.discountPercent = origVPaise > sellVPaise ? Math.round(((origVPaise - sellVPaise) / origVPaise) * 100) : 0;
+      } else {
+        v.discountPercent = 0;
+      }
+    });
   }
   this.inStock = this.stock > 0;
   next();

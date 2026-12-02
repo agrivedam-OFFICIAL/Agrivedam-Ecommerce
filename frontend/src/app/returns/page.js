@@ -75,7 +75,7 @@ export default function ReturnsPolicyPage() {
                 <br />
                 WhatsApp / Phone: <span className="font-bold text-[#01422e]">+91 9610058300</span>
                 <br />
-                Email: <a href="mailto:care@agrivedam.com" className="font-bold text-[#01422e] underline">care@agrivedam.com</a>
+                Email: <a href="mailto:care.agrivedam@gmail.com" className="font-bold text-[#01422e] underline">care.agrivedam@gmail.com</a>
               </p>
             </section>
           </div>

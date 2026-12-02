@@ -75,75 +75,6 @@ export default function Navbar() {
     }, 180);
   };
 
-  const defaultDropdownCategories = [
-    {
-      title: 'Atta & Flours',
-      slug: 'Atta',
-      badge: 'Stone-Ground',
-      href: '/products?category=Atta',
-      items: [
-        { label: 'Khapli Wheat Atta', href: '/products?category=Atta&subCategory=Khapli%20Wheat%20Aata' },
-        { label: 'MP Sharbati Chakki Atta', href: '/products?category=Atta' },
-        { label: 'Chana Sattu (Roasted)', href: '/products?category=Atta&subCategory=Chana%20Sattu' },
-        { label: 'Multigrain Vedic Blend', href: '/products?category=Atta&subCategory=Multigrain%20Aata' },
-        { label: 'Jowar & Bajra Gluten-Free', href: '/products?category=Atta' },
-        { label: 'All Atta Varieties →', href: '/products?category=Atta', isAll: true }
-      ]
-    },
-    {
-      title: 'Pure Bilona Ghee',
-      slug: 'Ghee',
-      badge: 'A2 Vedic',
-      href: '/products?category=Ghee',
-      items: [
-        { label: 'A2 Gir Cow Bilona Ghee', href: '/products?category=Ghee&subCategory=A2%20Gir%20Cow%20Bilona%20Ghee' },
-        { label: 'Cultured Wooden Churned', href: '/products?category=Ghee&subCategory=Cultured%20Wooden%20Churned' },
-        { label: 'Vedic Brahmi & Herbal Ghee', href: '/products?category=Ghee&subCategory=Vedic%20Brahmi%20%26%20Herbal%20Ghee' },
-        { label: 'Golden Granular Danedar', href: '/products?category=Ghee&subCategory=Golden%20Granular%20Danedar' },
-        { label: 'All Ghee Varieties →', href: '/products?category=Ghee', isAll: true }
-      ]
-    },
-    {
-      title: 'Wood Pressed Oils',
-      slug: 'Oil',
-      badge: 'Cold-Pressed',
-      href: '/products?category=Oil',
-      items: [
-        { label: 'Mustard (Kachi Ghani)', href: '/products?category=Oil&subCategory=Mustard%20(Kachi%20Ghani)' },
-        { label: 'Wood-Pressed Sesame Oil', href: '/products?category=Oil&subCategory=Wood-Pressed%20Sesame%20Oil' },
-        { label: 'Groundnut (Peanut) Oil', href: '/products?category=Oil&subCategory=Groundnut%20(Peanut)%20Oil' },
-        { label: 'Virgin Cold-Pressed Coconut', href: '/products?category=Oil&subCategory=Virgin%20Cold-Pressed%20Coconut' },
-        { label: 'All Pure Oils →', href: '/products?category=Oil', isAll: true }
-      ]
-    },
-    {
-      title: 'Pulses & Spices',
-      slug: 'Spices',
-      badge: 'Sun-Dried',
-      href: '/products?category=Spices',
-      items: [
-        { label: 'Organic Yellow Moong Dal', href: '/products?category=Pulses&subCategory=Organic%20Yellow%20Moong%20Dal' },
-        { label: 'Desi Chana & Toor Dal', href: '/products?category=Pulses&subCategory=Desi%20Chana%20%26%20Toor%20Dal' },
-        { label: 'Lakadong Turmeric (High Curcumin)', href: '/products?category=Spices&subCategory=Lakadong%20Turmeric%20(High%20Curcumin)' },
-        { label: 'Cold-Pounded Red Chilli', href: '/products?category=Spices&subCategory=Cold-Pounded%20Red%20Chilli' },
-        { label: 'All Pulses & Spices →', href: '/products?category=Spices', isAll: true }
-      ]
-    },
-    {
-      title: 'Combos & 50% Deals',
-      slug: 'Combo',
-      badge: 'Hot Offers',
-      href: '/products?category=Combo',
-      items: [
-        { label: 'Monthly Household Pantry Saver', href: '/products?category=Combo&subCategory=Monthly%20Household%20Pantry%20Saver' },
-        { label: 'Vedic Breakfast Super Combo', href: '/products?category=Combo&subCategory=Vedic%20Breakfast%20Super%20Combo' },
-        { label: 'Raw Forest Honey & Ghee Pack', href: '/products?category=Combo&subCategory=Raw%20Forest%20Honey%20%26%20Ghee%20Pack' },
-        { label: '50% Flash Harvest Deals', href: '/products?discount=50', isHighlight: true },
-        { label: 'View All Combos & Deals →', href: '/products?category=Combo', isAll: true }
-      ]
-    }
-  ];
-
   const [adminCategories, setAdminCategories] = useState([]);
 
   // Dynamically compute mega dropdown columns from Admin Panel Categories & Subcategories
@@ -183,7 +114,7 @@ export default function Navbar() {
           };
         });
     }
-    return defaultDropdownCategories;
+    return [];
   }, [adminCategories]);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -435,18 +366,15 @@ export default function Navbar() {
                   priority
                 />
               </div>
-              <span
-                style={{ fontFamily: '"The Seasons", "Playfair Display", "Cinzel", Georgia, serif' }}
-                className="font-agrivedam-logo text-xl font-extrabold tracking-wider text-[#01422e] leading-none"
-              >
+              <span className="font-agrivedam-logo text-[21px] text-[#113c1a] leading-none">
                 AGRIVEDAM
               </span>
             </div>
             <span
               style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
-              className="text-[7.5px] tracking-[0.18em] text-[#3a4d3f] font-bold uppercase mt-1 leading-none"
+              className="font-agrivedam-tagline text-[7.5px] tracking-[0.18em] text-agri-gold-dark font-bold uppercase mt-1 leading-none"
             >
-              PURE • ORGANIC • WHOLESOME
+              FOR BETTER TOMORROW
             </span>
           </Link>
 
@@ -483,10 +411,7 @@ export default function Navbar() {
               />
             </div>
             <div className="flex flex-col">
-              <span
-                style={{ fontFamily: '"The Seasons", "Playfair Display", "Cinzel", Georgia, serif' }}
-                className="font-agrivedam-logo text-base sm:text-2xl md:text-3xl font-bold tracking-wider sm:tracking-widest text-[#01422e] leading-none"
-              >
+              <span className="font-agrivedam-logo text-lg sm:text-2xl md:text-[28px] text-[#113c1a] leading-none">
                 AGRIVEDAM
               </span>
               <span
@@ -989,14 +914,14 @@ export default function Navbar() {
                 />
               </div>
               <div className="flex flex-col">
-                <span
-                  style={{ fontFamily: '"The Seasons", "Playfair Display", "Cinzel", Georgia, serif' }}
-                  className="text-lg font-extrabold tracking-wider text-[#01422e] leading-none"
-                >
+                <span className="font-agrivedam-logo text-[19px] text-[#113c1a] leading-none">
                   AGRIVEDAM
                 </span>
-                <span className="text-[7px] tracking-[0.16em] text-[#3a4d3f] font-bold uppercase mt-0.5 leading-none">
-                  PURE • ORGANIC • WHOLESOME
+                <span
+                  style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
+                  className="font-agrivedam-tagline text-[7px] tracking-[0.16em] text-agri-gold-dark font-bold uppercase mt-0.5 leading-none"
+                >
+                  FOR BETTER TOMORROW
                 </span>
               </div>
             </Link>

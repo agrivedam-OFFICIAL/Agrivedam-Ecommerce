@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const Storage = require('../services/storage');
 const { protect, adminOnly, headOnly, requireModule } = require('../middleware/authMiddleware');
+const { createRazorpayOrder, verifyRazorpaySignature } = require('../services/razorpayService');
 
 // @route POST /api/orders (Create order)
 router.post('/', protect, async (req, res) => {
@@ -21,35 +22,74 @@ router.post('/', protect, async (req, res) => {
       razorpaySignature
     } = req.body;
 
-    if (!items || !items.length || !customerDetails || !totalAmount) {
+    if (!items || !items.length || !customerDetails || totalAmount === undefined || totalAmount === null) {
       return res.status(400).json({ success: false, message: 'Invalid order parameters.' });
     }
 
-    // If multiple items are in cart, create distinct orders so each item receives its own unique Order ID & Consignment
+    // Server-side safeguard: Online orders with payable balance must carry a verified Razorpay signature
+    const resolvedMethod = paymentMethod || 'COD';
+    if (resolvedMethod === 'Online' && Number(totalAmount) > 0) {
+      const sigCheck = verifyRazorpaySignature({
+        razorpay_order_id: razorpayOrderId,
+        razorpay_payment_id: razorpayPaymentId,
+        razorpay_signature: razorpaySignature
+      });
+      if (!sigCheck.body.verified) {
+        return res.status(400).json({
+          success: false,
+          message: sigCheck.body.message || 'Online payment signature verification required.'
+        });
+      }
+    }
+
+    // If multiple items are in cart, create distinct orders with exact 1-paise integer remainder distribution
     if (items.length > 1) {
+      const toPaise = (v) => Math.max(0, Math.round((Number(v || 0) + Number.EPSILON) * 100));
+      const fromPaise = (p) => Math.round(p) / 100;
+
       const createdOrders = [];
-      const totalCartSubtotal = items.reduce((acc, it) => acc + ((Number(it.price) || 0) * (Number(it.quantity) || 1)), 0);
+      const itemSubtotalsPaise = items.map((it) => toPaise(it.price) * Math.max(1, Number(it.quantity) || 1));
+      const totalCartSubtotalPaise = itemSubtotalsPaise.reduce((acc, p) => acc + p, 0);
+
+      let remainingDiscountPaise = Math.min(totalCartSubtotalPaise, toPaise(discountAmount));
+      const totalDeliveryPaise = toPaise(deliveryCharge);
+      const totalPayableGrossPaise = Math.max(0, totalCartSubtotalPaise - remainingDiscountPaise) + totalDeliveryPaise;
+      let remainingWalletPaise = Math.min(totalPayableGrossPaise, toPaise(req.body.walletAmountApplied));
 
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
-        const itemSubtotal = (Number(item.price) || 0) * (Number(item.quantity) || 1);
-        const itemDiscount = totalCartSubtotal > 0
-          ? Math.round((itemSubtotal / totalCartSubtotal) * Number(discountAmount || 0))
-          : 0;
-        const itemDelivery = i === 0 ? Number(deliveryCharge || 0) : 0;
-        const itemTotal = Math.max(0, itemSubtotal - itemDiscount) + itemDelivery;
+        const isLast = i === items.length - 1;
+        const itemSubPaise = itemSubtotalsPaise[i];
+
+        const itemDiscPaise = isLast
+          ? remainingDiscountPaise
+          : (totalCartSubtotalPaise > 0
+            ? Math.min(remainingDiscountPaise, Math.round((itemSubPaise / totalCartSubtotalPaise) * toPaise(discountAmount)))
+            : 0);
+        remainingDiscountPaise = Math.max(0, remainingDiscountPaise - itemDiscPaise);
+
+        const itemDelPaise = i === 0 ? totalDeliveryPaise : 0;
+        const itemNetBeforeWalletPaise = Math.max(0, itemSubPaise - itemDiscPaise) + itemDelPaise;
+
+        const itemWalletPaise = isLast
+          ? Math.min(itemNetBeforeWalletPaise, remainingWalletPaise)
+          : Math.min(itemNetBeforeWalletPaise, remainingWalletPaise);
+        remainingWalletPaise = Math.max(0, remainingWalletPaise - itemWalletPaise);
+
+        const itemTotalPaise = Math.max(0, itemNetBeforeWalletPaise - itemWalletPaise);
 
         const singleOrderData = {
           user: req.user._id,
           customerDetails,
           items: [item],
-          subtotal: itemSubtotal,
-          discountAmount: itemDiscount,
-          deliveryCharge: itemDelivery,
+          subtotal: fromPaise(itemSubPaise),
+          discountAmount: fromPaise(itemDiscPaise),
+          deliveryCharge: fromPaise(itemDelPaise),
+          walletAmountApplied: fromPaise(itemWalletPaise),
           couponCode: couponCode || '',
-          totalAmount: itemTotal,
-          paymentMethod: paymentMethod || 'COD',
-          paymentStatus: paymentStatus || (paymentMethod === 'COD' ? 'Pending' : 'Completed'),
+          totalAmount: fromPaise(itemTotalPaise),
+          paymentMethod: resolvedMethod,
+          paymentStatus: paymentStatus || (resolvedMethod === 'COD' ? 'Pending' : 'Completed'),
           razorpayOrderId: razorpayOrderId || '',
           razorpayPaymentId: razorpayPaymentId || '',
           razorpaySignature: razorpaySignature || '',
@@ -74,10 +114,11 @@ router.post('/', protect, async (req, res) => {
       subtotal: subtotal || totalAmount,
       discountAmount: Number(discountAmount) || 0,
       deliveryCharge: Number(deliveryCharge) || 0,
+      walletAmountApplied: Number(req.body.walletAmountApplied) || 0,
       couponCode: couponCode || '',
       totalAmount,
-      paymentMethod: paymentMethod || 'COD',
-      paymentStatus: paymentStatus || (paymentMethod === 'COD' ? 'Pending' : 'Completed'),
+      paymentMethod: resolvedMethod,
+      paymentStatus: paymentStatus || (resolvedMethod === 'COD' ? 'Pending' : 'Completed'),
       razorpayOrderId: razorpayOrderId || '',
       razorpayPaymentId: razorpayPaymentId || '',
       razorpaySignature: razorpaySignature || '',
@@ -95,51 +136,26 @@ router.post('/', protect, async (req, res) => {
   }
 });
 
-// @route POST /api/orders/razorpay/create-order (Razorpay Gateway Setup)
+// @route POST /api/orders/razorpay/create-order (Create Razorpay order; expects amount in paise >= 100)
 router.post('/razorpay/create-order', protect, async (req, res) => {
   try {
     const { amount, currency = 'INR', receipt } = req.body;
-    if (!amount) {
-      return res.status(400).json({ success: false, message: 'Amount is required' });
-    }
-
-    // Check if live Razorpay credentials exist in environment
-    if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
-      const Razorpay = require('razorpay');
-      const instance = new Razorpay({
-        key_id: process.env.RAZORPAY_KEY_ID,
-        key_secret: process.env.RAZORPAY_KEY_SECRET,
-      });
-
-      const options = {
-        amount: Math.round(Number(amount) * 100), // in paise
-        currency,
-        receipt: receipt || `rcpt_${Date.now()}`
-      };
-
-      const order = await instance.orders.create(options);
-      return res.json({
-        success: true,
-        order,
-        keyId: process.env.RAZORPAY_KEY_ID,
-        isSimulated: false
-      });
-    }
-
-    // Seamless Simulation Mode (Ready for Razorpay key insertion)
-    return res.json({
-      success: true,
-      order: {
-        id: `order_sim_${Date.now()}`,
-        amount: Math.round(Number(amount) * 100),
-        currency,
-        status: 'created'
-      },
-      keyId: 'rzp_test_simulated',
-      isSimulated: true
-    });
+    const result = await createRazorpayOrder({ amount, currency, receipt });
+    return res.status(result.status).json(result.body);
   } catch (error) {
     console.error('Razorpay order creation error:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route POST /api/orders/razorpay/verify-payment (Verify Razorpay payment HMAC-SHA256 signature)
+router.post('/razorpay/verify-payment', protect, async (req, res) => {
+  try {
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+    const result = verifyRazorpaySignature({ razorpay_order_id, razorpay_payment_id, razorpay_signature });
+    return res.status(result.status).json(result.body);
+  } catch (error) {
+    console.error('Razorpay payment verification error:', error);
     return res.status(500).json({ success: false, message: error.message });
   }
 });

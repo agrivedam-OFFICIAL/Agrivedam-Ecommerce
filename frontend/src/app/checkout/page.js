@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { api } from '../../lib/api';
 import { INDIAN_STATES } from '../../lib/constants';
+import { toPaise, fromPaise } from '../../lib/pricing';
 import {
   ShieldCheck,
   Truck,
@@ -271,14 +272,42 @@ export default function CheckoutPage() {
 
   const deliveryThreshold = Number(deliverySettings.freeDeliveryThreshold) || 999;
   const standardCharge = Number(deliverySettings.standardDeliveryCharge) || 70;
-  const deliveryCharge = cartSubtotal >= deliveryThreshold || cartSubtotal === 0 ? 0 : standardCharge;
-  const discountAmount = appliedCoupon ? Number(appliedCoupon.appliedDiscount) || 0 : 0;
-  
-  // Wallet deduction calculation
-  const grossTotal = Math.max(0, cartSubtotal - discountAmount) + deliveryCharge;
-  const userWalletBalance = Number(user?.wallet?.balance || 0);
-  const walletDeduction = applyWallet ? Math.min(userWalletBalance, grossTotal) : 0;
-  const totalAmount = Math.max(0, grossTotal - walletDeduction);
+
+  const subtotalPaise = toPaise(cartSubtotal);
+  const deliveryThresholdPaise = toPaise(deliveryThreshold);
+  const deliveryPaise = (subtotalPaise >= deliveryThresholdPaise || subtotalPaise === 0) ? 0 : toPaise(standardCharge);
+  const discountPaise = appliedCoupon ? Math.min(subtotalPaise, toPaise(appliedCoupon.appliedDiscount)) : 0;
+  const grossTotalPaise = Math.max(0, subtotalPaise - discountPaise) + deliveryPaise;
+  const userWalletBalancePaise = toPaise(user?.wallet?.balance || 0);
+  const walletDeductionPaise = applyWallet ? Math.min(userWalletBalancePaise, grossTotalPaise) : 0;
+  const totalAmountPaise = Math.max(0, grossTotalPaise - walletDeductionPaise);
+
+  const deliveryCharge = fromPaise(deliveryPaise);
+  const discountAmount = fromPaise(discountPaise);
+  const userWalletBalance = fromPaise(userWalletBalancePaise);
+  const walletDeduction = fromPaise(walletDeductionPaise);
+  const totalAmount = fromPaise(totalAmountPaise);
+
+  const loadRazorpayScript = () => {
+    return new Promise((resolve) => {
+      if (typeof window !== 'undefined' && window.Razorpay) {
+        return resolve(true);
+      }
+      const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+      if (existing) {
+        existing.addEventListener('load', () => resolve(true));
+        existing.addEventListener('error', () => resolve(false));
+        setTimeout(() => resolve(Boolean(window.Razorpay)), 2500);
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.async = true;
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  };
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
@@ -310,6 +339,7 @@ export default function CheckoutPage() {
         updateUserProfile({ addresses: updatedList }).catch(() => {});
       }
 
+      const resolvedMethod = totalAmount === 0 && walletDeduction > 0 ? 'Wallet' : paymentMethod;
       const orderPayload = {
         customerDetails: {
           name: name.trim(),
@@ -345,7 +375,7 @@ export default function CheckoutPage() {
         couponCode: appliedCoupon ? appliedCoupon.code : '',
         deliveryCharge,
         totalAmount,
-        paymentMethod: totalAmount === 0 && walletDeduction > 0 ? 'Wallet' : paymentMethod,
+        paymentMethod: resolvedMethod,
         gstDetails: showGstForm && checkoutGstin.trim() ? {
           gstin: checkoutGstin.trim().toUpperCase(),
           businessName: checkoutBusinessName.trim(),
@@ -353,7 +383,114 @@ export default function CheckoutPage() {
         } : null,
       };
 
-      const res = await api.createOrder(orderPayload);
+      // Online Razorpay Standard Checkout Flow
+      if (resolvedMethod === 'Online' && totalAmountPaise > 0) {
+        const amountInPaise = totalAmountPaise;
+        if (amountInPaise < 100) {
+          setError('Minimum payable amount for online Razorpay checkout is ₹1 (100 paise).');
+          setLoading(false);
+          return;
+        }
+
+        const rzpOrderRes = await api.createRazorpayOrder({
+          amount: amountInPaise,
+          currency: 'INR',
+          receipt: `agri_rcpt_${Date.now()}`
+        });
+
+        if (!rzpOrderRes?.success || !rzpOrderRes?.order_id) {
+          setError(rzpOrderRes?.message || 'Unable to initiate Razorpay payment order.');
+          setLoading(false);
+          return;
+        }
+
+        const scriptReady = await loadRazorpayScript();
+        if (!scriptReady || !window.Razorpay) {
+          setError('Razorpay Checkout SDK could not load. Please check your internet connection and retry.');
+          setLoading(false);
+          return;
+        }
+
+        const razorpayKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || rzpOrderRes.keyId;
+        if (!razorpayKeyId) {
+          setError('Razorpay key is missing. Please contact support.');
+          setLoading(false);
+          return;
+        }
+
+        const options = {
+          key: razorpayKeyId,
+          amount: rzpOrderRes.amount,
+          currency: rzpOrderRes.currency || 'INR',
+          name: 'Agrivedam',
+          description: `Order Payment (${cart.length} ${cart.length === 1 ? 'item' : 'items'})`,
+          image: '/logo.png',
+          order_id: rzpOrderRes.order_id,
+          prefill: {
+            name: name.trim(),
+            email: user.email || '',
+            contact: phone.trim()
+          },
+          theme: {
+            color: '#01422e'
+          },
+          modal: {
+            ondismiss: () => {
+              setLoading(false);
+              setError('Payment modal was closed before completion. You can try again anytime.');
+            }
+          },
+          handler: async (response) => {
+            try {
+              const verifyRes = await api.verifyRazorpayPayment({
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature
+              });
+
+              if (!verifyRes?.success || !verifyRes?.verified) {
+                setError(verifyRes?.message || 'Payment verification failed! Order was not confirmed.');
+                setLoading(false);
+                return;
+              }
+
+              const finalRes = await api.createOrder({
+                ...orderPayload,
+                paymentStatus: 'Completed',
+                razorpayOrderId: response.razorpay_order_id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpaySignature: response.razorpay_signature
+              });
+
+              if (finalRes?.success && finalRes?.order) {
+                setOrderSuccess(finalRes.order);
+                clearCart();
+                if (removeCoupon) removeCoupon();
+              } else {
+                setError(finalRes?.message || 'Payment succeeded, but saving order failed. Please contact support with Payment ID: ' + response.razorpay_payment_id);
+              }
+            } catch (verifyErr) {
+              setError('Error verifying Razorpay payment signature. Please contact support.');
+            } finally {
+              setLoading(false);
+            }
+          }
+        };
+
+        const rzp = new window.Razorpay(options);
+        rzp.on('payment.failed', (failureResp) => {
+          setLoading(false);
+          setError(failureResp?.error?.description || failureResp?.error?.reason || 'Razorpay payment failed. Please try again.');
+        });
+        rzp.open();
+        return;
+      }
+
+      // COD or 100% Wallet Order Flow
+      const res = await api.createOrder({
+        ...orderPayload,
+        paymentStatus: resolvedMethod === 'Wallet' ? 'Completed' : 'Pending'
+      });
       if (res.success && res.order) {
         setOrderSuccess(res.order);
         clearCart();
@@ -361,9 +498,9 @@ export default function CheckoutPage() {
       } else {
         setError(res.message || 'Failed to place order. Please try again.');
       }
+      setLoading(false);
     } catch (err) {
       setError('Connection error. Please try again.');
-    } finally {
       setLoading(false);
     }
   };
@@ -991,7 +1128,9 @@ export default function CheckoutPage() {
                     disabled={loading}
                     className="w-full py-3.5 bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition disabled:opacity-50 cursor-pointer"
                   >
-                    {loading ? 'Confirming Dispatch Order...' : `Place Consignment Order (₹${totalAmount})`}
+                    {loading
+                      ? (paymentMethod === 'Online' && totalAmount > 0 ? 'Processing Razorpay Payment...' : 'Confirming Dispatch Order...')
+                      : (paymentMethod === 'Online' && totalAmount > 0 ? `Pay Online & Place Order (₹${totalAmount})` : `Place Consignment Order (₹${totalAmount})`)}
                   </button>
 
                   <div className="flex items-center justify-center gap-2 text-[10px] text-gray-500 text-center pt-1">

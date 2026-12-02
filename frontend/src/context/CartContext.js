@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth } from './AuthContext';
 import { api } from '../lib/api';
+import { toPaise, fromPaise } from '../lib/pricing';
 
 const CartContext = createContext();
 
@@ -182,8 +183,10 @@ export function CartProvider({ children }) {
     return wishlist.some((p) => (p._id || p.id) === productId);
   };
 
-  const cartCount = cart.reduce((total, item) => total + (item.quantity || 1), 0);
-  const cartSubtotal = cart.reduce((total, item) => total + ((item.price || 0) * (item.quantity || 1)), 0);
+  const cartCount = cart.reduce((total, item) => total + (Number(item.quantity) || 1), 0);
+  const cartSubtotal = fromPaise(
+    cart.reduce((totalPaise, item) => totalPaise + toPaise(item.price) * (Number(item.quantity) || 1), 0)
+  );
 
   return (
     <CartContext.Provider

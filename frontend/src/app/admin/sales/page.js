@@ -1177,7 +1177,7 @@ export default function SalesManagementPage() {
                         </td>
 
                         <td className="py-3 px-4 min-w-[180px]">
-                          <span className="font-serif font-black text-sm text-[#01422e] block">
+                          <span className="font-sans font-bold tabular-nums text-sm text-[#01422e] block">
                             ₹{(ord.totalAmount || 0).toLocaleString('en-IN')}
                           </span>
                           <div className="text-[10px] text-gray-500 space-y-0.5 mt-0.5">

@@ -107,7 +107,7 @@ export default function ShippingPolicyPage() {
                 <span>Track live orders anytime at <Link href="/track" className="underline font-semibold text-agri-green">/track</Link></span>
               </div>
               <div>
-                Need help? <a href="mailto:care@agrivedam.com" className="text-agri-green font-semibold underline">care@agrivedam.com</a>
+                Need help? <a href="mailto:care.agrivedam@gmail.com" className="text-agri-green font-semibold underline">care.agrivedam@gmail.com</a>
               </div>
             </div>
           </div>
