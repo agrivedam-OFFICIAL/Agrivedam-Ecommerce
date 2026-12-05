@@ -1,83 +1,29 @@
 const express = require('express');
 const router = express.Router();
-const Feedback = require('../models/Feedback');
-const SpecialOffer = require('../models/SpecialOffer');
-const { protect, adminOnly } = require('../middleware/authMiddleware');
+const jwt = require('jsonwebtoken');
+const Storage = require('../services/storage');
+const { protect, adminOnly, requirePermission } = require('../middleware/authMiddleware');
+
+async function getOptionalAuthUser(req) {
+  try {
+    if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+      const token = req.headers.authorization.split(' ')[1];
+      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'agrivedam_super_secret_jwt_key_2026_vedic_purity');
+      const user = await Storage.getUserById(decoded.id);
+      if (user && !user.isBlocked) return user;
+    }
+  } catch (e) {}
+  return null;
+}
 
 // @route GET /api/feedback/home
-// @desc  Get exactly 3 customer reviews for home page showcase
+// @desc  Get home page customer reviews & video reels
 router.get('/home', async (req, res) => {
   try {
-    const offerSettings = await SpecialOffer.findOne() || { feedbackSectionVisible: true, feedbackMode: 'auto' };
-    
-    if (offerSettings.feedbackSectionVisible === false) {
-      return res.json({
-        success: true,
-        visible: false,
-        reviews: []
-      });
-    }
-
-    let reviews = [];
-    if (offerSettings.feedbackMode === 'fixed') {
-      // Pinned / fixed reviews
-      reviews = await Feedback.find({ status: 'approved', isPinned: true }).limit(3);
-      if (reviews.length < 3) {
-        // Fallback to recent approved if less than 3 pinned
-        const more = await Feedback.find({
-          status: 'approved',
-          _id: { $nin: reviews.map(r => r._id) }
-        }).sort({ createdAt: -1 }).limit(3 - reviews.length);
-        reviews = [...reviews, ...more];
-      }
-    } else {
-      // Auto: latest 3 approved reviews
-      reviews = await Feedback.find({ status: 'approved' }).sort({ createdAt: -1 }).limit(3);
-    }
-
-    // Default authentic seed reviews if DB is empty so site looks stunning immediately
-    if (!reviews || reviews.length === 0) {
-      reviews = [
-        {
-          _id: 'seed-1',
-          userName: 'Sunita Sharma',
-          productName: 'A2 Vedic Bilona Ghee',
-          rating: 5,
-          comment: 'Authentic aroma and golden grainy texture just like my grandmother used to make in the village. 100% pure!',
-          createdAt: new Date().toISOString()
-        },
-        {
-          _id: 'seed-2',
-          userName: 'Dr. Rajesh Verma',
-          productName: 'Stone Ground Sharbati Aata',
-          rating: 5,
-          comment: 'Chakki grounded without heating the grain. Chapatis stay soft for 12 hours. Best quality organic wheat.',
-          createdAt: new Date().toISOString()
-        },
-        {
-          _id: 'seed-3',
-          userName: 'Ananya Deshmukh',
-          productName: 'Cold Pounded Haldi Powder',
-          rating: 5,
-          comment: 'Natural yellow color and high curcumin aroma. Very happy to find pure chemical-free farm spices.',
-          createdAt: new Date().toISOString()
-        }
-      ];
-    }
-
-    // Also fetch customer video feedback selected by Admin for Home Page
-    const videoReviews = await Feedback.find({
-      isVideoReview: true,
-      showOnHome: true,
-      status: 'approved'
-    }).sort({ createdAt: -1 });
-
+    const result = await Storage.getHomeReviews();
     return res.json({
       success: true,
-      visible: true,
-      mode: offerSettings.feedbackMode || 'auto',
-      reviews,
-      videoReviews: videoReviews || []
+      ...result,
     });
   } catch (err) {
     console.error('Error fetching home reviews:', err);
@@ -86,33 +32,18 @@ router.get('/home', async (req, res) => {
 });
 
 // @route GET /api/feedback/product/:idOrSlug
-// @desc  Get reviews linked exclusively to the currently viewed product ID
+// @desc  Get genuine published reviews & calculated rating distribution for a specific product
 router.get('/product/:idOrSlug', async (req, res) => {
   try {
     const { idOrSlug } = req.params;
     if (!idOrSlug) {
       return res.status(400).json({ success: false, message: 'Product identifier is required' });
     }
-
-    const reviews = await Feedback.find({
-      status: 'approved',
-      $or: [
-        { productId: idOrSlug },
-        { productName: new RegExp('^' + idOrSlug.replace(/[-_]/g, ' ') + '$', 'i') }
-      ]
-    }).sort({ createdAt: -1 });
-
-    const totalReviews = reviews.length;
-    const avgRating = totalReviews > 0
-      ? Number((reviews.reduce((acc, r) => acc + (Number(r.rating) || 5), 0) / totalReviews).toFixed(1))
-      : 0;
-
+    const authUser = await getOptionalAuthUser(req);
+    const result = await Storage.getProductReviews(idOrSlug, authUser);
     return res.json({
       success: true,
-      productId: idOrSlug,
-      count: totalReviews,
-      averageRating: avgRating,
-      reviews
+      ...result,
     });
   } catch (err) {
     console.error('Error fetching product reviews:', err);
@@ -121,11 +52,15 @@ router.get('/product/:idOrSlug', async (req, res) => {
 });
 
 // @route GET /api/feedback
-// @desc  Get all reviews (Admin)
-router.get('/', protect, adminOnly, async (req, res) => {
+// @desc  Get all reviews with filters & genuine summary stats (Admin / Head / Manager)
+router.get('/', protect, adminOnly, requirePermission('products', 'view'), async (req, res) => {
   try {
-    const feedbackList = await Feedback.find().sort({ createdAt: -1 });
-    return res.json({ success: true, feedback: feedbackList });
+    const result = await Storage.getFilteredAdminFeedback(req.query);
+    return res.json({
+      success: true,
+      feedback: result.feedback,
+      summary: result.summary,
+    });
   } catch (err) {
     console.error('Error fetching feedback list:', err);
     return res.status(500).json({ success: false, message: 'Server error fetching feedback' });
@@ -133,89 +68,36 @@ router.get('/', protect, adminOnly, async (req, res) => {
 });
 
 // @route POST /api/feedback
-// @desc  Submit product review/feedback from My Orders page
+// @desc  Customer submits 1-5 star rating & optional written review, photo, or video
 router.post('/', async (req, res) => {
   try {
-    const {
-      userName,
-      userEmail,
-      orderId,
-      orderNumber,
-      productId,
-      productName,
-      productImage,
-      rating,
-      comment
-    } = req.body;
-
-    if (!userName || !productName || !rating || !comment) {
-      return res.status(400).json({ success: false, message: 'Name, product, rating, and feedback comment are required' });
-    }
-
-    const review = new Feedback({
-      userName: userName.trim(),
-      userEmail: (userEmail || 'guest@agrivedam.com').trim().toLowerCase(),
-      orderId: orderId || '',
-      orderNumber: orderNumber || '',
-      productId: productId || '',
-      productName: productName.trim(),
-      productImage: productImage || '',
-      rating: Math.min(5, Math.max(1, Number(rating) || 5)),
-      comment: comment.trim(),
-      status: 'approved'
-    });
-
-    await review.save();
-
+    const authUser = await getOptionalAuthUser(req);
+    const review = await Storage.submitProductReview(req.body, authUser);
     return res.status(201).json({
       success: true,
-      message: 'Thank you! Your feedback has been recorded and will reflect on our customer experience showcase.',
-      feedback: review
+      message: 'Thank you! Your rating and review have been recorded.',
+      feedback: review,
     });
   } catch (err) {
+    const code = err.statusCode || 500;
     console.error('Error submitting feedback:', err);
-    return res.status(500).json({ success: false, message: 'Server error submitting feedback' });
+    return res.status(code).json({ success: false, message: err.message || 'Server error submitting feedback' });
   }
 });
 
 // @route POST /api/feedback/video
-// @desc  Add customer video review (Admin)
-router.post('/video', protect, adminOnly, async (req, res) => {
+// @desc  Add customer video review reel for Homepage (Admin)
+router.post('/video', protect, adminOnly, requirePermission('products', 'add'), async (req, res) => {
   try {
-    const {
-      userName,
-      customerCity,
-      productName,
-      rating,
-      comment,
-      videoUrl,
-      thumbnailUrl,
-      showOnHome
-    } = req.body;
-
+    const { userName, videoUrl, comment } = req.body;
     if (!userName || !videoUrl || !comment) {
       return res.status(400).json({ success: false, message: 'Customer name, video, and feedback comment are required' });
     }
-
-    const videoReview = new Feedback({
-      userName: userName.trim(),
-      userEmail: 'video.feedback@agrivedam.com',
-      customerCity: customerCity ? customerCity.trim() : 'Verified Customer',
-      productName: productName ? productName.trim() : 'Agrivedam Pure Staples',
-      rating: Math.min(5, Math.max(1, Number(rating) || 5)),
-      comment: comment.trim(),
-      videoUrl: videoUrl.trim(),
-      thumbnailUrl: thumbnailUrl ? thumbnailUrl.trim() : '',
-      isVideoReview: true,
-      showOnHome: showOnHome !== false,
-      status: 'approved'
-    });
-
-    await videoReview.save();
+    const videoReview = await Storage.createVideoFeedback(req.body);
     return res.status(201).json({
       success: true,
       message: 'Customer video review added successfully!',
-      feedback: videoReview
+      feedback: videoReview,
     });
   } catch (err) {
     console.error('Error creating video review:', err);
@@ -224,42 +106,67 @@ router.post('/video', protect, adminOnly, async (req, res) => {
 });
 
 // @route PUT /api/feedback/:id
-// @desc  Update status, pin review, or toggle video on Home page (Admin)
-router.put('/:id', protect, adminOnly, async (req, res) => {
+// @desc  Moderate review (Approve / Flag / Reject with reason / Hide), Reply, or Pin (Admin / Head / Manager)
+router.put('/:id', protect, adminOnly, requirePermission('products', 'edit'), async (req, res) => {
   try {
-    const review = await Feedback.findById(req.params.id);
-    if (!review) {
+    const updated = await Storage.moderateFeedback(req.params.id, req.body, req.user);
+    if (!updated) {
       return res.status(404).json({ success: false, message: 'Feedback not found' });
     }
-
-    if (req.body.status) review.status = req.body.status;
-    if (req.body.isPinned !== undefined) review.isPinned = Boolean(req.body.isPinned);
-    if (req.body.showOnHome !== undefined) review.showOnHome = Boolean(req.body.showOnHome);
-    if (req.body.videoUrl !== undefined) review.videoUrl = req.body.videoUrl;
-    if (req.body.isVideoReview !== undefined) review.isVideoReview = Boolean(req.body.isVideoReview);
-    if (req.body.customerCity !== undefined) review.customerCity = req.body.customerCity;
-    if (req.body.userName !== undefined) review.userName = req.body.userName;
-    if (req.body.productName !== undefined) review.productName = req.body.productName;
-    if (req.body.rating !== undefined) review.rating = Number(req.body.rating);
-    if (req.body.comment !== undefined) review.comment = req.body.comment;
-
-    await review.save();
-    return res.json({ success: true, message: 'Feedback updated successfully', feedback: review });
+    return res.json({
+      success: true,
+      message: 'Review updated successfully',
+      feedback: updated,
+    });
   } catch (err) {
+    const code = err.statusCode || 500;
     console.error('Error updating feedback:', err);
-    return res.status(500).json({ success: false, message: 'Server error updating feedback' });
+    return res.status(code).json({ success: false, message: err.message || 'Server error updating feedback' });
+  }
+});
+
+// @route DELETE /api/feedback/my/:id
+// @desc  Customer deletes their own rating and/or written review
+router.delete('/my/:id', protect, async (req, res) => {
+  try {
+    const target = String(req.query.target || 'all').toLowerCase();
+    const result = await Storage.deleteCustomerFeedback(req.params.id, req.user, target);
+    if (!result) {
+      return res.status(404).json({ success: false, message: 'Review not found' });
+    }
+    return res.json({
+      success: true,
+      message: result.deletedAll
+        ? 'Your rating and review were removed.'
+        : 'Your written comment was removed while keeping your rating.',
+      ...result,
+    });
+  } catch (err) {
+    const code = err.statusCode || 500;
+    console.error('Error deleting customer review:', err);
+    return res.status(code).json({ success: false, message: err.message || 'Failed to delete your review' });
   }
 });
 
 // @route DELETE /api/feedback/:id
-// @desc  Delete feedback (Admin)
-router.delete('/:id', protect, adminOnly, async (req, res) => {
+// @desc  Delete entire feedback or separate comment/rating (Admin / Head / Manager)
+router.delete('/:id', protect, adminOnly, requirePermission('products', 'delete'), async (req, res) => {
   try {
-    const review = await Feedback.findByIdAndDelete(req.params.id);
-    if (!review) {
+    const target = String(req.query.target || 'all').toLowerCase();
+    const result = await Storage.deleteFeedbackPart(req.params.id, target, req.user);
+    if (!result) {
       return res.status(404).json({ success: false, message: 'Feedback not found' });
     }
-    return res.json({ success: true, message: 'Feedback deleted successfully' });
+    return res.json({
+      success: true,
+      message:
+        result.deletedAll
+          ? 'Feedback deleted successfully'
+          : target === 'comment'
+            ? 'Customer written comment deleted (star rating preserved).'
+            : 'Customer star rating deleted (written comment preserved).',
+      ...result,
+    });
   } catch (err) {
     console.error('Error deleting feedback:', err);
     return res.status(500).json({ success: false, message: 'Server error deleting feedback' });

@@ -16,7 +16,13 @@ export default function Footer() {
   const [footerSettings, setFooterSettings] = useState({
     bgImage: '',
     description: 'Rooted in timeless Vedic traditions, Agrivedam brings pure, unprocessed, and ethically sourced organic staples directly from our gaushalas and natural farms to your family table.',
-    copyright: '© 2026 Agrivedam. All rights reserved. Pure Organic Living.'
+    copyright: '© 2026 Agrivedam. All rights reserved. Pure Organic Living.',
+    address: 'Agrivedam Natural Organic Farmhouse, Jaipur, Rajasthan - 302001',
+    phoneText: '+91 9610058300 / WhatsApp Support',
+    email: 'care.agrivedam@gmail.com',
+    facebookUrl: 'https://www.facebook.com/share/1FGGtqfbeE/',
+    instagramUrl: 'https://www.instagram.com/agrivedam_organic?rpxt=MWVqcXVxZzFjbzI1cw==',
+    whatsappUrl: 'https://wa.me/919610058300'
   });
 
   useEffect(() => {
@@ -27,7 +33,13 @@ export default function Footer() {
           ...prev,
           bgImage: s.footerBgImage || prev.bgImage,
           description: s.footerDescription || prev.description,
-          copyright: s.footerCopyright || prev.copyright
+          copyright: s.footerCopyright || prev.copyright,
+          address: s.footerAddress || prev.address,
+          phoneText: s.footerPhoneText || prev.phoneText,
+          email: s.footerEmail || prev.email,
+          facebookUrl: s.socialFacebookUrl || prev.facebookUrl,
+          instagramUrl: s.socialInstagramUrl || prev.instagramUrl,
+          whatsappUrl: s.socialWhatsappUrl || prev.whatsappUrl
         }));
       }
     }).catch(() => {});
@@ -49,27 +61,25 @@ export default function Footer() {
           
           {/* Brand Info & Approved Description */}
           <div className="lg:col-span-2 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 flex items-center justify-center flex-shrink-0">
+            <div className="inline-flex flex-col items-center text-center">
+              <div className="relative w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center flex-shrink-0">
                 <Image
                   src="/logo.png"
                   alt="Agrivedam Logo"
-                  width={48}
-                  height={48}
+                  width={32}
+                  height={32}
                   className="object-contain"
                 />
               </div>
-              <div className="flex flex-col">
-                <h3 className="font-agrivedam-logo text-xl sm:text-2xl text-[#113c1a] leading-none">
-                  AGRIVEDAM
-                </h3>
-                <p
-                  style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
-                  className="font-agrivedam-tagline text-[9px] sm:text-[10px] text-agri-gold-dark uppercase tracking-widest font-bold mt-1 leading-none"
-                >
-                  FOR BETTER TOMORROW
-                </p>
-              </div>
+              <h3 className="font-agrivedam-logo font-bold text-xl sm:text-2xl text-[#113c1a] leading-none mt-1">
+                AGRIVEDAM
+              </h3>
+              <p
+                style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
+                className="font-agrivedam-tagline text-[8.5px] sm:text-[9.5px] text-agri-gold-dark uppercase tracking-widest font-bold mt-1 leading-none"
+              >
+                FOR BETTER TOMORROW
+              </p>
             </div>
 
             {/* Approved Company Description */}
@@ -80,16 +90,16 @@ export default function Footer() {
             <div className="flex flex-col space-y-2 text-xs text-gray-700 pt-1">
               <div className="flex items-center gap-2">
                 <MapPin className="w-3.5 h-3.5 text-agri-gold-dark flex-shrink-0" />
-                <span>Agrivedam Natural Organic Farmhouse, Jaipur, Rajasthan - 302001</span>
+                <span>{footerSettings.address}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Phone className="w-3.5 h-3.5 text-agri-gold-dark flex-shrink-0" />
-                <span>+91 9610058300 / WhatsApp Support</span>
+                <span>{footerSettings.phoneText}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Mail className="w-3.5 h-3.5 text-agri-gold-dark flex-shrink-0" />
-                <a href="mailto:care.agrivedam@gmail.com" className="hover:text-[#01422e] transition-colors">
-                  care.agrivedam@gmail.com
+                <a href={`mailto:${footerSettings.email}`} className="hover:text-[#01422e] transition-colors">
+                  {footerSettings.email}
                 </a>
               </div>
             </div>
@@ -100,33 +110,39 @@ export default function Footer() {
                 Connect With Us
               </h5>
               <div className="flex items-center gap-2.5">
-                <a
-                  href="https://www.facebook.com/share/1FGGtqfbeE/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-8 h-8 rounded-full bg-[#ece3d4] dark:bg-yellow-400 hover:bg-agri-gold text-[#01422e] dark:text-black flex items-center justify-center transition-all duration-200 shadow-2xs hover:scale-110"
-                  aria-label="Facebook"
-                >
-                  <Facebook className="w-4 h-4 text-inherit dark:text-black" />
-                </a>
-                <a
-                  href="https://www.instagram.com/agrivedam_organic?rpxt=MWVqcXVxZzFjbzI1cw=="
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-8 h-8 rounded-full bg-[#ece3d4] dark:bg-yellow-400 hover:bg-agri-gold text-[#01422e] dark:text-black flex items-center justify-center transition-all duration-200 shadow-2xs hover:scale-110"
-                  aria-label="Instagram"
-                >
-                  <Instagram className="w-4 h-4 text-inherit dark:text-black" />
-                </a>
-                <a
-                  href="https://wa.me/919610058300"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-8 h-8 rounded-full bg-[#ece3d4] dark:bg-yellow-400 hover:bg-agri-gold text-[#01422e] dark:text-black flex items-center justify-center transition-all duration-200 shadow-2xs hover:scale-110"
-                  aria-label="WhatsApp"
-                >
-                  <WhatsAppIcon className="w-4 h-4 text-inherit dark:text-black" />
-                </a>
+                {footerSettings.facebookUrl && (
+                  <a
+                    href={footerSettings.facebookUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-8 h-8 rounded-full bg-[#ece3d4] dark:bg-yellow-400 hover:bg-agri-gold text-[#01422e] dark:text-black flex items-center justify-center transition-all duration-200 shadow-2xs hover:scale-110"
+                    aria-label="Facebook"
+                  >
+                    <Facebook className="w-4 h-4 text-inherit dark:text-black" />
+                  </a>
+                )}
+                {footerSettings.instagramUrl && (
+                  <a
+                    href={footerSettings.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-8 h-8 rounded-full bg-[#ece3d4] dark:bg-yellow-400 hover:bg-agri-gold text-[#01422e] dark:text-black flex items-center justify-center transition-all duration-200 shadow-2xs hover:scale-110"
+                    aria-label="Instagram"
+                  >
+                    <Instagram className="w-4 h-4 text-inherit dark:text-black" />
+                  </a>
+                )}
+                {footerSettings.whatsappUrl && (
+                  <a
+                    href={footerSettings.whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-8 h-8 rounded-full bg-[#ece3d4] dark:bg-yellow-400 hover:bg-agri-gold text-[#01422e] dark:text-black flex items-center justify-center transition-all duration-200 shadow-2xs hover:scale-110"
+                    aria-label="WhatsApp"
+                  >
+                    <WhatsAppIcon className="w-4 h-4 text-inherit dark:text-black" />
+                  </a>
+                )}
               </div>
             </div>
           </div>

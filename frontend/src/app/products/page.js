@@ -55,7 +55,13 @@ function ProductsCatalogContent() {
           api.getCategories(),
           api.getOfferSettings().catch(() => ({ settings: null }))
         ]);
-        if (prodRes.success) setProducts((prodRes.products || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
+        if (prodRes.success) {
+          setProducts(
+            (prodRes.products || [])
+              .filter((p) => p.status !== 'draft')
+              .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+          );
+        }
         if (catRes.success) setCategories((catRes.categories || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
         if (offerRes && offerRes.success && offerRes.settings) {
           const s = offerRes.settings;

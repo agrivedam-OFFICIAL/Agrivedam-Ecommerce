@@ -28,114 +28,174 @@ import {
   MessageSquare,
   TrendingUp,
   BarChart3,
-  BookOpen
+  BookOpen,
+  RotateCcw,
+  HelpCircle
 } from 'lucide-react';
 
 export default function AdminSidebar() {
   const pathname = usePathname();
-  const { logout, adminLogout, adminUser, user } = useAuth();
+  const { logout, adminLogout, adminUser, user, isHead, canAccessModule } = useAuth();
   const currentAdmin = adminUser || user;
   const [isOpenMobile, setIsOpenMobile] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
 
-  const navItems = [
+  const allNavItems = [
     {
       title: 'Dashboard Overview',
       url: '/admin',
       icon: LayoutDashboard,
+      moduleKey: 'dashboard',
       desc: 'Sales, metrics & alerts'
     },
     {
       title: 'Sales & Accounts',
       url: '/admin/sales',
       icon: TrendingUp,
+      moduleKey: 'sales',
       desc: 'Daily, monthly, yearly & Excel export'
     },
     {
       title: 'Hero Slider (4 Slides)',
       url: '/admin/hero',
       icon: Sparkles,
+      moduleKey: 'media_farms',
       desc: 'Video & photo full-width banner'
     },
     {
       title: 'Category Division',
       url: '/admin/categories',
       icon: Layers,
+      moduleKey: 'products',
       desc: 'Ghee, Aata, Masale categories'
     },
     {
       title: 'Product Management',
       url: '/admin/products',
       icon: Package,
+      moduleKey: 'products',
       desc: 'Add, edit, discount, delete'
     },
     {
       title: 'Only For You Section',
       url: '/admin/only-for-you',
       icon: Flame,
+      moduleKey: 'media_farms',
       desc: 'Auto-rotating showcase slides'
     },
     {
       title: 'About & Know Your Farms',
       url: '/admin/about',
       icon: Info,
+      moduleKey: 'media_farms',
       desc: 'About Us & Know Your Farms (/know-your-farms)'
+    },
+    {
+      title: 'Company Documents',
+      url: '/admin/documents',
+      icon: FileText,
+      moduleKey: 'content',
+      desc: 'PDF library, versions & Corporate Info'
     },
     {
       title: 'Blog Management',
       url: '/admin/blogs',
       icon: BookOpen,
+      moduleKey: 'content',
       desc: 'Articles, videos, photos & stories'
     },
     {
       title: 'Policies & Legal',
       url: '/admin/policies',
       icon: FileText,
-      desc: 'Privacy, Terms & Shipping'
+      moduleKey: 'content',
+      desc: 'Privacy, Terms, Shipping, Refund & Cancel'
+    },
+    {
+      title: 'Help, Support & Footer',
+      url: '/admin/support',
+      icon: HelpCircle,
+      moduleKey: 'content',
+      desc: 'Support FAQs, footer contact & social links'
     },
     {
       title: 'Delivery & Shipping',
       url: '/admin/delivery',
       icon: Truck,
+      moduleKey: 'content',
       desc: 'Free delivery threshold & fee'
     },
     {
       title: 'Orders & Tracking',
       url: '/admin/orders',
       icon: Truck,
+      moduleKey: 'orders',
       desc: 'Manual tracking updater'
+    },
+    {
+      title: 'Returns & Refunds',
+      url: '/admin/returns',
+      icon: RotateCcw,
+      moduleKey: 'returns',
+      desc: 'Returns, RTO, inspection & refunds'
     },
     {
       title: 'Special Offers & Coupons',
       url: '/admin/coupons',
       icon: Tag,
+      moduleKey: 'content',
       desc: 'Top strip banner & discount vouchers'
+    },
+    {
+      title: 'Discounts & Vedic Combo Offers',
+      url: '/admin/combo-offers',
+      icon: Sparkles,
+      moduleKey: 'content',
+      desc: 'Multi-product bundles & special deals'
     },
     {
       title: 'Customer Feedback',
       url: '/admin/feedback',
       icon: MessageSquare,
+      moduleKey: 'products',
       desc: 'Review ratings, moderation & pin'
     },
     {
       title: 'Registered Users',
       url: '/admin/users',
       icon: Users,
+      moduleKey: 'customers',
       desc: 'Users info & orders data'
+    },
+    {
+      title: 'Access Control & Staff',
+      url: '/admin/access-control',
+      icon: ShieldCheck,
+      headOnly: true,
+      desc: 'Heads, Managers, Roles & Alerts'
     },
     {
       title: 'Activity Logs',
       url: '/admin/activity-logs',
       icon: ShieldCheck,
-      desc: 'Cancellations, exports & audit trail'
+      moduleKey: 'settings',
+      desc: 'Audit trail & security alerts'
     },
     {
       title: 'Admin Profile',
       url: '/admin/profile',
       icon: User,
-      desc: 'Username, email & password'
+      alwaysShow: true,
+      desc: 'Identity, duties & password request'
     },
   ];
+
+  const navItems = allNavItems.filter((item) => {
+    if (isHead) return true;
+    if (item.headOnly) return false;
+    if (item.alwaysShow) return true;
+    return canAccessModule ? canAccessModule(item.moduleKey) : false;
+  });
 
   const adminInitials = currentAdmin?.name
     ? currentAdmin.name
@@ -167,12 +227,12 @@ export default function AdminSidebar() {
                 <span className="font-serif font-bold text-base tracking-wide text-white leading-none">
                   AGRIVEDAM
                 </span>
-                <span className="text-[9px] bg-agri-gold text-[#01422e] font-bold px-1.5 py-0.5 rounded-full border border-agri-gold/40">
-                  ADMIN
+                <span className="text-[9px] bg-agri-gold text-[#01422e] font-bold px-1.5 py-0.5 rounded-full border border-agri-gold/40 uppercase">
+                  {isHead ? 'HEAD' : 'MANAGER'}
                 </span>
               </div>
               <p className="text-[10px] text-agri-gold uppercase tracking-wider font-semibold mt-1">
-                Admin Dashboard
+                {isHead ? 'Head Governance' : (currentAdmin?.employeeId ? `ID: ${currentAdmin.employeeId}` : 'Duty Restricted')}
               </p>
             </div>
           )}

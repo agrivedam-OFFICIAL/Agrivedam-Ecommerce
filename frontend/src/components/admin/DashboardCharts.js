@@ -130,7 +130,7 @@ export function SalesPerformanceChart({ data = [] }) {
         <div className="overflow-x-auto pb-1">
           <svg
             viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-            className="w-full min-w-[540px] h-[250px] select-none"
+            className="w-full min-w-[360px] sm:min-w-[540px] h-[220px] sm:h-[250px] select-none"
           >
             {/* Horizontal grid & Y axis ticks */}
             {yTicks.map((t) => {
@@ -316,10 +316,12 @@ export function CategorySalesChart({ categories = [] }) {
 }
 
 const MODE_COLORS = {
-  UPI: '#01422e',
+  Online: '#01422e',
   COD: '#B8860B',
+  Wallet: '#0d9488',
+  UPI: '#047857',
   Card: '#2563eb',
-  Other: '#0d9488',
+  Other: '#6B7280',
 };
 
 export function PaymentModeChart({ paymentBreakdown }) {
@@ -418,7 +420,7 @@ export function PaymentModeChart({ paymentBreakdown }) {
       )}
 
       {/* Accounting Safeguards Summary */}
-      <div className="mt-4 pt-3 border-t border-gray-100 grid grid-cols-3 gap-2 text-[11px]">
+      <div className="mt-4 pt-3 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
         <div className="p-2 rounded-xl bg-amber-50 border border-amber-100">
           <div className="text-amber-700 font-semibold">Pending COD</div>
           <div className="font-bold text-amber-900 mt-0.5">

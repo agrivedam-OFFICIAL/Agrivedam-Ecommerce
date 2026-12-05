@@ -34,7 +34,7 @@ import {
 
 export default function HomePage() {
   const router = useRouter();
-  const { addToCart } = useCart();
+  const { addToCart, comboOffers = [], addComboToCart } = useCart();
 
   const [customerReviews, setCustomerReviews] = useState([]);
   const [videoReviews, setVideoReviews] = useState([]);
@@ -45,12 +45,28 @@ export default function HomePage() {
   const [popularIndex, setPopularIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [selectedCategoryIcon, setSelectedCategoryIcon] = useState('All Products');
+  const [homepageBlogs, setHomepageBlogs] = useState([]);
+  const [blogHomepageConfig, setBlogHomepageConfig] = useState({
+    showOnHomepage: true,
+    maxCards: 3,
+    sectionTag: 'Vedic Journal & Insights',
+    sectionTitle: 'Agrivedam Stories & Wellness Guides',
+    sectionSubtitle: 'Explore farm wisdom, pure A2 bilona nutrition, and traditional kitchen practices.',
+  });
   const categoryScrollRef = useRef(null);
+  const videoScrollRef = useRef(null);
 
   const scrollCategories = (direction) => {
     if (categoryScrollRef.current) {
       const scrollAmount = direction === 'left' ? -380 : 380;
       categoryScrollRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+    }
+  };
+
+  const scrollVideoReels = (direction) => {
+    if (videoScrollRef.current) {
+      const scrollAmount = direction === 'left' ? -320 : 320;
+      videoScrollRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
     }
   };
 
@@ -114,7 +130,7 @@ export default function HomePage() {
     videoReviewsTitle: 'Loved by Families Across India',
     videoReviewsSubtitle: 'Watch genuine customer experiences, kitchen recipes & authentic feedback on our farm-pure staples.',
     newArrivalsTag: 'Fresh Harvest Batch',
-    newArrivalsTitle: 'New Arrivals Fresh Harvest',
+    newArrivalsTitle: 'New Arrival',
     newArrivalsSubtitle: 'Newly added organic essentials from our trusted farms.',
     comboOffersTag: 'Seasonal Savings & Bundles',
     comboOffersTitle: 'Discounts & Vedic Combo Offers',
@@ -145,16 +161,22 @@ export default function HomePage() {
 
     async function loadData() {
       try {
-        const [catRes, prodRes, ofyRes, offerRes] = await Promise.all([
+        const [catRes, prodRes, ofyRes, offerRes, blogHpRes] = await Promise.all([
           api.getCategories(),
           api.getProducts(),
           api.getOnlyForYou().catch(() => ({ items: [] })),
-          api.getOfferSettings().catch(() => ({ settings: null }))
+          api.getOfferSettings().catch(() => ({ settings: null })),
+          api.getBlogHomepageConfig().catch(() => null),
         ]);
+
+        if (blogHpRes && blogHpRes.success) {
+          if (blogHpRes.config) setBlogHomepageConfig((prev) => ({ ...prev, ...blogHpRes.config }));
+          if (Array.isArray(blogHpRes.blogs)) setHomepageBlogs(blogHpRes.blogs);
+        }
 
         if (catRes.success && Array.isArray(catRes.categories)) setCategories(catRes.categories);
         if (prodRes.success && Array.isArray(prodRes.products)) {
-          setAllProducts(prodRes.products);
+          setAllProducts(prodRes.products.filter((p) => p.status !== 'draft'));
         }
         if (ofyRes && ofyRes.success && Array.isArray(ofyRes.items) && ofyRes.items.length > 0) {
           setAdminOnlyForYou(ofyRes.items.filter(i => i.isActive !== false));
@@ -266,6 +288,29 @@ export default function HomePage() {
     return sorted.slice(0, 5);
   }, [allProducts]);
 
+  // Dedicated New Arrivals products (shown across mobile, tablet, laptop & desktop)
+  const newArrivalProducts = useMemo(() => {
+    const sorted = [...allProducts].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    const taggedNew = sorted.filter(
+      (p) =>
+        p.isNewArrival ||
+        p.section === 'new' ||
+        p.section === 'new_arrival' ||
+        (p.badge && String(p.badge).toUpperCase().includes('NEW'))
+    );
+    const seen = new Set();
+    const merged = [];
+    for (const item of [...taggedNew, ...sorted]) {
+      const id = String(item._id || item.id || '');
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        merged.push(item);
+      }
+      if (merged.length >= 5) break;
+    }
+    return merged;
+  }, [allProducts]);
+
   // Section 6: Best Selling Products (Screen-responsive count after USP bar)
   const bestSellingProducts = useMemo(() => {
     const list = allProducts.filter(p => p.isBestseller || p.isTopRated || p.salesCount > 0 || p.section === 'bestseller' || p.section === 'both' || (p.badge && p.badge.toUpperCase().includes('BESTSELLER')));
@@ -316,7 +361,7 @@ export default function HomePage() {
               'Lab Tested Quality'
             ],
         buttonText: 'Buy Now',
-        buttonLink: `/products/${p._id || p.id || p.slug}`
+        buttonLink: `/products/${p.slug || p._id || p.id}`
       }
     }));
   }, [adminOnlyForYou, allProducts]);
@@ -347,23 +392,31 @@ export default function HomePage() {
       <Navbar />
 
       <main className="flex-1 bg-[#fdfbf9]">
-        {/* ================= MOBILE ONLY: SHOP BY CATEGORY ABOVE HERO (Image top, Text bottom) ================= */}
+        {/* ================= MOBILE ONLY: SHOP BY CATEGORY ABOVE HERO (Image top, Text bottom, filters inline below Hero) ================= */}
         <section className="block sm:hidden bg-[#fdfbf9] px-3 pt-2.5 pb-2">
           <div
             className="flex items-start gap-2.5 overflow-x-auto scrollbar-none py-1 scroll-smooth"
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
           >
             {displayCategories.map((cat) => {
-              const categoryUrl = cat.id === 'All Products'
-                ? '/products'
-                : `/products?category=${encodeURIComponent(cat.name || cat.label || cat.id)}`;
+              const catValue = cat.name || cat.label || cat.id;
+              const isSelected =
+                selectedCategoryIcon.toLowerCase() === catValue.toLowerCase() ||
+                selectedCategoryIcon.toLowerCase() === String(cat.id).toLowerCase();
               return (
-                <Link
+                <button
                   key={`mobile-cat-${cat._id || cat.id}`}
-                  href={categoryUrl}
-                  className="group flex-shrink-0 flex flex-col items-center min-w-[72px] px-1"
+                  type="button"
+                  onClick={() => setSelectedCategoryIcon(catValue)}
+                  className="group flex-shrink-0 flex flex-col items-center min-w-[72px] px-1 cursor-pointer focus:outline-none"
                 >
-                  <div className="relative w-[68px] h-[54px] rounded-xl overflow-hidden bg-white border border-[#ecd9c6] shadow-xs flex items-center justify-center">
+                  <div
+                    className={`relative w-[68px] h-[54px] rounded-xl overflow-hidden bg-white shadow-xs flex items-center justify-center transition-all ${
+                      isSelected
+                        ? 'border-2 border-[#01422e] ring-1 ring-[#01422e]/40'
+                        : 'border border-[#ecd9c6]'
+                    }`}
+                  >
                     <Image
                       src={cat.image}
                       alt={cat.name || cat.label}
@@ -373,11 +426,20 @@ export default function HomePage() {
                       className="object-cover object-center group-active:scale-105 transition-transform duration-200"
                     />
                   </div>
-                  <span className="mt-1.5 text-[11px] font-bold text-gray-900 leading-tight text-center flex items-center justify-center gap-0.5 whitespace-nowrap">
+                  <span
+                    className={`mt-1.5 text-[11px] font-bold leading-tight text-center flex items-center justify-center gap-0.5 whitespace-nowrap ${
+                      isSelected ? 'text-[#01422e]' : 'text-gray-900'
+                    }`}
+                  >
                     <span>{cat.name || cat.label}</span>
-                    <ChevronRight className="w-3 h-3 text-gray-500 flex-shrink-0" />
+                    <ChevronRight className={`w-3 h-3 flex-shrink-0 ${isSelected ? 'text-[#01422e]' : 'text-gray-500'}`} />
                   </span>
-                </Link>
+                  <span
+                    className={`h-[2px] rounded-full transition-all duration-300 mt-1 ${
+                      isSelected ? 'w-full bg-[#01422e]' : 'w-0 bg-transparent'
+                    }`}
+                  />
+                </button>
               );
             })}
           </div>
@@ -385,51 +447,6 @@ export default function HomePage() {
 
         {/* ================= 1. HERO SLIDER ================= */}
         <HeroSlider />
-
-        {/* ================= MOBILE ONLY: USP / TRUST BAR JUST BELOW HERO ================= */}
-        <section className="block sm:hidden border-b border-[#dfcbba]/70 py-2.5 bg-[#f7f4ec] px-3">
-          <div className="flex items-center gap-2 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-1.5 flex-shrink-0 shadow-2xs">
-              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
-                <ShieldCheck className="w-3.5 h-3.5" />
-              </div>
-              <div className="leading-tight">
-                <h4 className="text-[10.5px] font-bold text-[#01422e] whitespace-nowrap">Bilona Churned</h4>
-                <p className="text-[9.5px] text-gray-600 whitespace-nowrap">Wooden-bilora method</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-1.5 flex-shrink-0 shadow-2xs">
-              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
-                <Leaf className="w-3.5 h-3.5 text-emerald-700" />
-              </div>
-              <div className="leading-tight">
-                <h4 className="text-[10.5px] font-bold text-[#01422e] whitespace-nowrap">Cold Stone-Milled</h4>
-                <p className="text-[9.5px] text-gray-600 whitespace-nowrap">Retains bran & fibers</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-1.5 flex-shrink-0 shadow-2xs">
-              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
-                <HeartHandshake className="w-3.5 h-3.5 text-agri-gold-dark" />
-              </div>
-              <div className="leading-tight">
-                <h4 className="text-[10.5px] font-bold text-[#01422e] whitespace-nowrap">Ahimsa Sourced</h4>
-                <p className="text-[9.5px] text-gray-600 whitespace-nowrap">Cruelty-free native cows</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-1.5 flex-shrink-0 shadow-2xs">
-              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
-                <Award className="w-3.5 h-3.5" />
-              </div>
-              <div className="leading-tight">
-                <h4 className="text-[10.5px] font-bold text-[#01422e] whitespace-nowrap">NABL Certified</h4>
-                <p className="text-[9.5px] text-gray-600 whitespace-nowrap">Zero synthetic chemicals</p>
-              </div>
-            </div>
-          </div>
-        </section>
 
         {/* ================= 2. HOMEPAGE INTRODUCTION (Hidden on mobile so New Arrivals shows directly) ================= */}
         <section className="hidden sm:block pt-7 sm:pt-10 pb-3 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 text-center">
@@ -547,30 +564,25 @@ export default function HomePage() {
           />
 
           {/* Single-Row Filtered Products Directly Beneath Selected Category */}
-          <div className="mt-2 sm:mt-0">
+          <div id="home-category-products" className="mt-2 sm:mt-0 scroll-mt-32">
             {/* Header kept only on mobile; hidden on sm+ so products start directly beneath categories */}
             <div className="sm:hidden mb-4 pb-2.5 border-b border-[#dfcbba]/50">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-5 sm:h-7 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
-                  <h2 className="font-serif text-lg sm:text-2xl md:text-3xl font-bold text-[#01422e] tracking-tight whitespace-nowrap">
-                    <span className="sm:hidden">
-                      {selectedCategoryIcon === 'All Products' ? 'New Arrival' : selectedCategoryIcon}
-                    </span>
-                    <span className="hidden sm:inline">
-                      {selectedCategoryIcon === 'All Products' ? 'All Products' : selectedCategoryIcon}
-                    </span>
+                  <span className="w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
+                  <h2 className="font-serif text-lg font-bold text-[#01422e] tracking-tight whitespace-nowrap">
+                    {selectedCategoryIcon === 'All Products' ? 'All Products' : selectedCategoryIcon}
                   </h2>
                 </div>
                 <Link
                   href={selectedCategoryIcon === 'All Products' ? '/products' : `/products?category=${encodeURIComponent(selectedCategoryIcon)}`}
-                  className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
                 >
-                  <span>{selectedCategoryIcon === 'All Products' ? 'View All Products' : `View All`}</span>
+                  <span>View All</span>
                   <ArrowRight className="w-3 h-3" />
                 </Link>
               </div>
-              <p className="text-[11px] sm:text-sm text-gray-600 pl-3.5 sm:pl-4 mt-1">
+              <p className="text-[11px] text-gray-600 pl-3.5 mt-1">
                 {selectedCategoryIcon === 'All Products'
                   ? 'Explore pure organic essentials across all farm categories.'
                   : `Showing pure organic essentials in ${selectedCategoryIcon}.`}
@@ -595,7 +607,7 @@ export default function HomePage() {
                 {categoryGridProducts.map((product) => (
                   <div
                     key={`cat-row-${product._id || product.id}`}
-                    className="w-[47.5%] sm:w-[31.5%] md:w-[23.5%] lg:w-[18.8%] flex-shrink-0 snap-start"
+                    className="w-[47.5%] sm:w-[31.5%] md:w-[23.5%] lg:w-[18.8%] flex-shrink-0 snap-start flex"
                   >
                     <ProductCard product={product} />
                   </div>
@@ -603,7 +615,7 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* View All Button beneath single row (Desktop/Tablet) */}
+            {/* View All Button beneath single row (Desktop / Tablet only; Mobile uses compact View All pill at top) */}
             <div className="hidden sm:block mt-7 sm:mt-8 text-center">
               <Link
                 href={selectedCategoryIcon === 'All Products' ? '/products' : `/products?category=${encodeURIComponent(selectedCategoryIcon)}`}
@@ -615,6 +627,114 @@ export default function HomePage() {
                 </span>
                 <ChevronRight className="relative z-10 w-4 h-4 transition-transform duration-500 group-hover:translate-x-1 group-hover:text-white" />
               </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* ================= NEW ARRIVALS SECTION (Visible on All Screen Sizes: Mobile, Tablet, Laptop, Desktop) ================= */}
+        {newArrivalProducts.length > 0 && (
+          <section className="py-7 sm:py-12 bg-[#fdfbf9] border-t border-agri-cream-dark">
+            <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+              <div className="mb-5 sm:mb-8 text-left">
+                <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30">
+                  {sectionHeadings.newArrivalsTag || 'Fresh Harvest Batch'}
+                </span>
+                <div className="flex items-center justify-between gap-2 mt-2 sm:mt-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
+                    <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e]">
+                      {!sectionHeadings.newArrivalsTitle || sectionHeadings.newArrivalsTitle === 'New Arrivals Fresh Harvest'
+                        ? 'New Arrival'
+                        : sectionHeadings.newArrivalsTitle}
+                    </h2>
+                  </div>
+                  <Link
+                    href="/products"
+                    className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
+                  >
+                    <span>View All</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+                <p className="text-[11px] sm:text-sm text-gray-600 mt-1 pl-3.5 sm:pl-0">
+                  {sectionHeadings.newArrivalsSubtitle || 'Newly added organic essentials from our trusted farms.'}
+                </p>
+              </div>
+
+              <div
+                className="flex items-stretch sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-6 overflow-x-auto sm:overflow-visible scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 sm:pb-0"
+                style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+              >
+                {newArrivalProducts.map((product, idx) => (
+                  <div
+                    key={`new-arr-${product._id || product.id}`}
+                    className={`w-[47.5%] sm:w-auto flex-shrink-0 snap-start ${
+                      idx === 4 ? 'flex sm:hidden lg:flex' : idx === 3 ? 'flex sm:hidden md:flex' : 'flex'
+                    }`}
+                  >
+                    <ProductCard product={product} />
+                  </div>
+                ))}
+              </div>
+
+              {/* View All Button beneath New Arrival row (Desktop / Tablet; Mobile uses top View All pill) */}
+              <div className="hidden sm:block mt-7 sm:mt-8 text-center">
+                <Link
+                  href="/products"
+                  className="relative inline-flex items-center justify-center gap-2.5 w-full max-w-[300px] sm:w-[300px] px-5 py-3.5 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold whitespace-nowrap overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
+                >
+                  <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-500 ease-out group-hover:w-full" />
+                  <span className="relative z-10 transition-colors duration-500 group-hover:text-white">
+                    View All Products
+                  </span>
+                  <ChevronRight className="relative z-10 w-4 h-4 transition-transform duration-500 group-hover:translate-x-1 group-hover:text-white" />
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ================= MOBILE ONLY: USP / TRUST BAR BELOW NEW ARRIVAL (2 PER ROW) ================= */}
+        <section className="block sm:hidden border-y border-[#dfcbba]/70 py-3 bg-[#f7f4ec] px-3">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-2 shadow-2xs min-w-0">
+              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
+                <ShieldCheck className="w-3.5 h-3.5" />
+              </div>
+              <div className="leading-tight min-w-0">
+                <h4 className="text-[11px] font-bold text-[#01422e] truncate">Bilona Churned</h4>
+                <p className="text-[9.5px] text-gray-600 leading-snug">Wooden-bilora method</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-2 shadow-2xs min-w-0">
+              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
+                <Leaf className="w-3.5 h-3.5 text-emerald-700" />
+              </div>
+              <div className="leading-tight min-w-0">
+                <h4 className="text-[11px] font-bold text-[#01422e] truncate">Cold Stone-Milled</h4>
+                <p className="text-[9.5px] text-gray-600 leading-snug">Retains bran &amp; fibers</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-2 shadow-2xs min-w-0">
+              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
+                <HeartHandshake className="w-3.5 h-3.5 text-agri-gold-dark" />
+              </div>
+              <div className="leading-tight min-w-0">
+                <h4 className="text-[11px] font-bold text-[#01422e] truncate">Ahimsa Sourced</h4>
+                <p className="text-[9.5px] text-gray-600 leading-snug">Cruelty-free native cows</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-2 shadow-2xs min-w-0">
+              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
+                <Award className="w-3.5 h-3.5" />
+              </div>
+              <div className="leading-tight min-w-0">
+                <h4 className="text-[11px] font-bold text-[#01422e] truncate">NABL Certified</h4>
+                <p className="text-[9.5px] text-gray-600 leading-snug">Zero synthetic chemicals</p>
+              </div>
             </div>
           </div>
         </section>
@@ -651,7 +771,7 @@ export default function HomePage() {
               {featuredBestsellers.map((product, idx) => (
                 <div
                   key={`feat-${product._id || product.id}`}
-                  className={idx === 4 ? 'hidden lg:block' : idx === 3 ? 'block sm:hidden md:block' : 'block'}
+                  className={idx === 4 ? 'hidden lg:flex' : idx === 3 ? 'flex sm:hidden md:flex' : 'flex'}
                 >
                   <ProductCard product={product} />
                 </div>
@@ -754,7 +874,7 @@ export default function HomePage() {
               {bestSellingProducts.map((product, idx) => (
                 <div
                   key={`bestsell-after-trust-${product._id || product.id}`}
-                  className={idx === 4 ? 'hidden lg:block' : idx === 3 ? 'block sm:hidden md:block' : 'block'}
+                  className={idx === 4 ? 'hidden lg:flex' : idx === 3 ? 'flex sm:hidden md:flex' : 'flex'}
                 >
                   <ProductCard product={product} />
                 </div>
@@ -776,112 +896,169 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ================= 7. VIDEO REVIEWS / CUSTOMER STORIES (PLAYABLE REELS) ================= */}
-        {feedbackVisible && videoReviews.length > 0 && (
-          <section className="py-8 sm:py-12 bg-[#fcf8f2] border-b border-[#dfcbba]">
-            <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 sm:mb-8 gap-3">
-                <div>
-                  <span className="text-[10px] sm:text-xs font-bold text-amber-900 uppercase tracking-widest bg-amber-100/80 px-3.5 py-1 rounded-full border border-amber-300 flex items-center gap-1.5 w-fit">
-                    <Video className="w-3.5 h-3.5 text-amber-800" />
-                    <span>{sectionHeadings.videoReviewsTag || 'Real Video Reviews & Unboxing Reels'}</span>
-                  </span>
-                  <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-[#01422e] mt-2.5">
-                    {sectionHeadings.videoReviewsTitle || 'Loved by Families Across India'}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-gray-600 mt-1">
-                    {sectionHeadings.videoReviewsSubtitle || 'Watch genuine customer experiences, kitchen recipes & authentic feedback on our farm-pure staples.'}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="hidden sm:flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span>100% Verified Buyer Testimonials</span>
+        {/* ================= 7. VIDEO REVIEWS / CUSTOMER STORIES (10-VIDEO SIDE SCROLL CAROUSEL, ADMIN CONTROLLED) ================= */}
+        {feedbackVisible && (() => {
+          const carouselVideos = (videoReviews || []).slice(0, 10);
+          const hasRealVideos = carouselVideos.length > 0;
+          return (
+            <section className="py-8 sm:py-12 bg-[#fcf8f2] border-b border-[#dfcbba]">
+              <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 sm:mb-8 gap-3">
+                  <div>
+                    <span className="text-[10px] sm:text-xs font-bold text-amber-900 uppercase tracking-widest bg-amber-100/80 px-3.5 py-1 rounded-full border border-amber-300 flex items-center gap-1.5 w-fit">
+                      <Video className="w-3.5 h-3.5 text-amber-800" />
+                      <span>{sectionHeadings.videoReviewsTag || 'Real Video Reviews & Unboxing Reels'}</span>
+                    </span>
+                    <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-[#01422e] mt-2.5">
+                      {sectionHeadings.videoReviewsTitle || 'Customer Video Reviews'}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-gray-600 mt-1">
+                      {sectionHeadings.videoReviewsSubtitle || 'Watch genuine customer video reviews & kitchen stories. Swipe or scroll horizontally across up to 10 featured video reels.'}
+                    </p>
                   </div>
-                  <span className="sm:hidden text-[10px] font-bold text-amber-900 bg-amber-100 px-3 py-1 rounded-full border border-amber-300 flex items-center gap-1 self-start shadow-2xs">
-                    <span>Swipe reels ({videoReviews.length})</span>
-                    <ArrowRight className="w-3 h-3 text-amber-800" />
-                  </span>
-                </div>
-              </div>
 
-              {/* Video Cards Grid with Horizontal Peeking Layout on Mobile */}
-              <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 overflow-x-auto sm:overflow-visible snap-x snap-mandatory gap-3.5 sm:gap-6 pb-4 sm:pb-0 -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-none scroll-smooth">
-                {videoReviews.slice(0, 8).map((vid, idx) => (
-                  <div
-                    key={vid._id || idx}
-                    className="w-[74vw] max-w-[285px] min-w-[240px] sm:w-auto sm:max-w-none sm:min-w-0 flex-shrink-0 snap-center bg-white dark:bg-[#121c17] rounded-3xl border border-[#dfcbba] dark:border-emerald-950 overflow-hidden shadow-xs hover:shadow-md transition-all duration-300 flex flex-col group relative"
-                  >
-                    <div className="relative aspect-[9/12] bg-slate-900 overflow-hidden flex items-center justify-center">
-                      {vid.videoUrl ? (
-                        <video
-                          src={vid.videoUrl}
-                          poster={vid.thumbnailUrl || ''}
-                          controls
-                          playsInline
-                          preload="metadata"
-                          className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center text-white/70 p-4 text-center">
-                          <Play className="w-10 h-10 text-agri-gold mb-2 opacity-80" />
-                          <span className="text-xs font-semibold">Video Reel</span>
-                        </div>
-                      )}
-
-                      <div className="absolute top-3 left-3 z-10 pointer-events-none">
-                        <span className="bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 border border-white/20">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                          <span>Verified Purchase</span>
-                        </span>
-                      </div>
-
-                      <div className="absolute top-3 right-3 z-10 pointer-events-none bg-black/60 backdrop-blur-xs px-2 py-0.5 rounded-full flex items-center gap-0.5 border border-white/20">
-                        {[...Array(vid.rating || 5)].map((_, i) => (
-                          <Star key={i} className="w-3 h-3 fill-amber-400 text-amber-400" />
-                        ))}
-                      </div>
+                  <div className="flex items-center gap-2.5 self-start sm:self-auto">
+                    <div className="hidden sm:flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      <span>{hasRealVideos ? `${carouselVideos.length} / 10 Video Reels` : '10-Video Reel Carousel'}</span>
                     </div>
+                    <div className="hidden lg:flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => scrollVideoReels('left')}
+                        aria-label="Scroll video reviews left"
+                        className="p-2 rounded-full bg-white border border-[#dfcbba] text-[#01422e] hover:bg-[#01422e] hover:text-agri-gold shadow-2xs transition cursor-pointer"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => scrollVideoReels('right')}
+                        aria-label="Scroll video reviews right"
+                        className="p-2 rounded-full bg-white border border-[#dfcbba] text-[#01422e] hover:bg-[#01422e] hover:text-agri-gold shadow-2xs transition cursor-pointer"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <span className="lg:hidden text-[10px] font-bold text-amber-900 bg-amber-100 px-3 py-1 rounded-full border border-amber-300 flex items-center gap-1 shadow-2xs">
+                      <span>Swipe videos ({hasRealVideos ? carouselVideos.length : 10})</span>
+                      <ArrowRight className="w-3 h-3 text-amber-800" />
+                    </span>
+                  </div>
+                </div>
 
-                    <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between bg-white">
-                      <div className="space-y-2">
-                        {vid.productName && (
-                          <span className="inline-block bg-[#f5efe6] text-[#01422e] text-[10px] font-extrabold px-2.5 py-0.5 rounded-md border border-[#dfcbba] truncate max-w-full">
-                            🌾 {vid.productName}
-                          </span>
-                        )}
-                        {vid.comment && (
-                          <p className="text-xs text-gray-700 leading-relaxed font-sans italic line-clamp-3">
-                            "{vid.comment}"
-                          </p>
-                        )}
-                      </div>
+                {/* Horizontal Side-Scrollable 10-Video Reel Track Across All Devices */}
+                <div
+                  ref={videoScrollRef}
+                  className="flex items-stretch gap-3.5 sm:gap-5 overflow-x-auto snap-x snap-mandatory pb-4 px-1 sm:px-0 scrollbar-none scroll-smooth"
+                  style={{ WebkitOverflowScrolling: 'touch' }}
+                >
+                  {hasRealVideos
+                    ? carouselVideos.map((vid, idx) => {
+                        const playableUrl = vid.videoUrl || (Array.isArray(vid.media) ? vid.media.find((m) => m.type === 'video' && m.url)?.url : '');
+                        const starVal = Math.max(1, Number(vid.rating) || 5);
+                        return (
+                          <div
+                            key={vid._id || idx}
+                            className="w-[72vw] max-w-[270px] min-w-[235px] sm:w-[260px] lg:w-[280px] flex-shrink-0 snap-start bg-white dark:bg-[#121c17] rounded-3xl border border-[#dfcbba] dark:border-emerald-950 overflow-hidden shadow-xs hover:shadow-md transition-all duration-300 flex flex-col group relative"
+                          >
+                            <div className="relative aspect-[9/14] bg-slate-950 overflow-hidden flex items-center justify-center">
+                              {playableUrl ? (
+                                <video
+                                  src={playableUrl}
+                                  poster={vid.thumbnailUrl || vid.productImage || ''}
+                                  controls
+                                  playsInline
+                                  preload="metadata"
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex flex-col items-center justify-center text-white/70 p-4 text-center">
+                                  <Play className="w-10 h-10 text-agri-gold mb-2 opacity-80" />
+                                  <span className="text-xs font-semibold">Video Reel</span>
+                                </div>
+                              )}
 
-                      <div className="pt-3 mt-3 border-t border-gray-100 flex items-center justify-between">
-                        <div>
-                          <h4 className="text-xs font-bold text-gray-900">
-                            {vid.userName || 'Happy Customer'}
-                          </h4>
-                          {vid.customerCity && (
-                            <span className="text-[10px] text-gray-500 block">
-                              📍 {vid.customerCity}
+                              <div className="absolute top-3 left-3 z-10 pointer-events-none">
+                                <span className="bg-black/65 backdrop-blur-xs text-white text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 border border-white/20">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                                  <span>Verified Buyer</span>
+                                </span>
+                              </div>
+
+                              <div className="absolute top-3 right-3 z-10 pointer-events-none bg-black/65 backdrop-blur-xs px-2 py-0.5 rounded-full flex items-center gap-0.5 border border-white/20">
+                                {[...Array(starVal)].map((_, i) => (
+                                  <Star key={i} className="w-3 h-3 fill-amber-400 text-amber-400" />
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="p-4 flex-1 flex flex-col justify-between bg-white">
+                              <div className="space-y-1.5">
+                                {vid.productName && (
+                                  <span className="inline-block bg-[#f5efe6] text-[#01422e] text-[10px] font-extrabold px-2.5 py-0.5 rounded-md border border-[#dfcbba] truncate max-w-full">
+                                    🌾 {vid.productName}
+                                  </span>
+                                )}
+                                {vid.comment && (
+                                  <p className="text-xs text-gray-700 leading-relaxed font-sans italic line-clamp-2">
+                                    &quot;{vid.comment}&quot;
+                                  </p>
+                                )}
+                              </div>
+
+                              <div className="pt-2.5 mt-2.5 border-t border-gray-100 flex items-center justify-between">
+                                <div>
+                                  <h4 className="text-xs font-bold text-gray-900">
+                                    {vid.userName || 'Happy Customer'}
+                                  </h4>
+                                  {vid.customerCity && (
+                                    <span className="text-[10px] text-gray-500 block">
+                                      📍 {vid.customerCity}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
+                                  {Number(starVal).toFixed(1)} ★
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })
+                    : Array.from({ length: 10 }).map((_, idx) => (
+                        <div
+                          key={`reel-slot-${idx}`}
+                          className="w-[72vw] max-w-[270px] min-w-[235px] sm:w-[260px] lg:w-[280px] flex-shrink-0 snap-start bg-white rounded-3xl border border-[#dfcbba] overflow-hidden shadow-xs flex flex-col"
+                        >
+                          <div className="relative aspect-[9/14] bg-gradient-to-b from-[#0b2f24] via-[#0d3b2e] to-[#081f18] flex flex-col items-center justify-center p-5 text-center text-white">
+                            <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/50 border border-white/20 text-[10px] font-bold text-[#F6C453]">
+                              Video #{idx + 1} of 10
                             </span>
-                          )}
+                            <div className="w-14 h-14 rounded-full bg-white/15 border border-white/30 flex items-center justify-center mb-3 shadow-lg">
+                              <Play className="w-6 h-6 text-[#F6C453] fill-current ml-0.5" />
+                            </div>
+                            <p className="text-xs font-bold tracking-wide text-white/95">
+                              Customer Video Review
+                            </p>
+                            <p className="text-[11px] text-emerald-100/80 mt-1 leading-relaxed">
+                              Upload playable video reels from Admin → Customer Feedback
+                            </p>
+                          </div>
+                          <div className="p-3.5 bg-white flex items-center justify-between text-[11px]">
+                            <span className="font-bold text-[#01422e]">Ready for Video Reel</span>
+                            <span className="text-gray-400 font-semibold">MP4 / WebM</span>
+                          </div>
                         </div>
-                        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
-                          5.0 ★
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                      ))}
+                </div>
               </div>
-            </div>
-          </section>
-        )}
+            </section>
+          );
+        })()}
 
-        {/* ================= 8. DISCOUNTS & COMBO OFFERS (5 PROMOTIONAL BOXES WITH LINKS) ================= */}
-        {discountedProducts.length > 0 && (
+        {/* ================= 8. DISCOUNTS & COMBO OFFERS (ADMIN COMBO BUNDLES + DISCOUNTED DEALS) ================= */}
+        {(comboOffers.some((o) => o.showOnHome !== false) || discountedProducts.length > 0) && (
         <section className="py-10 sm:py-14 bg-white border-b border-[#dfcbba]">
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-4 sm:mb-8 gap-2">
@@ -901,8 +1078,90 @@ export default function HomePage() {
               </div>
             </div>
 
+            {/* Admin Multi-Product Vedic Combo Bundles */}
+            {comboOffers.filter((o) => o.showOnHome !== false).length > 0 && (
+              <div className="mb-8 flex sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 overflow-x-auto sm:overflow-visible pb-3 sm:pb-0 -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-none snap-x snap-mandatory">
+                {comboOffers.filter((o) => o.showOnHome !== false).map((offer) => (
+                  <div
+                    key={offer._id}
+                    className="w-[84vw] max-w-[340px] min-w-[280px] sm:w-auto sm:max-w-none sm:min-w-0 flex-shrink-0 snap-center bg-gradient-to-br from-[#fdf8f0] to-[#f8efe1] rounded-3xl border border-[#dfcbba] p-5 sm:p-6 shadow-xs hover:shadow-xl hover:border-agri-gold transition-all duration-300 flex flex-col justify-between"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 bg-[#01422e] text-[#F6C453] text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
+                          <Sparkles className="w-3 h-3" />
+                          {offer.badge || 'COMBO SAVER'}
+                        </span>
+                        {Number(offer.savingsPct) > 0 && (
+                          <span className="bg-emerald-100 text-emerald-900 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-emerald-300">
+                            SAVE {offer.savingsPct}% (₹{formatRupee(offer.savings)})
+                          </span>
+                        )}
+                      </div>
+
+                      <div>
+                        <h3 className="font-serif text-lg sm:text-xl font-bold text-[#01422e]">
+                          {offer.title}
+                        </h3>
+                        {offer.subtitle && (
+                          <p className="text-xs text-gray-600 mt-1 line-clamp-2">{offer.subtitle}</p>
+                        )}
+                      </div>
+
+                      {/* Paired Combo Products Strip */}
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {(offer.products || []).map((cp) => (
+                          <Link
+                            key={cp._id}
+                            href={`/products/${cp.slug || cp._id}`}
+                            className="flex items-center gap-2 bg-white/90 hover:bg-white rounded-xl px-2.5 py-1.5 border border-[#e7d8c5] transition"
+                          >
+                            <img
+                              src={cp.image || '/logo.png'}
+                              alt={cp.name}
+                              className="w-8 h-8 rounded-lg object-cover border border-[#e7d8c5]"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-[11px] font-bold text-[#01422e] truncate max-w-[120px]">{cp.name}</p>
+                              <p className="text-[10px] text-gray-500">₹{formatRupee(cp.price)}</p>
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 pt-3 border-t border-[#dfcbba]/70 flex items-center justify-between gap-3">
+                      <div>
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-lg font-black text-[#01422e]">
+                            ₹{formatRupee(offer.offerPrice)}
+                          </span>
+                          <span className="text-xs text-gray-400 line-through">
+                            ₹{formatRupee(offer.regularTotal)}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-bold text-emerald-700 block">
+                          You Save ₹{formatRupee(offer.savings)}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => addComboToCart(offer)}
+                        className="px-4 py-2.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-[#F6C453] text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap"
+                      >
+                        <ShoppingBag className="w-3.5 h-3.5" />
+                        <span>Add Combo</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Live Discounted Products: Horizontal Side Scroller on Mobile (<sm), Responsive Grid on Tablet/Desktop (sm+) */}
-            <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-6 overflow-x-auto sm:overflow-x-visible pb-4 sm:pb-0 scrollbar-none snap-x snap-mandatory -mx-4 px-4 sm:mx-0 sm:px-0 scroll-smooth">
+            {discountedProducts.length > 0 && (
+              <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-6 overflow-x-auto sm:overflow-x-visible pb-4 sm:pb-0 scrollbar-none snap-x snap-mandatory -mx-4 px-4 sm:mx-0 sm:px-0 scroll-smooth">
               {discountedProducts.map(({ product, pricing }) => (
                 <Link
                   key={product._id || product.id}
@@ -945,7 +1204,8 @@ export default function HomePage() {
                   </div>
                 </Link>
               ))}
-            </div>
+              </div>
+            )}
           </div>
         </section>
         )}
@@ -1249,6 +1509,90 @@ export default function HomePage() {
             </div>
           </div>
         </section>
+
+        {/* ================= HOMEPAGE BLOG SECTION (ONLY PUBLISHED / FEATURED ARTICLES) ================= */}
+        {blogHomepageConfig.showOnHomepage && homepageBlogs && homepageBlogs.length > 0 && (
+          <section className="py-10 sm:py-16 bg-white dark:bg-[#0c1410] border-b border-[#dfcbba] dark:border-emerald-950">
+            <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 space-y-8">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div className="space-y-2 max-w-2xl">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-[#01422e] dark:text-emerald-300 uppercase tracking-widest bg-agri-gold/25 px-4 py-1 rounded-full border border-agri-gold/30">
+                    <Sparkles className="w-3.5 h-3.5 text-agri-gold-dark" />
+                    <span>{blogHomepageConfig.sectionTag || 'Vedic Journal & Insights'}</span>
+                  </span>
+                  <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e] dark:text-emerald-300">
+                    {blogHomepageConfig.sectionTitle || 'Agrivedam Stories & Wellness Guides'}
+                  </h2>
+                  {blogHomepageConfig.sectionSubtitle && (
+                    <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                      {blogHomepageConfig.sectionSubtitle}
+                    </p>
+                  )}
+                </div>
+                <Link
+                  href="/blogs"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-agri-gold text-xs font-bold transition self-start sm:self-auto shrink-0 shadow-xs"
+                >
+                  <span>View All Blogs</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {homepageBlogs.slice(0, Number(blogHomepageConfig.maxCards || 3)).map((blog) => {
+                  const blogSlugOrId = blog.slug || blog._id || blog.id;
+                  return (
+                    <article
+                      key={blog._id || blogSlugOrId}
+                      className="bg-[#fcfbf9] dark:bg-[#121c17] rounded-3xl border border-[#dfcbba] dark:border-emerald-950 overflow-hidden shadow-xs hover:shadow-lg transition-all flex flex-col group"
+                    >
+                      <Link href={`/blogs/${blogSlugOrId}`} className="block relative aspect-video w-full bg-black/5 overflow-hidden">
+                        {blog.mediaType === 'video' ? (
+                          <video src={blog.mediaUrl} className="w-full h-full object-cover" preload="metadata" />
+                        ) : (
+                          <Image
+                            src={blog.mediaUrl || '/logo.png'}
+                            alt={blog.imageAlt || blog.title}
+                            fill
+                            sizes="(max-width: 768px) 100vw, 33vw"
+                            className="object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        )}
+                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#01422e]/90 text-agri-gold uppercase">
+                          {blog.category || 'Vedic Living'}
+                        </span>
+                      </Link>
+                      <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">
+                            {new Date(blog.publishDate || blog.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })} • {blog.author || 'Agrivedam Team'}
+                          </div>
+                          <Link href={`/blogs/${blogSlugOrId}`}>
+                            <h3 className="font-serif text-base sm:text-lg font-bold text-[#01422e] dark:text-emerald-200 line-clamp-2 group-hover:text-agri-gold-dark transition-colors">
+                              {blog.title}
+                            </h3>
+                          </Link>
+                          <p className="text-xs text-gray-600 dark:text-gray-300 line-clamp-2 leading-relaxed">
+                            {blog.excerpt || blog.description}
+                          </p>
+                        </div>
+                        <div className="pt-2 border-t border-gray-100 dark:border-emerald-950">
+                          <Link
+                            href={`/blogs/${blogSlugOrId}`}
+                            className="inline-flex items-center gap-1 text-xs font-bold text-[#01422e] dark:text-agri-gold hover:underline"
+                          >
+                            <span>Read more</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Part B: Text-Based Customer Reviews */}
         {feedbackVisible && customerReviews && customerReviews.length > 0 && (

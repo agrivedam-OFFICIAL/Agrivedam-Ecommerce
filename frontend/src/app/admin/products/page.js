@@ -9,6 +9,7 @@ import ConfirmModal from '../../../components/ConfirmModal';
 import AdminProductModal from '../../../components/AdminProductModal';
 import FeedbackBanner from '../../../components/FeedbackBanner';
 import { api } from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
 import {
   Plus,
   Edit,
@@ -34,6 +35,12 @@ import {
 function ProductsAdminContent() {
   const searchParams = useSearchParams();
   const shouldOpenNew = searchParams.get('action') === 'new';
+  const { isHead, canAccessModule, canPerformAction } = useAuth();
+  const hasProductAccess = isHead || canAccessModule('products');
+  const canAddProduct = isHead || canPerformAction('products', 'add');
+  const canEditProduct = isHead || canPerformAction('products', 'edit');
+  const canDeleteProduct = isHead || canPerformAction('products', 'delete');
+  const canExportProducts = isHead || canPerformAction('products', 'export');
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -41,6 +48,7 @@ function ProductsAdminContent() {
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState('catalog'); // 'catalog' | 'stock_calc'
   const [discountFilter, setDiscountFilter] = useState('all'); // 'all' | 'discounted' | 'regular'
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'published' | 'draft'
   const [modalOpen, setModalOpen] = useState(shouldOpenNew);
   const [editingProduct, setEditingProduct] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -52,7 +60,7 @@ function ProductsAdminContent() {
     try {
       setLoading(true);
       const [prodRes, catRes] = await Promise.all([
-        api.getProducts(),
+        api.getProducts('?includeDrafts=true'),
         api.getCategories(),
       ]);
       if (prodRes.success) setProducts((prodRes.products || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
@@ -116,14 +124,17 @@ function ProductsAdminContent() {
       matchesDiscount = !hasDiscount;
     }
 
-    return matchesSearch && matchesDiscount;
+    const pStatus = p.status === 'draft' ? 'draft' : 'published';
+    const matchesStatus = statusFilter === 'all' || statusFilter === pStatus;
+
+    return matchesSearch && matchesDiscount && matchesStatus;
   }).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
   // Stock Calculation Metrics
   const totalStockUnits = products.reduce((acc, p) => acc + (Number(p.stock) || 0), 0);
-  const totalCostValue = products.reduce((acc, p) => acc + ((Number(p.stock) || 0) * (Number(p.costPrice) || 0)), 0);
-  const totalRetailValue = products.reduce((acc, p) => acc + ((Number(p.stock) || 0) * (Number(p.price) || 0)), 0);
-  const totalEstProfit = Math.max(0, totalRetailValue - totalCostValue);
+  const totalCostValue = Math.round(products.reduce((acc, p) => acc + ((Number(p.stock) || 0) * (Number(p.costPrice) || 0)), 0) * 100) / 100;
+  const totalRetailValue = Math.round(products.reduce((acc, p) => acc + ((Number(p.stock) || 0) * (Number(p.price) || 0)), 0) * 100) / 100;
+  const totalEstProfit = Math.round((totalRetailValue - totalCostValue) * 100) / 100;
   const outOfStockCount = products.filter(p => Number(p.stock) <= 0 || p.inStock === false || p.stockStatus === 'Out of Stock').length;
   const onSaleCount = products.filter(p => (Number(p.discountPercent) > 0) || (Number(p.originalPrice) > Number(p.price)) || Boolean(p.isSale) || (p.badge && (p.badge.toUpperCase().includes('SALE') || p.badge.toUpperCase().includes('OFF')))).length;
 
@@ -322,18 +333,31 @@ function ProductsAdminContent() {
                 <option value="discounted">Discount / On Sale ({onSaleCount})</option>
                 <option value="regular">Without Discount ({products.length - onSaleCount})</option>
               </select>
+
+              <select
+                id="statusFilterSelect"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="py-2 pl-3 pr-7 text-xs font-bold bg-[#fcfbf9] text-gray-800 border border-[#dfcbba] rounded-xl focus:outline-none focus:ring-1 focus:ring-[#01422e] cursor-pointer shadow-2xs"
+              >
+                <option value="all">All Statuses</option>
+                <option value="published">Published ({products.filter((p) => p.status !== 'draft').length})</option>
+                <option value="draft">Drafts ({products.filter((p) => p.status === 'draft').length})</option>
+              </select>
             </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 flex-wrap sm:flex-nowrap justify-between sm:justify-end">
-            <button
-              onClick={handleDownloadCSV}
-              className="p-2 sm:px-3 sm:py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-              title="Download CSV"
-            >
-              <Download className="w-3.5 h-3.5 text-emerald-700" />
-              <span className="hidden sm:inline">Download CSV</span>
-            </button>
+            {canExportProducts && (
+              <button
+                onClick={handleDownloadCSV}
+                className="p-2 sm:px-3 sm:py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                title="Download CSV"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-700" />
+                <span className="hidden sm:inline">Download CSV</span>
+              </button>
+            )}
 
             <button
               onClick={handlePrint}
@@ -344,13 +368,15 @@ function ProductsAdminContent() {
               <span className="hidden sm:inline">Print</span>
             </button>
 
-            <button
-              onClick={openAddModal}
-              className="px-4 py-2 bg-agri-green hover:bg-agri-green-light text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Plus className="w-4 h-4 text-agri-gold" />
-              <span>Add New Product</span>
-            </button>
+            {canAddProduct && (
+              <button
+                onClick={openAddModal}
+                className="px-4 py-2 bg-agri-green hover:bg-agri-green-light text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4 text-agri-gold" />
+                <span>Add New Product</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -368,19 +394,22 @@ function ProductsAdminContent() {
             ) : (
               filtered.map((prod) => {
                 const isOutOfStock = Number(prod.stock) <= 0 || prod.inStock === false || prod.stockStatus === 'Out of Stock';
+                const isDraft = prod.status === 'draft';
                 const minAlert = Number(prod.minStockAlert ?? 10);
+                const cardImg = prod.primaryImage?.url || prod.images?.[0] || prod.image || '/logo.png';
+                const cardFit = prod.primaryImage?.fitMode === 'cover' ? 'object-cover' : 'object-contain p-1.5 bg-white';
                 return (
                   <div
                     key={prod._id || prod.id}
-                    className="bg-white rounded-3xl border border-agri-cream-dark p-4 shadow-xs flex flex-col justify-between hover:border-agri-green/40 transition"
+                    className={`bg-white rounded-3xl border p-4 shadow-xs flex flex-col justify-between transition ${isDraft ? 'border-amber-300 bg-amber-50/20' : 'border-agri-cream-dark hover:border-agri-green/40'}`}
                   >
                     <div>
                       {/* Product Image */}
                       <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-[#ece8e0] mb-3 border border-agri-cream-dark">
                         <img
-                          src={prod.images?.[0] || prod.image || '/logo.png'}
-                          alt={prod.name}
-                          className={`object-cover object-center w-full h-full ${isOutOfStock ? 'opacity-65 grayscale-[30%]' : ''}`}
+                          src={cardImg}
+                          alt={prod.primaryImage?.alt || prod.seo?.imageAlt || prod.name}
+                          className={`${cardFit} object-center w-full h-full ${isOutOfStock ? 'opacity-65 grayscale-[30%]' : ''}`}
                         />
                         {isOutOfStock && (
                           <div className="absolute inset-0 bg-black/25 flex items-center justify-center p-2 pointer-events-none">
@@ -390,6 +419,11 @@ function ProductsAdminContent() {
                           </div>
                         )}
                         <div className="absolute top-2 left-2 flex flex-col gap-1 items-start">
+                          {isDraft && (
+                            <span className="bg-amber-400 text-amber-950 px-2 py-0.5 rounded-full text-[10px] font-extrabold shadow uppercase">
+                              Draft
+                            </span>
+                          )}
                           {prod.discountPercent > 0 && (
                             <span className="bg-emerald-600 text-white px-2 py-0.5 rounded-full text-[10px] font-bold shadow">
                               {prod.discountPercent}% OFF
@@ -461,28 +495,34 @@ function ProductsAdminContent() {
                       </div>
 
                       <div className="flex items-center gap-1.5">
-                        <Link
-                          href={`/products/${prod._id || prod.id || prod.slug}`}
-                          target="_blank"
-                          className="p-1.5 rounded-lg text-gray-400 hover:text-agri-green hover:bg-agri-cream/40"
-                          title="View on store"
-                        >
-                          <ExternalLink className="w-4 h-4" />
-                        </Link>
-                        <button
-                          onClick={() => openEditModal(prod)}
-                          className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 cursor-pointer"
-                          title="Edit Product"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => setDeleteTarget({ id: prod._id || prod.id, name: prod.name })}
-                          className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 cursor-pointer"
-                          title="Delete Product"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {!isDraft && (
+                          <Link
+                            href={`/products/${prod.slug || prod._id || prod.id}`}
+                            target="_blank"
+                            className="p-1.5 rounded-lg text-gray-400 hover:text-agri-green hover:bg-agri-cream/40"
+                            title="View on store"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                          </Link>
+                        )}
+                        {canEditProduct && (
+                          <button
+                            onClick={() => openEditModal(prod)}
+                            className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 cursor-pointer"
+                            title="Edit Product"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                        )}
+                        {canDeleteProduct && (
+                          <button
+                            onClick={() => setDeleteTarget({ id: prod._id || prod.id, name: prod.name })}
+                            className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 cursor-pointer"
+                            title="Delete Product"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -678,13 +718,15 @@ function ProductsAdminContent() {
                             </td>
 
                             <td className="py-3 px-3 text-center print:hidden">
-                              <button
-                                onClick={() => openEditModal(p)}
-                                className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 transition cursor-pointer"
-                                title="Edit in Catalog"
-                              >
-                                <Edit className="w-3.5 h-3.5" />
-                              </button>
+                              {canEditProduct && (
+                                <button
+                                  onClick={() => openEditModal(p)}
+                                  className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 transition cursor-pointer"
+                                  title="Edit in Catalog"
+                                >
+                                  <Edit className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </td>
                           </tr>
                         );

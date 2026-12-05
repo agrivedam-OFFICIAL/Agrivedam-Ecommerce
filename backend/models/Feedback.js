@@ -24,6 +24,12 @@ const FeedbackSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  productSlug: {
+    type: String,
+    default: '',
+    trim: true,
+    lowercase: true
+  },
   productName: {
     type: String,
     required: true,
@@ -33,21 +39,58 @@ const FeedbackSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  userId: {
+    type: String,
+    default: ''
+  },
+  isVerifiedPurchase: {
+    type: Boolean,
+    default: false
+  },
   rating: {
     type: Number,
-    required: true,
-    min: 1,
+    default: 0,
+    min: 0,
     max: 5
   },
   comment: {
     type: String,
-    required: true,
+    default: '',
     trim: true
   },
+  media: [{
+    type: {
+      type: String,
+      enum: ['image', 'video'],
+      default: 'image'
+    },
+    url: { type: String, default: '' },
+    thumbnailUrl: { type: String, default: '' }
+  }],
   status: {
     type: String,
-    enum: ['approved', 'hidden'],
+    enum: ['approved', 'pending', 'flagged', 'rejected', 'hidden'],
     default: 'approved'
+  },
+  moderationReason: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  moderatedBy: {
+    id: { type: String, default: '' },
+    name: { type: String, default: '' },
+    role: { type: String, default: '' }
+  },
+  moderatedAt: {
+    type: Date,
+    default: null
+  },
+  adminReply: {
+    text: { type: String, default: '', trim: true },
+    repliedBy: { type: String, default: '' },
+    repliedByRole: { type: String, default: '' },
+    repliedAt: { type: Date, default: null }
   },
   isPinned: {
     type: Boolean,

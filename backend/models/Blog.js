@@ -23,7 +23,17 @@ const blogSchema = new mongoose.Schema({
     required: true,
     trim: true,
   },
+  imageAlt: {
+    type: String,
+    default: '',
+    trim: true,
+  },
   headingLine: {
+    type: String,
+    default: '',
+    trim: true,
+  },
+  excerpt: {
     type: String,
     default: '',
     trim: true,
@@ -31,6 +41,11 @@ const blogSchema = new mongoose.Schema({
   description: {
     type: String,
     required: true,
+  },
+  seoDescription: {
+    type: String,
+    default: '',
+    trim: true,
   },
   category: {
     type: String,
@@ -46,9 +61,30 @@ const blogSchema = new mongoose.Schema({
     type: String,
     default: '3 min read',
   },
+  publishDate: {
+    type: Date,
+    default: Date.now,
+  },
+  status: {
+    type: String,
+    enum: ['draft', 'scheduled', 'published', 'unpublished'],
+    default: 'published',
+  },
+  scheduledAt: {
+    type: Date,
+    default: null,
+  },
   isPublished: {
     type: Boolean,
     default: true,
+  },
+  isFeatured: {
+    type: Boolean,
+    default: false,
+  },
+  displayOrder: {
+    type: Number,
+    default: 0,
   },
   createdAt: {
     type: Date,
@@ -60,9 +96,11 @@ const blogSchema = new mongoose.Schema({
   }
 });
 
-// Update the updatedAt timestamp before saving
+// Keep updatedAt and isPublished synchronized
 blogSchema.pre('save', function (next) {
   this.updatedAt = Date.now();
+  if (this.status === 'published') this.isPublished = true;
+  else if (this.status === 'draft' || this.status === 'unpublished') this.isPublished = false;
   next();
 });
 

@@ -58,7 +58,7 @@ export default function HeroSlider() {
 
   if (!currentSlide) {
     return (
-      <section className="relative w-full h-[230px] sm:h-[500px] md:h-[580px] lg:h-[660px] xl:h-[720px] overflow-hidden bg-gradient-to-br from-[#012d20] via-[#01422e] to-[#025a3f] flex items-center justify-center text-center px-4 select-none">
+      <section className="relative w-full h-[230px] sm:h-[340px] md:h-[400px] lg:h-[440px] xl:h-[480px] overflow-hidden bg-gradient-to-br from-[#012d20] via-[#01422e] to-[#025a3f] flex items-center justify-center text-center px-4 select-none">
         <div className="max-w-2xl text-white space-y-2 sm:space-y-4 animate-fade-in">
           <div>
             <span className="inline-block px-2.5 sm:px-3 py-0.5 rounded-full text-[9px] sm:text-[11px] font-bold tracking-widest uppercase bg-agri-gold text-[#01422e] shadow-md">
@@ -86,7 +86,7 @@ export default function HeroSlider() {
   }
 
   return (
-    <section className="relative w-full h-[230px] sm:h-[520px] md:h-[600px] lg:h-[680px] xl:h-[750px] overflow-hidden bg-black select-none">
+    <section className="relative w-full h-[230px] sm:h-[340px] md:h-[400px] lg:h-[440px] xl:h-[480px] overflow-hidden bg-black select-none">
       
       {/* Background Media Slides with Smooth Fade */}
       {slides.map((slide, idx) => {

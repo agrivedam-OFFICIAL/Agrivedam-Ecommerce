@@ -9,6 +9,7 @@ import FireworksCelebration from '../../components/FireworksCelebration';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
+import { toPaise, fromPaise, formatRupee } from '../../lib/pricing';
 import {
   Trash2,
   ArrowRight,
@@ -33,7 +34,9 @@ export default function CartPage() {
     clearCart,
     appliedCoupon,
     applyCoupon,
-    removeCoupon
+    removeCoupon,
+    comboDiscount,
+    appliedCombos
   } = useCart();
   const { user, setAuthModalOpen } = useAuth();
 
@@ -57,18 +60,25 @@ export default function CartPage() {
 
   const deliveryThreshold = Number(deliverySettings.freeDeliveryThreshold) || 999;
   const standardCharge = Number(deliverySettings.standardDeliveryCharge) || 70;
+  const subtotalPaise = toPaise(cartSubtotal);
   const isFreeDelivery = cartSubtotal >= deliveryThreshold || cartSubtotal === 0;
   const deliveryCharge = isFreeDelivery ? 0 : standardCharge;
-  const discountAmount = appliedCoupon ? Number(appliedCoupon.appliedDiscount) || 0 : 0;
-  const discountedSubtotal = Math.max(0, cartSubtotal - discountAmount);
-  const finalTotal = discountedSubtotal + deliveryCharge;
+  const discountPaise = appliedCoupon ? Math.min(subtotalPaise, toPaise(appliedCoupon.appliedDiscount)) : 0;
+  const comboDiscountPaise = Math.min(Math.max(0, subtotalPaise - discountPaise), toPaise(comboDiscount || 0));
+  const discountAmount = fromPaise(discountPaise);
+  const comboDiscountAmount = fromPaise(comboDiscountPaise);
+  const discountedSubtotal = fromPaise(Math.max(0, subtotalPaise - discountPaise - comboDiscountPaise));
+  const finalTotal = fromPaise(Math.max(0, subtotalPaise - discountPaise - comboDiscountPaise) + (isFreeDelivery ? 0 : toPaise(standardCharge)));
   const amountNeededForFreeDelivery = Math.max(0, deliveryThreshold - cartSubtotal);
 
-  const totalDirectSavings = cart.reduce((acc, item) => {
-    const orig = Number(item.originalPrice) || Number(item.price);
-    const cur = Number(item.price);
-    return acc + (orig > cur ? (orig - cur) * item.quantity : 0);
-  }, 0);
+  const totalDirectSavings = fromPaise(
+    cart.reduce((accPaise, item) => {
+      const origP = toPaise(item.originalPrice) || toPaise(item.price);
+      const curP = toPaise(item.price);
+      const qty = Math.max(1, Number(item.quantity) || 1);
+      return accPaise + (origP > curP ? (origP - curP) * qty : 0);
+    }, 0)
+  );
 
   // Fireworks Patakha celebration when free delivery unlocks!
   const [showCelebration, setShowCelebration] = useState(false);
@@ -126,16 +136,11 @@ export default function CartPage() {
         />
 
         {/* HERO BANNER */}
-        <div className="cart-heading-banner bg-[#f7f2ea] dark:bg-[#0b130f] border-b border-[#dfcbba] dark:border-emerald-950/60 py-2.5 sm:py-3.5">
-          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 flex items-center justify-between">
-            <div>
-              <h1 className="font-serif text-xl sm:text-2xl font-bold text-[#01422e] dark:!text-white">
-                Your Shopping Cart ({cartCount} {cartCount === 1 ? 'item' : 'items'})
-              </h1>
-              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-0.5">
-                Review your fresh, unadulterated organic farm staples before safe checkout.
-              </p>
-            </div>
+        <div className="cart-heading-banner bg-[#f7f2ea] dark:bg-[#0b130f] border-b border-[#dfcbba] dark:border-emerald-950/60 py-3 sm:py-4">
+          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 flex items-center justify-between gap-3">
+            <h1 className="font-serif text-lg sm:text-2xl font-bold text-[#01422e] dark:!text-white">
+              Your Cart ({cartCount} {cartCount === 1 ? 'item' : 'items'})
+            </h1>
 
             {cart.length > 0 && (
               <button
@@ -145,10 +150,10 @@ export default function CartPage() {
                     clearCart();
                   }
                 }}
-                className="inline-flex items-center gap-1.5 text-xs text-red-600 hover:text-red-700 font-bold hover:underline cursor-pointer group"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-red-600 hover:text-red-700 font-bold hover:underline cursor-pointer group whitespace-nowrap shrink-0"
               >
-                <Trash2 className="w-4 h-4 text-red-600 group-hover:scale-110 transition-transform" />
-                <span>Clear Entire Cart</span>
+                <Trash2 className="w-5 h-5 text-red-600 group-hover:scale-110 transition-transform" />
+                <span>Clear Cart</span>
               </button>
             )}
           </div>
@@ -186,85 +191,92 @@ export default function CartPage() {
                   const itemId = item._id || item.id;
                   const cartKey = item.cartItemId || item._id || item.id;
                   const itemImg = item.images?.[0] || item.image || '/logo.png';
-                  const origPrice = Number(item.originalPrice) || 0;
-                  const currPrice = Number(item.price) || origPrice;
-                  const discountPct = Number(item.discountPercent) || (origPrice > currPrice ? Math.round(((origPrice - currPrice) / origPrice) * 100) : 0);
-                  const savingsPerUnit = origPrice > currPrice ? (origPrice - currPrice) : 0;
-                  const itemTotalSavings = savingsPerUnit * item.quantity;
+                  const origPaise = toPaise(item.originalPrice) || toPaise(item.price);
+                  const currPaise = toPaise(item.price) || origPaise;
+                  const qty = Math.max(1, Number(item.quantity) || 1);
+                  const origPrice = fromPaise(origPaise);
+                  const currPrice = fromPaise(currPaise);
+                  const savingsPerUnitPaise = origPaise > currPaise ? (origPaise - currPaise) : 0;
+                  const discountPct = Number(item.discountPercent) || (origPaise > currPaise ? Math.round((savingsPerUnitPaise / origPaise) * 100) : 0);
+                  const savingsPerUnit = fromPaise(savingsPerUnitPaise);
+                  const itemLineTotal = fromPaise(currPaise * qty);
+                  const itemTotalSavings = fromPaise(savingsPerUnitPaise * qty);
                   const hasSaleBadge = item.isSale || (item.badge && item.badge.toUpperCase().includes('SALE')) || discountPct >= 15;
 
                   return (
                     <div
                       key={cartKey}
-                      className="cart-item-row p-4 sm:p-6 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 hover:bg-[#fcfbf9] dark:hover:bg-transparent transition"
+                      className="cart-item-row p-3.5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6 hover:bg-[#fcfbf9] dark:hover:bg-transparent transition"
                     >
-                      {/* Product Thumbnail */}
-                      <Link
-                        href={`/products/${itemId}`}
-                        className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-[#f5efe6] border border-gray-100 flex-shrink-0"
-                      >
-                        <Image
-                          src={itemImg}
-                          alt={item.name}
-                          fill
-                          className="object-cover"
-                        />
-                        {discountPct > 0 && (
-                          <span className="absolute top-1 left-1 z-10 bg-emerald-600 text-white text-[8px] sm:text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs uppercase">
-                            {discountPct}% OFF
-                          </span>
-                        )}
-                        {hasSaleBadge && (
-                          <span className="absolute bottom-1 left-1 z-10 bg-yellow-400 text-slate-950 text-[8px] sm:text-[9px] font-black px-1.5 py-0.5 rounded shadow-xs uppercase">
-                            ⚡ SALE
-                          </span>
-                        )}
-                      </Link>
-
-                      {/* Info */}
-                      <div className="flex-1 text-left min-w-0">
-                        <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-                          {item.category && (
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-agri-gold-dark truncate">
-                              {item.category}
-                            </span>
-                          )}
-                          {discountPct > 0 && (
-                            <span className="hidden sm:inline-block bg-emerald-50 text-emerald-800 border border-emerald-200 text-[9px] font-bold px-1.5 py-0.2 rounded uppercase">
-                              Save ₹{savingsPerUnit}/unit
-                            </span>
-                          )}
-                        </div>
+                      {/* Thumbnail + Details side-by-side on all screens */}
+                      <div className="flex items-start gap-3 sm:gap-5 flex-1 min-w-0 w-full">
                         <Link
                           href={`/products/${itemId}`}
-                          className="font-serif font-bold text-sm sm:text-base text-gray-900 hover:text-[#01422e] transition block truncate"
+                          className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-[#f5efe6] border border-gray-100 flex-shrink-0"
                         >
-                          {item.name}
+                          <Image
+                            src={itemImg}
+                            alt={item.name}
+                            fill
+                            className="object-cover"
+                          />
+                          {discountPct > 0 && (
+                            <span className="absolute top-1 left-1 z-10 bg-emerald-600 text-white text-[8px] sm:text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs uppercase">
+                              {discountPct}% OFF
+                            </span>
+                          )}
+                          {hasSaleBadge && (
+                            <span className="absolute bottom-1 left-1 z-10 bg-yellow-400 text-slate-950 text-[8px] sm:text-[9px] font-black px-1.5 py-0.5 rounded shadow-xs uppercase">
+                              ⚡ SALE
+                            </span>
+                          )}
                         </Link>
-                        {(item.weight || item.unit) && (
-                          <span className="text-xs text-gray-500 block mt-0.5 font-medium">
-                            Pack: {item.weight || item.unit}
-                          </span>
-                        )}
-                        <div className="flex items-baseline gap-2 mt-1.5 flex-wrap">
-                          <span className="text-sm sm:text-base font-bold text-[#01422e]">
-                            ₹{currPrice}
-                          </span>
-                          {origPrice > currPrice && (
-                            <span className="text-gray-400 line-through text-xs font-normal">
-                              ₹{origPrice}
+
+                        {/* Info */}
+                        <div className="flex-1 text-left min-w-0">
+                          <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                            {item.category && (
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-agri-gold-dark truncate">
+                                {item.category}
+                              </span>
+                            )}
+                            {discountPct > 0 && savingsPerUnit > 0 && (
+                              <span className="hidden sm:inline-block bg-emerald-50 text-emerald-800 border border-emerald-200 text-[9px] font-bold px-1.5 py-0.2 rounded uppercase">
+                                Save ₹{formatRupee(savingsPerUnit)}/unit
+                              </span>
+                            )}
+                          </div>
+                          <Link
+                            href={`/products/${itemId}`}
+                            className="font-serif font-bold text-sm sm:text-base text-gray-900 hover:text-[#01422e] transition block leading-snug break-words"
+                          >
+                            {item.name}
+                          </Link>
+                          {(item.weight || item.unit) && (
+                            <span className="text-[11px] sm:text-xs text-gray-500 block mt-0.5 font-medium">
+                              Pack: {item.weight || item.unit}
                             </span>
                           )}
-                          {savingsPerUnit > 0 && (
-                            <span className="text-[11px] font-semibold text-emerald-700">
-                              Save ₹{savingsPerUnit} ({discountPct}% OFF)
+                          <div className="flex items-baseline gap-1.5 sm:gap-2 mt-1 flex-wrap">
+                            <span className="text-sm sm:text-base font-bold text-[#01422e]">
+                              ₹{formatRupee(currPrice)}
                             </span>
-                          )}
+                            {origPrice > currPrice && (
+                              <span className="text-gray-400 line-through text-[11px] sm:text-xs font-normal">
+                                ₹{formatRupee(origPrice)}
+                              </span>
+                            )}
+                            {savingsPerUnit > 0 && (
+                              <span className="text-[10px] sm:text-[11px] font-semibold text-emerald-700">
+                                Save ₹{formatRupee(savingsPerUnit)} ({discountPct}% OFF)
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
-                      {/* Quantity Selector & Item Total */}
-                      <div className="flex items-center justify-between w-full sm:w-auto gap-4 sm:gap-6">
+                      {/* Quantity Selector, Item Total & Red Remove Button */}
+                      <div className="flex items-center justify-between w-full sm:w-auto gap-3 sm:gap-6 pt-2.5 sm:pt-0 border-t border-gray-100 sm:border-t-0">
                         <div className="quantity-stepper flex items-center border border-[#dfcbba] dark:border-emerald-950 rounded-full overflow-hidden bg-white dark:bg-[#121c17]">
                           <button
                             type="button"
@@ -273,7 +285,7 @@ export default function CartPage() {
                           >
                             -
                           </button>
-                          <span className="px-3 py-1.5 text-xs font-bold text-[#01422e] dark:text-emerald-400 min-w-[32px] text-center">
+                          <span className="px-3 py-1.5 text-xs font-bold text-[#01422e] dark:text-emerald-400 min-w-[30px] text-center">
                             {item.quantity}
                           </span>
                           <button
@@ -288,21 +300,21 @@ export default function CartPage() {
                         <div className="flex items-center gap-3">
                           <div className="text-right">
                             <span className="text-sm font-bold text-gray-900 block">
-                              ₹{currPrice * item.quantity}
+                              ₹{formatRupee(itemLineTotal)}
                             </span>
                             {itemTotalSavings > 0 && (
                               <span className="text-[10px] text-emerald-700 font-semibold block">
-                                Saved ₹{itemTotalSavings}
+                                Saved ₹{formatRupee(itemTotalSavings)}
                               </span>
                             )}
                           </div>
                           <button
                             type="button"
                             onClick={() => removeFromCart(cartKey)}
-                            className="p-1.5 text-gray-400 hover:text-red-600 transition cursor-pointer rounded-lg hover:bg-red-50"
+                            className="p-2 text-red-600 hover:text-red-700 bg-red-50/80 hover:bg-red-100 border border-red-200 transition cursor-pointer rounded-xl"
                             title="Remove item"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-4 h-4 text-red-600" />
                           </button>
                         </div>
                       </div>
@@ -360,8 +372,8 @@ export default function CartPage() {
                   </div>
 
                   <div className="flex justify-between items-center text-[10px] text-gray-500 mt-2 font-medium">
-                    <span>Subtotal: ₹{cartSubtotal}</span>
-                    <span>Free Threshold: ₹{deliveryThreshold}</span>
+                    <span>Subtotal: ₹{formatRupee(cartSubtotal)}</span>
+                    <span>Free Threshold: ₹{formatRupee(deliveryThreshold)}</span>
                   </div>
                 </div>
 
@@ -390,7 +402,7 @@ export default function CartPage() {
                       </button>
                     </div>
                   ) : (
-                    <form onSubmit={handleApplyCoupon} className="flex gap-2">
+                    <form onSubmit={handleApplyCoupon} className="flex items-center gap-2 w-full">
                       <input
                         type="text"
                         value={couponCode}
@@ -399,12 +411,12 @@ export default function CartPage() {
                           setCouponError('');
                         }}
                         placeholder="Enter coupon code"
-                        className="flex-1 text-xs px-3 py-2 bg-white border border-[#dfcbba] rounded-xl uppercase font-semibold focus:outline-none focus:ring-1 focus:ring-agri-gold"
+                        className="min-w-0 flex-1 w-full text-xs px-3 py-2 bg-white border border-[#dfcbba] rounded-xl uppercase font-semibold focus:outline-none focus:ring-1 focus:ring-agri-gold"
                       />
                       <button
                         type="submit"
                         disabled={couponLoading || !couponCode.trim()}
-                        className="coupon-apply-btn px-4 py-2 bg-yellow-400 hover:bg-yellow-500 text-black dark:bg-yellow-400 dark:hover:bg-yellow-500 dark:text-black text-xs font-bold rounded-xl disabled:opacity-50 transition cursor-pointer shadow-xs"
+                        className="coupon-apply-btn shrink-0 px-3.5 sm:px-4 py-2 bg-yellow-400 hover:bg-yellow-500 text-black dark:bg-yellow-400 dark:hover:bg-yellow-500 dark:text-black text-xs font-bold rounded-xl disabled:opacity-50 transition cursor-pointer shadow-xs whitespace-nowrap"
                       >
                         {couponLoading ? '...' : 'Apply'}
                       </button>
@@ -416,47 +428,57 @@ export default function CartPage() {
                   )}
                 </div>
 
-                <div className="space-y-3 text-xs">
-                  <div className="flex justify-between text-gray-600">
+                <div className="space-y-2.5 sm:space-y-3 text-[11px] sm:text-xs">
+                  <div className="flex items-center justify-between gap-2 text-gray-600">
                     <span>Items Subtotal</span>
-                    <span className="font-semibold text-gray-900">₹{cartSubtotal}</span>
+                    <span className="font-semibold text-gray-900 whitespace-nowrap shrink-0">₹{formatRupee(cartSubtotal)}</span>
                   </div>
 
                   {totalDirectSavings > 0 && (
-                    <div className="flex justify-between text-emerald-700 font-bold">
+                    <div className="flex items-center justify-between gap-2 text-emerald-700 font-bold">
                       <span>Total Product Savings</span>
-                      <span>Save ₹{totalDirectSavings}</span>
+                      <span className="whitespace-nowrap shrink-0">Save ₹{formatRupee(totalDirectSavings)}</span>
                     </div>
                   )}
 
                   {appliedCoupon && (
-                    <div className="flex justify-between text-emerald-700 font-bold">
-                      <span>Coupon Discount ({appliedCoupon.code})</span>
-                      <span>- ₹{discountAmount}</span>
+                    <div className="flex items-center justify-between gap-2 text-emerald-700 font-bold">
+                      <span className="truncate">Coupon ({appliedCoupon.code})</span>
+                      <span className="whitespace-nowrap shrink-0">- ₹{formatRupee(discountAmount)}</span>
                     </div>
                   )}
 
-                  <div className="flex justify-between text-gray-600">
-                    <span>Standard Express Delivery</span>
-                    <span className="font-semibold text-gray-900">
+                  {comboDiscountAmount > 0 && (
+                    <div className="flex justify-between items-center gap-2 text-emerald-700 font-bold bg-emerald-50/80 px-2.5 py-1.5 rounded-xl border border-emerald-200">
+                      <span className="flex items-center gap-1 min-w-0">
+                        <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        <span className="truncate">{appliedCombos?.[0]?.title || 'Vedic Combo Offer'}</span>
+                      </span>
+                      <span className="whitespace-nowrap shrink-0">- ₹{formatRupee(comboDiscountAmount)}</span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 text-gray-600">
+                    <span>Express Delivery</span>
+                    <span className="font-semibold text-gray-900 shrink-0">
                       {deliveryCharge === 0 ? (
-                        <span className="text-emerald-700 font-bold uppercase text-[11px] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        <span className="text-emerald-700 font-bold uppercase text-[10px] sm:text-[11px] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 whitespace-nowrap">
                           FREE DELIVERY
                         </span>
                       ) : (
-                        `₹${deliveryCharge}`
+                        <span className="whitespace-nowrap">₹{formatRupee(deliveryCharge)}</span>
                       )}
                     </span>
                   </div>
 
-                  <div className="flex justify-between text-gray-500 text-[11px]">
-                    <span>Applicable Taxes (GST Included)</span>
-                    <span className="font-medium text-emerald-700">All Taxes Included</span>
+                  <div className="flex items-center justify-between gap-2 text-gray-500 text-[11px]">
+                    <span>Taxes (GST Included)</span>
+                    <span className="font-medium text-emerald-700 whitespace-nowrap shrink-0">All Taxes Included</span>
                   </div>
 
-                  <div className="border-t border-gray-100 pt-3 flex justify-between text-base font-bold text-[#01422e]">
+                  <div className="border-t border-gray-100 pt-3 flex items-center justify-between gap-2 text-sm sm:text-base font-bold text-[#01422e]">
                     <span>Total Amount</span>
-                    <span className="font-sans text-xl font-extrabold tabular-nums">₹{finalTotal}</span>
+                    <span className="font-sans text-lg sm:text-xl font-extrabold tabular-nums whitespace-nowrap shrink-0">₹{formatRupee(finalTotal)}</span>
                   </div>
                 </div>
 

@@ -43,9 +43,77 @@ const userSchema = new mongoose.Schema({
     enum: ['user', 'admin', 'head', 'manager'],
     default: 'user',
   },
+  employeeId: {
+    type: String,
+    default: '',
+    trim: true,
+  },
+  accountStatus: {
+    type: String,
+    enum: ['active', 'suspended', 'blocked', 'deactivated', 'deletion_requested'],
+    default: 'active',
+  },
+  tokenVersion: {
+    type: Number,
+    default: 0,
+  },
+  roleCategories: {
+    type: [String],
+    default: [],
+  },
+  // Granular action-level permission overrides: { [moduleKey]: { view, add, edit, delete, export, approve } }
+  modulePermissions: {
+    type: mongoose.Schema.Types.Mixed,
+    default: {},
+  },
   assignedModules: {
     type: [String],
-    default: ['overview', 'orders', 'products', 'sales', 'alerts', 'users'],
+    default: [],
+  },
+  returnDuties: {
+    type: [String],
+    default: ['view', 'review', 'pickup', 'inspection'],
+  },
+  refundApprovalLimit: {
+    type: Number,
+    default: 2500,
+  },
+  accessExpiresAt: {
+    type: Date,
+    default: null,
+  },
+  createdBy: {
+    type: String,
+    default: '',
+  },
+  createdByName: {
+    type: String,
+    default: '',
+  },
+  invitationTokenHash: {
+    type: String,
+    default: '',
+  },
+  invitationExpiresAt: {
+    type: Date,
+    default: null,
+  },
+  resetRequest: {
+    requested: { type: Boolean, default: false },
+    requestedAt: { type: Date, default: null },
+    reason: { type: String, default: '' },
+    approvedTokenHash: { type: String, default: '' },
+    approvedExpiresAt: { type: Date, default: null },
+    approvedBy: { type: String, default: '' },
+    approvedByName: { type: String, default: '' },
+  },
+  mfaEnabled: {
+    type: Boolean,
+    default: false,
+  },
+  mfaSecret: {
+    type: String,
+    default: '',
   },
   isBlocked: {
     type: Boolean,

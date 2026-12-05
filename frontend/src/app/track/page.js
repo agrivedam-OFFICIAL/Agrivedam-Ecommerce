@@ -23,11 +23,10 @@ import {
 } from 'lucide-react';
 
 const TRACKING_STEPS = [
-  'Order Placed',
+  'Order Received',
   'Confirmed',
   'Packed',
   'Shipped',
-  'In Transit',
   'Out for Delivery',
   'Delivered'
 ];
@@ -44,31 +43,66 @@ function TrackOrderContent() {
   const [error, setError] = useState('');
   const [copiedId, setCopiedId] = useState(false);
   const [copiedAwb, setCopiedAwb] = useState(false);
+  const [verifyInput, setVerifyInput] = useState('');
+  const [verifyingDetails, setVerifyingDetails] = useState(false);
 
-  const fetchTracking = async (numberToTrack, mode = trackingMode) => {
-    if (!numberToTrack || !numberToTrack.trim()) {
+  const fetchTracking = async (numberToTrack, mode = trackingMode, verifyOpts = {}) => {
+    const clean = (numberToTrack || '').trim();
+    if (!clean) {
       setError(mode === 'awb' ? 'Please enter a valid AWB / Shipment Tracking Number.' : 'Please enter a valid Order ID.');
+      return;
+    }
+    if (!/^[A-Za-z0-9#/_-]{3,60}$/.test(clean)) {
+      setError('Invalid tracking identifier format. Only letters, numbers, "-" and "_" are allowed.');
       return;
     }
     setLoading(true);
     setError('');
-    setOrderData(null);
+    if (!verifyOpts.keepExisting) setOrderData(null);
 
     try {
-      const res = await api.trackOrder(numberToTrack.trim());
+      const res = await api.trackOrder(clean, {
+        mode,
+        ...(verifyOpts.verifyPhone ? { verifyPhone: verifyOpts.verifyPhone } : {}),
+        ...(verifyOpts.verifyEmail ? { verifyEmail: verifyOpts.verifyEmail } : {}),
+      });
       if (res && res.success && res.order) {
         setOrderData(res.order);
       } else {
         setError(
-          mode === 'awb'
+          res?.message || (mode === 'awb'
             ? 'No shipment consignment found with this AWB / Tracking ID. Please verify the shipment number or try tracking by Order ID.'
-            : 'No order found with this Order ID. Please check your confirmation SMS/email and try again.'
+            : 'No order found with this Order ID. Please check your confirmation SMS/email and try again.')
         );
       }
     } catch (err) {
       setError('Connection error while querying logistics provider. Please try again.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleVerifyCustomerDetails = async (e) => {
+    e.preventDefault();
+    if (!orderData || !verifyInput.trim()) return;
+    setVerifyingDetails(true);
+    const val = verifyInput.trim();
+    const isEmail = val.includes('@');
+    try {
+      const res = await api.trackOrder(orderQuery.trim() || orderData.orderNumber, {
+        mode: trackingMode,
+        ...(isEmail ? { verifyEmail: val } : { verifyPhone: val }),
+      });
+      if (res && res.success && res.order) {
+        setOrderData(res.order);
+        if (!res.order.isVerifiedViewer) {
+          setError('Verification did not match our records. Enter the registered email or last 4 digits of the order phone number.');
+        } else {
+          setError('');
+        }
+      }
+    } finally {
+      setVerifyingDetails(false);
     }
   };
 
@@ -97,10 +131,17 @@ function TrackOrderContent() {
     }
   };
 
-  // Determine current step index
+  // Determine current step index (normalize legacy/in-transit statuses onto 6-step timeline)
+  const normalizedCurrentStatus = orderData
+    ? orderData.currentStatus === 'Order Placed'
+      ? 'Order Received'
+      : orderData.currentStatus === 'In Transit'
+      ? 'Shipped'
+      : orderData.currentStatus
+    : 'Order Received';
   const currentStepIndex = orderData
-    ? TRACKING_STEPS.indexOf(orderData.currentStatus) !== -1
-      ? TRACKING_STEPS.indexOf(orderData.currentStatus)
+    ? TRACKING_STEPS.indexOf(normalizedCurrentStatus) !== -1
+      ? TRACKING_STEPS.indexOf(normalizedCurrentStatus)
       : 0
     : 0;
 
@@ -246,7 +287,7 @@ function TrackOrderContent() {
                 <p className="text-xs text-stone-500 font-mono">
                   AWB / Shipment ID:{' '}
                   <span className="font-bold text-stone-800">
-                    {orderData.trackingNumber || 'Pending Courier Allocation'}
+                    {orderData.trackingNumber || 'Not assigned yet'}
                   </span>
                 </p>
                 {orderData.trackingNumber && (
@@ -262,27 +303,138 @@ function TrackOrderContent() {
                 )}
               </div>
 
-              {/* Destination City Protection */}
+              {/* Destination City Protection & Personal Details Verification */}
               {orderData.customerDetails?.city && (
                 <p className="text-[11px] text-stone-500 mt-1 flex items-center gap-1">
                   <MapPin className="w-3 h-3 text-[#01422e]" />
-                  <span>Destination Hub: <strong className="text-stone-700">{orderData.customerDetails.city}, {orderData.customerDetails.state}</strong></span>
+                  <span>
+                    Destination: <strong className="text-stone-700">{orderData.customerDetails.city}, {orderData.customerDetails.state}</strong>
+                    {orderData.isVerifiedViewer && orderData.customerDetails?.address?.street ? ` (${orderData.customerDetails.address.street})` : ''}
+                  </span>
+                </p>
+              )}
+              {orderData.isVerifiedViewer && orderData.customerDetails?.phone && (
+                <p className="text-[11px] text-stone-600 mt-0.5">
+                  Recipient: <strong>{orderData.customerDetails.name}</strong> • {orderData.customerDetails.phone}
                 </p>
               )}
             </div>
 
-            {/* Estimated Delivery Box (Never fabricate dates) */}
-            <div className="bg-[#f5efe6] p-3.5 sm:p-4 rounded-2xl border border-[#dfcbba] text-left sm:text-right shrink-0">
-              <p className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">Estimated Delivery</p>
-              <p className="font-serif text-sm sm:text-base font-bold text-[#01422e] mt-0.5">
-                {orderData.estimatedDelivery || (orderData.currentStatus === 'Delivered' ? 'Delivered' : 'Will be confirmed upon dispatch')}
-              </p>
-              <p className="text-[10px] text-stone-600 font-medium mt-0.5 flex items-center sm:justify-end gap-1">
+            {/* Estimated Delivery Box (Displayed ONLY when genuinely available) */}
+            <div className="bg-[#f5efe6] p-3.5 sm:p-4 rounded-2xl border border-[#dfcbba] text-left sm:text-right shrink-0 space-y-1">
+              {orderData.estimatedDelivery ? (
+                <>
+                  <p className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">Estimated Delivery</p>
+                  <p className="font-serif text-sm sm:text-base font-bold text-[#01422e]">
+                    {orderData.estimatedDelivery}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">Delivery Status</p>
+                  <p className="font-serif text-sm font-bold text-[#01422e]">
+                    {orderData.currentStatus}
+                  </p>
+                </>
+              )}
+              <p className="text-[10px] text-stone-600 font-medium flex items-center sm:justify-end gap-1">
                 <Truck className="w-3.5 h-3.5 text-agri-gold-dark" />
-                <span>Courier: {orderData.courierPartner || 'Agrivedam Express'}</span>
+                <span>Courier: {orderData.courierPartner || 'Courier not assigned yet'}</span>
               </p>
             </div>
           </div>
+
+          {/* Failed Delivery / RTO / Unavailable Courier Notice */}
+          {['Failed Delivery', 'RTO', 'Cancelled'].includes(orderData.currentStatus) && (
+            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-center gap-2.5">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>
+                <strong>{orderData.currentStatus}:</strong> Please review the latest tracking updates below or contact support if re-attempt or refund assistance is needed.
+              </span>
+            </div>
+          )}
+
+          {orderData.courierStatusAvailable === false && (
+            <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 text-amber-900 text-xs flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>{orderData.courierMessage || 'Live courier AWB tracking is not available yet.'}</span>
+            </div>
+          )}
+
+          {/* Privacy Restriction Banner for Unauthenticated / Unverified Lookups */}
+          {orderData.isVerifiedViewer === false && (
+            <form onSubmit={handleVerifyCustomerDetails} className="p-3.5 rounded-2xl bg-[#f9f6f0] border border-[#dfcbba] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+              <div className="flex items-center gap-2 text-stone-700">
+                <ShieldCheck className="w-4 h-4 text-[#01422e] shrink-0" />
+                <span>Personal customer contact &amp; full street address are hidden for privacy. Verify last 4 phone digits or email to unlock:</span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <input
+                  type="text"
+                  value={verifyInput}
+                  onChange={(e) => setVerifyInput(e.target.value)}
+                  placeholder="Last 4 digits or email"
+                  className="px-3 py-1.5 rounded-xl bg-white border border-gray-300 text-xs w-44"
+                />
+                <button
+                  type="submit"
+                  disabled={verifyingDetails}
+                  className="px-3.5 py-1.5 rounded-xl bg-[#01422e] text-agri-gold font-bold text-xs cursor-pointer disabled:opacity-50"
+                >
+                  {verifyingDetails ? 'Checking...' : 'Verify'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Multi-Shipment Breakdown (When an order has 1 or more explicit shipment records) */}
+          {Array.isArray(orderData.shipments) && orderData.shipments.length > 0 && (
+            <div className="space-y-3">
+              <h3 className="font-serif font-bold text-xs sm:text-sm text-[#01422e] flex items-center gap-2">
+                <Truck className="w-4 h-4 text-agri-gold-dark" />
+                <span>Consignment Shipments ({orderData.shipments.length})</span>
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {orderData.shipments.map((shp, sIdx) => (
+                  <div key={shp.shipmentId || sIdx} className="p-4 rounded-2xl bg-[#fcfbf9] border border-[#dfcbba] space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="font-mono font-bold text-[#01422e]">{shp.shipmentId}</span>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                        shp.status === 'Delivered'
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          : ['Failed Delivery', 'RTO', 'Cancelled'].includes(shp.status)
+                          ? 'bg-rose-50 text-rose-800 border-rose-200'
+                          : 'bg-amber-50 text-amber-900 border-amber-200'
+                      }`}>
+                        {shp.status}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-stone-600 space-y-0.5">
+                      <div>Courier: <strong className="text-stone-900">{shp.courierPartner}</strong></div>
+                      <div>AWB / Shipment ID: <strong className="font-mono text-stone-900">{shp.awbNumber}</strong></div>
+                      {shp.dispatchDate && (
+                        <div>Dispatch Date: <strong>{new Date(shp.dispatchDate).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</strong></div>
+                      )}
+                      {shp.estimatedDelivery && (
+                        <div>Estimated Delivery: <strong>{shp.estimatedDelivery}</strong></div>
+                      )}
+                      {shp.itemsSummary && <div>Items: {shp.itemsSummary}</div>}
+                    </div>
+                    {Array.isArray(shp.history) && shp.history.length > 0 && (
+                      <div className="pt-2 border-t border-[#dfcbba]/50 space-y-1">
+                        {shp.history.slice().reverse().slice(0, 3).map((h, hIdx) => (
+                          <div key={hIdx} className="text-[10px] text-stone-600 flex justify-between gap-2">
+                            <span><strong>{h.status}</strong>: {h.note}</span>
+                            <span className="text-stone-400 shrink-0">{new Date(h.timestamp).toLocaleDateString('en-IN')}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Consignment Items (SHOWN JUST ABOVE SHIPMENT PROGRESS) */}
           {orderData.items && orderData.items.length > 0 && (
@@ -294,7 +446,9 @@ function TrackOrderContent() {
                     Items in Shipment ({orderData.items.length})
                   </h4>
                 </div>
-                <span className="text-xs font-bold text-[#01422e] font-mono">Total Value: ₹{orderData.totalAmount}</span>
+                {orderData.isVerifiedViewer && orderData.totalAmount !== undefined && (
+                  <span className="text-xs font-bold text-[#01422e] font-mono">Total Value: ₹{orderData.totalAmount}</span>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -313,9 +467,11 @@ function TrackOrderContent() {
                         Qty: {item.quantity} {item.unit ? `• ${item.unit}` : ''}
                       </p>
                     </div>
-                    <span className="font-bold text-[#01422e] text-xs font-mono">
-                      ₹{item.price * item.quantity}
-                    </span>
+                    {orderData.isVerifiedViewer && item.price !== undefined && (
+                      <span className="font-bold text-[#01422e] text-xs font-mono">
+                        ₹{item.price * item.quantity}
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>
@@ -336,7 +492,7 @@ function TrackOrderContent() {
                 style={{ width: `${(currentStepIndex / (TRACKING_STEPS.length - 1)) * 92}%` }}
               />
 
-              <div className="grid grid-cols-7 gap-1 relative z-10 text-center">
+              <div className="grid grid-cols-6 gap-1 relative z-10 text-center">
                 {TRACKING_STEPS.map((step, idx) => {
                   const isCompleted = idx < currentStepIndex || (idx === currentStepIndex && step === 'Delivered');
                   const isCurrent = idx === currentStepIndex && step !== 'Delivered';

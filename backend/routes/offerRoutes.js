@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Storage = require('../services/storage');
-const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { protect, adminOnly, requirePermission } = require('../middleware/authMiddleware');
 
 // @route GET /api/offers
 // @desc  Get special offer banner & review display settings
@@ -17,7 +17,7 @@ router.get('/', async (req, res) => {
 
 // @route PUT /api/offers
 // @desc  Update offer & feedback showcase settings (Admin)
-router.put('/', protect, adminOnly, async (req, res) => {
+router.put('/', protect, adminOnly, requirePermission('content', 'edit'), async (req, res) => {
   try {
     const settings = await Storage.updateOfferSettings(req.body || {});
 

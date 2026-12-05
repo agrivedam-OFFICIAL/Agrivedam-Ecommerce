@@ -4,6 +4,12 @@ import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { api } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
+import ProductMediaTab from './admin/product/ProductMediaTab';
+import ProductSeoTab from './admin/product/ProductSeoTab';
+import ProductReviewsTab from './admin/product/ProductReviewsTab';
+import ProductPreviewModal from './admin/product/ProductPreviewModal';
+import ProductActivityModal from './admin/product/ProductActivityModal';
 import {
   X,
   Upload,
@@ -30,7 +36,13 @@ import {
   ShieldCheck,
   Barcode,
   Award,
-  Info
+  Info,
+  Image as ImageIcon,
+  Globe,
+  Star,
+  Eye,
+  History,
+  Save
 } from 'lucide-react';
 
 const DISCOUNT_PRESETS = [0, 10, 14, 15, 20, 25, 30, 40, 50];
@@ -109,12 +121,67 @@ export default function AdminProductModal({
   categories = []
 }) {
   const isEditing = Boolean(product);
+  const { canAccessModule } = useAuth();
+  const hasProductAccess = canAccessModule ? canAccessModule('products') : true;
 
   const [activeTab, setActiveTab] = useState('basic');
   const [liveCategories, setLiveCategories] = useState(categories || []);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [uploadingImage, setUploadingImage] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
+
+  // Module 03: Draft/Publish, Media & SEO States
+  const [status, setStatus] = useState('published');
+  const [slug, setSlug] = useState('');
+  const [isSlugValid, setIsSlugValid] = useState(true);
+  const [seo, setSeo] = useState({
+    title: '',
+    metaDescription: '',
+    canonicalUrl: '',
+    imageAlt: '',
+    socialTitle: '',
+    socialDescription: '',
+    socialImage: '',
+  });
+  const [primaryImage, setPrimaryImage] = useState({
+    url: '',
+    originalUrl: '',
+    webpUrl: '',
+    avifUrl: '',
+    responsiveUrls: {},
+    width: 0,
+    height: 0,
+    sizeBytes: 0,
+    aspectRatio: '',
+    fitMode: 'contain',
+    alt: '',
+  });
+  const [hoverImage, setHoverImage] = useState({
+    url: '',
+    originalUrl: '',
+    webpUrl: '',
+    avifUrl: '',
+    responsiveUrls: {},
+    width: 0,
+    height: 0,
+    sizeBytes: 0,
+    aspectRatio: '',
+    fitMode: 'contain',
+    alt: '',
+  });
+  const [galleryImages, setGalleryImages] = useState([]);
+  const [productVideo, setProductVideo] = useState({
+    sourceType: 'none',
+    url: '',
+    embedUrl: '',
+    thumbnailUrl: '',
+    width: 0,
+    height: 0,
+    durationSeconds: 0,
+    sizeBytes: 0,
+    format: '',
+  });
 
   // 1. Basic Product Information
   const [name, setName] = useState('');
@@ -123,7 +190,6 @@ export default function AdminProductModal({
   const [category, setCategory] = useState('');
   const [subCategory, setSubCategory] = useState('');
   const [description, setDescription] = useState('');
-  const [images, setImages] = useState([]);
   const [tags, setTags] = useState('Premium, Organic, Fresh');
 
   // 2. Pricing Information
@@ -208,10 +274,69 @@ export default function AdminProductModal({
       setSubCategory(product.subCategory || '');
       setDescription(product.description || '');
 
-      const imgArr = Array.isArray(product.images) && product.images.length > 0
-        ? product.images
-        : (product.image ? [product.image] : ['/logo.png']);
-      setImages(imgArr);
+      setStatus(product.status === 'draft' ? 'draft' : 'published');
+      setSlug(product.slug || '');
+      setIsSlugValid(true);
+      setSeo({
+        title: product.seo?.title || '',
+        metaDescription: product.seo?.metaDescription || '',
+        canonicalUrl: product.seo?.canonicalUrl || '',
+        imageAlt: product.seo?.imageAlt || product.primaryImage?.alt || '',
+        socialTitle: product.seo?.socialTitle || '',
+        socialDescription: product.seo?.socialDescription || '',
+        socialImage: product.seo?.socialImage || '',
+      });
+
+      const fallbackImg = (Array.isArray(product.images) && product.images[0]) || product.image || '';
+      const resolvedPrimary = product.primaryImage?.url
+        ? { fitMode: 'contain', responsiveUrls: {}, ...product.primaryImage }
+        : {
+            url: fallbackImg && fallbackImg !== '/logo.png' ? fallbackImg : '',
+            originalUrl: fallbackImg && fallbackImg !== '/logo.png' ? fallbackImg : '',
+            webpUrl: '',
+            avifUrl: '',
+            responsiveUrls: {},
+            width: 0,
+            height: 0,
+            sizeBytes: 0,
+            aspectRatio: '',
+            fitMode: 'contain',
+            alt: product.seo?.imageAlt || product.name || '',
+          };
+      setPrimaryImage(resolvedPrimary);
+
+      const fallbackHover = (!product.hoverImage?.url && !product.primaryImage?.url && Array.isArray(product.images) && product.images.length > 1)
+        ? ''
+        : '';
+      const resolvedHover = product.hoverImage?.url
+        ? { fitMode: 'contain', responsiveUrls: {}, ...product.hoverImage }
+        : {
+            url: fallbackHover,
+            originalUrl: '',
+            webpUrl: '',
+            avifUrl: '',
+            responsiveUrls: {},
+            width: 0,
+            height: 0,
+            sizeBytes: 0,
+            aspectRatio: '',
+            fitMode: 'contain',
+            alt: '',
+          };
+      setHoverImage(resolvedHover);
+
+      const normalizedGallery = Array.isArray(product.galleryImages) && product.galleryImages.length > 0
+        ? product.galleryImages.map((g) => (typeof g === 'string' ? { url: g, fitMode: 'contain', responsiveUrls: {} } : { fitMode: 'contain', responsiveUrls: {}, ...g }))
+        : (Array.isArray(product.images) && product.images.length > 1 && !product.primaryImage?.url
+            ? product.images.slice(1).filter((u) => u && u !== '/logo.png').map((u) => ({ url: u, fitMode: 'contain', responsiveUrls: {} }))
+            : []);
+      setGalleryImages(normalizedGallery);
+
+      setProductVideo(
+        product.productVideo
+          ? { sourceType: 'none', url: '', embedUrl: '', thumbnailUrl: '', width: 0, height: 0, durationSeconds: 0, sizeBytes: 0, format: '', ...product.productVideo }
+          : { sourceType: 'none', url: '', embedUrl: '', thumbnailUrl: '', width: 0, height: 0, durationSeconds: 0, sizeBytes: 0, format: '' }
+      );
 
       setTags(Array.isArray(product.tags) ? product.tags.join(', ') : (product.tags || 'Premium, Organic, Fresh'));
 
@@ -302,7 +427,58 @@ export default function AdminProductModal({
       setCategory(categories[0]?.name || (liveCategories[0]?.name || ''));
       setSubCategory('');
       setDescription('');
-      setImages(['/logo.png']);
+
+      setStatus('published');
+      setSlug('');
+      setIsSlugValid(true);
+      setSeo({
+        title: '',
+        metaDescription: '',
+        canonicalUrl: '',
+        imageAlt: '',
+        socialTitle: '',
+        socialDescription: '',
+        socialImage: '',
+      });
+      setPrimaryImage({
+        url: '',
+        originalUrl: '',
+        webpUrl: '',
+        avifUrl: '',
+        responsiveUrls: {},
+        width: 0,
+        height: 0,
+        sizeBytes: 0,
+        aspectRatio: '',
+        fitMode: 'contain',
+        alt: '',
+      });
+      setHoverImage({
+        url: '',
+        originalUrl: '',
+        webpUrl: '',
+        avifUrl: '',
+        responsiveUrls: {},
+        width: 0,
+        height: 0,
+        sizeBytes: 0,
+        aspectRatio: '',
+        fitMode: 'contain',
+        alt: '',
+      });
+      setGalleryImages([]);
+      setProductVideo({
+        sourceType: 'none',
+        url: '',
+        embedUrl: '',
+        thumbnailUrl: '',
+        width: 0,
+        height: 0,
+        durationSeconds: 0,
+        sizeBytes: 0,
+        format: '',
+      });
+
       setTags('Premium, Organic, Fresh');
 
       setOriginalPrice('');
@@ -375,31 +551,6 @@ export default function AdminProductModal({
   }, [originalPrice, discountPercent, taxPercent]);
 
   if (!isOpen) return null;
-
-  const handleImageUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingImage(true);
-    setErrorMsg('');
-    try {
-      const res = await api.uploadFile(file);
-      if (res.success && res.url) {
-        const clean = images.filter((img) => img !== '/logo.png');
-        setImages([...clean, res.url]);
-      } else {
-        setErrorMsg(res.message || 'Image upload failed. Please try again.');
-      }
-    } catch (err) {
-      setErrorMsg('Failed to upload image file.');
-    } finally {
-      setUploadingImage(false);
-    }
-  };
-
-  const handleRemoveImage = (index) => {
-    const updated = images.filter((_, i) => i !== index);
-    setImages(updated.length > 0 ? updated : ['/logo.png']);
-  };
 
   const handleDiscountPreset = (pct) => {
     setDiscountPercent(String(pct));
@@ -489,33 +640,56 @@ export default function AdminProductModal({
     );
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (e, saveModeOverride = null) => {
+    if (e && e.preventDefault) e.preventDefault();
+
+    if (!hasProductAccess) {
+      setErrorMsg('You do not have permission to create or edit products.');
+      return;
+    }
+
+    const targetStatus = saveModeOverride || status || 'published';
+    const isDraft = targetStatus === 'draft';
+
     if (!name.trim()) {
       setActiveTab('basic');
       setErrorMsg('Please enter a product name.');
       return;
     }
-    if (!category.trim() || liveCategories.length === 0) {
-      setActiveTab('basic');
-      setErrorMsg('Please select a valid category from Category Division. If none exist, create a category first.');
-      return;
-    }
-    const orig = parseFloat(originalPrice);
-    if (isNaN(orig) || orig <= 0) {
-      setActiveTab('pricing');
-      setErrorMsg('Please enter a valid original price (MRP).');
-      return;
-    }
-    if (!description.trim()) {
-      setActiveTab('basic');
-      setErrorMsg('Please enter a short product description.');
-      return;
+
+    if (!isDraft) {
+      if (!category.trim() || liveCategories.length === 0) {
+        setActiveTab('basic');
+        setErrorMsg('Please select a valid category from Category Division. If none exist, create a category first.');
+        return;
+      }
+      const origCheck = parseFloat(originalPrice);
+      if (isNaN(origCheck) || origCheck <= 0) {
+        setActiveTab('pricing');
+        setErrorMsg('Please enter a valid original price (MRP) before publishing.');
+        return;
+      }
+      if (!description.trim()) {
+        setActiveTab('basic');
+        setErrorMsg('Please enter a product description before publishing.');
+        return;
+      }
+      if (!primaryImage?.url) {
+        setActiveTab('media');
+        setErrorMsg('Primary Image is required before publishing a product.');
+        return;
+      }
+      if (!isSlugValid) {
+        setActiveTab('seo');
+        setErrorMsg('Please resolve the URL slug issue in SEO Settings before publishing.');
+        return;
+      }
     }
 
     setSaving(true);
     setErrorMsg('');
 
+    const orig = parseFloat(originalPrice) || 0;
     const isBestseller = section === 'bestseller' || section === 'both';
     const isNewArrival = section === 'new_arrival' || section === 'both';
     const isFeaturedFinal = Boolean(featured || isBestseller);
@@ -542,14 +716,44 @@ export default function AdminProductModal({
     const topPrice = Math.round((parseFloat(price) || orig) * 100) / 100;
     const topDisc = orig > topPrice && orig > 0 ? Math.round(((orig - topPrice) / orig) * 100) : 0;
 
+    // Build compatibility images array strictly from structured media
+    const legacyImages = [];
+    if (primaryImage?.url) legacyImages.push(primaryImage.url);
+    galleryImages.forEach((g) => {
+      if (g?.url && !legacyImages.includes(g.url)) legacyImages.push(g.url);
+    });
+    if (legacyImages.length === 0) legacyImages.push('/logo.png');
+
     const payload = {
       name: name.trim(),
+      status: targetStatus,
+      slug: slug.trim(),
+      seo: {
+        title: (seo.title || '').trim(),
+        metaDescription: (seo.metaDescription || '').trim(),
+        canonicalUrl: (seo.canonicalUrl || '').trim(),
+        imageAlt: (seo.imageAlt || primaryImage?.alt || '').trim(),
+        socialTitle: (seo.socialTitle || '').trim(),
+        socialDescription: (seo.socialDescription || '').trim(),
+        socialImage: (seo.socialImage || '').trim(),
+      },
+      primaryImage: {
+        ...primaryImage,
+        alt: (primaryImage?.alt || seo?.imageAlt || name).trim(),
+      },
+      hoverImage: hoverImage?.url ? hoverImage : { url: '' },
+      galleryImages: galleryImages.filter((g) => g?.url),
+      productVideo: productVideo?.sourceType && productVideo.sourceType !== 'none'
+        ? productVideo
+        : { sourceType: 'none', url: '', embedUrl: '', thumbnailUrl: '' },
+
       sku: (defVariant && defVariant.sku) ? defVariant.sku : sku.trim(),
       brand: brand.trim() || 'Agrivedam',
       category: category.trim(),
       subCategory: subCategory.trim(),
       description: description.trim(),
-      images: images.length > 0 ? images : ['/logo.png'],
+      images: legacyImages,
+      image: legacyImages[0],
       tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
 
       originalPrice: defVariant ? defVariant.originalPrice : orig,
@@ -611,7 +815,10 @@ export default function AdminProductModal({
       }
 
       if (res.success) {
-        onSuccess(isEditing ? 'Product specifications updated successfully!' : 'New product created with full specifications!');
+        const msg = isDraft
+          ? 'Product saved as Draft (hidden from public storefront).'
+          : (isEditing ? 'Product published & updated successfully!' : 'New product published successfully!');
+        onSuccess(msg);
         onClose();
       } else {
         setErrorMsg(res.message || 'Error saving product details.');
@@ -636,7 +843,16 @@ export default function AdminProductModal({
     { id: 'inventory', label: '4. Inventory', icon: Boxes },
     { id: 'mfg', label: '5. Mfg & Expiry', icon: Calendar },
     { id: 'shipping', label: '6. Shipping', icon: Truck },
-    { id: 'placement', label: '7. Placement', icon: Sparkles }
+    { id: 'placement', label: '7. Placement', icon: Sparkles },
+    { id: 'media', label: '8. Media & Images', icon: ImageIcon, badge: 'New' },
+    { id: 'seo', label: '9. SEO Settings', icon: Globe, badge: 'New' },
+    { id: 'reviews', label: '10. Ratings & Reviews', icon: Star, badge: 'New' },
+  ];
+
+  const availableImagesForSeo = [
+    ...(primaryImage?.url ? [primaryImage.url] : []),
+    ...(hoverImage?.url ? [hoverImage.url] : []),
+    ...galleryImages.map((g) => g?.url).filter(Boolean),
   ];
 
   return (
@@ -644,26 +860,53 @@ export default function AdminProductModal({
       <div className="bg-white rounded-2xl sm:rounded-3xl w-full max-w-5xl max-h-[94vh] flex flex-col shadow-2xl border border-gray-200 overflow-hidden my-auto">
         
         {/* Header */}
-        <div className="p-4 sm:p-6 bg-gradient-to-r from-[#01422e] to-[#015239] text-white flex items-center justify-between flex-shrink-0 gap-3">
+        <div className="p-4 sm:p-6 bg-gradient-to-r from-[#01422e] to-[#015239] text-white flex flex-wrap items-center justify-between flex-shrink-0 gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-agri-gold/20 text-agri-gold flex items-center justify-center border border-agri-gold/30">
               <Package className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-serif text-lg sm:text-xl font-bold tracking-tight text-agri-gold">
-                {isEditing ? 'Edit Full Product Details' : 'Add New Product (Full Specifications)'}
-              </h2>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="font-serif text-lg sm:text-xl font-bold tracking-tight text-agri-gold">
+                  {isEditing ? 'Edit Full Product Details' : 'Add New Product (Full Specifications)'}
+                </h2>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${status === 'draft' ? 'bg-amber-300 text-amber-950' : 'bg-emerald-300 text-emerald-950'}`}>
+                  {status === 'draft' ? 'Draft' : 'Published'}
+                </span>
+              </div>
               <p className="text-xs text-white/80">
                 Comprehensive Multi-Attribute Catalog Management
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-full transition cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(true)}
+              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer border border-white/15"
+            >
+              <Eye className="w-3.5 h-3.5 text-agri-gold" />
+              <span>Preview</span>
+            </button>
+            {isEditing && (
+              <button
+                type="button"
+                onClick={() => setActivityOpen(true)}
+                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer border border-white/15"
+              >
+                <History className="w-3.5 h-3.5 text-agri-gold" />
+                <span>History</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-full transition cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Tab Navigation */}
@@ -685,7 +928,7 @@ export default function AdminProductModal({
                 <Icon className="w-3.5 h-3.5" />
                 <span>{tab.label}</span>
                 {tab.badge && (
-                  <span className="ml-1 text-[9px] px-1.5 py-0.2 rounded-full bg-amber-200 text-amber-900 font-extrabold">
+                  <span className={`ml-1 text-[9px] px-1.5 py-0.2 rounded-full font-extrabold ${tab.badge === 'New' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-200 text-amber-900'}`}>
                     {tab.badge}
                   </span>
                 )}
@@ -695,7 +938,7 @@ export default function AdminProductModal({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-6">
+        <form onSubmit={(e) => handleSubmit(e, 'published')} noValidate className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-6">
           
           {errorMsg && (
             <div className="p-3.5 rounded-xl bg-red-50 text-red-700 border border-red-200 flex items-center gap-2 text-xs font-semibold">
@@ -847,50 +1090,18 @@ export default function AdminProductModal({
                 />
               </div>
 
-              {/* Multiple Images Upload & Gallery */}
-              <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
-                    <Upload className="w-4 h-4 text-[#01422e]" />
-                    Product Images Gallery (Multiple Images)
-                  </span>
-                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#01422e] text-agri-gold rounded-lg text-xs font-bold cursor-pointer hover:bg-[#025a3f] transition">
-                    <span>Upload New Photo</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageUpload}
-                      disabled={uploadingImage}
-                      className="hidden"
-                    />
-                  </label>
+              <div className="p-3.5 rounded-2xl bg-[#f5efe6]/70 border border-[#dfcbba] flex items-center justify-between gap-3">
+                <div className="text-xs text-[#01422e]">
+                  <span className="font-bold">Product Media & Images moved to Tab 8.</span>{' '}
+                  <span className="text-gray-600">Configure Primary Image, Hover Image, Gallery & Video in Media & Images.</span>
                 </div>
-
-                {uploadingImage && (
-                  <p className="text-xs text-amber-700 font-medium animate-pulse">Uploading image to media store...</p>
-                )}
-
-                {/* Thumbnails preview */}
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  {images.map((imgUrl, idx) => (
-                    <div key={idx} className="relative w-20 h-20 rounded-xl overflow-hidden border border-gray-300 bg-white group shadow-2xs">
-                      <img src={imgUrl} alt="Preview" className="object-cover w-full h-full" />
-                      {idx === 0 && (
-                        <span className="absolute bottom-0 inset-x-0 bg-[#01422e] text-[9px] text-agri-gold text-center font-bold py-0.5">
-                          Cover Photo
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveImage(idx)}
-                        className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-md opacity-0 group-hover:opacity-100 transition"
-                        title="Remove image"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('media')}
+                  className="px-3 py-1.5 rounded-lg bg-[#01422e] text-agri-gold text-xs font-bold whitespace-nowrap cursor-pointer"
+                >
+                  Open Media Tab
+                </button>
               </div>
             </div>
           )}
@@ -1630,6 +1841,46 @@ export default function AdminProductModal({
             </div>
           )}
 
+          {/* TAB 8: MEDIA & IMAGES */}
+          {activeTab === 'media' && (
+            <ProductMediaTab
+              primaryImage={primaryImage}
+              setPrimaryImage={setPrimaryImage}
+              hoverImage={hoverImage}
+              setHoverImage={setHoverImage}
+              galleryImages={galleryImages}
+              setGalleryImages={setGalleryImages}
+              productVideo={productVideo}
+              setProductVideo={setProductVideo}
+              productName={name}
+              onError={setErrorMsg}
+            />
+          )}
+
+          {/* TAB 9: SEO SETTINGS */}
+          {activeTab === 'seo' && (
+            <ProductSeoTab
+              productName={name}
+              productDescription={description}
+              productId={product?._id || product?.id || ''}
+              originalSlug={product?.slug || ''}
+              slug={slug}
+              setSlug={setSlug}
+              seo={seo}
+              setSeo={setSeo}
+              availableImages={availableImagesForSeo}
+              onSlugValidityChange={setIsSlugValid}
+            />
+          )}
+
+          {/* TAB 10: RATINGS & REVIEWS */}
+          {activeTab === 'reviews' && (
+            <ProductReviewsTab
+              productId={product?._id || product?.id || ''}
+              productName={name}
+            />
+          )}
+
           {/* Modal Footer Actions */}
           <div className="pt-5 border-t border-gray-200 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 justify-between sm:justify-start">
@@ -1646,7 +1897,7 @@ export default function AdminProductModal({
                   <span>Previous</span>
                 </button>
               )}
-              {activeTab !== 'placement' && (
+              {activeTab !== TABS[TABS.length - 1].id && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1661,7 +1912,7 @@ export default function AdminProductModal({
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={onClose}
@@ -1670,22 +1921,63 @@ export default function AdminProductModal({
               >
                 Cancel
               </button>
-              {activeTab === 'placement' && (
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-6 py-2.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold text-xs shadow-md hover:shadow-lg transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  <CheckCircle2 className="w-4 h-4 text-agri-gold" />
-                  <span>{saving ? 'Saving...' : (isEditing ? 'Update Product' : 'Add Product')}</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={(e) => handleSubmit(e, 'draft')}
+                disabled={saving || !hasProductAccess}
+                className="px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{saving ? 'Saving...' : 'Save Draft'}</span>
+              </button>
+              <button
+                type="submit"
+                disabled={saving || !hasProductAccess}
+                className="px-5 py-2.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold text-xs shadow-md hover:shadow-lg transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-4 h-4 text-agri-gold" />
+                <span>
+                  {saving
+                    ? 'Saving...'
+                    : (isEditing && status === 'published' ? 'Update Published' : 'Publish Product')}
+                </span>
+              </button>
             </div>
           </div>
 
         </form>
 
       </div>
+
+      <ProductPreviewModal
+        isOpen={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        previewData={{
+          name,
+          category,
+          price: price || originalPrice || 0,
+          originalPrice: originalPrice || price || 0,
+          discountPercent,
+          description,
+          primaryImage,
+          hoverImage,
+          galleryImages,
+          productVideo,
+          slug,
+          seo,
+          status,
+          stock,
+          unit: `${netQuantity} ${quantityUnit}`.trim(),
+          benefits: benefits.split(',').map((b) => b.trim()).filter(Boolean),
+        }}
+      />
+
+      <ProductActivityModal
+        isOpen={activityOpen}
+        onClose={() => setActivityOpen(false)}
+        productId={product?._id || product?.id || ''}
+        productName={name}
+      />
     </div>
   );
 }

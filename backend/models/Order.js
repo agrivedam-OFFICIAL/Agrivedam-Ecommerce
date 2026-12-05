@@ -13,6 +13,10 @@ const orderTrackingItemSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
+  reason: {
+    type: String,
+    default: '',
+  },
   timestamp: {
     type: Date,
     default: Date.now,
@@ -21,6 +25,88 @@ const orderTrackingItemSchema = new mongoose.Schema({
     type: String,
     default: 'Admin',
   }
+});
+
+const shipmentHistorySchema = new mongoose.Schema({
+  status: {
+    type: String,
+    required: true,
+  },
+  location: {
+    type: String,
+    default: '',
+  },
+  note: {
+    type: String,
+    default: '',
+  },
+  reason: {
+    type: String,
+    default: '',
+  },
+  timestamp: {
+    type: Date,
+    default: Date.now,
+  },
+  updatedBy: {
+    type: String,
+    default: 'Admin',
+  },
+  actorRole: {
+    type: String,
+    default: 'admin',
+  },
+});
+
+const shipmentSchema = new mongoose.Schema({
+  shipmentId: {
+    type: String,
+    required: true,
+  },
+  courierPartner: {
+    type: String,
+    required: true,
+    trim: true,
+  },
+  awbNumber: {
+    type: String,
+    required: true,
+    trim: true,
+  },
+  dispatchDate: {
+    type: Date,
+    default: null,
+  },
+  estimatedDelivery: {
+    type: String,
+    default: '',
+  },
+  status: {
+    type: String,
+    enum: ['Order Received', 'Order Placed', 'Confirmed', 'Packed', 'Shipped', 'In Transit', 'Out for Delivery', 'Delivered', 'Failed Delivery', 'RTO', 'Cancelled'],
+    default: 'Shipped',
+  },
+  itemsSummary: {
+    type: String,
+    default: '',
+  },
+  reason: {
+    type: String,
+    default: '',
+  },
+  createdBy: {
+    type: String,
+    default: 'Admin',
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now,
+  },
+  updatedAt: {
+    type: Date,
+    default: Date.now,
+  },
+  history: [shipmentHistorySchema],
 });
 
 const orderSchema = new mongoose.Schema({
@@ -47,6 +133,7 @@ const orderSchema = new mongoose.Schema({
   items: [{
     productId: { type: String, required: true },
     sku: { type: String, default: '' },
+    batchNumber: { type: String, default: '' },
     name: { type: String, required: true },
     price: { type: Number, required: true },
     originalPrice: { type: Number, default: 0 },
@@ -68,6 +155,15 @@ const orderSchema = new mongoose.Schema({
     type: Number,
     default: 0,
   },
+  comboDiscountAmount: {
+    type: Number,
+    default: 0,
+  },
+  appliedComboOffers: [{
+    offerId: { type: String, default: '' },
+    title: { type: String, default: '' },
+    savings: { type: Number, default: 0 },
+  }],
   totalAmount: {
     type: Number,
     required: true,
@@ -171,6 +267,30 @@ const orderSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  isRto: {
+    type: Boolean,
+    default: false,
+  },
+  rtoReason: {
+    type: String,
+    default: '',
+  },
+  rtoAt: {
+    type: Date,
+    default: null,
+  },
+  isReplacement: {
+    type: Boolean,
+    default: false,
+  },
+  originalOrderId: {
+    type: String,
+    default: '',
+  },
+  originalReturnId: {
+    type: String,
+    default: '',
+  },
   gstAmount: {
     type: Number,
     default: 0,
@@ -179,9 +299,13 @@ const orderSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  deliveredAt: {
+    type: Date,
+    default: null,
+  },
   currentStatus: {
     type: String,
-    enum: ['Order Placed', 'Confirmed', 'Packed', 'Shipped', 'In Transit', 'Out for Delivery', 'Delivered', 'Cancelled'],
+    enum: ['Order Placed', 'Order Received', 'Confirmed', 'Packed', 'Shipped', 'In Transit', 'Out for Delivery', 'Delivered', 'Failed Delivery', 'RTO', 'Cancelled'],
     default: 'Order Placed',
   },
   courierPartner: {
@@ -196,6 +320,7 @@ const orderSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
+  shipments: [shipmentSchema],
   trackingHistory: [orderTrackingItemSchema],
   createdAt: {
     type: Date,

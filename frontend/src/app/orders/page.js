@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import InvoiceModal from '../../components/InvoiceModal';
+import CustomerReturnModal from '../../components/CustomerReturnModal';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
 import {
@@ -19,7 +20,9 @@ import {
   Star,
   X,
   MessageSquare,
-  FileText
+  FileText,
+  RotateCcw,
+  Upload
 } from 'lucide-react';
 
 function OrdersPageContent() {
@@ -29,6 +32,9 @@ function OrdersPageContent() {
   const { user, setAuthModalOpen, setAuthModalMessage } = useAuth();
 
   const [orders, setOrders] = useState([]);
+  const [myReturns, setMyReturns] = useState([]);
+  const [returnPolicy, setReturnPolicy] = useState(null);
+  const [returnOrder, setReturnOrder] = useState(null);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [invoiceOrder, setInvoiceOrder] = useState(null);
 
@@ -88,27 +94,52 @@ function OrdersPageContent() {
     }
   };
 
-  // Load user's past orders
-  useEffect(() => {
-    async function fetchOrders() {
-      if (user) {
-        try {
-          setLoadingOrders(true);
-          const res = await api.getOrders();
-          if (res.success && Array.isArray(res.orders)) {
-            setOrders(res.orders);
-          }
-        } catch (err) {
-          console.error('Error fetching orders:', err);
-        } finally {
-          setLoadingOrders(false);
-        }
-      } else {
-        setLoadingOrders(false);
-      }
+  const refreshOrdersAndReturns = async () => {
+    if (!user) {
+      setLoadingOrders(false);
+      return;
     }
-    fetchOrders();
+    try {
+      setLoadingOrders(true);
+      const [ordRes, retRes, polRes] = await Promise.all([
+        api.getOrders(),
+        api.getMyReturns().catch(() => ({ success: false, returns: [] })),
+        api.getReturnPolicy().catch(() => ({ success: false, policy: null })),
+      ]);
+      if (ordRes.success && Array.isArray(ordRes.orders)) {
+        setOrders(ordRes.orders);
+      }
+      if (retRes?.success && Array.isArray(retRes.returns)) {
+        setMyReturns(retRes.returns);
+      }
+      if (polRes?.success && polRes.policy) {
+        setReturnPolicy(polRes.policy);
+      }
+    } catch (err) {
+      console.error('Error fetching orders:', err);
+    } finally {
+      setLoadingOrders(false);
+    }
+  };
+
+  // Load user's past orders & returns
+  useEffect(() => {
+    refreshOrdersAndReturns();
   }, [user]);
+
+  const handleExtraReturnEvidence = async (retId, e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const up = await api.uploadFile(file, { purpose: 'return_evidence' });
+      if (up?.success && up.url) {
+        const isVid = file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name);
+        await api.addReturnEvidence(retId, { evidence: [{ type: isVid ? 'video' : 'image', url: up.url }] });
+        refreshOrdersAndReturns();
+      }
+    } catch {}
+  };
 
   return (
     <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
@@ -362,6 +393,17 @@ function OrdersPageContent() {
                         <span>Track</span>
                       </Link>
                     </div>
+
+                    {order.currentStatus === 'Delivered' && !order.isReplacement && (
+                      <button
+                        type="button"
+                        onClick={() => setReturnOrder(order)}
+                        className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Return / Replace Item</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -369,6 +411,69 @@ function OrdersPageContent() {
           </div>
         )}
       </div>
+
+      {/* ================= CUSTOMER RETURN & REFUND TRACKING ================= */}
+      {user && myReturns.length > 0 && (
+        <section className="mt-10 pt-8 border-t border-[#dfcbba] space-y-4">
+          <div>
+            <h2 className="font-serif font-bold text-lg sm:text-xl text-[#01422e] flex items-center gap-2">
+              <RotateCcw className="w-5 h-5 text-agri-gold-dark" />
+              <span>Your Return, Replacement &amp; Refund Requests ({myReturns.length})</span>
+            </h2>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Live tracking of pickup AWB, inspection outcome, refund settlement, and credit notes.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            {myReturns.map((ret) => (
+              <div key={ret._id || ret.returnNumber} className="bg-white rounded-2xl border border-[#dfcbba] p-4 shadow-2xs space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
+                    <span className="font-mono font-bold text-[#01422e] text-sm">{ret.returnNumber}</span>
+                    <span className="text-gray-500 ml-2">Order #{ret.orderNumber}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px] uppercase">{ret.status}</span>
+                    {ret.refund?.status && ret.refund.status !== 'not_applicable' && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-bold text-[10px] uppercase">
+                        Refund: {ret.refund.status}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="text-gray-700">
+                  {(ret.items || []).map((it, idx) => (
+                    <span key={idx} className="inline-block mr-3"><strong>{it.returnQuantity}×</strong> {it.name}</span>
+                  ))}
+                </div>
+                <div className="text-[11px] text-gray-600 flex flex-wrap gap-3">
+                  <span>Reason: <strong className="capitalize">{String(ret.reasonCategory || '').replace('_', ' ')}</strong></span>
+                  <span>Resolution: <strong>₹{ret.refund?.approvedAmount ?? ret.refund?.calculatedAmount ?? 0}</strong> ({String(ret.preferredResolution || '').replace('_', ' ')})</span>
+                  {ret.noPickupRequired ? (
+                    <span className="text-emerald-700 font-semibold">No Reverse Pickup Needed</span>
+                  ) : ret.pickup?.awb ? (
+                    <span className="font-mono text-[#01422e]">Pickup AWB: {ret.pickup.awb}</span>
+                  ) : null}
+                  {ret.creditNote?.number && <span className="font-mono text-emerald-700">Credit Note: {ret.creditNote.number}</span>}
+                  {ret.replacement?.orderNumber && <span className="font-mono text-emerald-700">Replacement: #{ret.replacement.orderNumber}</span>}
+                </div>
+                {ret.decision?.reason && (
+                  <p className="p-2 rounded-lg bg-gray-50 border border-gray-200 text-[11px] text-gray-700">
+                    <strong>Update Note:</strong> {ret.decision.reason}
+                  </p>
+                )}
+                {ret.status === 'evidence_requested' && (
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 font-bold cursor-pointer border border-amber-300">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Upload Requested Photo/Video Evidence</span>
+                    <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={(e) => handleExtraReturnEvidence(ret._id, e)} className="hidden" />
+                  </label>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ================= PRODUCT FEEDBACK MODAL ================= */}
       {feedbackModal.isOpen && (
@@ -504,6 +609,15 @@ function OrdersPageContent() {
         isOpen={!!invoiceOrder}
         onClose={() => setInvoiceOrder(null)}
         order={invoiceOrder}
+      />
+
+      {/* ================= CUSTOMER RETURN / REPLACEMENT MODAL ================= */}
+      <CustomerReturnModal
+        isOpen={!!returnOrder}
+        onClose={() => setReturnOrder(null)}
+        order={returnOrder}
+        policy={returnPolicy}
+        onSuccess={() => refreshOrdersAndReturns()}
       />
     </div>
   );

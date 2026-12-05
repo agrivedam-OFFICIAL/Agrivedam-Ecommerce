@@ -4,7 +4,9 @@ import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import AdminHeader from '../../../components/AdminHeader';
 import FeedbackBanner from '../../../components/FeedbackBanner';
+import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
 import { api } from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
 import {
   Flame,
   Plus,
@@ -21,6 +23,12 @@ import {
 } from 'lucide-react';
 
 export default function AdminOnlyForYouPage() {
+  const { isHead, canAccessModule, canPerformAction } = useAuth();
+  const canViewOfy = isHead || canAccessModule('media_farms');
+  const canAddOfy = isHead || canPerformAction('media_farms', 'add');
+  const canEditOfy = isHead || canPerformAction('media_farms', 'edit');
+  const canDeleteOfy = isHead || canPerformAction('media_farms', 'delete');
+
   const [items, setItems] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -251,6 +259,10 @@ export default function AdminOnlyForYouPage() {
     }
   };
 
+  if (!canViewOfy) {
+    return <ModuleAccessDenied moduleTitle="Only For You Section" />;
+  }
+
   return (
     <>
       <AdminHeader
@@ -331,16 +343,18 @@ export default function AdminOnlyForYouPage() {
                     <h4 className="text-xs font-bold text-gray-900 truncate">{item.title}</h4>
                     <p className="text-xs font-extrabold text-[#01422e] mt-0.5">₹{item.price}</p>
                   </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDelete(item._id || item.id);
-                    }}
-                    className="p-1 text-gray-400 hover:text-red-600 transition"
-                    title="Delete item"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  {canDeleteOfy && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDelete(item._id || item.id);
+                      }}
+                      className="p-1 text-gray-400 hover:text-red-600 transition"
+                      title="Delete item"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -577,14 +591,16 @@ export default function AdminOnlyForYouPage() {
             </div>
 
             <div className="pt-3 flex items-center gap-3">
-              <button
-                type="submit"
-                disabled={saving}
-                className="flex-1 py-3 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <Save className="w-4 h-4" />
-                <span>{saving ? 'Saving...' : editingId ? 'Update Showcase Item' : 'Add Showcase Item'}</span>
-              </button>
+              {((editingId && canEditOfy) || (!editingId && canAddOfy)) && (
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="flex-1 py-3 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{saving ? 'Saving...' : editingId ? 'Update Showcase Item' : 'Add Showcase Item'}</span>
+                </button>
+              )}
 
               {editingId && (
                 <button

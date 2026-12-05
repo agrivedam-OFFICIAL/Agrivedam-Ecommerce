@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { api } from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
+import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
 import {
   MessageSquare,
   Star,
@@ -20,12 +22,36 @@ import {
   Plus,
   Play,
   X,
-  Check
+  Check,
+  ShieldCheck,
+  Flag,
+  XCircle,
+  Reply,
+  Search
 } from 'lucide-react';
 
 export default function AdminFeedbackPage() {
+  const { isHead, loading: authLoading, canAccessModule, canPerformAction } = useAuth();
+  const canViewFeedback = isHead || canAccessModule('products');
+  const canAddFeedback = isHead || canPerformAction('products', 'add');
+  const canEditFeedback = isHead || canPerformAction('products', 'edit');
+  const canDeleteFeedback = isHead || canPerformAction('products', 'delete');
+
   const [feedbackList, setFeedbackList] = useState([]);
+  const [productsList, setProductsList] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Review Moderation Filters & Modals
+  const [filterProduct, setFilterProduct] = useState('all');
+  const [filterRating, setFilterRating] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [filterVerified, setFilterVerified] = useState('all');
+  const [filterDate, setFilterDate] = useState('all'); // 'all' | '7d' | '30d'
+  const [filterSearch, setFilterSearch] = useState('');
+  const [inspectReview, setInspectReview] = useState(null);
+  const [replyModal, setReplyModal] = useState(null); // { review, text }
+  const [reasonModal, setReasonModal] = useState(null); // { review, targetStatus: 'flagged' | 'rejected', reason: '' }
+  const [moderating, setModerating] = useState(false);
 
   // Settings
   const [settings, setSettings] = useState({
@@ -52,30 +78,45 @@ export default function AdminFeedbackPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [fRes, oRes] = await Promise.all([
+      const [fRes, oRes, pRes] = await Promise.all([
         api.getFeedback(),
-        api.getOfferSettings()
+        api.getOfferSettings(),
+        api.getProducts('?includeDrafts=true')
       ]);
 
-      if (fRes.success && Array.isArray(fRes.feedback)) {
+      if (fRes?.success && Array.isArray(fRes.feedback)) {
         setFeedbackList(fRes.feedback);
+      } else {
+        setStatusMsg({
+          text: fRes?.message || 'Unable to load customer ratings & reviews. Please refresh or sign in again.',
+          type: 'error',
+        });
       }
-      if (oRes.success && oRes.settings) {
+      if (oRes?.success && oRes.settings) {
         setSettings({
           feedbackSectionVisible: oRes.settings.feedbackSectionVisible !== false,
           feedbackMode: oRes.settings.feedbackMode || 'auto'
         });
       }
+      if (pRes?.success && Array.isArray(pRes.products)) {
+        setProductsList(pRes.products);
+      }
     } catch (err) {
       console.error('Error fetching admin feedback:', err);
+      setStatusMsg({ text: err.message || 'Error loading customer feedback.', type: 'error' });
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!canViewFeedback) {
+      setLoading(false);
+      return;
+    }
     loadData();
-  }, []);
+  }, [authLoading, canViewFeedback]);
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
@@ -115,34 +156,104 @@ export default function AdminFeedbackPage() {
     }
   };
 
-  const handleToggleStatus = async (item) => {
+  const handleApproveReview = async (item) => {
     try {
-      const nextStatus = item.status === 'approved' ? 'hidden' : 'approved';
-      const res = await api.updateFeedback(item._id, { status: nextStatus });
+      setModerating(true);
+      const res = await api.updateFeedback(item._id, { status: 'approved' });
       if (res.success) {
         setFeedbackList(prev =>
-          prev.map(f => (f._id === item._id ? { ...f, status: nextStatus } : f))
+          prev.map(f => (f._id === item._id ? { ...f, status: 'approved', ...(res.feedback || {}) } : f))
         );
-        setStatusMsg({
-          text: `Review status changed to ${nextStatus}`,
-          type: 'success'
-        });
+        setStatusMsg({ text: `Review by ${item.userName} approved and included in product rating.`, type: 'success' });
+      } else {
+        setStatusMsg({ text: res.message || 'Failed to approve review.', type: 'error' });
       }
     } catch (err) {
-      console.error('Error toggling status:', err);
+      setStatusMsg({ text: 'Error approving review.', type: 'error' });
+    } finally {
+      setModerating(false);
     }
   };
 
-  const handleDelete = async (id, name) => {
-    if (!window.confirm(`Are you sure you want to delete review from ${name}?`)) return;
+  const handleSubmitModerationReason = async (e) => {
+    e.preventDefault();
+    if (!reasonModal) return;
+    if (!reasonModal.reason.trim()) {
+      setStatusMsg({ text: 'A moderation reason is required to flag or reject a review.', type: 'error' });
+      return;
+    }
     try {
-      const res = await api.deleteFeedback(id);
+      setModerating(true);
+      const res = await api.updateFeedback(reasonModal.review._id, {
+        status: reasonModal.targetStatus,
+        moderationReason: reasonModal.reason.trim(),
+      });
       if (res.success) {
-        setFeedbackList(prev => prev.filter(f => f._id !== id));
-        setStatusMsg({ text: 'Review deleted successfully', type: 'success' });
+        setFeedbackList(prev =>
+          prev.map(f =>
+            f._id === reasonModal.review._id
+              ? { ...f, status: reasonModal.targetStatus, moderationReason: reasonModal.reason.trim(), ...(res.feedback || {}) }
+              : f
+          )
+        );
+        setStatusMsg({ text: `Review marked as ${reasonModal.targetStatus}. Heads notified if flagged/rejected.`, type: 'success' });
+        setReasonModal(null);
+      } else {
+        setStatusMsg({ text: res.message || 'Moderation update failed.', type: 'error' });
+      }
+    } catch (err) {
+      setStatusMsg({ text: 'Error updating review moderation status.', type: 'error' });
+    } finally {
+      setModerating(false);
+    }
+  };
+
+  const handleSubmitReply = async (e) => {
+    e.preventDefault();
+    if (!replyModal) return;
+    try {
+      setModerating(true);
+      const res = await api.updateFeedback(replyModal.review._id, {
+        adminReply: replyModal.text.trim(),
+      });
+      if (res.success) {
+        setFeedbackList(prev =>
+          prev.map(f => (f._id === replyModal.review._id ? { ...f, adminReply: replyModal.text.trim(), ...(res.feedback || {}) } : f))
+        );
+        setStatusMsg({ text: `Reply saved for ${replyModal.review.userName}.`, type: 'success' });
+        setReplyModal(null);
+      } else {
+        setStatusMsg({ text: res.message || 'Failed to save reply.', type: 'error' });
+      }
+    } catch (err) {
+      setStatusMsg({ text: 'Error saving official reply.', type: 'error' });
+    } finally {
+      setModerating(false);
+    }
+  };
+
+  const handleDelete = async (id, name, target = 'all') => {
+    const labelMap = {
+      comment: `delete ONLY the written comment from ${name} (their star rating will stay)`,
+      rating: `delete ONLY the star rating from ${name} (their written comment will stay)`,
+      all: `permanently delete both rating & comment from ${name}`,
+    };
+    if (!window.confirm(`Are you sure you want to ${labelMap[target] || labelMap.all}?`)) return;
+    try {
+      const res = await api.deleteFeedback(id, target);
+      if (res?.success) {
+        if (res.deletedAll || target === 'all') {
+          setFeedbackList((prev) => prev.filter((f) => f._id !== id));
+        } else if (res.feedback) {
+          setFeedbackList((prev) => prev.map((f) => (f._id === id ? { ...f, ...res.feedback } : f)));
+        }
+        setStatusMsg({ text: res.message || 'Feedback updated successfully', type: 'success' });
+      } else {
+        setStatusMsg({ text: res?.message || 'Failed to delete feedback item.', type: 'error' });
       }
     } catch (err) {
       console.error('Error deleting feedback:', err);
+      setStatusMsg({ text: err.message || 'Error deleting feedback.', type: 'error' });
     }
   };
 
@@ -228,6 +339,54 @@ export default function AdminFeedbackPage() {
   const videoReviews = feedbackList.filter(f => f.isVideoReview || f.videoUrl);
   const textReviews = feedbackList.filter(f => !f.isVideoReview && !f.videoUrl);
 
+  // Apply Module 03 admin review filters
+  const filteredReviews = textReviews.filter((r) => {
+    if (filterProduct !== 'all') {
+      const pidMatch = r.productId && String(r.productId) === String(filterProduct);
+      const slugMatch = r.productSlug && String(r.productSlug).toLowerCase() === String(filterProduct).toLowerCase();
+      const nameMatch = (r.productName || '').toLowerCase() === String(filterProduct).toLowerCase();
+      if (!pidMatch && !slugMatch && !nameMatch) return false;
+    }
+    if (filterRating !== 'all') {
+      if (Number(r.rating) < 1 || Number(r.rating) !== Number(filterRating)) return false;
+    }
+    if (filterStatus !== 'all' && (r.status || 'approved') !== filterStatus) return false;
+    if (filterVerified === 'verified' && !r.isVerifiedPurchase) return false;
+    if (filterVerified === 'unverified' && r.isVerifiedPurchase) return false;
+    if (filterDate !== 'all') {
+      const days = filterDate === '7d' ? 7 : 30;
+      const cutoff = Date.now() - days * 86400000;
+      if (new Date(r.createdAt || 0).getTime() < cutoff) return false;
+    }
+    if (filterSearch.trim()) {
+      const q = filterSearch.trim().toLowerCase();
+      const hay = `${r.userName || ''} ${r.userEmail || ''} ${r.productName || ''} ${r.comment || ''} ${r.orderNumber || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  // Honest aggregate from approved filtered reviews
+  const approvedForSummary = filteredReviews.filter((r) => (r.status || 'approved') === 'approved');
+  const ratedApprovedForSummary = approvedForSummary.filter((r) => Number(r.rating) >= 1);
+  const summaryRatingCount = ratedApprovedForSummary.length;
+  const summaryAvg = summaryRatingCount > 0
+    ? Math.round((ratedApprovedForSummary.reduce((acc, r) => acc + (Number(r.rating) || 0), 0) / summaryRatingCount) * 10) / 10
+    : 0;
+  const summaryWrittenCount = approvedForSummary.filter((r) => (r.comment || '').trim().length > 0).length;
+  const uniqueProductOptions = Array.from(
+    new Map(
+      [
+        ...productsList.map((p) => [String(p._id || p.id), { value: String(p._id || p.id), label: p.name }]),
+        ...textReviews.filter((r) => r.productName).map((r) => [r.productId ? String(r.productId) : r.productName, { value: r.productId ? String(r.productId) : r.productName, label: r.productName }]),
+      ]
+    ).values()
+  );
+
+  if (!canViewFeedback) {
+    return <ModuleAccessDenied moduleTitle="Customer Feedback & Video Reviews" />;
+  }
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1400px] mx-auto">
       {/* Header */}
@@ -282,7 +441,7 @@ export default function AdminFeedbackPage() {
               Customer Video Reviews ({videoReviews.length})
             </h2>
             <p className="text-xs text-gray-500">
-              Upload customer video reviews. You decide exactly which videos appear on the homepage below the Bestseller section.
+              Upload customer video reviews (up to 10 featured reels appear in the Homepage side-scrolling video carousel, controlled via &quot;Show on Home&quot; and Feedback Visibility below).
             </p>
           </div>
 
@@ -455,65 +614,174 @@ export default function AdminFeedbackPage() {
         </form>
       </div>
 
-      {/* SECTION 3: TEXT REVIEWS LIST */}
-      <div className="bg-white p-6 sm:p-8 rounded-3xl border border-[#dfcbba] shadow-xs">
-        <div className="flex items-center justify-between pb-4 mb-5 border-b border-gray-100">
+      {/* SECTION 3: TEXT & MEDIA REVIEWS MODERATION */}
+      <div className="bg-white p-6 sm:p-8 rounded-3xl border border-[#dfcbba] shadow-xs space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-gray-100">
           <div>
             <h2 className="font-serif font-bold text-base sm:text-lg text-[#01422e]">
-              All Customer Reviews ({textReviews.length})
+              Customer Ratings &amp; Reviews ({filteredReviews.length} of {textReviews.length})
             </h2>
-            <p className="text-xs text-gray-500">
-              Only approved reviews show up on the website. Pin up to 3 reviews if Fixed mode is selected.
+            <p className="text-xs text-gray-500 mt-0.5">
+              Genuine customer ratings &amp; written reviews. Staff cannot fabricate or edit star ratings or customer text.
             </p>
           </div>
+
+          <div className="inline-flex items-center gap-3 px-4 py-2 rounded-2xl bg-[#f5efe6] border border-[#dfcbba] text-xs font-bold text-[#01422e] self-start lg:self-auto">
+            <span className="inline-flex items-center gap-1">
+              <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+              {summaryAvg} / 5
+            </span>
+            <span className="text-gray-400">|</span>
+            <span>{summaryRatingCount} approved ratings</span>
+            <span className="text-gray-400">|</span>
+            <span>{summaryWrittenCount} written reviews</span>
+          </div>
+        </div>
+
+        {/* Filters Row */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+          <div className="relative col-span-2 sm:col-span-1">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-gray-400" />
+            <input
+              type="text"
+              value={filterSearch}
+              onChange={(e) => setFilterSearch(e.target.value)}
+              placeholder="Search customer, review..."
+              className="w-full pl-8 pr-2.5 py-2 rounded-xl border border-gray-200 bg-gray-50 text-xs"
+            />
+          </div>
+
+          <select
+            autoComplete="off"
+            value={filterProduct}
+            onChange={(e) => setFilterProduct(e.target.value)}
+            className="px-2.5 py-2 rounded-xl border border-gray-200 bg-gray-50 text-xs font-semibold cursor-pointer"
+          >
+            <option value="all">All Products</option>
+            {uniqueProductOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+
+          <select
+            autoComplete="off"
+            value={filterRating}
+            onChange={(e) => setFilterRating(e.target.value)}
+            className="px-2.5 py-2 rounded-xl border border-gray-200 bg-gray-50 text-xs font-semibold cursor-pointer"
+          >
+            <option value="all">All Ratings</option>
+            <option value="5">5 Stars</option>
+            <option value="4">4 Stars</option>
+            <option value="3">3 Stars</option>
+            <option value="2">2 Stars</option>
+            <option value="1">1 Star</option>
+          </select>
+
+          <select
+            autoComplete="off"
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            className="px-2.5 py-2 rounded-xl border border-gray-200 bg-gray-50 text-xs font-semibold cursor-pointer"
+          >
+            <option value="all">All Statuses</option>
+            <option value="approved">Approved</option>
+            <option value="pending">Pending</option>
+            <option value="flagged">Flagged</option>
+            <option value="rejected">Rejected</option>
+            <option value="hidden">Hidden</option>
+          </select>
+
+          <select
+            autoComplete="off"
+            value={filterVerified}
+            onChange={(e) => setFilterVerified(e.target.value)}
+            className="px-2.5 py-2 rounded-xl border border-gray-200 bg-gray-50 text-xs font-semibold cursor-pointer"
+          >
+            <option value="all">All Buyers</option>
+            <option value="verified">Verified Purchase</option>
+            <option value="unverified">Unverified</option>
+          </select>
+
+          <select
+            autoComplete="off"
+            value={filterDate}
+            onChange={(e) => setFilterDate(e.target.value)}
+            className="px-2.5 py-2 rounded-xl border border-gray-200 bg-gray-50 text-xs font-semibold cursor-pointer"
+          >
+            <option value="all">All Dates</option>
+            <option value="7d">Last 7 Days</option>
+            <option value="30d">Last 30 Days</option>
+          </select>
         </div>
 
         {loading ? (
           <div className="py-12 text-center text-xs text-gray-500">Loading customer reviews...</div>
-        ) : textReviews.length === 0 ? (
+        ) : filteredReviews.length === 0 ? (
           <div className="py-12 text-center max-w-sm mx-auto">
             <MessageSquare className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-            <p className="text-xs text-gray-500">No reviews submitted by customers yet. They will appear here once submitted from My Orders.</p>
+            <p className="text-xs text-gray-500">No customer reviews match the selected filters.</p>
           </div>
         ) : (
           <div className="space-y-4">
-            {textReviews.map((item) => (
+            {filteredReviews.map((item) => {
+              const st = item.status || 'approved';
+              const statusStyle =
+                st === 'approved'
+                  ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                  : st === 'pending'
+                  ? 'bg-amber-100 text-amber-800 border-amber-200'
+                  : st === 'flagged'
+                  ? 'bg-orange-100 text-orange-800 border-orange-200'
+                  : st === 'rejected'
+                  ? 'bg-red-100 text-red-700 border-red-200'
+                  : 'bg-gray-100 text-gray-700 border-gray-200';
+              return (
               <div
                 key={item._id}
-                className={`p-4 sm:p-5 rounded-2xl border transition flex flex-col sm:flex-row items-start justify-between gap-4 ${
+                className={`p-4 sm:p-5 rounded-2xl border transition flex flex-col lg:flex-row items-start justify-between gap-4 ${
                   item.isPinned
                     ? 'border-agri-gold bg-amber-50/30'
-                    : item.status === 'hidden'
-                    ? 'border-gray-200 bg-gray-50 opacity-70'
+                    : st === 'rejected' || st === 'hidden'
+                    ? 'border-gray-200 bg-gray-50 opacity-85'
                     : 'border-[#dfcbba] bg-[#fcfbf9]'
                 }`}
               >
-                <div className="flex-1 space-y-2">
+                <div className="flex-1 space-y-2.5">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-sm text-gray-900">{item.userName}</span>
-                    <span className="text-[11px] text-gray-500 font-mono">({item.userEmail})</span>
-                    
-                    {/* Star Rating */}
-                    <div className="flex items-center gap-0.5 text-amber-500 ml-2">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-3.5 h-3.5 ${i < item.rating ? 'fill-amber-400 text-amber-400' : 'text-gray-300'}`}
-                        />
-                      ))}
-                      <span className="text-xs font-bold text-gray-700 ml-1">({item.rating}/5)</span>
-                    </div>
+                    {item.userEmail && <span className="text-[11px] text-gray-500 font-mono">({item.userEmail})</span>}
+
+                    {Number(item.rating) >= 1 ? (
+                      <div className="flex items-center gap-0.5 text-amber-500 ml-1">
+                        {[...Array(5)].map((_, i) => (
+                          <Star
+                            key={i}
+                            className={`w-3.5 h-3.5 ${i < item.rating ? 'fill-amber-400 text-amber-400' : 'text-gray-300'}`}
+                          />
+                        ))}
+                        <span className="text-xs font-bold text-gray-700 ml-1">({item.rating}/5)</span>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 ml-1">
+                        Rating removed
+                      </span>
+                    )}
+
+                    {item.isVerifiedPurchase && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        <ShieldCheck className="w-3 h-3" />
+                        Verified Purchase
+                      </span>
+                    )}
+
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase ${statusStyle}`}>
+                      {st}
+                    </span>
 
                     {item.isPinned && (
                       <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-agri-gold text-[#01422e]">
                         <Pin className="w-3 h-3" />
-                        Pinned for Fixed Display
-                      </span>
-                    )}
-
-                    {item.status === 'hidden' && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">
-                        Hidden
+                        Pinned
                       </span>
                     )}
                   </div>
@@ -523,68 +791,263 @@ export default function AdminFeedbackPage() {
                     {item.orderNumber && <span className="ml-2 font-mono text-gray-500">• Order #{item.orderNumber}</span>}
                   </div>
 
-                  <p className="text-xs text-gray-700 leading-relaxed italic bg-white p-3 rounded-xl border border-gray-100">
-                    &quot;{item.comment}&quot;
-                  </p>
+                  {item.comment ? (
+                    <p className="text-xs text-gray-700 leading-relaxed italic bg-white p-3 rounded-xl border border-gray-100">
+                      &quot;{item.comment}&quot;
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-gray-400 italic">Rating only (no written review submitted)</p>
+                  )}
+
+                  {Array.isArray(item.media) && item.media.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {item.media.map((m, idx) => (
+                        <div key={idx} className="w-14 h-14 rounded-lg overflow-hidden border border-gray-200 bg-white">
+                          {m.type === 'video' ? (
+                            <video src={m.url} className="w-full h-full object-cover" />
+                          ) : (
+                            <img src={m.url} alt="Review attachment" className="w-full h-full object-cover" />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {item.moderationReason && (
+                    <p className="text-[11px] text-orange-800 bg-orange-50 px-3 py-1.5 rounded-lg border border-orange-200">
+                      <strong>Moderation reason:</strong> {item.moderationReason}
+                    </p>
+                  )}
+
+                  {(typeof item.adminReply === 'string' ? item.adminReply : item.adminReply?.text) && (
+                    <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-2.5 text-xs text-[#01422e]">
+                      <span className="font-bold text-[10px] uppercase tracking-wider text-emerald-700 block mb-0.5">
+                        Official Agrivedam Reply{item.adminReply?.repliedBy ? ` (${item.adminReply.repliedBy})` : ''}
+                      </span>
+                      {typeof item.adminReply === 'string' ? item.adminReply : item.adminReply.text}
+                    </div>
+                  )}
 
                   <p className="text-[10px] text-gray-400">
-                    Submitted on {new Date(item.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                    Submitted on {item.createdAt ? new Date(item.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'Recent'}
                   </p>
                 </div>
 
-                {/* Actions */}
-                <div className="flex sm:flex-col items-center gap-2 self-end sm:self-center">
-                  <button
-                    type="button"
-                    onClick={() => handleTogglePin(item)}
-                    className={`p-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                      item.isPinned
-                        ? 'bg-amber-100 text-amber-900 hover:bg-amber-200'
-                        : 'bg-white hover:bg-gray-100 text-gray-600 border border-gray-200'
-                    }`}
-                    title={item.isPinned ? 'Unpin' : 'Pin for Fixed Mode'}
-                  >
-                    <Pin className="w-3.5 h-3.5" />
-                    <span>{item.isPinned ? 'Unpin' : 'Pin'}</span>
-                  </button>
+                {/* Actions: View | Reply | Approve | Flag / Reject + Pin + Delete */}
+                <div className="flex flex-wrap lg:flex-col items-stretch lg:items-end gap-1.5 w-full lg:w-auto">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setInspectReview(item)}
+                      className="px-2.5 py-1.5 rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>View</span>
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleToggleStatus(item)}
-                    className={`p-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                      item.status === 'approved'
-                        ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                    title="Toggle public visibility"
-                  >
-                    {item.status === 'approved' ? (
+                    {canEditFeedback && (
                       <>
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Visible</span>
-                      </>
-                    ) : (
-                      <>
-                        <EyeOff className="w-3.5 h-3.5" />
-                        <span>Hidden</span>
+                        <button
+                          type="button"
+                          onClick={() => setReplyModal({
+                            review: item,
+                            text: typeof item.adminReply === 'string' ? item.adminReply : (item.adminReply?.text || '')
+                          })}
+                          className="px-2.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Reply className="w-3.5 h-3.5" />
+                          <span>{(typeof item.adminReply === 'string' ? item.adminReply : item.adminReply?.text) ? 'Edit Reply' : 'Reply'}</span>
+                        </button>
+
+                        {st !== 'approved' && (
+                          <button
+                            type="button"
+                            disabled={moderating}
+                            onClick={() => handleApproveReview(item)}
+                            className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Approve</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => setReasonModal({ review: item, targetStatus: 'flagged', reason: item.moderationReason || '' })}
+                          className="px-2.5 py-1.5 rounded-xl bg-orange-50 border border-orange-200 text-orange-800 hover:bg-orange-100 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Flag className="w-3.5 h-3.5" />
+                          <span>Flag</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setReasonModal({ review: item, targetStatus: 'rejected', reason: item.moderationReason || '' })}
+                          className="px-2.5 py-1.5 rounded-xl bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          <span>Reject</span>
+                        </button>
                       </>
                     )}
-                  </button>
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(item._id, item.userName)}
-                    className="p-2 text-gray-400 hover:text-red-600 rounded-xl hover:bg-red-50 border border-transparent hover:border-red-100 transition cursor-pointer"
-                    title="Delete review"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    {canEditFeedback && (
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePin(item)}
+                        className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer ${
+                          item.isPinned
+                            ? 'bg-amber-100 text-amber-900 hover:bg-amber-200'
+                            : 'bg-white hover:bg-gray-100 text-gray-600 border border-gray-200'
+                        }`}
+                        title={item.isPinned ? 'Unpin' : 'Pin for Fixed Mode'}
+                      >
+                        <Pin className="w-3 h-3" />
+                        <span>{item.isPinned ? 'Unpin' : 'Pin'}</span>
+                      </button>
+                    )}
+
+                    {canDeleteFeedback && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {Boolean((item.comment || '').trim()) && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(item._id, item.userName, 'comment')}
+                            className="px-2 py-1 text-[11px] font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-lg border border-orange-200 transition cursor-pointer"
+                            title="Delete only the written comment (keep rating)"
+                          >
+                            Del Comment
+                          </button>
+                        )}
+                        {Number(item.rating) >= 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(item._id, item.userName, 'rating')}
+                            className="px-2 py-1 text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg border border-amber-200 transition cursor-pointer"
+                            title="Delete only the star rating (keep comment)"
+                          >
+                            Del Rating
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(item._id, item.userName, 'all')}
+                          className="px-2 py-1 text-[11px] font-bold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg border border-red-200 transition inline-flex items-center gap-1 cursor-pointer"
+                          title="Delete full review (both rating and comment)"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Del All</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
+
+      {/* Inspect Review Modal */}
+      {inspectReview && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#dfcbba] space-y-3 text-xs">
+            <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+              <h3 className="font-serif font-bold text-base text-[#01422e]">Review Details</h3>
+              <button type="button" onClick={() => setInspectReview(null)} className="p-1 text-gray-400 hover:text-gray-700 rounded-full">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              <p><strong>Customer:</strong> {inspectReview.userName} {inspectReview.userEmail ? `(${inspectReview.userEmail})` : ''}</p>
+              <p><strong>Product:</strong> {inspectReview.productName}</p>
+              <p><strong>Rating:</strong> {inspectReview.rating} / 5 (immutable)</p>
+              <p><strong>Verified Purchase:</strong> {inspectReview.isVerifiedPurchase ? 'Yes' : 'No'}</p>
+              <p><strong>Status:</strong> <span className="uppercase font-bold">{inspectReview.status || 'approved'}</span></p>
+              {inspectReview.orderNumber && <p><strong>Order:</strong> #{inspectReview.orderNumber}</p>}
+              {inspectReview.moderationReason && <p className="text-orange-800"><strong>Moderation Reason:</strong> {inspectReview.moderationReason}</p>}
+            </div>
+            {inspectReview.comment && (
+              <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 italic">{inspectReview.comment}</div>
+            )}
+            {Array.isArray(inspectReview.media) && inspectReview.media.length > 0 && (
+              <div className="grid grid-cols-3 gap-2">
+                {inspectReview.media.map((m, i) => (
+                  <div key={i} className="aspect-square rounded-xl overflow-hidden border border-gray-200">
+                    {m.type === 'video' ? (
+                      <video src={m.url} controls className="w-full h-full object-cover" />
+                    ) : (
+                      <img src={m.url} alt="Customer upload" className="w-full h-full object-cover" />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Official Reply Modal */}
+      {replyModal && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <form onSubmit={handleSubmitReply} className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#dfcbba] space-y-3 text-xs">
+            <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+              <h3 className="font-serif font-bold text-base text-[#01422e]">Official Store Reply</h3>
+              <button type="button" onClick={() => setReplyModal(null)} className="p-1 text-gray-400 hover:text-gray-700 rounded-full">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-gray-600">Replying to <strong>{replyModal.review.userName}</strong> on <strong>{replyModal.review.productName}</strong>.</p>
+            <textarea
+              rows={3}
+              value={replyModal.text}
+              onChange={(e) => setReplyModal({ ...replyModal, text: e.target.value })}
+              placeholder="Write a helpful official response..."
+              className="w-full p-3 rounded-xl border border-gray-300"
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setReplyModal(null)} className="px-4 py-2 rounded-xl border border-gray-300 font-bold">Cancel</button>
+              <button type="submit" disabled={moderating} className="px-4 py-2 rounded-xl bg-[#01422e] text-agri-gold font-bold">Save Reply</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Flag / Reject Reason Modal */}
+      {reasonModal && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <form onSubmit={handleSubmitModerationReason} className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#dfcbba] space-y-3 text-xs">
+            <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+              <h3 className="font-serif font-bold text-base text-[#01422e]">
+                {reasonModal.targetStatus === 'flagged' ? 'Flag Review (Reason Required)' : 'Reject Review (Reason Required)'}
+              </h3>
+              <button type="button" onClick={() => setReasonModal(null)} className="p-1 text-gray-400 hover:text-gray-700 rounded-full">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-gray-600">
+              State the clear moderation reason for marking <strong>{reasonModal.review.userName}</strong>&apos;s review as <strong>{reasonModal.targetStatus}</strong>. This action is audited and Heads are notified.
+            </p>
+            <textarea
+              rows={3}
+              required
+              value={reasonModal.reason}
+              onChange={(e) => setReasonModal({ ...reasonModal, reason: e.target.value })}
+              placeholder="e.g. Promotional spam link, off-topic content, abusive language..."
+              className="w-full p-3 rounded-xl border border-gray-300"
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setReasonModal(null)} className="px-4 py-2 rounded-xl border border-gray-300 font-bold">Cancel</button>
+              <button type="submit" disabled={moderating} className="px-4 py-2 rounded-xl bg-red-600 text-white font-bold">
+                Confirm {reasonModal.targetStatus === 'flagged' ? 'Flag' : 'Reject'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Upload Video Review Modal */}
       {isVideoModalOpen && (

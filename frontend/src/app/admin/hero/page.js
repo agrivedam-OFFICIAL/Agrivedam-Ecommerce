@@ -3,7 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import AdminHeader from '../../../components/AdminHeader';
 import FeedbackBanner from '../../../components/FeedbackBanner';
+import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
 import { api } from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
 import {
   Sparkles,
   Upload,
@@ -17,6 +19,10 @@ import {
 } from 'lucide-react';
 
 export default function AdminHeroPage() {
+  const { isHead, canAccessModule, canPerformAction } = useAuth();
+  const canViewHero = isHead || canAccessModule('media_farms');
+  const canEditHero = isHead || canPerformAction('media_farms', 'edit');
+
   const [activeModeTab, setActiveModeTab] = useState('hero'); // 'hero' | 'section_headings'
   const [slides, setSlides] = useState([]);
   const [selectedSlideIndex, setSelectedSlideIndex] = useState(0);
@@ -290,6 +296,10 @@ export default function AdminHeroPage() {
     }
   };
 
+  if (!canViewHero) {
+    return <ModuleAccessDenied moduleTitle="Full-Width Hero Slider Manager" />;
+  }
+
   return (
     <>
       <AdminHeader
@@ -559,16 +569,18 @@ export default function AdminHeroPage() {
               </div>
 
               {/* Submit Button */}
-              <div className="pt-4 border-t border-gray-100 flex items-center justify-end">
-                <button
-                  type="submit"
-                  disabled={saving || uploading}
-                  className="px-7 py-3 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold rounded-2xl shadow-md hover:shadow-lg transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  <Save className="w-4 h-4" />
-                  <span>{saving ? 'Publishing Slide...' : `Save Slide #${selectedSlideIndex + 1}`}</span>
-                </button>
-              </div>
+              {canEditHero && (
+                <div className="pt-4 border-t border-gray-100 flex items-center justify-end">
+                  <button
+                    type="submit"
+                    disabled={saving || uploading}
+                    className="px-7 py-3 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold rounded-2xl shadow-md hover:shadow-lg transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>{saving ? 'Publishing Slide...' : `Save Slide #${selectedSlideIndex + 1}`}</span>
+                  </button>
+                </div>
+              )}
 
             </form>
           </div>
@@ -663,15 +675,17 @@ export default function AdminHeroPage() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={handleSaveHeadings}
-                disabled={savingHeadings}
-                className="px-6 py-2.5 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <Save className="w-4 h-4" />
-                <span>{savingHeadings ? 'Saving Headings...' : 'Save Section Headings'}</span>
-              </button>
+              {canEditHero && (
+                <button
+                  type="button"
+                  onClick={handleSaveHeadings}
+                  disabled={savingHeadings}
+                  className="px-6 py-2.5 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{savingHeadings ? 'Saving Headings...' : 'Save Section Headings'}</span>
+                </button>
+              )}
             </div>
 
             {/* Section: Homepage Introduction (Below Hero) */}
@@ -1265,17 +1279,19 @@ export default function AdminHeroPage() {
             </div>
 
             {/* Bottom Save Button */}
-            <div className="flex justify-end pt-4 border-t border-gray-100">
-              <button
-                type="button"
-                onClick={handleSaveHeadings}
-                disabled={savingHeadings}
-                className="px-8 py-3 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold text-xs rounded-xl shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <Save className="w-4 h-4" />
-                <span>{savingHeadings ? 'Saving Headings...' : 'Save Section Headings'}</span>
-              </button>
-            </div>
+            {canEditHero && (
+              <div className="flex justify-end pt-4 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={handleSaveHeadings}
+                  disabled={savingHeadings}
+                  className="px-8 py-3 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold text-xs rounded-xl shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{savingHeadings ? 'Saving Headings...' : 'Save Section Headings'}</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 

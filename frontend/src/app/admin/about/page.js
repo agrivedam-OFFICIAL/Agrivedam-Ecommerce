@@ -3,10 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import AdminHeader from '../../../components/AdminHeader';
 import FeedbackBanner from '../../../components/FeedbackBanner';
-import { api } from '../../../lib/api';
+import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
+import { api, API_BASE } from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
 import {
   Info,
   Upload,
+  FileText,
+  Download,
   CheckCircle2,
   AlertCircle,
   Save,
@@ -18,8 +22,102 @@ import {
   Eye,
   RefreshCw,
   ShieldCheck,
-  Award
+  Award,
+  ArrowUp,
+  ArrowDown,
+  EyeOff,
+  Crop,
+  Monitor,
+  Smartphone,
+  Sun,
+  Moon,
+  Send
 } from 'lucide-react';
+
+const MAX_ABOUT_IMG_BYTES = 5 * 1024 * 1024; // 5 MB
+
+const DEFAULT_ABOUT_SECTIONS = [
+  {
+    id: 'hero_banner',
+    type: 'hero',
+    title: 'Hero Banner',
+    visible: true,
+    order: 0,
+    heading: 'Pure Farm-to-Kitchen Vedic Staples',
+    subtitle: 'Reviving traditional unadulterated staples, prepared with sacred integrity and delivered fresh to conscious homes.',
+    body: 'Rooted in ancient Indian farm wisdom, we partner with certified organic farming families to nourish your household without chemical shortcuts.',
+    imageUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80',
+    imageAlt: 'Agrivedam pure organic farm harvest banner',
+    cropConfig: { aspect: '16:9', objectPosition: 'center', zoom: 1 },
+    recommendedSpec: 'Recommended: 1600 × 650 px (16:9 wide), JPG/PNG/WebP, max 5 MB',
+    buttonLabel: 'Explore Pure Staples',
+    buttonLink: '/products',
+  },
+  {
+    id: 'company_story',
+    type: 'story',
+    title: 'Company Story',
+    visible: true,
+    order: 1,
+    heading: 'Handcrafted Integrity From Soil to Home',
+    subtitle: 'ABOUT AGRIVEDAM',
+    body: 'Agrivedam was born with a single mission: to eliminate industrial shortcuts, chemical preservatives, and adulterants from everyday Indian kitchens.',
+    imageUrl: '',
+    imageAlt: '',
+    cropConfig: { aspect: '4:3', objectPosition: 'center', zoom: 1 },
+    recommendedSpec: 'Optional visual: 1000 × 750 px (4:3), JPG/PNG/WebP, max 5 MB',
+    buttonLabel: 'Explore Know Your Farms',
+    buttonLink: '/know-your-farms',
+  },
+  {
+    id: 'story_photograph',
+    type: 'story_photo',
+    title: 'Story Photograph',
+    visible: true,
+    order: 2,
+    heading: 'Smallholder Organic Partner Sanctuary',
+    subtitle: 'Direct Farmers & Ethical Stewardship',
+    body: 'Every harvest comes directly from transparent smallholder organic farms in Sehore, Gir, and Meghalaya with soil and seed traceability.',
+    imageUrl: 'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=1000&q=80',
+    imageAlt: 'Organic farm stewards harvesting natural heritage crops',
+    cropConfig: { aspect: '4:3', objectPosition: 'center', zoom: 1 },
+    recommendedSpec: 'Recommended: 1000 × 750 px (4:3 landscape), JPG/PNG/WebP, max 5 MB',
+    buttonLabel: '',
+    buttonLink: '',
+  },
+  {
+    id: 'farm_process_image',
+    type: 'farm_process',
+    title: 'Farm / Process Image',
+    visible: true,
+    order: 3,
+    heading: 'Slow Traditional Preparation Below 35°C',
+    subtitle: 'Wooden Bilona Churning & Cold Stone Chakki Milling',
+    body: 'We churn curd bi-directionally in clay pots at dawn and stone-mill heritage grains at slow speeds so heat-sensitive nutrients stay 100% intact.',
+    imageUrl: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=1200&q=80',
+    imageAlt: 'Traditional cold-milled grains and Vedic farm processing',
+    cropConfig: { aspect: '16:9', objectPosition: 'center', zoom: 1 },
+    recommendedSpec: 'Recommended: 1200 × 675 px (16:9), JPG/PNG/WebP, max 5 MB',
+    buttonLabel: 'Watch Farm Life Process',
+    buttonLink: '/farm-life',
+  },
+  {
+    id: 'sourcing_quality',
+    type: 'sourcing_quality',
+    title: 'Sourcing and Quality',
+    visible: true,
+    order: 4,
+    heading: 'Batch-Wise Lab Verified Radical Transparency',
+    subtitle: 'Zero Preservatives • Zero Heavy Metals • 100% Traceable',
+    body: 'Every single production lot undergoes strict NABL-accredited testing for purity, moisture, and zero pesticide residue before aroma-sealed packaging.',
+    imageUrl: 'https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=1000&q=80',
+    imageAlt: 'NABL laboratory testing and certified quality inspection',
+    cropConfig: { aspect: '4:3', objectPosition: 'center', zoom: 1 },
+    recommendedSpec: 'Recommended: 1000 × 750 px (4:3), JPG/PNG/WebP, max 5 MB',
+    buttonLabel: 'Corporate Disclosures',
+    buttonLink: '/corporate',
+  },
+];
 
 const DEFAULT_FARM_CERTIFICATES = [
   {
@@ -61,6 +159,10 @@ const DEFAULT_FARM_CERTIFICATES = [
 ];
 
 export default function AdminAboutPage() {
+  const { isHead, canAccessModule, canPerformAction } = useAuth();
+  const canViewAbout = isHead || canAccessModule('media_farms');
+  const canEditAbout = isHead || canPerformAction('media_farms', 'edit');
+
   const [activeTab, setActiveTab] = useState('about_us');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -93,6 +195,12 @@ export default function AdminAboutPage() {
   ]);
   const [newGalleryUrl, setNewGalleryUrl] = useState('');
   const [newGalleryCaption, setNewGalleryCaption] = useState('');
+  const [aboutSections, setAboutSections] = useState(DEFAULT_ABOUT_SECTIONS);
+  const [aboutStatus, setAboutStatus] = useState('published');
+  const [hasPendingDraft, setHasPendingDraft] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewDevice, setPreviewDevice] = useState('desktop'); // 'desktop' | 'mobile'
+  const [previewTheme, setPreviewTheme] = useState('light'); // 'light' | 'dark'
 
   // Official Farm Certificates State (Displayed under Section 6 Quality & Transparency)
   const [farmCertificates, setFarmCertificates] = useState(DEFAULT_FARM_CERTIFICATES);
@@ -102,6 +210,10 @@ export default function AdminAboutPage() {
   const [newCertDesc, setNewCertDesc] = useState('');
   const [newCertImage, setNewCertImage] = useState('');
   const [uploadingCert, setUploadingCert] = useState(false);
+
+  // Corporate Info PDF State (Downloaded on /corporate via "Download Info" button)
+  const [corporateInfoPdf, setCorporateInfoPdf] = useState(null);
+  const [uploadingCorporatePdf, setUploadingCorporatePdf] = useState(false);
 
   // Tab 2: Know Your Farms State (PDF Design Specification)
   const [kyfHero, setKyfHero] = useState({
@@ -223,9 +335,14 @@ export default function AdminAboutPage() {
   const loadContent = async () => {
     try {
       setLoading(true);
-      const res = await api.getAboutContent();
+      const res = await api.getAboutContent('editor');
       if (res.success && res.content) {
-        const c = res.content;
+        const raw = res.content;
+        const draftObj = raw.aboutDraft || null;
+        setHasPendingDraft(Boolean(draftObj));
+        setAboutStatus(raw.aboutStatus || 'published');
+        const c = draftObj ? { ...raw, ...draftObj } : raw;
+
         if (c.aboutTag) setAboutTag(c.aboutTag);
         if (c.aboutTitle) setAboutTitle(c.aboutTitle);
         if (c.aboutSubtitle) setAboutSubtitle(c.aboutSubtitle);
@@ -236,6 +353,10 @@ export default function AdminAboutPage() {
         if (Array.isArray(c.aboutGallery) && c.aboutGallery.length > 0) {
           setAboutGallery(c.aboutGallery);
         }
+        if (Array.isArray(c.aboutSections) && c.aboutSections.length > 0) {
+          setAboutSections(c.aboutSections.slice().sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0)));
+        }
+        setCorporateInfoPdf(c.corporateInfoPdf?.url ? c.corporateInfoPdf : null);
 
         // Official Certificates
         if (Array.isArray(c.farmCertificates) && c.farmCertificates.length > 0) {
@@ -262,6 +383,37 @@ export default function AdminAboutPage() {
   useEffect(() => {
     loadContent();
   }, []);
+
+  const updateSectionField = (idx, patch) => {
+    setAboutSections((prev) =>
+      prev.map((sec, i) => (i === idx ? { ...sec, ...patch } : sec))
+    );
+  };
+
+  const moveSection = (idx, direction) => {
+    const target = idx + direction;
+    if (target < 0 || target >= aboutSections.length) return;
+    const copy = [...aboutSections];
+    const tmp = copy[idx];
+    copy[idx] = copy[target];
+    copy[target] = tmp;
+    setAboutSections(copy.map((s, i) => ({ ...s, order: i })));
+  };
+
+  const handleUploadSectionImage = async (idx, file) => {
+    if (!file) return;
+    if (file.size > MAX_ABOUT_IMG_BYTES) {
+      setFeedback({ text: `File "${file.name}" exceeds the 5 MB About image limit (${(file.size / (1024 * 1024)).toFixed(2)} MB).`, type: 'error' });
+      return;
+    }
+    if (!/^image\/(jpeg|jpg|png|webp|avif)$/i.test(file.type)) {
+      setFeedback({ text: 'Unsupported image format. Please use JPG, PNG, WebP, or AVIF.', type: 'error' });
+      return;
+    }
+    await handleUploadGeneric(file, (url) => {
+      updateSectionField(idx, { imageUrl: url });
+    });
+  };
 
   // Generic Media Upload Handler (Images & Videos)
   const handleUploadGeneric = async (file, onDone) => {
@@ -343,6 +495,72 @@ export default function AdminAboutPage() {
     }
   };
 
+  // Corporate Info PDF Upload / Remove Handlers (/corporate Download Info button)
+  const handleUploadCorporatePdf = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const lowerName = String(file.name || '').toLowerCase();
+    if (!lowerName.endsWith('.pdf') && file.type !== 'application/pdf') {
+      setFeedback({ text: 'Please select a valid PDF (.pdf) file for Corporate Information.', type: 'error' });
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      setFeedback({
+        text: `PDF "${file.name}" exceeds the 25 MB limit (${(file.size / (1024 * 1024)).toFixed(2)} MB).`,
+        type: 'error',
+      });
+      e.target.value = '';
+      return;
+    }
+    try {
+      setUploadingCorporatePdf(true);
+      const uploadRes = await api.uploadFile(file, { purpose: 'corporate_info_pdf' });
+      if (!uploadRes?.success || !uploadRes?.url) {
+        setFeedback({ text: uploadRes?.message || 'Corporate Info PDF upload failed.', type: 'error' });
+        return;
+      }
+      const nextPdf = {
+        url: uploadRes.url,
+        fileName: file.name,
+        sizeBytes: uploadRes.sizeBytes || file.size,
+        uploadedAt: new Date().toISOString(),
+      };
+      const saveRes = await api.updateCorporateInfoPdf(nextPdf);
+      if (saveRes?.success) {
+        setCorporateInfoPdf(saveRes.corporateInfoPdf || nextPdf);
+        setFeedback({
+          text: 'Corporate Info PDF uploaded! Users can now download it via "Download Info" on /corporate.',
+          type: 'success',
+        });
+      } else {
+        setFeedback({ text: saveRes?.message || 'Failed to save Corporate Info PDF.', type: 'error' });
+      }
+    } catch (err) {
+      setFeedback({ text: 'Corporate Info PDF upload failed: ' + err.message, type: 'error' });
+    } finally {
+      setUploadingCorporatePdf(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleRemoveCorporatePdf = async () => {
+    try {
+      setUploadingCorporatePdf(true);
+      const res = await api.updateCorporateInfoPdf(null);
+      if (res?.success) {
+        setCorporateInfoPdf(null);
+        setFeedback({ text: 'Corporate Info PDF removed from /corporate.', type: 'success' });
+      } else {
+        setFeedback({ text: res?.message || 'Failed to remove Corporate Info PDF.', type: 'error' });
+      }
+    } catch (err) {
+      setFeedback({ text: 'Failed to remove Corporate Info PDF: ' + err.message, type: 'error' });
+    } finally {
+      setUploadingCorporatePdf(false);
+    }
+  };
+
   const handleAddCertificate = () => {
     if (!newCertTitle.trim()) {
       setFeedback({ text: 'Please enter certificate title.', type: 'error' });
@@ -377,22 +595,26 @@ export default function AdminAboutPage() {
     setFeedback({ text: 'Certificate removed. Click "Save All Changes" to persist.', type: 'success' });
   };
 
-  // Save All Changes to MongoDB / Storage
-  const handleSaveAll = async (e) => {
-    if (e) e.preventDefault();
+  // Save Draft or Publish Changes to MongoDB / Storage
+  const handleSaveAll = async (e, saveAction = 'publish') => {
+    if (e && e.preventDefault) e.preventDefault();
     try {
       setSaving(true);
       setFeedback({ text: '', type: '' });
 
       const valuesArray = aboutValuesText.split(',').map(s => s.trim()).filter(Boolean);
+      const normalizedSections = aboutSections.map((s, idx) => ({ ...s, order: idx }));
 
       const payload = {
+        action: saveAction,
         aboutTag: aboutTag.trim(),
         aboutTitle: aboutTitle.trim(),
         aboutSubtitle: aboutSubtitle.trim(),
         aboutStory: aboutStory.trim(),
         aboutValues: valuesArray,
         aboutGallery,
+        aboutSections: normalizedSections,
+        corporateInfoPdf: corporateInfoPdf || null,
 
         farmCertificates,
 
@@ -409,7 +631,15 @@ export default function AdminAboutPage() {
 
       const res = await api.updateAboutContent(payload);
       if (res.success) {
-        setFeedback({ text: 'About Us & Know Your Farms content updated successfully!', type: 'success' });
+        if (saveAction === 'draft') {
+          setHasPendingDraft(true);
+          setAboutStatus('draft_pending');
+          setFeedback({ text: 'About Us Draft saved! Use Preview or click Publish to push changes live.', type: 'success' });
+        } else {
+          setHasPendingDraft(false);
+          setAboutStatus('published');
+          setFeedback({ text: 'About Us & Know Your Farms content published live successfully!', type: 'success' });
+        }
       } else {
         setFeedback({ text: res.message || 'Failed to save changes.', type: 'error' });
       }
@@ -420,6 +650,10 @@ export default function AdminAboutPage() {
       setSaving(false);
     }
   };
+
+  if (!canViewAbout) {
+    return <ModuleAccessDenied moduleTitle="About Us & Know Your Farms Editor" />;
+  }
 
   return (
     <div className="min-h-screen bg-[#fcfbf9] pb-24 font-sans">
@@ -477,15 +711,45 @@ export default function AdminAboutPage() {
             </a>
           </div>
 
-          <button
-            type="button"
-            onClick={handleSaveAll}
-            disabled={saving}
-            className="px-6 py-2.5 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] text-xs font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-          >
-            {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            <span>Save All Changes</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {hasPendingDraft && (
+              <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold">
+                Draft Saved
+              </span>
+            )}
+            {canEditAbout && (
+              <button
+                type="button"
+                onClick={() => handleSaveAll(null, 'draft')}
+                disabled={saving}
+                className="px-4 py-2.5 bg-[#f5efe6] hover:bg-[#ebdecb] text-[#01422e] border border-[#dfcbba] text-xs font-bold rounded-xl transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Save Draft</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(true)}
+              className="px-4 py-2.5 bg-white hover:bg-gray-50 text-[#01422e] border border-gray-300 text-xs font-bold rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Preview</span>
+            </button>
+
+            {canEditAbout && (
+              <button
+                type="button"
+                onClick={(e) => handleSaveAll(e, 'publish')}
+                disabled={saving}
+                className="px-5 py-2.5 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] text-xs font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                <span>Publish</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* =========================================================
@@ -493,6 +757,250 @@ export default function AdminAboutPage() {
             ========================================================= */}
         {activeTab === 'about_us' && (
           <div className="space-y-6 animate-fade-in">
+            {/* Editable Storytelling Sections (Reordering, Visibility, Crop Preview, CTA) */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-5">
+              <div className="pb-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-serif font-bold text-base text-[#01422e]">
+                    Editable Storytelling Layout ({aboutSections.length} Sections)
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Reorder sections, toggle visibility, configure alt text &amp; CTA links, and crop images with recommended dimensions (Max 5 MB per image).
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewOpen(true)}
+                    className="px-3 py-1.5 rounded-lg bg-[#01422e]/10 text-[#01422e] hover:bg-[#01422e]/20 cursor-pointer flex items-center gap-1"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Open Live Preview</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {aboutSections.map((sec, idx) => {
+                  const crop = sec.cropConfig || { aspect: '16:9', objectPosition: 'center', zoom: 1 };
+                  const aspectClass =
+                    crop.aspect === '1:1'
+                      ? 'aspect-square max-w-[200px]'
+                      : crop.aspect === '4:3'
+                      ? 'aspect-[4/3] max-w-[260px]'
+                      : 'aspect-video max-w-[300px]';
+                  return (
+                    <div
+                      key={sec.id || idx}
+                      className={`p-4 sm:p-5 rounded-2xl border transition space-y-4 ${
+                        sec.visible !== false
+                          ? 'bg-[#fcfbf9] border-[#dfcbba]'
+                          : 'bg-gray-50 border-gray-200 opacity-75'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-200/70">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-md bg-[#01422e] text-agri-gold text-[10px] font-bold">
+                            #{idx + 1}
+                          </span>
+                          <span className="font-serif font-bold text-sm text-[#01422e]">{sec.title}</span>
+                          {sec.visible === false && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-600">Hidden</span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => moveSection(idx, -1)}
+                            disabled={idx === 0}
+                            className="p-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 disabled:opacity-40 cursor-pointer"
+                            title="Move Section Up"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveSection(idx, 1)}
+                            disabled={idx === aboutSections.length - 1}
+                            className="p-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 disabled:opacity-40 cursor-pointer"
+                            title="Move Section Down"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateSectionField(idx, { visible: sec.visible === false })}
+                            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
+                              sec.visible !== false
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                : 'bg-white border-gray-300 text-gray-600'
+                            }`}
+                          >
+                            {sec.visible !== false ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                            <span>{sec.visible !== false ? 'Visible' : 'Hidden'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <label className="block font-bold text-gray-700 mb-1">Heading</label>
+                          <input
+                            type="text"
+                            value={sec.heading || ''}
+                            onChange={(e) => updateSectionField(idx, { heading: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-gray-700 mb-1">Subtitle / Tagline</label>
+                          <input
+                            type="text"
+                            value={sec.subtitle || ''}
+                            onChange={(e) => updateSectionField(idx, { subtitle: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
+                          />
+                        </div>
+                        <div className="md:col-span-2">
+                          <label className="block font-bold text-gray-700 mb-1">Body Content</label>
+                          <textarea
+                            rows={2}
+                            value={sec.body || ''}
+                            onChange={(e) => updateSectionField(idx, { body: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-gray-700 mb-1">Optional Button Label</label>
+                          <input
+                            type="text"
+                            value={sec.buttonLabel || ''}
+                            onChange={(e) => updateSectionField(idx, { buttonLabel: e.target.value })}
+                            placeholder="e.g. Explore Pure Staples (leave blank to hide)"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-gray-700 mb-1">Optional Button Link</label>
+                          <input
+                            type="text"
+                            value={sec.buttonLink || ''}
+                            onChange={(e) => updateSectionField(idx, { buttonLink: e.target.value })}
+                            placeholder="e.g. /products or /know-your-farms"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Image Upload, Limits, Alt Text & Crop Preview */}
+                      <div className="p-3.5 rounded-xl bg-white border border-gray-200 space-y-3 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-[#01422e] flex items-center gap-1.5">
+                            <Crop className="w-3.5 h-3.5 text-agri-gold-dark" />
+                            <span>Image &amp; Crop Settings</span>
+                          </span>
+                          <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                            {sec.recommendedSpec || 'Recommended: 1200 × 675 px (JPG/PNG/WebP, max 5 MB)'}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                          <div className="md:col-span-5">
+                            <label className="block font-bold text-gray-600 mb-1">Image URL</label>
+                            <input
+                              type="text"
+                              value={sec.imageUrl || ''}
+                              onChange={(e) => updateSectionField(idx, { imageUrl: e.target.value })}
+                              placeholder="https://... or upload"
+                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300"
+                            />
+                          </div>
+                          <div className="md:col-span-4">
+                            <label className="block font-bold text-gray-600 mb-1">Image Alt Text</label>
+                            <input
+                              type="text"
+                              value={sec.imageAlt || ''}
+                              onChange={(e) => updateSectionField(idx, { imageAlt: e.target.value })}
+                              placeholder="Descriptive alt text for accessibility"
+                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300"
+                            />
+                          </div>
+                          <div className="md:col-span-3">
+                            <label className="block w-full py-2 px-3 rounded-lg border border-dashed border-[#01422e] bg-[#fcfbf9] text-[#01422e] font-bold text-center cursor-pointer hover:bg-gray-50">
+                              <span>📁 Upload / Replace</span>
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,image/avif"
+                                onChange={(e) => handleUploadSectionImage(idx, e.target.files?.[0])}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                        </div>
+
+                        {sec.imageUrl && (
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center pt-2 border-t border-gray-100">
+                            <div className="sm:col-span-5">
+                              <div className={`w-full ${aspectClass} rounded-xl overflow-hidden border border-gray-300 bg-gray-100 relative`}>
+                                <img
+                                  src={sec.imageUrl}
+                                  alt={sec.imageAlt || sec.title}
+                                  style={{
+                                    objectPosition: crop.objectPosition || 'center',
+                                    transform: `scale(${Number(crop.zoom || 1)})`,
+                                  }}
+                                  className="w-full h-full object-cover transition-transform"
+                                />
+                              </div>
+                            </div>
+                            <div className="sm:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                              <div>
+                                <label className="block text-[10px] font-bold text-gray-600 mb-1">Crop Aspect</label>
+                                <select
+                                  value={crop.aspect || '16:9'}
+                                  onChange={(e) => updateSectionField(idx, { cropConfig: { ...crop, aspect: e.target.value } })}
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white"
+                                >
+                                  <option value="16:9">16:9 Wide</option>
+                                  <option value="4:3">4:3 Standard</option>
+                                  <option value="1:1">1:1 Square</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-gray-600 mb-1">Focal Position</label>
+                                <select
+                                  value={crop.objectPosition || 'center'}
+                                  onChange={(e) => updateSectionField(idx, { cropConfig: { ...crop, objectPosition: e.target.value } })}
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white"
+                                >
+                                  <option value="center">Center</option>
+                                  <option value="top">Top</option>
+                                  <option value="bottom">Bottom</option>
+                                  <option value="left">Left</option>
+                                  <option value="right">Right</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-gray-600 mb-1">Zoom ({Number(crop.zoom || 1).toFixed(2)}x)</label>
+                                <input
+                                  type="range"
+                                  min="1"
+                                  max="1.5"
+                                  step="0.05"
+                                  value={crop.zoom || 1}
+                                  onChange={(e) => updateSectionField(idx, { cropConfig: { ...crop, zoom: Number(e.target.value) } })}
+                                  className="w-full accent-[#01422e]"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
             {/* Story & Headings Card */}
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-5">
               <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
@@ -562,6 +1070,120 @@ export default function AdminAboutPage() {
                   className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
                 />
               </div>
+            </div>
+
+            {/* Corporate Info PDF Manager Card (/corporate Download Info Button) */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-5">
+              <div className="pb-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-serif font-bold text-base text-[#01422e] flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-agri-gold-dark" />
+                    <span>Corporate Info PDF (`/corporate` — Download Info Button)</span>
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Upload the complete corporate information brochure/PDF (max 25 MB). Clicking &ldquo;Download Info&rdquo; on the public Corporate Info page downloads this exact PDF.
+                  </p>
+                </div>
+                <a
+                  href="/corporate"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-bold text-[#01422e] hover:underline flex items-center gap-1"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Open /corporate ↗</span>
+                </a>
+              </div>
+
+              {corporateInfoPdf?.url ? (
+                <div className="p-4 rounded-2xl bg-[#f5efe6]/70 border border-[#dfcbba] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#01422e] text-agri-gold flex items-center justify-center flex-shrink-0">
+                      <FileText className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-xs sm:text-sm font-bold text-[#01422e] truncate">
+                        {corporateInfoPdf.fileName || 'Agrivedam-Corporate-Info.pdf'}
+                      </p>
+                      <p className="text-[11px] text-gray-600 flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Live on /corporate
+                        </span>
+                        {corporateInfoPdf.sizeBytes ? (
+                          <span>• {(Number(corporateInfoPdf.sizeBytes) / (1024 * 1024) >= 1
+                            ? `${(Number(corporateInfoPdf.sizeBytes) / (1024 * 1024)).toFixed(2)} MB`
+                            : `${(Number(corporateInfoPdf.sizeBytes) / 1024).toFixed(1)} KB`)}</span>
+                        ) : null}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+                    <a
+                      href={`${API_BASE}/about/corporate-pdf/download?inline=1`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-2 rounded-xl bg-white border border-[#dfcbba] text-[#01422e] text-xs font-bold hover:bg-gray-50 transition flex items-center gap-1.5"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Preview</span>
+                    </a>
+                    <a
+                      href={`${API_BASE}/about/corporate-pdf/download`}
+                      className="px-3 py-2 rounded-xl bg-[#01422e] text-agri-gold text-xs font-bold hover:bg-[#025a3f] transition flex items-center gap-1.5"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download</span>
+                    </a>
+                    {canEditAbout && (
+                      <label className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold hover:bg-amber-100 transition flex items-center gap-1.5 cursor-pointer">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{uploadingCorporatePdf ? 'Uploading...' : 'Replace PDF'}</span>
+                        <input
+                          type="file"
+                          accept="application/pdf,.pdf"
+                          onChange={handleUploadCorporatePdf}
+                          disabled={uploadingCorporatePdf}
+                          className="hidden"
+                        />
+                      </label>
+                    )}
+                    {canEditAbout && (
+                      <button
+                        type="button"
+                        onClick={handleRemoveCorporatePdf}
+                        disabled={uploadingCorporatePdf}
+                        className="p-2 rounded-xl bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 transition cursor-pointer disabled:opacity-50"
+                        title="Remove Corporate Info PDF"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="p-5 rounded-2xl border-2 border-dashed border-[#dfcbba] bg-[#fcfaf7] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="text-xs font-bold text-[#01422e]">No Corporate Info PDF uploaded yet</p>
+                    <p className="text-[11px] text-gray-500">
+                      Upload a `.pdf` document (max 25 MB) with corporate details for the public Download Info button.
+                    </p>
+                  </div>
+                  {canEditAbout && (
+                    <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-agri-gold text-xs font-bold cursor-pointer transition flex-shrink-0">
+                      <Upload className="w-4 h-4" />
+                      <span>{uploadingCorporatePdf ? 'Uploading PDF...' : 'Upload Corporate PDF'}</span>
+                      <input
+                        type="file"
+                        accept="application/pdf,.pdf"
+                        onChange={handleUploadCorporatePdf}
+                        disabled={uploadingCorporatePdf}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Photo Gallery Manager Card with Live Previews */}
@@ -1572,6 +2194,128 @@ export default function AdminAboutPage() {
               </div>
             </div>
 
+          </div>
+        )}
+
+        {/* Interactive About Us Live Preview Modal (Desktop/Mobile + Light/Dark Theme) */}
+        {previewOpen && (
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+            <div className="bg-white rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-[#dfcbba]">
+              <div className="bg-[#01422e] text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-serif font-bold text-base">About Us Interactive Preview</h3>
+                  <p className="text-[11px] text-white/80">Preview draft &amp; section ordering across Desktop/Mobile and Light/Dark themes</p>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="inline-flex rounded-xl bg-white/10 p-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDevice('desktop')}
+                      className={`px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer ${previewDevice === 'desktop' ? 'bg-agri-gold text-[#01422e] font-bold' : 'text-white'}`}
+                    >
+                      <Monitor className="w-3.5 h-3.5" />
+                      <span>Desktop</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDevice('mobile')}
+                      className={`px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer ${previewDevice === 'mobile' ? 'bg-agri-gold text-[#01422e] font-bold' : 'text-white'}`}
+                    >
+                      <Smartphone className="w-3.5 h-3.5" />
+                      <span>Mobile</span>
+                    </button>
+                  </div>
+                  <div className="inline-flex rounded-xl bg-white/10 p-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewTheme('light')}
+                      className={`px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer ${previewTheme === 'light' ? 'bg-white text-[#01422e] font-bold' : 'text-white'}`}
+                    >
+                      <Sun className="w-3.5 h-3.5" />
+                      <span>Light</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewTheme('dark')}
+                      className={`px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer ${previewTheme === 'dark' ? 'bg-gray-900 text-agri-gold font-bold' : 'text-white'}`}
+                    >
+                      <Moon className="w-3.5 h-3.5" />
+                      <span>Dark</span>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewOpen(false)}
+                    className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-stone-200 flex justify-center">
+                <div
+                  className={`transition-all rounded-2xl border shadow-xl overflow-hidden ${
+                    previewDevice === 'mobile' ? 'w-[375px] max-w-full' : 'w-full'
+                  } ${
+                    previewTheme === 'dark'
+                      ? 'bg-[#0b130f] text-stone-100 border-emerald-950'
+                      : 'bg-[#fcfbf9] text-gray-900 border-[#dfcbba]'
+                  }`}
+                >
+                  <div className="p-5 sm:p-8 space-y-6">
+                    {aboutSections.filter((s) => s.visible !== false).map((sec, sIdx) => {
+                      const crop = sec.cropConfig || { aspect: '16:9', objectPosition: 'center', zoom: 1 };
+                      const aspectCls = crop.aspect === '1:1' ? 'aspect-square' : crop.aspect === '4:3' ? 'aspect-[4/3]' : 'aspect-video';
+                      return (
+                        <div
+                          key={sec.id || sIdx}
+                          className={`rounded-2xl p-5 border space-y-3 ${
+                            previewTheme === 'dark'
+                              ? 'bg-[#121d17] border-emerald-900'
+                              : 'bg-white border-[#dfcbba]'
+                          }`}
+                        >
+                          {sec.subtitle && (
+                            <span className="inline-block text-[10px] font-bold uppercase tracking-widest px-3 py-0.5 rounded-full bg-agri-gold/25 text-agri-gold-dark">
+                              {sec.subtitle}
+                            </span>
+                          )}
+                          {sec.heading && (
+                            <h4 className={`font-serif font-bold text-lg sm:text-2xl ${previewTheme === 'dark' ? 'text-emerald-300' : 'text-[#01422e]'}`}>
+                              {sec.heading}
+                            </h4>
+                          )}
+                          {sec.imageUrl && (
+                            <div className={`w-full ${aspectCls} rounded-xl overflow-hidden border border-black/10`}>
+                              <img
+                                src={sec.imageUrl}
+                                alt={sec.imageAlt || sec.heading || ''}
+                                style={{
+                                  objectPosition: crop.objectPosition || 'center',
+                                  transform: `scale(${Number(crop.zoom || 1)})`,
+                                }}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          )}
+                          {sec.body && (
+                            <p className={`text-xs sm:text-sm leading-relaxed ${previewTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>
+                              {sec.body}
+                            </p>
+                          )}
+                          {sec.buttonLabel && (
+                            <span className="inline-block px-4 py-2 rounded-xl bg-[#01422e] text-agri-gold text-xs font-bold">
+                              {sec.buttonLabel} →
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 

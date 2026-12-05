@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Storage = require('../services/storage');
-const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { protect, adminOnly, requirePermission } = require('../middleware/authMiddleware');
 
 // @route GET /api/categories
 router.get('/', async (req, res) => {
@@ -14,7 +14,7 @@ router.get('/', async (req, res) => {
 });
 
 // @route POST /api/categories (Admin only)
-router.post('/', protect, adminOnly, async (req, res) => {
+router.post('/', protect, adminOnly, requirePermission('products', 'add'), async (req, res) => {
   try {
     const { name } = req.body;
     if (!name) {
@@ -32,7 +32,7 @@ router.post('/', protect, adminOnly, async (req, res) => {
 });
 
 // @route PUT /api/categories/:id (Admin only)
-router.put('/:id', protect, adminOnly, async (req, res) => {
+router.put('/:id', protect, adminOnly, requirePermission('products', 'edit'), async (req, res) => {
   try {
     const updated = await Storage.updateCategory(req.params.id, req.body);
     if (!updated) {
@@ -49,7 +49,7 @@ router.put('/:id', protect, adminOnly, async (req, res) => {
 });
 
 // @route DELETE /api/categories/:id (Admin only)
-router.delete('/:id', protect, adminOnly, async (req, res) => {
+router.delete('/:id', protect, adminOnly, requirePermission('products', 'delete'), async (req, res) => {
   try {
     const success = await Storage.deleteCategory(req.params.id);
     if (!success) {

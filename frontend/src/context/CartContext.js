@@ -12,7 +12,37 @@ export function CartProvider({ children }) {
   const [cart, setCart] = useState([]);
   const [wishlist, setWishlist] = useState([]);
   const [appliedCoupon, setAppliedCouponState] = useState(null);
+  const [comboOffers, setComboOffers] = useState([]);
+  const [comboDiscount, setComboDiscount] = useState(0);
+  const [appliedCombos, setAppliedCombos] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
+
+  // Load active public Discounts & Vedic Combo Offers
+  useEffect(() => {
+    api.getPublicComboOffers().then((res) => {
+      if (res?.success && Array.isArray(res.offers)) {
+        setComboOffers(res.offers);
+      }
+    }).catch(() => {});
+  }, []);
+
+  // Evaluate automatic Vedic Combo / Multi-Buy discounts whenever cart changes
+  useEffect(() => {
+    if (!Array.isArray(cart) || cart.length === 0) {
+      setComboDiscount(0);
+      setAppliedCombos([]);
+      return;
+    }
+    let cancelled = false;
+    api.evaluateCartComboOffers(cart).then((res) => {
+      if (cancelled) return;
+      if (res?.success) {
+        setComboDiscount(Number(res.totalComboDiscount) || 0);
+        setAppliedCombos(Array.isArray(res.appliedCombos) ? res.appliedCombos : []);
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [cart]);
 
   // Load user cart, wishlist & coupon directly from MongoDB when user logs in
   useEffect(() => {
@@ -126,6 +156,55 @@ export function CartProvider({ children }) {
     return true;
   };
 
+  // Add all products of a Vedic Combo Offer to cart in one atomic DB sync
+  const addComboToCart = (offer) => {
+    const isAllowed = requireAuth(
+      null,
+      'Please log in first to add Discounts & Vedic Combo Offers to your cart!'
+    );
+    if (!isAllowed) return false;
+
+    const bundleProducts = Array.isArray(offer?.products) ? offer.products : [];
+    if (bundleProducts.length === 0) return false;
+
+    setCart((prev) => {
+      let nextCart = [...prev];
+      bundleProducts.forEach((product) => {
+        if (product.inStock === false || Number(product.stock || 0) <= 0) return;
+        const variantTag = product.unit || product.weight || '';
+        const cartItemId = variantTag ? `${product._id}_${variantTag}` : `${product._id}`;
+        const existingIdx = nextCart.findIndex(
+          (item) => (item.cartItemId || item._id || item.id) === cartItemId || (!item.cartItemId && (item._id || item.id) === product._id)
+        );
+        if (existingIdx !== -1) {
+          nextCart[existingIdx] = { ...nextCart[existingIdx], quantity: (Number(nextCart[existingIdx].quantity) || 1) + 1 };
+        } else {
+          nextCart.push({
+            _id: product._id,
+            id: product._id,
+            name: product.name,
+            slug: product.slug,
+            category: product.category,
+            price: product.price,
+            originalPrice: product.originalPrice || product.price,
+            unit: product.unit || 'Standard Pack',
+            selectedVariant: product.unit || '',
+            image: product.image || '/logo.png',
+            images: product.image ? [product.image] : ['/logo.png'],
+            stock: product.stock,
+            inStock: product.inStock,
+            cartItemId,
+            quantity: 1,
+          });
+        }
+      });
+      syncCartToDB(nextCart);
+      return nextCart;
+    });
+    showNotification(`Added "${offer.title || 'Vedic Combo'}" to Cart! Combo discount applies automatically.`);
+    return true;
+  };
+
   const removeFromCart = (identifier) => {
     setCart((prev) => {
       const nextCart = prev.filter((item) => (item.cartItemId || item._id || item.id) !== identifier && (item._id || item.id) !== identifier);
@@ -204,6 +283,10 @@ export function CartProvider({ children }) {
         appliedCoupon,
         applyCoupon,
         removeCoupon,
+        comboOffers,
+        comboDiscount,
+        appliedCombos,
+        addComboToCart,
         toastMessage,
       }}
     >

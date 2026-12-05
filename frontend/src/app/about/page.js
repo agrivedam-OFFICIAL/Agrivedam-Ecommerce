@@ -188,16 +188,162 @@ export default function AboutPage() {
             'Direct Doorstep Consignment from Organic Farms'
           ]);
 
+  const visibleSections = Array.isArray(d.aboutSections) && d.aboutSections.length > 0
+    ? d.aboutSections
+        .filter((s) => s && s.visible !== false)
+        .slice()
+        .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
+    : null;
+
   return (
     <>
       <Navbar />
 
-      <main className="min-h-screen bg-[#fcfbf9]">
+      <main className="min-h-screen bg-[#fcfbf9] dark:bg-[#0c1410] transition-colors">
         {/* ========================================================
-            SECTION 1: ABOUT US (COMPANY STORY & PHOTO GALLERY)
+            SECTION 1: ABOUT US (DYNAMIC ORDERED STORYTELLING LAYOUT)
             ======================================================== */}
-        <section id="about-us" className="scroll-mt-24 py-12 sm:py-16 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-          
+        <section id="about-us" className="scroll-mt-24 py-10 sm:py-16 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 space-y-10">
+
+          {visibleSections ? (
+            <div className="space-y-8">
+              {visibleSections.map((sec, idx) => {
+                const crop = sec.cropConfig || { aspect: '16:9', objectPosition: 'center', zoom: 1 };
+                const aspectCls = crop.aspect === '1:1' ? 'aspect-square' : crop.aspect === '4:3' ? 'aspect-[4/3]' : 'aspect-video';
+                const isHero = sec.type === 'hero' || sec.id === 'hero_banner';
+                if (isHero) {
+                  return (
+                    <div
+                      key={sec.id || idx}
+                      className="rounded-3xl overflow-hidden bg-white dark:bg-[#121c17] border border-[#dfcbba] dark:border-emerald-950 shadow-xs"
+                    >
+                      {sec.imageUrl && (
+                        <div className="relative w-full aspect-[16/7] min-h-[220px] max-h-[440px] overflow-hidden bg-stone-900">
+                          <img
+                            src={sec.imageUrl}
+                            alt={sec.imageAlt || sec.heading || 'Agrivedam About Banner'}
+                            style={{
+                              objectPosition: crop.objectPosition || 'center',
+                              transform: `scale(${Number(crop.zoom || 1)})`,
+                            }}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
+                          <div className="absolute inset-x-0 bottom-0 p-6 sm:p-10 text-white max-w-4xl space-y-2">
+                            {sec.subtitle && (
+                              <span className="inline-block text-[10px] sm:text-xs font-bold uppercase tracking-widest bg-agri-gold text-[#01422e] px-3 py-1 rounded-full">
+                                {sec.subtitle}
+                              </span>
+                            )}
+                            <h1 className="font-serif text-2xl sm:text-4xl lg:text-5xl font-bold leading-tight">
+                              {sec.heading}
+                            </h1>
+                          </div>
+                        </div>
+                      )}
+                      <div className="p-6 sm:p-10 space-y-4">
+                        {!sec.imageUrl && (
+                          <>
+                            {sec.subtitle && (
+                              <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] dark:text-emerald-300 uppercase tracking-widest bg-agri-gold/25 px-4 py-1 rounded-full border border-agri-gold/30">
+                                {sec.subtitle}
+                              </span>
+                            )}
+                            <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-[#01422e] dark:text-emerald-300 tracking-tight">
+                              {sec.heading}
+                            </h1>
+                          </>
+                        )}
+                        {sec.body && (
+                          <p className="text-xs sm:text-base text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-line">
+                            {sec.body}
+                          </p>
+                        )}
+                        {sec.buttonLabel && sec.buttonLink && (
+                          <Link
+                            href={sec.buttonLink}
+                            className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold text-xs rounded-xl transition shadow-xs"
+                          >
+                            <span>{sec.buttonLabel}</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div
+                    key={sec.id || idx}
+                    className={`bg-white dark:bg-[#121c17] rounded-3xl p-6 sm:p-10 border border-[#dfcbba] dark:border-emerald-950 shadow-xs grid grid-cols-1 ${
+                      sec.imageUrl ? 'lg:grid-cols-12 gap-6 sm:gap-10 items-center' : ''
+                    }`}
+                  >
+                    {sec.imageUrl && idx % 2 === 1 && (
+                      <div className="lg:col-span-5">
+                        <div className={`w-full ${aspectCls} rounded-2xl overflow-hidden border border-[#dfcbba]/70 dark:border-emerald-900 bg-gray-100`}>
+                          <img
+                            src={sec.imageUrl}
+                            alt={sec.imageAlt || sec.heading || 'Agrivedam Story Visual'}
+                            style={{
+                              objectPosition: crop.objectPosition || 'center',
+                              transform: `scale(${Number(crop.zoom || 1)})`,
+                            }}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      </div>
+                    )}
+                    <div className={`${sec.imageUrl ? 'lg:col-span-7' : ''} space-y-3`}>
+                      {sec.subtitle && (
+                        <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] dark:text-emerald-300 uppercase tracking-widest bg-agri-gold/25 px-3.5 py-1 rounded-full border border-agri-gold/30">
+                          {sec.subtitle}
+                        </span>
+                      )}
+                      {sec.heading && (
+                        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#01422e] dark:text-emerald-300 leading-snug">
+                          {sec.heading}
+                        </h2>
+                      )}
+                      {sec.body && (
+                        <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-line">
+                          {sec.body}
+                        </p>
+                      )}
+                      {sec.buttonLabel && sec.buttonLink && (
+                        <div className="pt-2">
+                          <Link
+                            href={sec.buttonLink}
+                            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold text-xs rounded-xl transition shadow-xs"
+                          >
+                            <span>{sec.buttonLabel}</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                    {sec.imageUrl && idx % 2 === 0 && (
+                      <div className="lg:col-span-5">
+                        <div className={`w-full ${aspectCls} rounded-2xl overflow-hidden border border-[#dfcbba]/70 dark:border-emerald-900 bg-gray-100`}>
+                          <img
+                            src={sec.imageUrl}
+                            alt={sec.imageAlt || sec.heading || 'Agrivedam Story Visual'}
+                            style={{
+                              objectPosition: crop.objectPosition || 'center',
+                              transform: `scale(${Number(crop.zoom || 1)})`,
+                            }}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+          <>
           {/* Header */}
           <div className="max-w-3xl text-left mb-8 sm:mb-10 space-y-3">
             <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-4 py-1 rounded-full border border-agri-gold/30">
@@ -210,17 +356,21 @@ export default function AboutPage() {
               {d.aboutSubtitle || 'Reviving traditional unadulterated staples, prepared with sacred integrity and delivered fresh to conscious homes.'}
             </p>
           </div>
+          </>
+          )}
 
-          {/* Company Story & Ethos Box */}
-          <div className="bg-white rounded-3xl p-6 sm:p-10 border border-[#dfcbba] shadow-xs mb-10 space-y-6">
-            <div className="prose max-w-none text-xs sm:text-sm text-gray-700 leading-relaxed font-sans space-y-4">
-              <p className="whitespace-pre-line">
-                {d.aboutStory || 'Agrivedam was born with a single mission: to eliminate industrial shortcuts, chemical preservatives, and adulterants from everyday Indian kitchens. We bring back authentic single-origin Vedic Bilona Ghee, natural stone-ground chakki flours, and cold-pounded aromatic spices, directly connecting conscious families with certified organic farms.'}
-              </p>
-            </div>
+          {/* Company Story & Core Values Checklist */}
+          <div className="bg-white dark:bg-[#121c17] rounded-3xl p-6 sm:p-10 border border-[#dfcbba] dark:border-emerald-950 shadow-xs space-y-6">
+            {!visibleSections && (
+              <div className="prose max-w-none text-xs sm:text-sm text-gray-700 dark:text-gray-300 leading-relaxed font-sans space-y-4">
+                <p className="whitespace-pre-line">
+                  {d.aboutStory || 'Agrivedam was born with a single mission: to eliminate industrial shortcuts, chemical preservatives, and adulterants from everyday Indian kitchens. We bring back authentic single-origin Vedic Bilona Ghee, natural stone-ground chakki flours, and cold-pounded aromatic spices, directly connecting conscious families with certified organic farms.'}
+                </p>
+              </div>
+            )}
 
             {/* Core Values Checklist */}
-            <div className="pt-4 border-t border-gray-100 dark:border-emerald-950/40">
+            <div className={`${!visibleSections ? 'pt-4 border-t border-gray-100 dark:border-emerald-950/40' : ''}`}>
               <p className="text-[11px] font-bold text-[#01422e] dark:!text-emerald-400 uppercase tracking-wider mb-3">Our Core Principles:</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {aboutValues.map((val, idx) => (

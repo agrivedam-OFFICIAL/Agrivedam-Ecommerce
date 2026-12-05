@@ -1,7 +1,9 @@
 const express = require('express');
 const router = express.Router();
+const jwt = require('jsonwebtoken');
 const Storage = require('../services/storage');
-const { protect, adminOnly, headOnly, requireModule } = require('../middleware/authMiddleware');
+const { protect, adminOnly, headOnly, requirePermission } = require('../middleware/authMiddleware');
+const { hasEffectivePermission } = require('../utils/rbac');
 const { createRazorpayOrder, verifyRazorpaySignature } = require('../services/razorpayService');
 
 // @route POST /api/orders (Create order)
@@ -13,6 +15,8 @@ router.post('/', protect, async (req, res) => {
       totalAmount,
       subtotal,
       discountAmount,
+      comboDiscountAmount,
+      appliedComboOffers,
       deliveryCharge,
       couponCode,
       paymentMethod,
@@ -51,7 +55,8 @@ router.post('/', protect, async (req, res) => {
       const itemSubtotalsPaise = items.map((it) => toPaise(it.price) * Math.max(1, Number(it.quantity) || 1));
       const totalCartSubtotalPaise = itemSubtotalsPaise.reduce((acc, p) => acc + p, 0);
 
-      let remainingDiscountPaise = Math.min(totalCartSubtotalPaise, toPaise(discountAmount));
+      const totalCombinedDiscountInputPaise = toPaise(discountAmount) + toPaise(comboDiscountAmount);
+      let remainingDiscountPaise = Math.min(totalCartSubtotalPaise, totalCombinedDiscountInputPaise);
       const totalDeliveryPaise = toPaise(deliveryCharge);
       const totalPayableGrossPaise = Math.max(0, totalCartSubtotalPaise - remainingDiscountPaise) + totalDeliveryPaise;
       let remainingWalletPaise = Math.min(totalPayableGrossPaise, toPaise(req.body.walletAmountApplied));
@@ -64,7 +69,7 @@ router.post('/', protect, async (req, res) => {
         const itemDiscPaise = isLast
           ? remainingDiscountPaise
           : (totalCartSubtotalPaise > 0
-            ? Math.min(remainingDiscountPaise, Math.round((itemSubPaise / totalCartSubtotalPaise) * toPaise(discountAmount)))
+            ? Math.min(remainingDiscountPaise, Math.round((itemSubPaise / totalCartSubtotalPaise) * totalCombinedDiscountInputPaise))
             : 0);
         remainingDiscountPaise = Math.max(0, remainingDiscountPaise - itemDiscPaise);
 
@@ -84,6 +89,8 @@ router.post('/', protect, async (req, res) => {
           items: [item],
           subtotal: fromPaise(itemSubPaise),
           discountAmount: fromPaise(itemDiscPaise),
+          comboDiscountAmount: i === 0 ? (Number(comboDiscountAmount) || 0) : 0,
+          appliedComboOffers: i === 0 && Array.isArray(appliedComboOffers) ? appliedComboOffers : [],
           deliveryCharge: fromPaise(itemDelPaise),
           walletAmountApplied: fromPaise(itemWalletPaise),
           couponCode: couponCode || '',
@@ -111,8 +118,12 @@ router.post('/', protect, async (req, res) => {
       user: req.user._id,
       customerDetails,
       items,
-      subtotal: subtotal || totalAmount,
+      subtotal: subtotal !== undefined && subtotal !== null
+        ? Number(subtotal)
+        : Math.round((items.reduce((acc, it) => acc + (Number(it.price || 0) * Math.max(1, Number(it.quantity) || 1)), 0)) * 100) / 100,
       discountAmount: Number(discountAmount) || 0,
+      comboDiscountAmount: Number(comboDiscountAmount) || 0,
+      appliedComboOffers: Array.isArray(appliedComboOffers) ? appliedComboOffers : [],
       deliveryCharge: Number(deliveryCharge) || 0,
       walletAmountApplied: Number(req.body.walletAmountApplied) || 0,
       couponCode: couponCode || '',
@@ -139,8 +150,8 @@ router.post('/', protect, async (req, res) => {
 // @route POST /api/orders/razorpay/create-order (Create Razorpay order; expects amount in paise >= 100)
 router.post('/razorpay/create-order', protect, async (req, res) => {
   try {
-    const { amount, currency = 'INR', receipt } = req.body;
-    const result = await createRazorpayOrder({ amount, currency, receipt });
+    const { amount, currency = 'INR', receipt, notes } = req.body;
+    const result = await createRazorpayOrder({ amount, currency, receipt, notes });
     return res.status(result.status).json(result.body);
   } catch (error) {
     console.error('Razorpay order creation error:', error);
@@ -160,11 +171,34 @@ router.post('/razorpay/verify-payment', protect, async (req, res) => {
   }
 });
 
-// @route GET /api/orders (Get orders: admin sees all, user sees own)
+// @route GET /api/orders (Get orders: authorized admin/head/manager sees all, user sees own)
 router.get('/', protect, async (req, res) => {
   try {
     let orders;
-    if (req.user.role === 'admin') {
+    const role = String(req.user.role || '').toLowerCase();
+    const isHead = ['admin', 'head'].includes(role);
+    const isManagerAuthorized =
+      role === 'manager' &&
+      (hasEffectivePermission(req.user, [], 'orders', 'view') ||
+       hasEffectivePermission(req.user, [], 'returns', 'view') ||
+       hasEffectivePermission(req.user, [], 'sales', 'view'));
+    if (role === 'manager' && !isManagerAuthorized) {
+      await Storage.logAdminActivity({
+        actionType: 'PERMISSION_DENIED',
+        module: 'orders',
+        outcome: 'Denied',
+        reason: 'Missing orders:view duty permission',
+        actorId: String(req.user._id || ''),
+        actorName: req.user.name || 'Manager',
+        actorRole: 'manager',
+        entityType: 'Order',
+        entityRef: 'GET /api/orders',
+        summary: `Denied Manager "${req.user.name}" from listing orders`,
+      }).catch(() => {});
+      return res.status(403).json({ success: false, message: 'Access Denied: Missing orders:view permission.' });
+    }
+    const isAuthorizedAdmin = isHead || isManagerAuthorized;
+    if (isAuthorizedAdmin) {
       orders = await Storage.getOrders();
     } else {
       orders = await Storage.getOrders({
@@ -179,21 +213,204 @@ router.get('/', protect, async (req, res) => {
   }
 });
 
-// @route GET /api/orders/track/:orderNumber (Live order tracking by Order # or Tracking #)
+function maskCustomerName(name) {
+  const s = String(name || 'Customer').trim();
+  if (!s) return 'Customer';
+  return s
+    .split(/\s+/)
+    .map((part) => (part.length <= 2 ? `${part[0] || ''}*` : `${part[0]}${'*'.repeat(Math.min(4, part.length - 1))}`))
+    .join(' ');
+}
+
+function buildPublicTrackingPayload(orderObj, { matchedBy = 'orderId', isVerifiedViewer = false } = {}) {
+  const order = typeof orderObj.toObject === 'function' ? orderObj.toObject() : { ...orderObj };
+  const addr = order.customerDetails?.address || {};
+  const estDel = String(order.estimatedDelivery || '').trim();
+  const shipments = Array.isArray(order.shipments) ? order.shipments : [];
+  const hasCourierData = Boolean(
+    String(order.trackingNumber || '').trim() ||
+    shipments.some((s) => String(s.awbNumber || '').trim())
+  );
+
+  // Clean estimatedDelivery: display ONLY if genuinely set (never invent placeholder strings)
+  const cleanShipments = shipments.map((s) => ({
+    _id: s._id,
+    shipmentId: s.shipmentId,
+    courierPartner: s.courierPartner,
+    awbNumber: s.awbNumber,
+    dispatchDate: s.dispatchDate,
+    estimatedDelivery: String(s.estimatedDelivery || '').trim(),
+    status: s.status,
+    itemsSummary: s.itemsSummary || '',
+    updatedAt: s.updatedAt,
+    history: Array.isArray(s.history) ? s.history : [],
+  }));
+
+  const safeCustomerDetails = isVerifiedViewer
+    ? order.customerDetails
+    : {
+        name: maskCustomerName(order.customerDetails?.name),
+        address: {
+          city: addr.city || '',
+          state: addr.state || '',
+          pincode: addr.pincode || '',
+        },
+        city: addr.city || '',
+        state: addr.state || '',
+      };
+
+  return {
+    _id: order._id,
+    orderNumber: order.orderNumber,
+    createdAt: order.createdAt,
+    dispatchedAt: order.dispatchedAt || null,
+    deliveredAt: order.deliveredAt || null,
+    currentStatus: order.currentStatus,
+    courierPartner: hasCourierData ? (order.courierPartner || '') : (order.courierPartner || ''),
+    trackingNumber: order.trackingNumber || '',
+    estimatedDelivery: estDel,
+    courierStatusAvailable: hasCourierData,
+    courierMessage: hasCourierData
+      ? ''
+      : 'Courier AWB / live carrier tracking is not available yet. Status updates will appear once dispatched.',
+    matchedBy,
+    isVerifiedViewer,
+    customerDetails: safeCustomerDetails,
+    items: (order.items || []).map((it) => ({
+      name: it.name,
+      quantity: it.quantity,
+      unit: it.unit,
+      image: it.image,
+      ...(isVerifiedViewer ? { price: it.price, sku: it.sku } : {}),
+    })),
+    ...(isVerifiedViewer ? {
+      totalAmount: order.totalAmount,
+      subtotal: order.subtotal,
+      discountAmount: order.discountAmount,
+      deliveryCharge: order.deliveryCharge,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+    } : {}),
+    shipments: cleanShipments,
+    trackingHistory: Array.isArray(order.trackingHistory) ? order.trackingHistory : [],
+  };
+}
+
+// @route GET /api/orders/track/:orderNumber (Live order tracking by Order # or AWB / Shipment ID)
 router.get('/track/:orderNumber', async (req, res) => {
   try {
-    const order = await Storage.getOrderByNumber(req.params.orderNumber);
-    if (!order) {
-      return res.status(404).json({ success: false, message: 'No order found with provided Order ID / Tracking Number.' });
+    const rawQuery = String(req.params.orderNumber || '').trim();
+    if (!rawQuery || rawQuery.length < 3 || rawQuery.length > 60 || !/^[A-Za-z0-9#/_-]+$/.test(rawQuery)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid Order ID or AWB / Shipment ID format. Use letters, numbers, "-" or "_".',
+      });
     }
-    return res.json({ success: true, order });
+
+    const order = await Storage.getOrderByNumber(rawQuery);
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: 'No order or shipment found matching the provided Order ID or AWB / Shipment ID.',
+      });
+    }
+
+    const cleanLower = rawQuery.toLowerCase().replace(/^#/, '');
+    const orderNumLower = String(order.orderNumber || '').toLowerCase().replace(/^#/, '');
+    const matchedBy = orderNumLower === cleanLower || String(order._id) === rawQuery ? 'orderId' : 'awb';
+
+    // Determine whether viewer is authenticated owner/admin OR verified via phone last-4 / email
+    let isVerifiedViewer = false;
+    if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+      try {
+        const token = req.headers.authorization.split(' ')[1];
+        const decoded = jwt.verify(
+          token,
+          process.env.JWT_SECRET || 'agrivedam_super_secret_jwt_key_2026_vedic_purity'
+        );
+        const viewer = await Storage.getUserById(decoded.id);
+        if (viewer && !viewer.isBlocked) {
+          const role = String(viewer.role || '').toLowerCase();
+          if (['admin', 'head', 'manager'].includes(role)) {
+            isVerifiedViewer = true;
+          } else if (
+            String(order.user || '') === String(viewer._id) ||
+            (viewer.email && order.customerDetails?.email && viewer.email.toLowerCase() === order.customerDetails.email.toLowerCase()) ||
+            (viewer.phone && order.customerDetails?.phone && viewer.phone.slice(-10) === order.customerDetails.phone.slice(-10))
+          ) {
+            isVerifiedViewer = true;
+          }
+        }
+      } catch {}
+    }
+
+    const { verifyPhone, verifyEmail } = req.query || {};
+    if (!isVerifiedViewer && verifyPhone) {
+      const digitsInput = String(verifyPhone).replace(/\D/g, '');
+      const orderDigits = String(order.customerDetails?.phone || '').replace(/\D/g, '');
+      if (digitsInput.length >= 4 && orderDigits.endsWith(digitsInput.slice(-4))) {
+        isVerifiedViewer = true;
+      }
+    }
+    if (!isVerifiedViewer && verifyEmail && order.customerDetails?.email) {
+      if (String(verifyEmail).trim().toLowerCase() === String(order.customerDetails.email).trim().toLowerCase()) {
+        isVerifiedViewer = true;
+      }
+    }
+
+    const sanitizedOrder = buildPublicTrackingPayload(order, { matchedBy, isVerifiedViewer });
+    return res.json({ success: true, order: sanitizedOrder });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
 });
 
+// @route POST /api/orders/:id/shipments (Create shipment consignment on order)
+router.post('/:id/shipments', protect, adminOnly, requirePermission('orders', 'edit'), async (req, res) => {
+  try {
+    const updatedOrder = await Storage.createOrderShipment(req.params.id, {
+      ...req.body,
+      actorId: String(req.user._id || ''),
+      actorName: req.user.name || 'Admin',
+      actorRole: req.user.role || 'admin',
+    });
+    if (!updatedOrder) {
+      return res.status(404).json({ success: false, message: 'Order not found for shipment creation.' });
+    }
+    return res.status(201).json({
+      success: true,
+      message: 'Shipment created successfully!',
+      order: updatedOrder,
+    });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// @route PUT /api/orders/:id/shipments/:shipmentId (Update specific shipment with audit reason)
+router.put('/:id/shipments/:shipmentId', protect, adminOnly, requirePermission('orders', 'edit'), async (req, res) => {
+  try {
+    const updatedOrder = await Storage.updateOrderShipment(req.params.id, req.params.shipmentId, {
+      ...req.body,
+      actorId: String(req.user._id || ''),
+      actorName: req.user.name || 'Admin',
+      actorRole: req.user.role || 'admin',
+    });
+    if (!updatedOrder) {
+      return res.status(404).json({ success: false, message: 'Order or shipment not found.' });
+    }
+    return res.json({
+      success: true,
+      message: 'Shipment status updated and audit log recorded!',
+      order: updatedOrder,
+    });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message });
+  }
+});
+
 // @route PUT /api/orders/:id/tracking (Admin manual tracking, cancellation & return/refund update)
-router.put('/:id/tracking', protect, adminOnly, requireModule('orders'), async (req, res) => {
+router.put('/:id/tracking', protect, adminOnly, requirePermission('orders', 'edit'), async (req, res) => {
   try {
     const {
       status,

@@ -4,7 +4,9 @@ import React, { useState, useEffect } from 'react';
 import AdminHeader from '../../../components/AdminHeader';
 import FeedbackBanner from '../../../components/FeedbackBanner';
 import ConfirmModal from '../../../components/ConfirmModal';
+import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
 import { api } from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
 import {
   Tag,
   Plus,
@@ -26,6 +28,13 @@ import {
 } from 'lucide-react';
 
 export default function AdminCouponsPage() {
+  const { isHead, canAccessModule, canPerformAction } = useAuth();
+  const canViewCoupons = isHead || canAccessModule('content');
+  const canAddCoupons = isHead || canPerformAction('content', 'add');
+  const canEditCoupons = isHead || canPerformAction('content', 'edit');
+  const canDeleteCoupons = isHead || canPerformAction('content', 'delete');
+  const canExportCoupons = isHead || canPerformAction('content', 'export');
+
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -85,8 +94,12 @@ export default function AdminCouponsPage() {
   };
 
   useEffect(() => {
+    if (!canViewCoupons) {
+      setLoading(false);
+      return;
+    }
     loadData();
-  }, []);
+  }, [canViewCoupons]);
 
   // Save Top Offer Strip Settings
   const handleSaveOfferSettings = async (e) => {
@@ -233,6 +246,10 @@ export default function AdminCouponsPage() {
   const activeCount = coupons.filter((c) => c.isActive && new Date(c.expiryDate) >= new Date()).length;
   const expiredCount = coupons.filter((c) => new Date(c.expiryDate) < new Date()).length;
 
+  if (!canViewCoupons) {
+    return <ModuleAccessDenied moduleTitle="Special Offers & Discount Vouchers" />;
+  }
+
   return (
     <>
       <AdminHeader
@@ -341,20 +358,23 @@ export default function AdminCouponsPage() {
               />
             </div>
 
-            <div className="md:col-span-2">
-              <button
-                type="submit"
-                disabled={savingSettings}
-                className="w-full py-2.5 bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <Save className="w-4 h-4" />
-                <span>{savingSettings ? 'Saving...' : 'Save Banner'}</span>
-              </button>
-            </div>
+            {canEditCoupons && (
+              <div className="md:col-span-2">
+                <button
+                  type="submit"
+                  disabled={savingSettings}
+                  className="w-full py-2.5 bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{savingSettings ? 'Saving...' : 'Save Banner'}</span>
+                </button>
+              </div>
+            )}
           </form>
         </div>
 
         {/* SECTION 2: CREATE NEW COUPON */}
+        {canAddCoupons && (
         <div className="bg-white p-6 sm:p-8 rounded-3xl border border-[#dfcbba] shadow-xs space-y-5 print:hidden">
           <div className="flex items-center gap-3 pb-4 border-b border-gray-100">
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-800">
@@ -541,6 +561,7 @@ export default function AdminCouponsPage() {
             </div>
           </form>
         </div>
+        )}
 
         {/* Print-Only Report Header */}
         <div className="hidden print:block mb-4 pb-3 border-b-2 border-gray-900">
@@ -579,14 +600,16 @@ export default function AdminCouponsPage() {
                 <span className="hidden sm:inline">Refresh</span>
               </button>
 
-              <button
-                onClick={handleDownloadCSV}
-                className="p-2 sm:px-3.5 sm:py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                title="Download CSV"
-              >
-                <Download className="w-3.5 h-3.5 text-emerald-700" />
-                <span className="hidden sm:inline">Download CSV</span>
-              </button>
+              {canExportCoupons && (
+                <button
+                  onClick={handleDownloadCSV}
+                  className="p-2 sm:px-3.5 sm:py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                  title="Download CSV"
+                >
+                  <Download className="w-3.5 h-3.5 text-emerald-700" />
+                  <span className="hidden sm:inline">Download CSV</span>
+                </button>
+              )}
 
               <button
                 onClick={handlePrint}
@@ -682,8 +705,11 @@ export default function AdminCouponsPage() {
                         <td className="py-3 px-4 text-center">
                           <button
                             type="button"
+                            disabled={!canEditCoupons}
                             onClick={() => handleToggleActive(coupon)}
-                            className={`px-3 py-1 rounded-full text-[10px] font-bold cursor-pointer transition shadow-2xs ${
+                            className={`px-3 py-1 rounded-full text-[10px] font-bold transition shadow-2xs disabled:opacity-50 ${
+                              canEditCoupons ? 'cursor-pointer' : 'cursor-not-allowed'
+                            } ${
                               coupon.isActive && !isExpired
                                 ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300'
                                 : 'bg-gray-100 hover:bg-gray-200 text-gray-600 border border-gray-300'
@@ -693,14 +719,16 @@ export default function AdminCouponsPage() {
                           </button>
                         </td>
                         <td className="py-3 px-4 text-center print:hidden">
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCoupon(coupon._id, coupon.code)}
-                            className="p-1.5 text-gray-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition cursor-pointer"
-                            title="Delete coupon"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {canDeleteCoupons && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCoupon(coupon._id, coupon.code)}
+                              className="p-1.5 text-gray-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                              title="Delete coupon"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );

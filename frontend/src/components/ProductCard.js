@@ -7,6 +7,24 @@ import { Star, ShoppingCart, Heart, Sparkles, Trash2, ChevronDown } from 'lucide
 import { useCart } from '../context/CartContext';
 import { computeProductPricing, formatRupee } from '../lib/pricing';
 
+function formatCompactPackLabel(rawLabel) {
+  return String(rawLabel || '')
+    .replace(/kilograms?\s*\(\s*kg\s*\)/gi, 'kg')
+    .replace(/\bkilograms?\b/gi, 'kg')
+    .replace(/millilit(?:er|re)s?\s*\(\s*ml\s*\)/gi, 'ml')
+    .replace(/\bmillilit(?:er|re)s?\b/gi, 'ml')
+    .replace(/grams?\s*\(\s*g\s*\)/gi, 'gm')
+    .replace(/\bgrams?\b/gi, 'gm')
+    .replace(/lit(?:er|re)s?\s*\(\s*l\s*\)/gi, 'L')
+    .replace(/\blit(?:er|re)s?\b/gi, 'L')
+    .replace(/(\d+)\s*kg\b/gi, '$1 kg')
+    .replace(/(\d+)\s*ml\b/gi, '$1 ml')
+    .replace(/(\d+)\s*g\b/gi, '$1 gm')
+    .replace(/(\d+)\s*gm\b/gi, '$1 gm')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export default function ProductCard({ product, isWishlist = false }) {
   const { addToCart, toggleWishlist, isInWishlist } = useCart();
   const isWish = isInWishlist(product._id || product.id);
@@ -15,13 +33,20 @@ export default function ProductCard({ product, isWishlist = false }) {
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
   const activeVariant = variantsList.length > 0 ? (variantsList[selectedVariantIdx] || variantsList[0]) : null;
 
-  const primaryImage = product.images && product.images.length > 0 
-    ? product.images[0] 
-    : (product.image || '/logo.png');
+  const primaryImage = product.primaryImage?.url
+    || (product.images && product.images.length > 0 ? product.images[0] : null)
+    || product.image
+    || '/logo.png';
 
-  const secondaryImage = (product.images && product.images.length > 1 && product.images[1] && product.images[1] !== primaryImage)
-    ? product.images[1]
+  const secondaryImage = (product.hoverImage?.url && product.hoverImage.url !== primaryImage)
+    ? product.hoverImage.url
     : (product.secondaryImage && product.secondaryImage !== primaryImage ? product.secondaryImage : null);
+
+  const primaryFitClass = product.primaryImage?.fitMode === 'contain' ? 'object-contain p-1.5 bg-white' : 'object-cover';
+  const hoverFitClass = product.hoverImage?.fitMode === 'contain' ? 'object-contain p-1.5 bg-white' : 'object-cover';
+  const primaryAlt = product.primaryImage?.alt || product.seo?.imageAlt || product.name;
+  const hoverAlt = product.hoverImage?.alt || `${product.name} alternate view`;
+  const productHref = `/products/${product.slug || product._id || product.id}`;
 
   const {
     currentPrice,
@@ -48,7 +73,7 @@ export default function ProductCard({ product, isWishlist = false }) {
   const isOutOfStock = product.inStock === false || activeStock <= 0 || product.stockStatus === 'Out of Stock';
 
   return (
-    <div className="group bg-white rounded-2xl border border-agri-cream-dark/80 hover:border-agri-green/40 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col overflow-hidden relative max-w-[172px] sm:max-w-[244px] mx-auto w-full">
+    <div className="group bg-white rounded-2xl border border-agri-cream-dark/80 hover:border-agri-green/40 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col h-full overflow-hidden relative max-w-[172px] sm:max-w-[244px] mx-auto w-full">
       
       {/* Top Promotional & Sale Badges */}
       <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 z-10 flex flex-col gap-1 items-start max-w-[70%]">
@@ -93,15 +118,15 @@ export default function ProductCard({ product, isWishlist = false }) {
       </button>
 
       {/* Image container - slightly compact height */}
-      <Link href={`/products/${product._id || product.id || product.slug}`} className="block relative w-full aspect-[10/9] bg-[#ece8e0] overflow-hidden">
+      <Link href={productHref} className="block relative w-full aspect-[10/9] flex-shrink-0 bg-[#ece8e0] overflow-hidden">
         {/* Primary Product Image */}
         <Image
           src={primaryImage}
-          alt={product.name}
+          alt={primaryAlt}
           fill
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-          className={`object-cover object-center w-full h-full transition-all duration-500 ${
-            secondaryImage ? 'group-hover:opacity-0 group-hover:scale-105' : 'group-hover:scale-105'
+          className={`${primaryFitClass} object-center w-full h-full transition-all duration-500 ${
+            secondaryImage ? 'sm:group-hover:opacity-0 sm:group-hover:scale-105' : 'group-hover:scale-105'
           } ${isOutOfStock ? 'opacity-65 grayscale-[30%]' : ''}`}
         />
 
@@ -109,10 +134,10 @@ export default function ProductCard({ product, isWishlist = false }) {
         {secondaryImage && (
           <Image
             src={secondaryImage}
-            alt={`${product.name} alternate view`}
+            alt={hoverAlt}
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-            className={`absolute inset-0 object-cover object-center w-full h-full opacity-0 group-hover:opacity-100 transition-all duration-500 group-hover:scale-105 ${
+            className={`hidden sm:block absolute inset-0 ${hoverFitClass} object-center w-full h-full opacity-0 group-hover:opacity-100 transition-all duration-500 group-hover:scale-105 ${
               isOutOfStock ? 'opacity-65 grayscale-[30%]' : ''
             }`}
           />
@@ -132,8 +157,8 @@ export default function ProductCard({ product, isWishlist = false }) {
         <div>
           {/* Product Name immediately under image */}
           <Link
-            href={`/products/${product._id || product.id || product.slug}`}
-            className="block font-serif font-bold text-xs sm:text-sm text-gray-900 hover:text-agri-green line-clamp-2 transition-colors mb-1 leading-snug"
+            href={productHref}
+            className="block font-serif font-bold text-xs sm:text-sm text-gray-900 hover:text-agri-green line-clamp-2 min-h-[2.1rem] sm:min-h-[2.45rem] transition-colors mb-1 leading-snug"
           >
             {product.name}
           </Link>
@@ -153,9 +178,9 @@ export default function ProductCard({ product, isWishlist = false }) {
           </div>
         </div>
 
-        <div>
+        <div className="mt-auto pt-1">
           {/* Price & Discount Section (updates dynamically with selected pack variant, 1-paise exact) */}
-          <div className="flex items-baseline gap-1 sm:gap-2 mb-1.5 flex-wrap">
+          <div className="flex items-baseline gap-1 sm:gap-2 mb-1.5 flex-wrap min-h-[2.1rem] sm:min-h-[1.75rem] content-start">
             <span className="text-sm sm:text-base font-bold text-agri-green">
               ₹{formatRupee(currentPrice)}
             </span>
@@ -171,39 +196,50 @@ export default function ProductCard({ product, isWishlist = false }) {
             )}
           </div>
 
-          {/* Pack Selector Dropdown (when multiple packs exist) or Single Pack Label */}
+          {/* Pack Selector Dropdown (Uniform across single and multi-pack products) */}
           <div className="mb-1.5">
-            {variantsList.length > 1 ? (
-              <div className="relative">
-                <select
-                  value={selectedVariantIdx}
-                  onChange={(e) => setSelectedVariantIdx(Number(e.target.value))}
-                  onClick={(e) => e.stopPropagation()}
-                  aria-label="Select Pack Size"
-                  className="w-full appearance-none bg-white border border-[#d8cbb8] hover:border-[#01422e] focus:border-[#01422e] rounded-lg px-2.5 py-1.5 pr-7 text-[11px] sm:text-xs font-semibold text-gray-800 cursor-pointer focus:outline-none transition shadow-2xs truncate"
-                >
-                  {variantsList.map((v, idx) => {
-                    const vLabel = v.label || `${v.weight || ''} ${v.unit || ''}`.trim() || `Pack ${idx + 1}`;
-                    const vPricing = computeProductPricing({
-                      price: v.price ?? product.price,
-                      originalPrice: v.originalPrice ?? product.originalPrice,
-                      discountPercent: v.discountPercent !== undefined ? v.discountPercent : product.discountPercent
-                    });
-                    return (
-                      <option key={v._id || idx} value={idx}>
-                        {vLabel}{vPricing.currentPrice > 0 ? ` — ₹${formatRupee(vPricing.currentPrice)}` : ''}{vPricing.hasDiscount ? ` (${vPricing.discountPct}% OFF)` : ''}
-                      </option>
-                    );
-                  })}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-gray-500 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
-            ) : (
-              <p className="text-[10px] sm:text-[11px] text-gray-500 font-medium py-0.5 truncate">
-                <span className="text-gray-500 font-medium">Pack: </span>
-                <span className="text-gray-700 font-semibold">{activeVariantLabel}</span>
-              </p>
-            )}
+            {(() => {
+              const dropdownVariants = variantsList.length > 0
+                ? variantsList
+                : [{
+                    _id: 'default_pack',
+                    label: activeVariantLabel,
+                    price: currentPrice,
+                    originalPrice: origPrice,
+                    discountPercent: discountPct
+                  }];
+              return (
+                <div className="relative">
+                  <select
+                    value={variantsList.length > 0 ? selectedVariantIdx : 0}
+                    onChange={(e) => {
+                      if (variantsList.length > 0) {
+                        setSelectedVariantIdx(Number(e.target.value));
+                      }
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label="Select Pack Size"
+                    className="w-full h-[30px] sm:h-[34px] appearance-none bg-white border border-[#d8cbb8] hover:border-[#01422e] focus:border-[#01422e] rounded-lg px-2 sm:px-2.5 pr-6 sm:pr-7 text-[10.5px] sm:text-xs font-semibold text-gray-800 cursor-pointer focus:outline-none transition shadow-2xs truncate"
+                  >
+                    {dropdownVariants.map((v, idx) => {
+                      const rawLabel = v.label || `${v.weight || ''} ${v.unit || ''}`.trim() || `Pack ${idx + 1}`;
+                      const vLabel = formatCompactPackLabel(rawLabel);
+                      const vPricing = computeProductPricing({
+                        price: v.price ?? product.price,
+                        originalPrice: v.originalPrice ?? product.originalPrice,
+                        discountPercent: v.discountPercent !== undefined ? v.discountPercent : product.discountPercent
+                      });
+                      return (
+                        <option key={v._id || idx} value={idx}>
+                          {vLabel}{vPricing.currentPrice > 0 ? ` — ₹${formatRupee(vPricing.currentPrice)}` : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-gray-500 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              );
+            })()}
           </div>
 
           {/* Action Button (Add to Cart vs Move to Cart) */}

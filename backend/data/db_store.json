@@ -723,6 +723,271 @@
         "image": "https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=800&q=80",
         "issuedYear": "2026"
       }
-    ]
-  }
+    ],
+    "corporateInfoPdf": null
+  },
+  "companyDocuments": [],
+  "blogs": [],
+  "blogHomepageConfig": null,
+  "adminActivityLogs": [],
+  "activityLogs": [
+    {
+      "_id": "log_1796318714997_2w1",
+      "eventId": "EVT-MX7TS779-FX16",
+      "actionType": "CORPORATE_PDF_REMOVED",
+      "module": "aboutcontent",
+      "outcome": "Success",
+      "reason": "",
+      "sessionId": "",
+      "requestId": "",
+      "ipAddress": "",
+      "actorId": "",
+      "actorName": "Admin",
+      "actorRole": "admin",
+      "entityType": "AboutContent",
+      "entityId": "corporate-pdf",
+      "entityRef": "Corporate Info PDF",
+      "summary": "Removed Corporate Info PDF from Corporate Info page",
+      "details": {},
+      "createdAt": "2026-12-03T17:25:14.997Z"
+    },
+    {
+      "_id": "log_1796318714976_cd8",
+      "eventId": "EVT-MX7TS76O-WFS1",
+      "actionType": "CORPORATE_PDF_UPDATED",
+      "module": "aboutcontent",
+      "outcome": "Success",
+      "reason": "",
+      "sessionId": "",
+      "requestId": "",
+      "ipAddress": "",
+      "actorId": "",
+      "actorName": "Admin",
+      "actorRole": "admin",
+      "entityType": "AboutContent",
+      "entityId": "corporate-pdf",
+      "entityRef": "Agrivedam-Test-Corp.pdf",
+      "summary": "Uploaded Corporate Info PDF (Agrivedam-Test-Corp.pdf)",
+      "details": {},
+      "createdAt": "2026-12-03T17:25:14.977Z"
+    },
+    {
+      "_id": "log_1796314348730_a3w",
+      "eventId": "EVT-MX7R6M62-O37V",
+      "actionType": "HEAD_CREATED",
+      "module": "settings",
+      "outcome": "Success",
+      "reason": "",
+      "sessionId": "",
+      "requestId": "",
+      "ipAddress": "",
+      "actorId": "user_17963143487163s80l",
+      "actorName": "Test Runner",
+      "actorRole": "head",
+      "entityType": "Staff",
+      "entityId": "user_17963143487163s80l",
+      "entityRef": "test_head1_1796314348477@agrivedam.com",
+      "summary": "Created new Head Administrator \"Test Head Primary 1796314348477\" (test_head1_1796314348477@agrivedam.com)",
+      "details": {
+        "updatedValues": {
+          "role": "head",
+          "email": "test_head1_1796314348477@agrivedam.com",
+          "employeeId": "HEAD-T1-1796314348477"
+        }
+      },
+      "createdAt": "2026-12-03T16:12:28.730Z"
+    },
+    {
+      "_id": "log_1796308264361",
+      "actionType": "COMPANY_DOC_DELETED",
+      "actorId": "head_test_1",
+      "actorName": "Test Head",
+      "actorRole": "head",
+      "entityType": "CompanyDocument",
+      "entityId": "doc_1796308264263_7i0a",
+      "entityRef": "Private_Audit_Note",
+      "summary": "Permanently deleted Company Document \"Private_Audit_Note\"",
+      "details": {},
+      "createdAt": "2026-12-03T14:31:04.361Z"
+    },
+    {
+      "_id": "log_1796308264355",
+      "actionType": "COMPANY_DOC_DELETED",
+      "actorId": "head_test_1",
+      "actorName": "Test Head",
+      "actorRole": "head",
+      "entityType": "CompanyDocument",
+      "entityId": "doc_1796308264244_o7b8",
+      "entityRef": "Public_Return_2025",
+      "summary": "Permanently deleted Company Document \"Public_Return_2025\"",
+      "details": {},
+      "createdAt": "2026-12-03T14:31:04.355Z"
+    },
+    {
+      "_id": "log_1796308264344",
+      "actionType": "EXPORT",
+      "actorId": "head_test_1",
+      "actorName": "Test Head",
+      "actorRole": "head",
+      "entityType": "SalesReport",
+      "entityId": "daily",
+      "entityRef": "sales_export_daily.xlsx",
+      "summary": "Generated Sales & Accounts Export (2026-11-27 to 2026-12-03, 1 invoices)",
+      "details": {
+        "range": "daily",
+        "startDate": "2026-11-27",
+        "endDate": "2026-12-03",
+        "status": "all"
+      },
+      "createdAt": "2026-12-03T14:31:04.344Z"
+    },
+    {
+      "_id": "log_1796308264277",
+      "actionType": "BLOG_CREATED",
+      "actorId": "head_test_1",
+      "actorName": "Test Head",
+      "actorRole": "head",
+      "entityType": "Blog",
+      "entityId": "blog_1796308264275",
+      "entityRef": "Future Scheduled Blog",
+      "summary": "Created blog \"Future Scheduled Blog\" (scheduled, featured: Yes)",
+      "details": {},
+      "createdAt": "2026-12-03T14:31:04.277Z"
+    },
+    {
+      "_id": "log_1796308264272",
+      "actionType": "BLOG_CREATED",
+      "actorId": "head_test_1",
+      "actorName": "Test Head",
+      "actorRole": "head",
+      "entityType": "Blog",
+      "entityId": "blog_1796308264271",
+      "entityRef": "Live Featured Blog",
+      "summary": "Created blog \"Live Featured Blog\" (published, featured: Yes)",
+      "details": {},
+      "createdAt": "2026-12-03T14:31:04.272Z"
+    },
+    {
+      "_id": "log_1796308264265",
+      "actionType": "COMPANY_DOC_UPLOADED",
+      "actorId": "head_test_1",
+      "actorName": "Test Head",
+      "actorRole": "head",
+      "entityType": "CompanyDocument",
+      "entityId": "doc_1796308264263_7i0a",
+      "entityRef": "Private_Audit_Note",
+      "summary": "Uploaded Company Document \"Private_Audit_Note\" (private, 0.00 MB)",
+      "details": {},
+      "createdAt": "2026-12-03T14:31:04.265Z"
+    },
+    {
+      "_id": "log_1796308264247",
+      "actionType": "COMPANY_DOC_UPLOADED",
+      "actorId": "head_test_1",
+      "actorName": "Test Head",
+      "actorRole": "head",
+      "entityType": "CompanyDocument",
+      "entityId": "doc_1796308264244_o7b8",
+      "entityRef": "Public_Return_2025",
+      "summary": "Uploaded Company Document \"Public_Return_2025\" (published, 0.00 MB)",
+      "details": {},
+      "createdAt": "2026-12-03T14:31:04.247Z"
+    },
+    {
+      "_id": "log_1796308264183",
+      "actionType": "ABOUT_DRAFT_SAVED",
+      "actorId": "head_test_1",
+      "actorName": "Test Head",
+      "actorRole": "head",
+      "entityType": "AboutContent",
+      "entityId": "about",
+      "entityRef": "About Us Draft",
+      "summary": "Saved About Us page draft (not yet published)",
+      "details": {},
+      "createdAt": "2026-12-03T14:31:04.183Z"
+    },
+    {
+      "_id": "log_1796308264168",
+      "actionType": "SHIPMENT_CREATED",
+      "actorId": "head_test_1",
+      "actorName": "Test Head",
+      "actorRole": "head",
+      "entityType": "Order",
+      "entityId": "ord_m5_test",
+      "entityRef": "AGRI-990011",
+      "summary": "Created shipment SHP-264166F5 (Delhivery / DLTEST2002) for Order #AGRI-990011",
+      "details": {
+        "shipmentId": "SHP-264166F5",
+        "courierPartner": "Delhivery",
+        "awbNumber": "DLTEST2002",
+        "status": "Packed",
+        "reason": "Split consignment 2"
+      },
+      "createdAt": "2026-12-03T14:31:04.168Z"
+    },
+    {
+      "_id": "log_1796308264160",
+      "actionType": "SHIPMENT_CREATED",
+      "actorId": "head_test_1",
+      "actorName": "Test Head",
+      "actorRole": "head",
+      "entityType": "Order",
+      "entityId": "ord_m5_test",
+      "entityRef": "AGRI-990011",
+      "summary": "Created shipment SHP-264156R5 (BlueDart / BDTEST1001) for Order #AGRI-990011",
+      "details": {
+        "shipmentId": "SHP-264156R5",
+        "courierPartner": "BlueDart",
+        "awbNumber": "BDTEST1001",
+        "status": "Shipped",
+        "reason": "Batch 1 dispatched"
+      },
+      "createdAt": "2026-12-03T14:31:04.160Z"
+    }
+  ],
+  "securitySettings": {
+    "key": "primary",
+    "officialCompanyEmail": "coderhiverahul@gmail.com",
+    "officialOtpHash": "695365a744b20dc998814fad0c73734a850382435205b10b6f4c78b302d2ff2d",
+    "officialOtpPurpose": "CREATE_HEAD",
+    "officialOtpExpiresAt": "2026-12-03T16:53:48.755Z",
+    "officialOtpAttempts": 0,
+    "officialOtpLastSentAt": null,
+    "headAlertPrefs": {
+      "inAppEnabled": true,
+      "emailEnabled": true,
+      "alertOnRoleChange": true,
+      "alertOnBlockOrDelete": true,
+      "alertOnPriceOrTax": true,
+      "alertOnRefunds": true,
+      "alertOnExports": true,
+      "alertOnFailedAuth": true
+    },
+    "updatedAt": "2026-12-03T16:12:28.732Z"
+  },
+  "headNotifications": [
+    {
+      "_id": "ntf_1796314348745_gxm",
+      "notificationId": "NTF-MX7R6M6H-H29C",
+      "category": "governance",
+      "severity": "warning",
+      "title": "HEAD CREATED (Success)",
+      "message": "Created new Head Administrator \"Test Head Primary 1796314348477\" (test_head1_1796314348477@agrivedam.com)",
+      "actorId": "user_17963143487163s80l",
+      "actorName": "Test Runner",
+      "actorRole": "head",
+      "entityType": "Staff",
+      "entityId": "user_17963143487163s80l",
+      "entityRef": "test_head1_1796314348477@agrivedam.com",
+      "details": {
+        "updatedValues": {
+          "role": "head",
+          "email": "test_head1_1796314348477@agrivedam.com",
+          "employeeId": "HEAD-T1-1796314348477"
+        }
+      },
+      "readBy": [],
+      "createdAt": "2026-12-03T16:12:28.745Z"
+    }
+  ]
 }

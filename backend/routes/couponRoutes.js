@@ -1,11 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const Coupon = require('../models/Coupon');
-const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { protect, adminOnly, requirePermission } = require('../middleware/authMiddleware');
 
 // @route GET /api/coupons
 // @desc  Get all coupons (Admin)
-router.get('/', protect, adminOnly, async (req, res) => {
+router.get('/', protect, adminOnly, requirePermission('content', 'view'), async (req, res) => {
   try {
     const coupons = await Coupon.find().sort({ createdAt: -1 });
     return res.json({ success: true, coupons });
@@ -108,7 +108,7 @@ router.post('/apply', async (req, res) => {
 
 // @route POST /api/coupons
 // @desc  Create coupon (Admin)
-router.post('/', protect, adminOnly, async (req, res) => {
+router.post('/', protect, adminOnly, requirePermission('content', 'add'), async (req, res) => {
   try {
     const {
       code,
@@ -169,7 +169,7 @@ router.post('/', protect, adminOnly, async (req, res) => {
 
 // @route PUT /api/coupons/:id
 // @desc  Update coupon (Admin)
-router.put('/:id', protect, adminOnly, async (req, res) => {
+router.put('/:id', protect, adminOnly, requirePermission('content', 'edit'), async (req, res) => {
   try {
     const coupon = await Coupon.findById(req.params.id);
     if (!coupon) {
@@ -212,7 +212,7 @@ router.put('/:id', protect, adminOnly, async (req, res) => {
 
 // @route DELETE /api/coupons/:id
 // @desc  Delete coupon (Admin)
-router.delete('/:id', protect, adminOnly, async (req, res) => {
+router.delete('/:id', protect, adminOnly, requirePermission('content', 'delete'), async (req, res) => {
   try {
     const coupon = await Coupon.findByIdAndDelete(req.params.id);
     if (!coupon) {

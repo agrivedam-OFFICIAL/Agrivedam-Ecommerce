@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
+import { api } from '../../lib/api';
 import AdminSidebar from '../../components/AdminSidebar';
 import {
   Lock,
@@ -38,7 +39,7 @@ export default function AdminLayout({ children }) {
     resetPassword
   } = useAuth();
 
-  // Auth View States: 'login' | 'register' | 'forgot' | 'otp'
+  // Auth View States: 'login' | 'register' | 'forgot' | 'otp' | 'manager-reset'
   const [authView, setAuthView] = useState('login');
   const [showPassword, setShowPassword] = useState(false);
 
@@ -49,6 +50,14 @@ export default function AdminLayout({ children }) {
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [generatedOtpHint, setGeneratedOtpHint] = useState('');
+  const [bootstrapOtp, setBootstrapOtp] = useState('');
+  const [bootstrapOtpSent, setBootstrapOtpSent] = useState('');
+  const [managerResetToken, setManagerResetToken] = useState('');
+  const [managerResetNewPassword, setManagerResetNewPassword] = useState('');
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [totpCode, setTotpCode] = useState('');
+  const [inviteToken, setInviteToken] = useState('');
+  const [inviteNewPassword, setInviteNewPassword] = useState('');
 
   // UI state
   const [submitting, setSubmitting] = useState(false);
@@ -130,7 +139,7 @@ export default function AdminLayout({ children }) {
     return () => clearTimeout(timer);
   }, [successMsg]);
 
-  // Handle Admin Login
+  // Handle Admin Login (with optional TOTP MFA step)
   const handleLogin = async (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -138,9 +147,17 @@ export default function AdminLayout({ children }) {
     setSubmitting(true);
 
     try {
-      const res = await adminLogin(email, password);
+      const res = await adminLogin(email, password, mfaRequired ? totpCode : '');
       if (!res.success) {
-        setErrorMsg(res.message || 'Invalid admin credentials');
+        if (res.requiresMfa) {
+          setMfaRequired(true);
+          setSuccessMsg(res.message || 'Enter your 6-digit MFA code to finish signing in.');
+        } else {
+          setErrorMsg(res.message || 'Invalid admin credentials');
+        }
+      } else {
+        setMfaRequired(false);
+        setTotpCode('');
       }
     } catch (err) {
       setErrorMsg('Login failed. Please check server connection.');
@@ -149,7 +166,58 @@ export default function AdminLayout({ children }) {
     }
   };
 
-  // Handle First-Time Admin Registration (Only accessible when no admin exists)
+  // Handle Staff Activation via Expiring Invitation Token
+  const handleAcceptInvite = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setSuccessMsg('');
+    if (!inviteNewPassword || inviteNewPassword.length < 6) {
+      setErrorMsg('Private password must be at least 6 characters long.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await api.acceptStaffInvitation({
+        email,
+        token: inviteToken.trim(),
+        newPassword: inviteNewPassword,
+      });
+      if (res && res.success) {
+        setSuccessMsg(res.message || 'Account activated! Please sign in now.');
+        setInviteToken('');
+        setInviteNewPassword('');
+        setAuthView('login');
+      } else {
+        setErrorMsg(res?.message || 'Invitation activation failed.');
+      }
+    } catch (err) {
+      setErrorMsg('Could not activate invitation.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Handle Send Bootstrap Official Company Email OTP (Only when no Head exists)
+  const handleSendBootstrapOtp = async () => {
+    setErrorMsg('');
+    setSuccessMsg('');
+    setSubmitting(true);
+    try {
+      const res = await api.requestBootstrapHeadOtp({ name });
+      if (res && res.success) {
+        setBootstrapOtpSent(res.maskedEmail || 'registered official email');
+        setSuccessMsg(res.message || 'Verification OTP sent to official company email.');
+      } else {
+        setErrorMsg(res?.message || 'Failed to issue official email OTP.');
+      }
+    } catch (err) {
+      setErrorMsg('Failed to request official OTP.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Handle First-Time Head Setup (Only accessible when no Head exists + Official Email OTP verified)
   const handleAdminRegister = async (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -159,18 +227,53 @@ export default function AdminLayout({ children }) {
       setErrorMsg('Admin password must be at least 6 characters long.');
       return;
     }
+    if (!bootstrapOtp || String(bootstrapOtp).trim().length !== 6) {
+      setErrorMsg('Please request and enter the 6-digit Official Company Email OTP.');
+      return;
+    }
 
     setSubmitting(true);
 
     try {
-      const res = await adminRegister({ name, email, password });
+      const res = await adminRegister({ name, email, password, otp: String(bootstrapOtp).trim() });
       if (!res.success) {
         setErrorMsg(res.message || 'Admin setup failed');
       } else {
-        setSuccessMsg('Admin account created successfully! Full control granted.');
+        setSuccessMsg('Head Administrator verified & created successfully!');
       }
     } catch (err) {
       setErrorMsg('Registration failed. Please check connection.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Handle Manager Reset with Head-Approved Single-Use Expiring Token
+  const handleCompleteManagerReset = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setSuccessMsg('');
+    if (!managerResetNewPassword || managerResetNewPassword.length < 6) {
+      setErrorMsg('New password must be at least 6 characters long.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await api.completeManagerReset({
+        email,
+        token: managerResetToken.trim(),
+        newPassword: managerResetNewPassword,
+      });
+      if (res && res.success) {
+        setSuccessMsg(res.message || 'Password updated! Please sign in now.');
+        setManagerResetToken('');
+        setManagerResetNewPassword('');
+        setAuthView('login');
+      } else {
+        setErrorMsg(res?.message || 'Reset failed. Check approval token & expiry.');
+      }
+    } catch (err) {
+      setErrorMsg('Failed to complete password reset.');
     } finally {
       setSubmitting(false);
     }
@@ -243,12 +346,12 @@ export default function AdminLayout({ children }) {
     );
   }
 
-  // If admin exists in DB and user is authenticated as Admin, render Admin Layout with Sidebar
-  if (adminExists && (adminUser || (user && user.role === 'admin'))) {
+  // If admin exists in DB and user is authenticated as Admin/Head/Manager, render Admin Layout with Sidebar
+  if (adminExists && (adminUser || (user && ['admin', 'head', 'manager'].includes(String(user.role || '').toLowerCase())))) {
     return (
       <div data-admin-root="true" className="min-h-screen bg-[#fcfbf9] flex flex-col lg:flex-row antialiased">
         <AdminSidebar />
-        <div className="flex-1 flex flex-col min-w-0 overflow-y-auto max-h-screen">
+        <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden lg:overflow-y-auto lg:max-h-screen">
           {children}
         </div>
       </div>
@@ -364,12 +467,42 @@ export default function AdminLayout({ children }) {
                   <p className="text-[11px] text-gray-500 mt-1">Minimum 6 characters (digits, letters, or symbols).</p>
                 </div>
 
+                {/* Official Company Email OTP Verification */}
+                <div className="p-3 rounded-2xl bg-[#faf7f2] border border-[#dfcbba] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[#01422e] text-[11px]">
+                      Official Company Email OTP Verification
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleSendBootstrapOtp}
+                      disabled={submitting}
+                      className="px-2.5 py-1 rounded-lg bg-[#01422e] text-white text-[10px] font-bold hover:bg-agri-green-light cursor-pointer disabled:opacity-50"
+                    >
+                      {bootstrapOtpSent ? 'Resend OTP' : 'Send Official OTP'}
+                    </button>
+                  </div>
+                  {bootstrapOtpSent && (
+                    <p className="text-[10px] text-emerald-700 font-semibold">
+                      OTP issued to {bootstrapOtpSent}
+                    </p>
+                  )}
+                  <input
+                    type="text"
+                    value={bootstrapOtp}
+                    onChange={(e) => setBootstrapOtp(e.target.value)}
+                    placeholder="Enter 6-digit Official Company OTP"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 font-mono text-center tracking-widest font-bold"
+                    required
+                  />
+                </div>
+
                 <button
                   type="submit"
                   disabled={submitting}
                   className="w-full py-3 bg-agri-green hover:bg-agri-green-light text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  {submitting ? 'Setting up Master Admin...' : 'Register as Admin'}
+                  {submitting ? 'Setting up Master Head...' : 'Verify & Activate Head Account'}
                   <ArrowRight className="w-4 h-4 text-agri-gold" />
                 </button>
               </form>
@@ -426,8 +559,45 @@ export default function AdminLayout({ children }) {
                   </div>
                 </div>
 
-                {/* Forgot Password Link directly below login inputs */}
-                <div className="flex justify-end">
+                {mfaRequired && (
+                  <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5">
+                    <label className="block font-bold text-[#01422e] text-[11px]">Authenticator App TOTP MFA Code *</label>
+                    <input
+                      type="text"
+                      value={totpCode}
+                      onChange={(e) => setTotpCode(e.target.value)}
+                      placeholder="6-digit MFA code"
+                      maxLength={6}
+                      className="w-full px-3 py-2 rounded-xl border border-emerald-300 font-mono text-center tracking-widest font-bold bg-white"
+                      required
+                    />
+                  </div>
+                )}
+
+                {/* Forgot Password / Manager Reset Token / Activate Invitation links */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMsg('');
+                      setSuccessMsg('');
+                      setAuthView('manager-reset');
+                    }}
+                    className="text-[11px] text-amber-700 font-bold hover:underline cursor-pointer"
+                  >
+                    Manager Reset Token?
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMsg('');
+                      setSuccessMsg('');
+                      setAuthView('accept-invite');
+                    }}
+                    className="text-[11px] text-[#01422e] font-bold hover:underline cursor-pointer"
+                  >
+                    Activate Invite?
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -437,7 +607,7 @@ export default function AdminLayout({ children }) {
                     }}
                     className="text-xs text-agri-green font-bold hover:underline cursor-pointer"
                   >
-                    Forgot Password? (Reset via OTP)
+                    Forgot Password? (Head OTP)
                   </button>
                 </div>
 
@@ -570,6 +740,150 @@ export default function AdminLayout({ children }) {
                 </button>
 
                 <div className="text-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMsg('');
+                      setSuccessMsg('');
+                      setAuthView('login');
+                    }}
+                    className="text-xs text-gray-500 hover:text-agri-green font-semibold"
+                  >
+                    Back to Login
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* VIEW 5: MANAGER HEAD-APPROVED PASSWORD RESET */}
+          {authView === 'manager-reset' && (
+            <div>
+              <div className="mb-4 text-center">
+                <div className="w-10 h-10 rounded-full bg-amber-50 text-amber-700 mx-auto flex items-center justify-center mb-2">
+                  <KeyRound className="w-5 h-5" />
+                </div>
+                <h3 className="font-serif font-bold text-base text-agri-green">Manager Approved Reset</h3>
+                <p className="text-xs text-gray-500 mt-1">
+                  Enter the single-use approval token authorized by your Head Administrator
+                </p>
+              </div>
+
+              <form onSubmit={handleCompleteManagerReset} className="space-y-3.5 text-xs">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Manager Email Address</label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="manager@agrivedam.com"
+                    className="w-full px-3 py-2.5 rounded-xl border border-gray-300 font-medium"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Head-Approved Reset Token</label>
+                  <input
+                    type="text"
+                    value={managerResetToken}
+                    onChange={(e) => setManagerResetToken(e.target.value)}
+                    placeholder="Paste single-use approval token"
+                    className="w-full px-3 py-2.5 rounded-xl border border-gray-300 font-mono text-[11px]"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">New Password</label>
+                  <input
+                    type="password"
+                    value={managerResetNewPassword}
+                    onChange={(e) => setManagerResetNewPassword(e.target.value)}
+                    placeholder="Minimum 6 characters"
+                    minLength={6}
+                    className="w-full px-3 py-2.5 rounded-xl border border-gray-300"
+                    required
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-2.5 bg-agri-green hover:bg-agri-green-light text-white font-bold rounded-xl shadow transition cursor-pointer disabled:opacity-50"
+                >
+                  {submitting ? 'Updating Password...' : 'Set New Manager Password'}
+                </button>
+                <div className="text-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMsg('');
+                      setSuccessMsg('');
+                      setAuthView('login');
+                    }}
+                    className="text-xs text-gray-500 hover:text-agri-green font-semibold"
+                  >
+                    Back to Login
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* VIEW 6: ACCEPT STAFF INVITATION & SET PRIVATE PASSWORD */}
+          {authView === 'accept-invite' && (
+            <div>
+              <div className="mb-4 text-center">
+                <div className="w-10 h-10 rounded-full bg-emerald-50 text-[#01422e] mx-auto flex items-center justify-center mb-2">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <h3 className="font-serif font-bold text-base text-agri-green">Activate Staff Invitation</h3>
+                <p className="text-xs text-gray-500 mt-1">
+                  Enter your expiring invitation token to set your private password
+                </p>
+              </div>
+
+              <form onSubmit={handleAcceptInvite} className="space-y-3.5 text-xs">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Invited Email Address</label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="name@agrivedam.com"
+                    className="w-full px-3 py-2.5 rounded-xl border border-gray-300 font-medium"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Invitation Token</label>
+                  <input
+                    type="text"
+                    value={inviteToken}
+                    onChange={(e) => setInviteToken(e.target.value)}
+                    placeholder="Paste invitation token"
+                    className="w-full px-3 py-2.5 rounded-xl border border-gray-300 font-mono text-[11px]"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Set Private Password</label>
+                  <input
+                    type="password"
+                    value={inviteNewPassword}
+                    onChange={(e) => setInviteNewPassword(e.target.value)}
+                    placeholder="Minimum 6 characters"
+                    minLength={6}
+                    className="w-full px-3 py-2.5 rounded-xl border border-gray-300"
+                    required
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-2.5 bg-agri-green hover:bg-agri-green-light text-white font-bold rounded-xl shadow transition cursor-pointer disabled:opacity-50"
+                >
+                  {submitting ? 'Activating...' : 'Set Password & Activate Account'}
+                </button>
+                <div className="text-center pt-1">
                   <button
                     type="button"
                     onClick={() => {

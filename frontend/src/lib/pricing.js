@@ -13,6 +13,10 @@ export function fromPaise(paise) {
   return num / 100;
 }
 
+export function roundRupee(amount) {
+  return fromPaise(toPaise(amount));
+}
+
 export function formatRupee(amount) {
   const paise = toPaise(amount);
   if (paise % 100 === 0) {

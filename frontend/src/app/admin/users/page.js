@@ -5,6 +5,7 @@ import AdminHeader from '../../../components/AdminHeader';
 import FeedbackBanner from '../../../components/FeedbackBanner';
 import ConfirmModal from '../../../components/ConfirmModal';
 import { api } from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
 import {
   Users,
   Search,
@@ -21,6 +22,10 @@ import {
 } from 'lucide-react';
 
 export default function AdminUsersPage() {
+  const { isHead, canAccessModule, canPerformAction } = useAuth();
+  const canViewCustomers = isHead || canAccessModule('customers');
+  const canExportCustomers = isHead || canPerformAction('customers', 'export');
+
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -57,8 +62,27 @@ export default function AdminUsersPage() {
   };
 
   useEffect(() => {
+    if (!canViewCustomers) {
+      setLoading(false);
+      return;
+    }
     loadUsers();
-  }, []);
+  }, [canViewCustomers]);
+
+  if (!canViewCustomers) {
+    return (
+      <>
+        <AdminHeader title="Registered Users" subtitle="Restricted Module" />
+        <main className="p-6 max-w-2xl mx-auto">
+          <div className="bg-white rounded-3xl border border-red-200 p-8 text-center shadow-xs">
+            <ShieldCheck className="w-10 h-10 text-red-500 mx-auto mb-3" />
+            <h2 className="font-serif text-lg font-bold text-[#01422e] mb-1">Access Denied</h2>
+            <p className="text-xs text-stone-600">You do not have permission to view Customer Accounts.</p>
+          </div>
+        </main>
+      </>
+    );
+  }
 
   // Filter only real users with role 'user'
   const customerUsers = users.filter((u) => u.role === 'user');
@@ -285,14 +309,16 @@ export default function AdminUsersPage() {
               <span className="hidden sm:inline">Refresh</span>
             </button>
 
-            <button
-              onClick={handleDownloadCSV}
-              className="p-2 sm:px-3 sm:py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-              title="Download CSV"
-            >
-              <Download className="w-3.5 h-3.5 text-emerald-700" />
-              <span className="hidden sm:inline">Download CSV</span>
-            </button>
+            {canExportCustomers && (
+              <button
+                onClick={handleDownloadCSV}
+                className="p-2 sm:px-3 sm:py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                title="Download CSV"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-700" />
+                <span className="hidden sm:inline">Download CSV</span>
+              </button>
+            )}
 
             <button
               onClick={handlePrint}
@@ -431,48 +457,50 @@ export default function AdminUsersPage() {
                           )}
                         </td>
 
-                        {/* Actions (Block/Activate & Delete) */}
+                        {/* Actions (Block/Activate & Delete - STRICTLY Head Administrator Only) */}
                         <td className="py-3 px-4 text-center print:hidden">
-                          <div className="flex items-center justify-center gap-2">
-                            
-                            {/* Block / Activate Button with Icon */}
-                            <button
-                              type="button"
-                              onClick={() => handleToggleBlock(u)}
-                              disabled={isBusy}
-                              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5 ${
-                                u.isBlocked
-                                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                  : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300'
-                              }`}
-                              title={u.isBlocked ? 'Activate customer' : 'Temporarily block customer'}
-                            >
-                              {u.isBlocked ? (
-                                <>
-                                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                                  <span>Activate</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Ban className="w-3.5 h-3.5 text-amber-700" />
-                                  <span>Block</span>
-                                </>
-                              )}
-                            </button>
+                          {isHead ? (
+                            <div className="flex items-center justify-center gap-2">
+                              {/* Block / Activate Button with Icon */}
+                              <button
+                                type="button"
+                                onClick={() => handleToggleBlock(u)}
+                                disabled={isBusy}
+                                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5 ${
+                                  u.isBlocked
+                                    ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                    : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300'
+                                }`}
+                                title={u.isBlocked ? 'Activate customer' : 'Temporarily block customer'}
+                              >
+                                {u.isBlocked ? (
+                                  <>
+                                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+                                    <span>Activate</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Ban className="w-3.5 h-3.5 text-amber-700" />
+                                    <span>Block</span>
+                                  </>
+                                )}
+                              </button>
 
-                            {/* Delete Button with Icon */}
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteUser(u)}
-                              disabled={isBusy}
-                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-300 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-                              title="Delete customer permanently"
-                            >
-                              <Trash2 className="w-3.5 h-3.5 text-red-600" />
-                              <span>Delete</span>
-                            </button>
-
-                          </div>
+                              {/* Delete Button with Icon */}
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteUser(u)}
+                                disabled={isBusy}
+                                className="px-2.5 py-1 rounded-lg text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-300 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                                title="Delete customer permanently"
+                              >
+                                <Trash2 className="w-3.5 h-3.5 text-red-600" />
+                                <span>Delete</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[10px] font-semibold text-stone-400">Head Only</span>
+                          )}
                         </td>
 
                       </tr>

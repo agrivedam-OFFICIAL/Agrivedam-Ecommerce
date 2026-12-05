@@ -62,6 +62,7 @@ export default function Navbar() {
   };
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
   const [mobileCategoryExpanded, setMobileCategoryExpanded] = useState(false);
+  const [tabletSearchOpen, setTabletSearchOpen] = useState(false);
   const categoryTimeoutRef = useRef(null);
 
   const handleCategoryMouseEnter = () => {
@@ -340,7 +341,7 @@ export default function Navbar() {
       </div>
 
       {/* Main Navbar (Mobile custom app header + Desktop navbar) */}
-      <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-12">
+      <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-5 xl:px-12">
         {/* ================= MOBILE TOP HEADER ROW (Matches Reference Image) ================= */}
         <div className="flex md:hidden items-center justify-between pt-2.5 pb-2 gap-2">
           {/* Left: Hamburger Menu Button */}
@@ -353,26 +354,24 @@ export default function Navbar() {
             {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
 
-          {/* Center: Brand Logo & Tagline */}
+          {/* Center: Brand Logo & Tagline (Logo centered above bold AGRIVEDAM) */}
           <Link href="/" className="flex flex-col items-center justify-center text-center group">
-            <div className="flex items-center gap-1.5">
-              <div className="relative w-6 h-6 flex items-center justify-center flex-shrink-0">
-                <Image
-                  src="/logo.png"
-                  alt="Agrivedam Logo"
-                  fill
-                  sizes="28px"
-                  className="object-contain"
-                  priority
-                />
-              </div>
-              <span className="font-agrivedam-logo text-[21px] text-[#113c1a] leading-none">
-                AGRIVEDAM
-              </span>
+            <div className="relative w-5 h-5 flex items-center justify-center flex-shrink-0">
+              <Image
+                src="/logo.png"
+                alt="Agrivedam Logo"
+                fill
+                sizes="20px"
+                className="object-contain"
+                priority
+              />
             </div>
+            <span className="font-agrivedam-logo font-bold text-[19px] text-[#113c1a] leading-none mt-0.5">
+              AGRIVEDAM
+            </span>
             <span
               style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
-              className="font-agrivedam-tagline text-[7.5px] tracking-[0.18em] text-agri-gold-dark font-bold uppercase mt-1 leading-none"
+              className="font-agrivedam-tagline text-[7px] tracking-[0.18em] text-agri-gold-dark font-bold uppercase mt-0.5 leading-none"
             >
               FOR BETTER TOMORROW
             </span>
@@ -395,36 +394,45 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* ================= DESKTOP / TABLET MAIN NAVBAR ROW (Unchanged) ================= */}
-        <div className="hidden md:flex items-center justify-between h-20 gap-4">
-          
-          {/* Brand Logo & Name (No Border Box, Emblem + Tagline) */}
-          <Link href="/" className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0 group">
-            <div className="relative w-8 h-8 sm:w-12 sm:h-12 md:w-14 md:h-14 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+        {/* ================= DESKTOP / TABLET MAIN NAVBAR ROW ================= */}
+        <div className="hidden md:grid md:grid-cols-[1fr_auto_1fr] lg:flex lg:items-center lg:justify-between h-20 items-center gap-2 lg:gap-3 xl:gap-4">
+
+          {/* Tablet Drawer Toggle Button (Left side below 1024px, hidden on Laptop/Desktop lg+) */}
+          <div className="flex items-center justify-start lg:hidden">
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="p-2 rounded-xl text-[#01422e] hover:bg-agri-cream/60 transition flex-shrink-0 cursor-pointer"
+              aria-label="Toggle menu"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
+
+          {/* Brand Logo & Name (Dead-center on mobile/tablet <1024px, left-aligned on laptop & large screens lg+) */}
+          <Link href="/" className="flex flex-col items-center justify-center text-center flex-shrink-0 justify-self-center lg:justify-self-auto group">
+            <div className="relative w-6 h-6 md:w-7 md:h-7 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
               <Image
                 src="/logo.png"
                 alt="Agrivedam Logo"
                 fill
-                sizes="(max-width: 768px) 36px, 56px"
+                sizes="(max-width: 768px) 24px, 28px"
                 className="object-contain"
                 priority
               />
             </div>
-            <div className="flex flex-col">
-              <span className="font-agrivedam-logo text-lg sm:text-2xl md:text-[28px] text-[#113c1a] leading-none">
-                AGRIVEDAM
-              </span>
-              <span
-                style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
-                className="font-agrivedam-tagline text-[7px] sm:text-[9px] md:text-[10px] tracking-wider sm:tracking-widest text-agri-gold-dark font-bold uppercase mt-0.5 sm:mt-1 leading-none"
-              >
-                FOR BETTER TOMORROW
-              </span>
-            </div>
+            <span className="font-agrivedam-logo font-bold text-lg sm:text-xl lg:text-[21px] xl:text-[26px] text-[#113c1a] leading-none mt-0.5">
+              AGRIVEDAM
+            </span>
+            <span
+              style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
+              className="font-agrivedam-tagline text-[7px] sm:text-[8px] md:text-[8.5px] tracking-wider sm:tracking-widest text-agri-gold-dark font-bold uppercase mt-0.5 leading-none"
+            >
+              FOR BETTER TOMORROW
+            </span>
           </Link>
 
-          {/* Desktop Navigation Links (Exact Brief Order: Home | Shop by Category | About Us | Blog | Track Order | Know Your Farms) */}
-          <nav className="hidden xl:flex items-center gap-7 text-[15px] font-bold">
+          {/* Desktop / Laptop Navigation Links (Shown from lg 1024px+ above tablet) */}
+          <nav className="hidden lg:flex items-center gap-3.5 xl:gap-7 text-[13px] xl:text-[15px] font-bold">
             {/* 1. Home */}
             <Link
               href="/"
@@ -582,11 +590,29 @@ export default function Navbar() {
             </Link>
           </nav>
 
-          {/* Right Action Cluster: [Search Bar] [Wishlist] [Cart] [Profile/Login] */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          {/* Right Action Cluster: On tablet (<lg) Search icon stays rightmost; on lg+ desktop: [Search] [Wishlist] [Cart] [Account] */}
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2 xl:gap-3 min-w-0 justify-self-end lg:justify-self-auto">
             
-            {/* Search Bar with Instant Live Results */}
-            <div className="relative hidden md:block">
+            {/* Tablet Compact Search Toggle (768px - 1023px, keeps centered logo completely unobstructed) */}
+            <button
+              type="button"
+              onClick={() => {
+                setTabletSearchOpen((prev) => !prev);
+                setSearchFocused(true);
+              }}
+              className={`lg:hidden order-last flex items-center justify-center p-2 rounded-full border transition shadow-2xs flex-shrink-0 cursor-pointer ${
+                tabletSearchOpen
+                  ? 'bg-[#01422e] text-agri-gold border-[#01422e]'
+                  : 'text-[#01422e] bg-[#f5efe6] hover:bg-[#ece3d4] border-[#dfcbba] hover:border-agri-gold'
+              }`}
+              title="Search products"
+              aria-label="Toggle search bar"
+            >
+              {tabletSearchOpen ? <X className="w-5 h-5" /> : <Search className="w-5 h-5" />}
+            </button>
+
+            {/* Search Bar with Instant Live Results (Inline from 1024px+ / lg+) */}
+            <div className="relative hidden lg:block order-first flex-shrink-0">
               <form onSubmit={handleSearchSubmit} className="relative">
                 <input
                   type="text"
@@ -594,9 +620,9 @@ export default function Navbar() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onFocus={() => setSearchFocused(true)}
                   placeholder="search ghee,aata"
-                  className="w-44 lg:w-60 pl-8 pr-7 py-2 text-xs bg-agri-cream/30 hover:bg-agri-cream/50 focus:bg-white border border-agri-cream-dark rounded-full focus:outline-none focus:ring-1 focus:ring-agri-gold transition-colors text-gray-800 placeholder-gray-400"
+                  className="w-36 focus:w-44 xl:w-60 xl:focus:w-60 pl-7 xl:pl-8 pr-6 xl:pr-7 py-1.5 xl:py-2 text-xs bg-agri-cream/30 hover:bg-agri-cream/50 focus:bg-white border border-agri-cream-dark rounded-full focus:outline-none focus:ring-1 focus:ring-agri-gold transition-all text-gray-800 placeholder-gray-400"
                 />
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-agri-green/60" />
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 xl:top-2.5 text-agri-green/60" />
                 {searchQuery && (
                   <button
                     type="button"
@@ -710,13 +736,11 @@ export default function Navbar() {
               <div className="relative hidden md:block flex-shrink-0">
                 <button
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className="flex items-center gap-1.5 py-2 px-3 sm:px-4 bg-[#f5efe6] hover:bg-[#ece3d4] border border-[#dfcbba] rounded-full text-xs sm:text-sm font-bold text-[#01422e] transition flex-shrink-0 whitespace-nowrap cursor-pointer shadow-2xs"
+                  className="relative flex p-2 rounded-full text-[#01422e] bg-[#f5efe6] hover:bg-[#ece3d4] border border-[#dfcbba] hover:border-agri-gold transition shadow-2xs flex-shrink-0 items-center justify-center cursor-pointer"
+                  title={user?.name || user?.email || 'My Account'}
+                  aria-label="Account menu"
                 >
-                  <User className="w-4 h-4 text-agri-gold-dark flex-shrink-0" />
-                  <span className="max-w-[85px] sm:max-w-[120px] truncate whitespace-nowrap">
-                    {user?.name?.trim() ? user.name.trim().split(' ')[0] : (user?.email ? user.email.split('@')[0] : 'Account')}
-                  </span>
-                  <ChevronDown className="w-3.5 h-3.5 flex-shrink-0" />
+                  <User className="w-5 h-5" />
                 </button>
 
                 {userDropdownOpen && (
@@ -769,25 +793,83 @@ export default function Navbar() {
                   if (setAuthModalMessage) setAuthModalMessage('');
                   setAuthModalOpen(true);
                 }}
-                className="hidden md:flex items-center gap-2 py-2 sm:py-2.5 px-4 sm:px-6 bg-[#f5efe6] hover:bg-[#ece3d4] border border-[#dfcbba] text-[#01422e] text-sm sm:text-[15px] font-extrabold rounded-full shadow-2xs hover:shadow-xs transition cursor-pointer flex-shrink-0 whitespace-nowrap"
+                className="hidden md:flex items-center gap-1.5 xl:gap-2 py-1.5 px-3 xl:py-2.5 xl:px-6 bg-[#f5efe6] hover:bg-[#ece3d4] border border-[#dfcbba] text-[#01422e] text-xs xl:text-[15px] font-extrabold rounded-full shadow-2xs hover:shadow-xs transition cursor-pointer flex-shrink-0 whitespace-nowrap"
                 title="Sign In"
               >
-                <User className="w-4 h-4 text-agri-gold-dark flex-shrink-0" />
+                <User className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-agri-gold-dark flex-shrink-0" />
                 <span className="whitespace-nowrap">Sign In</span>
               </button>
             )}
 
-            {/* Mobile Drawer Toggle Button */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="xl:hidden p-1.5 sm:p-2 rounded-xl text-[#01422e] hover:bg-agri-cream/60 transition flex-shrink-0"
-              aria-label="Toggle menu"
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-
           </div>
         </div>
+
+        {/* Tablet Expandable Search Strip (Shown below 768px-1023px header when Search icon tapped) */}
+        {tabletSearchOpen && (
+          <div className="hidden md:block lg:hidden pb-3 pt-1 relative">
+            <form
+              onSubmit={(e) => {
+                handleSearchSubmit(e);
+                setTabletSearchOpen(false);
+              }}
+              className="relative flex items-center bg-white border border-[#d6ded4] rounded-full shadow-xs focus-within:ring-1 focus-within:ring-[#01422e]"
+            >
+              <Search className="w-4 h-4 ml-3.5 text-[#01422e]/75 flex-shrink-0" />
+              <input
+                type="text"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search for organic foods (e.g. ghee, atta, dal...)"
+                className="w-full pl-2.5 pr-9 py-2 text-xs bg-transparent rounded-full focus:outline-none text-gray-800 placeholder-gray-500"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 text-gray-400 hover:text-gray-600 cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </form>
+
+            {searchQuery.trim() && (
+              <div className="mt-2 bg-white rounded-2xl shadow-xl border border-agri-cream-dark p-2 divide-y divide-gray-50 max-h-64 overflow-y-auto z-50">
+                {liveSearchResults.length > 0 ? (
+                  liveSearchResults.map((prod) => (
+                    <Link
+                      key={prod._id || prod.id}
+                      href={`/products/${prod._id || prod.id || prod.slug}`}
+                      onClick={() => {
+                        setSearchQuery('');
+                        setTabletSearchOpen(false);
+                      }}
+                      className="p-2 flex items-center gap-3 hover:bg-[#f5efe6] rounded-xl transition"
+                    >
+                      <div className="relative w-9 h-9 rounded-lg overflow-hidden bg-gray-50 flex-shrink-0 border border-gray-100">
+                        <Image
+                          src={prod.images?.[0] || prod.image || '/logo.png'}
+                          alt={prod.name}
+                          fill
+                          sizes="36px"
+                          className="object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-gray-900 truncate">{prod.name}</p>
+                        <p className="text-[11px] font-bold text-[#01422e]">₹{prod.price}</p>
+                      </div>
+                    </Link>
+                  ))
+                ) : (
+                  <p className="p-3 text-xs text-gray-500 text-center">No matching products found.</p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Mobile Delivery Strip + Pill Search Bar (Matches Reference Image) */}
         <div className="md:hidden pb-2.5 pt-0.5 space-y-2 relative">
@@ -896,34 +978,32 @@ export default function Navbar() {
 
       {/* Full-Screen Mobile Drawer Overlay (Rendered outside header so background page is never visible or scrollable) */}
       {mobileMenuOpen && (
-        <div className="xl:hidden fixed inset-0 z-[9999] bg-white flex flex-col w-full h-[100dvh] overflow-hidden overscroll-contain animate-fade-in">
+        <div className="lg:hidden fixed inset-0 z-[9999] bg-white flex flex-col w-full h-[100dvh] overflow-hidden overscroll-contain animate-fade-in">
           {/* Drawer Top Header Bar */}
-          <div className="flex items-center justify-between px-4 py-3.5 border-b border-agri-cream-dark bg-[#fcfaf7] flex-shrink-0">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-agri-cream-dark bg-[#fcfaf7] flex-shrink-0">
             <Link
               href="/"
               onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-2"
+              className="inline-flex flex-col items-center text-center"
             >
-              <div className="relative w-7 h-7 flex items-center justify-center flex-shrink-0">
+              <div className="relative w-5 h-5 flex items-center justify-center flex-shrink-0">
                 <Image
                   src="/logo.png"
                   alt="Agrivedam Logo"
                   fill
-                  sizes="28px"
+                  sizes="20px"
                   className="object-contain"
                 />
               </div>
-              <div className="flex flex-col">
-                <span className="font-agrivedam-logo text-[19px] text-[#113c1a] leading-none">
-                  AGRIVEDAM
-                </span>
-                <span
-                  style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
-                  className="font-agrivedam-tagline text-[7px] tracking-[0.16em] text-agri-gold-dark font-bold uppercase mt-0.5 leading-none"
-                >
-                  FOR BETTER TOMORROW
-                </span>
-              </div>
+              <span className="font-agrivedam-logo font-bold text-[18px] text-[#113c1a] leading-none mt-0.5">
+                AGRIVEDAM
+              </span>
+              <span
+                style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
+                className="font-agrivedam-tagline text-[7px] tracking-[0.16em] text-agri-gold-dark font-bold uppercase mt-0.5 leading-none"
+              >
+                FOR BETTER TOMORROW
+              </span>
             </Link>
 
             <button

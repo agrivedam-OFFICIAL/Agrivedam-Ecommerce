@@ -1,7 +1,31 @@
 const IST_OFFSET_MS = 330 * 60 * 1000; // Asia/Kolkata UTC+05:30
 
 function round2(n) {
-  return Math.round((Number(n) || 0) * 100) / 100;
+  return Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+}
+
+function toPaise(v) {
+  return Math.max(0, Math.round((Number(v || 0) + Number.EPSILON) * 100));
+}
+
+function fromPaise(p) {
+  return Math.round(Number(p) || 0) / 100;
+}
+
+function getOrderGrossMerch(order) {
+  if (!order || order.isReplacement) return 0;
+  if (Number(order.subtotal) > 0) return round2(order.subtotal);
+  if (Array.isArray(order.items) && order.items.length > 0) {
+    const itemsPaise = order.items.reduce(
+      (sum, it) => sum + toPaise(it.price) * Math.max(1, Number(it.quantity) || 1),
+      0
+    );
+    if (itemsPaise > 0) return fromPaise(itemsPaise);
+  }
+  const payablePaise = toPaise(order.totalAmount) + toPaise(order.walletAmountApplied);
+  const deliveryPaise = toPaise(order.deliveryCharge);
+  const discountPaise = toPaise(order.discountAmount);
+  return fromPaise(Math.max(0, payablePaise - deliveryPaise + discountPaise));
 }
 
 function getISTParts(dateInput = new Date()) {
@@ -230,26 +254,37 @@ function stripGst(amount, explicitGst = 0, grossReference = 0) {
 
 function isFailedPayment(order) {
   const ps = String(order.paymentStatus || '').toLowerCase();
-  return ps === 'failed' || ps === 'declined';
+  return ps === 'failed' || ps === 'declined' || ps === 'payment failed';
+}
+
+function isAbandonedPrepaid(order) {
+  const method = String(order.paymentMethod || 'COD').toUpperCase();
+  const ps = String(order.paymentStatus || 'Pending').toLowerCase();
+  return (
+    method !== 'COD' &&
+    method !== 'WALLET' &&
+    ps === 'pending' &&
+    !order.razorpayPaymentId &&
+    !(Number(order.walletAmountApplied) > 0 && Number(order.totalAmount) === 0)
+  );
 }
 
 function isRecognizedSaleOrder(order) {
+  if (!order) return false;
+  if (order.isReplacement) return false;
   if (isFailedPayment(order)) return false;
   if (order.currentStatus === 'Cancelled') return false;
-  const method = String(order.paymentMethod || 'COD').toUpperCase();
-  const ps = String(order.paymentStatus || 'Pending').toLowerCase();
-  // Prepaid orders with Pending payment and no Razorpay ID are abandoned attempts, not recognized sales
-  if (method !== 'COD' && ps === 'pending' && !order.razorpayPaymentId && !(Number(order.walletAmountApplied) > 0 && Number(order.totalAmount) === 0)) {
-    return false;
-  }
+  if (isAbandonedPrepaid(order)) return false;
   return true;
 }
 
 function classifyPaymentMode(order) {
-  const raw = String(order.paymentMethod || 'COD').toLowerCase();
+  const raw = String(order.paymentMethod || 'COD').toLowerCase().trim();
+  if (raw === 'wallet') return 'Wallet';
   if (raw.includes('upi')) return 'UPI';
   if (raw.includes('card')) return 'Card';
   if (raw.includes('cod') || raw.includes('cash')) return 'COD';
+  if (raw === 'online' || raw.includes('razorpay') || raw.includes('netbank') || raw.includes('prepaid')) return 'Online';
   return 'Other';
 }
 
@@ -273,44 +308,131 @@ function resolveItemCategory(item, lookup) {
   return 'Vedic Staples';
 }
 
-function computeKpisForWindow({ orders, users, windowStart, windowEnd }) {
+function computeKpisForWindow({ orders, users, returnRequests = [], windowStart, windowEnd }) {
   const ordersInWindow = orders.filter((o) => inWindow(o.createdAt, windowStart, windowEnd));
+  const orderById = new Map();
+  for (const o of orders) {
+    if (o._id) orderById.set(String(o._id), o);
+    if (o.orderNumber) orderById.set(String(o.orderNumber), o);
+  }
 
   // Total Sales (gross recognized merchandise sales before discounts & returns, excl. GST)
   const recognizedOrders = ordersInWindow.filter(isRecognizedSaleOrder);
 
-  let totalSalesExclGst = 0;
-  let totalDiscountsExclGst = 0;
-  let completedReturnsExclGst = 0;
+  let totalSalesExclGstPaise = 0;
+  let totalDiscountsExclGstPaise = 0;
 
   for (const o of recognizedOrders) {
-    const grossMerch = Number(o.subtotal || Math.max(0, Number(o.totalAmount || 0) - Number(o.deliveryCharge || 0) + Number(o.discountAmount || 0)));
+    const grossMerch = getOrderGrossMerch(o);
     const gst = Number(o.gstAmount || 0);
-    totalSalesExclGst += stripGst(grossMerch, gst, grossMerch);
-    totalDiscountsExclGst += stripGst(Number(o.discountAmount || 0), gst, grossMerch);
+    totalSalesExclGstPaise += toPaise(stripGst(grossMerch, gst, grossMerch));
+    totalDiscountsExclGstPaise += toPaise(stripGst(Number(o.discountAmount || 0), gst, grossMerch));
   }
 
-  // Returns in period (check returnRequestedAt / returnedAt or order creation)
-  const returnOrdersInWindow = orders.filter((o) => {
+  // Reconcile Returns & Refunds cleanly across ReturnRequest records + legacy Order fields
+  const orderIdsWithReturnDocs = new Set(
+    (returnRequests || []).map((r) => String(r.orderId || '')).filter(Boolean)
+  );
+
+  let completedReturnsExclGstPaise = 0;
+  let returnCasesInWindowCount = 0;
+  let requestedReturnCasesCount = 0;
+  let completedReturnCasesCount = 0;
+
+  let processedRefundAmountPaise = 0;
+  let processedRefundCount = 0;
+  let pendingRefundAmountPaise = 0;
+  let pendingRefundCount = 0;
+
+  // Track capped return amounts per order when multiple partial ReturnRequests exist
+  const cumulativeReturnPaiseByOrder = new Map();
+
+  for (const ret of returnRequests || []) {
+    const status = String(ret.status || '').toLowerCase();
+    if (status === 'rejected' || status === 'cancelled') continue;
+    const ord = orderById.get(String(ret.orderId || '')) || orderById.get(String(ret.orderNumber || ''));
+    const isCancelledOrd = ord?.currentStatus === 'Cancelled';
+    const isReplacementCase = ret.refund?.method === 'replacement';
+    const refDate =
+      status === 'completed' || status === 'closed'
+        ? (ret.closedAt || ret.updatedAt || ret.createdAt)
+        : (ret.createdAt || ret.updatedAt);
+
+    if (inWindow(refDate, windowStart, windowEnd)) {
+      returnCasesInWindowCount += 1;
+      if (['completed', 'closed'].includes(status)) {
+        completedReturnCasesCount += 1;
+        if (!isCancelledOrd && !isReplacementCase) {
+          const ordIdKey = String(ret.orderId || ret.orderNumber || ret._id);
+          const rawRetAmt = Number(ret.refund?.approvedAmount ?? ret.refund?.calculatedAmount ?? 0);
+          const grossMerch = ord ? getOrderGrossMerch(ord) : rawRetAmt;
+          const gst = Number(ord?.gstAmount || 0);
+          const netOrderMerchCapPaise = ord
+            ? Math.max(0, toPaise(grossMerch) - toPaise(ord.discountAmount || 0))
+            : toPaise(rawRetAmt);
+          const prevUsed = cumulativeReturnPaiseByOrder.get(ordIdKey) || 0;
+          const allowedRawPaise = Math.max(0, Math.min(toPaise(rawRetAmt), netOrderMerchCapPaise - prevUsed));
+          cumulativeReturnPaiseByOrder.set(ordIdKey, prevUsed + allowedRawPaise);
+          completedReturnsExclGstPaise += toPaise(stripGst(fromPaise(allowedRawPaise), gst, grossMerch || rawRetAmt));
+        }
+      } else {
+        requestedReturnCasesCount += 1;
+      }
+    }
+
+    // Track Refunds from ReturnRequests
+    const refundSt = String(ret.refund?.status || '').toLowerCase();
+    if (!isReplacementCase && refundSt && !['not_applicable', 'waived'].includes(refundSt)) {
+      const refundDate = ret.refund?.processedAt || ret.refund?.initiatedAt || ret.updatedAt || ret.createdAt;
+      if (inWindow(refundDate, windowStart, windowEnd)) {
+        const refAmtPaise = refundSt === 'processed'
+          ? toPaise(ret.refund?.approvedAmount || 0)
+          : toPaise(ret.refund?.approvedAmount ?? ret.refund?.calculatedAmount ?? 0);
+        if (refundSt === 'processed') {
+          processedRefundAmountPaise += refAmtPaise;
+          processedRefundCount += 1;
+        } else if (['pending', 'initiated', 'failed'].includes(refundSt)) {
+          pendingRefundAmountPaise += refAmtPaise;
+          pendingRefundCount += 1;
+        }
+      }
+    }
+  }
+
+  // Fallback for Orders without ReturnRequest docs (legacy returns or pre-dispatch cancellations)
+  const returnOrdersFallback = orders.filter((o) => {
+    if (orderIdsWithReturnDocs.has(String(o._id))) return false;
     const rs = o.returnStatus || 'None';
     if (rs === 'None' || rs === 'Rejected') return false;
     const refDate = o.returnedAt || o.returnRequestedAt || o.createdAt;
     return inWindow(refDate, windowStart, windowEnd);
   });
 
-  const completedReturnOrders = returnOrdersInWindow.filter((o) => o.returnStatus === 'Completed');
-  const requestedReturnOrders = returnOrdersInWindow.filter((o) => ['Requested', 'Approved'].includes(o.returnStatus));
-
-  for (const o of completedReturnOrders) {
-    const retRaw = Number(o.returnAmount || Math.max(0, Number(o.totalAmount || 0) - Number(o.deliveryCharge || 0)));
-    completedReturnsExclGst += stripGst(retRaw, Number(o.gstAmount || 0), Number(o.subtotal || retRaw));
+  for (const o of returnOrdersFallback) {
+    returnCasesInWindowCount += 1;
+    if (o.returnStatus === 'Completed') {
+      completedReturnCasesCount += 1;
+      if (o.currentStatus !== 'Cancelled' && o.refundMethod !== 'replacement') {
+        const grossMerch = getOrderGrossMerch(o);
+        const netCap = Math.max(0, grossMerch - Number(o.discountAmount || 0));
+        const retRaw = o.returnAmount !== undefined && o.returnAmount !== null
+          ? Math.min(netCap, Number(o.returnAmount || 0))
+          : netCap;
+        completedReturnsExclGstPaise += toPaise(stripGst(retRaw, Number(o.gstAmount || 0), grossMerch || retRaw));
+      }
+    } else if (['Requested', 'Approved'].includes(o.returnStatus)) {
+      requestedReturnCasesCount += 1;
+    }
   }
 
-  const netRevenueExclGst = Math.max(0, round2(totalSalesExclGst - totalDiscountsExclGst - completedReturnsExclGst));
+  const totalSalesExclGst = fromPaise(totalSalesExclGstPaise);
+  const totalDiscountsExclGst = fromPaise(totalDiscountsExclGstPaise);
+  const completedReturnsExclGst = fromPaise(completedReturnsExclGstPaise);
+  const netRevenueExclGst = Math.max(0, fromPaise(totalSalesExclGstPaise - totalDiscountsExclGstPaise - completedReturnsExclGstPaise));
 
-  // Pending Orders in period
+  // Pending Orders in period (exclude Delivered, Cancelled, Failed, or abandoned prepaid attempts)
   const pendingOrdersList = ordersInWindow.filter(
-    (o) => !['Delivered', 'Cancelled'].includes(o.currentStatus)
+    (o) => !['Delivered', 'Cancelled'].includes(o.currentStatus) && !isFailedPayment(o) && !isAbandonedPrepaid(o)
   );
 
   // Delivered Orders in period
@@ -369,21 +491,29 @@ function computeKpisForWindow({ orders, users, windowStart, windowEnd }) {
     }
   }
 
-  // Refunds in period
-  const refundOrdersInWindow = orders.filter((o) => {
+  // Refunds in period: include pre-dispatch cancellations & legacy orders not already accounted for by ReturnRequest docs
+  const refundOrdersFallback = orders.filter((o) => {
+    if (orderIdsWithReturnDocs.has(String(o._id))) return false;
     const st = o.refundStatus || 'None';
     if (st === 'None' || st === 'Rejected') return false;
     return inWindow(o.refundedAt || o.refundRequestedAt || o.cancelledAt || o.createdAt, windowStart, windowEnd);
   });
-  const processedRefunds = refundOrdersInWindow.filter((o) => o.refundStatus === 'Refunded');
-  const pendingRefunds = refundOrdersInWindow.filter((o) => ['Requested', 'Approved'].includes(o.refundStatus));
+  for (const o of refundOrdersFallback) {
+    const maxRefundable = toPaise(o.totalAmount || 0) + toPaise(o.walletAmountApplied || 0);
+    const refPaise = o.refundAmount !== undefined && o.refundAmount !== null
+      ? Math.min(maxRefundable, toPaise(o.refundAmount))
+      : maxRefundable;
+    if (o.refundStatus === 'Refunded') {
+      processedRefundAmountPaise += refPaise;
+      processedRefundCount += 1;
+    } else if (['Requested', 'Approved'].includes(o.refundStatus)) {
+      pendingRefundAmountPaise += refPaise;
+      pendingRefundCount += 1;
+    }
+  }
 
-  const totalRefundAmount = round2(
-    processedRefunds.reduce((sum, o) => sum + Number(o.refundAmount || o.totalAmount || 0), 0)
-  );
-  const pendingRefundAmount = round2(
-    pendingRefunds.reduce((sum, o) => sum + Number(o.refundAmount || o.totalAmount || 0), 0)
-  );
+  const totalRefundAmount = fromPaise(processedRefundAmountPaise);
+  const pendingRefundAmount = fromPaise(pendingRefundAmountPaise);
 
   // Customers (never count admin/head/manager)
   const customerUsers = users.filter((u) => !['admin', 'head', 'manager'].includes(String(u.role || 'user').toLowerCase()));
@@ -394,7 +524,7 @@ function computeKpisForWindow({ orders, users, windowStart, windowEnd }) {
     totalDiscounts: round2(totalDiscountsExclGst),
     completedReturnsAmount: round2(completedReturnsExclGst),
     netRevenue: round2(netRevenueExclGst),
-    totalOrders: ordersInWindow.length,
+    totalOrders: ordersInWindow.filter((o) => !o.isReplacement && !isAbandonedPrepaid(o)).length,
     totalCustomers: customerUsers.length,
     newCustomers: newCustomersInWindow.length,
     pendingOrders: pendingOrdersList.length,
@@ -411,12 +541,12 @@ function computeKpisForWindow({ orders, users, windowStart, windowEnd }) {
     },
     managerWiseCancellations: Array.from(managerCancellationsMap.values()).sort((a, b) => b.count - a.count),
     totalRefunds: totalRefundAmount,
-    processedRefundCount: processedRefunds.length,
+    processedRefundCount,
     pendingRefundAmount,
-    pendingRefundCount: pendingRefunds.length,
-    totalReturns: returnOrdersInWindow.length,
-    returnRequestsCount: requestedReturnOrders.length,
-    completedReturnsCount: completedReturnOrders.length,
+    pendingRefundCount,
+    totalReturns: returnCasesInWindowCount,
+    returnRequestsCount: requestedReturnCasesCount,
+    completedReturnsCount: completedReturnCasesCount,
     ordersInWindow,
     pendingOrdersList,
     cancelledOrdersList,
@@ -430,7 +560,7 @@ function calcDeltaPercent(current, previous) {
   return round2(((current - previous) / previous) * 100);
 }
 
-function buildSalesTimeline({ ordersInWindow, start, end, granularity }) {
+function buildSalesTimeline({ orders = [], ordersInWindow, returnRequests = [], start, end, granularity }) {
   const buckets = new Map();
 
   // Pre-seed buckets so timeline has continuous zero-filled points
@@ -483,42 +613,93 @@ function buildSalesTimeline({ ordersInWindow, start, end, granularity }) {
     }
   }
 
-  for (const ord of ordersInWindow) {
-    let targetBucket = null;
-    if (granularity === 'monthly') {
-      targetBucket = buckets.get(formatISTMonthKey(ord.createdAt));
-    } else if (granularity === 'weekly') {
-      const t = new Date(ord.createdAt).getTime();
+  const pickBucket = (dateInput) => {
+    if (!dateInput) return null;
+    if (granularity === 'monthly') return buckets.get(formatISTMonthKey(dateInput));
+    if (granularity === 'weekly') {
+      const t = new Date(dateInput).getTime();
       for (const b of buckets.values()) {
-        if (t >= b.startMs && t <= b.endMs) {
-          targetBucket = b;
-          break;
-        }
+        if (t >= b.startMs && t <= b.endMs) return b;
       }
-    } else {
-      targetBucket = buckets.get(formatISTDateKey(ord.createdAt));
+      return null;
     }
+    return buckets.get(formatISTDateKey(dateInput));
+  };
 
+  for (const ord of ordersInWindow) {
+    if (ord.isReplacement || isAbandonedPrepaid(ord)) continue;
+    const targetBucket = pickBucket(ord.createdAt);
     if (!targetBucket) continue;
     targetBucket.ordersCount += 1;
 
     if (isRecognizedSaleOrder(ord)) {
-      const grossMerch = Number(ord.subtotal || Math.max(0, Number(ord.totalAmount || 0) - Number(ord.deliveryCharge || 0) + Number(ord.discountAmount || 0)));
+      const grossMerch = getOrderGrossMerch(ord);
       const gst = Number(ord.gstAmount || 0);
       const salesExcl = stripGst(grossMerch, gst, grossMerch);
       const discExcl = stripGst(Number(ord.discountAmount || 0), gst, grossMerch);
-      const retExcl = ord.returnStatus === 'Completed'
-        ? stripGst(Number(ord.returnAmount || grossMerch), gst, grossMerch)
-        : 0;
 
       targetBucket.totalSales = round2(targetBucket.totalSales + salesExcl);
       targetBucket.discounts = round2(targetBucket.discounts + discExcl);
-      targetBucket.returns = round2(targetBucket.returns + retExcl);
-      targetBucket.netRevenue = round2(targetBucket.netRevenue + Math.max(0, salesExcl - discExcl - retExcl));
     }
   }
 
-  return Array.from(buckets.values()).map(({ startMs, endMs, ...rest }) => rest);
+  // Attribute completed monetary returns cleanly onto their return date bucket
+  const allOrders = orders.length ? orders : ordersInWindow;
+  const orderById = new Map();
+  for (const o of allOrders) {
+    if (o._id) orderById.set(String(o._id), o);
+    if (o.orderNumber) orderById.set(String(o.orderNumber), o);
+  }
+  const orderIdsWithReturnDocs = new Set(
+    (returnRequests || []).map((r) => String(r.orderId || '')).filter(Boolean)
+  );
+  const cumulativeReturnPaiseByOrder = new Map();
+
+  for (const ret of returnRequests || []) {
+    const status = String(ret.status || '').toLowerCase();
+    if (!['completed', 'closed'].includes(status)) continue;
+    if (ret.refund?.method === 'replacement') continue;
+    const ord = orderById.get(String(ret.orderId || '')) || orderById.get(String(ret.orderNumber || ''));
+    if (ord?.currentStatus === 'Cancelled') continue;
+    const retDate = ret.closedAt || ret.updatedAt || ret.createdAt;
+    if (!inWindow(retDate, start, end)) continue;
+    const targetBucket = pickBucket(retDate);
+    if (!targetBucket) continue;
+
+    const ordIdKey = String(ret.orderId || ret.orderNumber || ret._id);
+    const rawRetAmt = Number(ret.refund?.approvedAmount ?? ret.refund?.calculatedAmount ?? 0);
+    const grossMerch = ord ? getOrderGrossMerch(ord) : rawRetAmt;
+    const gst = Number(ord?.gstAmount || 0);
+    const netCapPaise = ord
+      ? Math.max(0, toPaise(grossMerch) - toPaise(ord.discountAmount || 0))
+      : toPaise(rawRetAmt);
+    const prevUsed = cumulativeReturnPaiseByOrder.get(ordIdKey) || 0;
+    const allowedPaise = Math.max(0, Math.min(toPaise(rawRetAmt), netCapPaise - prevUsed));
+    cumulativeReturnPaiseByOrder.set(ordIdKey, prevUsed + allowedPaise);
+    const retExcl = stripGst(fromPaise(allowedPaise), gst, grossMerch || rawRetAmt);
+    targetBucket.returns = round2(targetBucket.returns + retExcl);
+  }
+
+  for (const ord of allOrders) {
+    if (orderIdsWithReturnDocs.has(String(ord._id))) continue;
+    if (ord.returnStatus !== 'Completed' || ord.currentStatus === 'Cancelled' || ord.refundMethod === 'replacement') continue;
+    const retDate = ord.returnedAt || ord.returnRequestedAt || ord.createdAt;
+    if (!inWindow(retDate, start, end)) continue;
+    const targetBucket = pickBucket(retDate);
+    if (!targetBucket) continue;
+    const grossMerch = getOrderGrossMerch(ord);
+    const netCap = Math.max(0, grossMerch - Number(ord.discountAmount || 0));
+    const retRaw = ord.returnAmount !== undefined && ord.returnAmount !== null
+      ? Math.min(netCap, Number(ord.returnAmount || 0))
+      : netCap;
+    const retExcl = stripGst(retRaw, Number(ord.gstAmount || 0), grossMerch || retRaw);
+    targetBucket.returns = round2(targetBucket.returns + retExcl);
+  }
+
+  return Array.from(buckets.values()).map(({ startMs, endMs, ...rest }) => ({
+    ...rest,
+    netRevenue: Math.max(0, round2(rest.totalSales - rest.discounts - rest.returns)),
+  }));
 }
 
 function buildCategorySales({ ordersInWindow, categories, products }) {
@@ -533,11 +714,11 @@ function buildCategorySales({ ordersInWindow, categories, products }) {
     }
   }
 
-  let totalCategorySales = 0;
+  let totalCategorySalesPaise = 0;
 
   for (const ord of ordersInWindow) {
     if (!isRecognizedSaleOrder(ord)) continue;
-    const grossMerch = Number(ord.subtotal || 0);
+    const grossMerch = getOrderGrossMerch(ord);
     const gst = Number(ord.gstAmount || 0);
     const items = Array.isArray(ord.items) ? ord.items : [];
 
@@ -554,10 +735,11 @@ function buildCategorySales({ ordersInWindow, categories, products }) {
       entry.totalSales = round2(entry.totalSales + lineSalesExclGst);
       entry.unitsSold += qty;
       entry.ordersSet.add(String(ord._id || ord.orderNumber));
-      totalCategorySales = round2(totalCategorySales + lineSalesExclGst);
+      totalCategorySalesPaise += toPaise(lineSalesExclGst);
     }
   }
 
+  const totalCategorySales = fromPaise(totalCategorySalesPaise);
   return Array.from(catMap.values())
     .map((entry) => ({
       category: entry.category,
@@ -569,72 +751,98 @@ function buildCategorySales({ ordersInWindow, categories, products }) {
     .sort((a, b) => b.totalSales - a.totalSales);
 }
 
-function buildPaymentModeBreakdown(ordersInWindow) {
+function buildPaymentModeBreakdown(ordersInWindow, returnRequests = []) {
   const modes = {
-    UPI: { mode: 'UPI', collectedAmount: 0, ordersCount: 0, pendingCodAmount: 0, pendingCodCount: 0 },
+    Online: { mode: 'Online', collectedAmount: 0, ordersCount: 0, pendingCodAmount: 0, pendingCodCount: 0 },
     COD: { mode: 'COD', collectedAmount: 0, ordersCount: 0, pendingCodAmount: 0, pendingCodCount: 0 },
+    Wallet: { mode: 'Wallet', collectedAmount: 0, ordersCount: 0, pendingCodAmount: 0, pendingCodCount: 0 },
+    UPI: { mode: 'UPI', collectedAmount: 0, ordersCount: 0, pendingCodAmount: 0, pendingCodCount: 0 },
     Card: { mode: 'Card', collectedAmount: 0, ordersCount: 0, pendingCodAmount: 0, pendingCodCount: 0 },
     Other: { mode: 'Other', collectedAmount: 0, ordersCount: 0, pendingCodAmount: 0, pendingCodCount: 0 },
   };
 
   let failedExcludedCount = 0;
-  let refundsSeparateAmount = 0;
+  let refundsSeparatePaise = 0;
   let refundsSeparateCount = 0;
+
+  const processedReturnsByOrderId = new Map();
+  for (const ret of returnRequests || []) {
+    if (ret.refund?.method === 'replacement') continue;
+    if (String(ret.refund?.status || '').toLowerCase() !== 'processed') continue;
+    const key = String(ret.orderId || '');
+    if (!key) continue;
+    const prev = processedReturnsByOrderId.get(key) || { paise: 0, count: 0 };
+    prev.paise += toPaise(ret.refund?.approvedAmount || 0);
+    prev.count += 1;
+    processedReturnsByOrderId.set(key, prev);
+  }
 
   for (const ord of ordersInWindow) {
     if (isFailedPayment(ord)) {
       failedExcludedCount++;
       continue;
     }
+    if (isAbandonedPrepaid(ord) || ord.isReplacement) continue;
 
-    const walletApplied = Number(ord.walletAmountApplied || 0);
-    const primaryPayable = Number(ord.totalAmount || 0);
-    const total = primaryPayable + walletApplied;
-    if (ord.refundStatus === 'Refunded') {
-      refundsSeparateAmount = round2(refundsSeparateAmount + Number(ord.refundAmount || total));
-      refundsSeparateCount++;
+    const walletAppliedPaise = toPaise(ord.walletAmountApplied || 0);
+    const primaryPayablePaise = toPaise(ord.totalAmount || 0);
+    const totalOrderPaise = primaryPayablePaise + walletAppliedPaise;
+
+    const retRefundInfo = processedReturnsByOrderId.get(String(ord._id || ''));
+    if (retRefundInfo) {
+      refundsSeparatePaise += retRefundInfo.paise;
+      refundsSeparateCount += retRefundInfo.count;
+    } else if (ord.refundStatus === 'Refunded') {
+      const refAmt = ord.refundAmount !== undefined && ord.refundAmount !== null
+        ? Math.min(totalOrderPaise, toPaise(ord.refundAmount))
+        : totalOrderPaise;
+      refundsSeparatePaise += refAmt;
+      refundsSeparateCount += 1;
     }
 
     if (ord.currentStatus === 'Cancelled') continue;
 
-    // Split payment allocation: allocate wallet portion to Other and remaining payable to primary method
-    if (walletApplied > 0) {
-      modes.Other.collectedAmount = round2(modes.Other.collectedAmount + walletApplied);
-      if (primaryPayable <= 0) {
-        modes.Other.ordersCount += 1;
+    // Split payment allocation: allocate wallet portion explicitly to Wallet and remaining payable to primary method
+    if (walletAppliedPaise > 0) {
+      modes.Wallet.collectedAmount = fromPaise(toPaise(modes.Wallet.collectedAmount) + walletAppliedPaise);
+      if (primaryPayablePaise <= 0) {
+        modes.Wallet.ordersCount += 1;
       }
     }
 
-    if (primaryPayable > 0) {
+    if (primaryPayablePaise > 0) {
       const bucketKey = classifyPaymentMode(ord);
-      const bucket = modes[bucketKey];
+      const bucket = modes[bucketKey] || modes.Other;
       const ps = String(ord.paymentStatus || 'Pending').toLowerCase();
 
       if (bucketKey === 'COD') {
         const isCollected = ps === 'completed' || ps === 'refunded' || ord.currentStatus === 'Delivered';
         if (isCollected) {
-          bucket.collectedAmount = round2(bucket.collectedAmount + primaryPayable);
+          bucket.collectedAmount = fromPaise(toPaise(bucket.collectedAmount) + primaryPayablePaise);
           bucket.ordersCount += 1;
         } else {
-          bucket.pendingCodAmount = round2(bucket.pendingCodAmount + primaryPayable);
+          bucket.pendingCodAmount = fromPaise(toPaise(bucket.pendingCodAmount) + primaryPayablePaise);
           bucket.pendingCodCount += 1;
         }
       } else {
-        // Prepaid modes: only count actual received collections
         const isReceived = ps === 'completed' || ps === 'refunded' || Boolean(ord.razorpayPaymentId);
         if (isReceived) {
-          bucket.collectedAmount = round2(bucket.collectedAmount + primaryPayable);
+          bucket.collectedAmount = fromPaise(toPaise(bucket.collectedAmount) + primaryPayablePaise);
           bucket.ordersCount += 1;
         }
       }
     }
   }
 
-  const totalCollected = round2(
-    Object.values(modes).reduce((sum, m) => sum + m.collectedAmount, 0)
-  );
+  const totalCollectedPaise = Object.values(modes).reduce((sum, m) => sum + toPaise(m.collectedAmount), 0);
+  const totalCollected = fromPaise(totalCollectedPaise);
 
-  const slices = Object.values(modes).map((m) => ({
+  const activeSlices = Object.values(modes).filter(
+    (m) => m.collectedAmount > 0 || m.ordersCount > 0 || m.pendingCodAmount > 0 || m.pendingCodCount > 0
+  );
+  const displayPool = activeSlices.length > 0 ? activeSlices : [modes.Online, modes.COD, modes.Wallet];
+
+  const slices = displayPool.map((m) => ({
     ...m,
     percentage: totalCollected > 0 ? round2((m.collectedAmount / totalCollected) * 100) : 0,
   }));
@@ -645,7 +853,7 @@ function buildPaymentModeBreakdown(ordersInWindow) {
     pendingCodAmount: modes.COD.pendingCodAmount,
     pendingCodCount: modes.COD.pendingCodCount,
     failedExcludedCount,
-    refundsSeparateAmount,
+    refundsSeparateAmount: fromPaise(refundsSeparatePaise),
     refundsSeparateCount,
   };
 }
@@ -661,9 +869,7 @@ function buildAlertCenter({ orders, products, alertStates = [], role = 'head', a
   const hasModule = (mod) =>
     normalizedRole === 'admin' ||
     normalizedRole === 'head' ||
-    !Array.isArray(assignedModules) ||
-    assignedModules.length === 0 ||
-    assignedModules.includes(mod);
+    (Array.isArray(assignedModules) && assignedModules.includes(mod));
 
   const alerts = [];
 
@@ -856,7 +1062,7 @@ function buildAlertCenter({ orders, products, alertStates = [], role = 'head', a
   };
 }
 
-function generateDashboardOverview({ orders, products, categories, users, alertStates, activityLogs, queryParams, userRole, assignedModules }) {
+function generateDashboardOverview({ orders, products, categories, users, alertStates, activityLogs, returnRequests = [], queryParams, userRole, assignedModules }) {
   const windowInfo = resolveReportingWindow(queryParams);
   if (windowInfo.error) {
     return { success: false, message: windowInfo.error };
@@ -865,6 +1071,7 @@ function generateDashboardOverview({ orders, products, categories, users, alertS
   const current = computeKpisForWindow({
     orders,
     users,
+    returnRequests,
     windowStart: windowInfo.start,
     windowEnd: windowInfo.end,
   });
@@ -872,6 +1079,7 @@ function generateDashboardOverview({ orders, products, categories, users, alertS
   const previous = computeKpisForWindow({
     orders,
     users,
+    returnRequests,
     windowStart: windowInfo.prevStart,
     windowEnd: windowInfo.prevEnd,
   });
@@ -881,7 +1089,9 @@ function generateDashboardOverview({ orders, products, categories, users, alertS
   const outOfStockItems = products.filter((p) => Number(p.stock || 0) <= 0 || p.inStock === false || p.stockStatus === 'Out of Stock');
 
   const salesPerformance = buildSalesTimeline({
+    orders,
     ordersInWindow: current.ordersInWindow,
+    returnRequests,
     start: windowInfo.start,
     end: windowInfo.end,
     granularity: windowInfo.granularity,
@@ -893,7 +1103,7 @@ function generateDashboardOverview({ orders, products, categories, users, alertS
     products,
   });
 
-  const paymentBreakdown = buildPaymentModeBreakdown(current.ordersInWindow);
+  const paymentBreakdown = buildPaymentModeBreakdown(current.ordersInWindow, returnRequests);
 
   const alertCenter = buildAlertCenter({
     orders,
@@ -906,7 +1116,7 @@ function generateDashboardOverview({ orders, products, categories, users, alertS
   const normalizedRole = String(userRole || 'head').toLowerCase();
   const isHeadOrAdmin = ['admin', 'head'].includes(normalizedRole);
   const modList = Array.isArray(assignedModules) ? assignedModules : [];
-  const hasMod = (m) => isHeadOrAdmin || modList.length === 0 || modList.includes(m);
+  const hasMod = (m) => isHeadOrAdmin || modList.includes(m);
 
   const pendingOrdersPreview = hasMod('orders')
     ? current.pendingOrdersList
@@ -970,7 +1180,7 @@ function generateDashboardOverview({ orders, products, categories, users, alertS
           paymentStatus: o.paymentStatus || 'Pending',
           currentStatus: o.currentStatus,
           trackingNumber: o.trackingNumber || '',
-          subtotalExclGst: stripGst(Number(o.subtotal || o.totalAmount || 0), Number(o.gstAmount || 0), Number(o.subtotal || o.totalAmount || 0)),
+          subtotalExclGst: stripGst(getOrderGrossMerch(o), Number(o.gstAmount || 0), getOrderGrossMerch(o)),
           discountAmount: Number(o.discountAmount || 0),
           deliveryCharge: Number(o.deliveryCharge || 0),
           totalAmount: Number(o.totalAmount || 0),
@@ -1008,18 +1218,13 @@ function generateDashboardOverview({ orders, products, categories, users, alertS
     : [];
 
   const istNowYear = getISTParts(new Date()).year;
-  let minDataYear = Math.min(2024, istNowYear);
-  let maxDataYear = istNowYear + 5;
+  const yearSet = new Set([istNowYear]);
   for (const ord of orders) {
     if (!ord.createdAt) continue;
     const yr = getISTParts(ord.createdAt).year;
-    if (yr >= 2020 && yr < minDataYear) minDataYear = yr;
-    if (yr > maxDataYear) maxDataYear = yr;
+    if (yr >= 2020) yearSet.add(yr);
   }
-  const availableYears = [];
-  for (let y = minDataYear; y <= maxDataYear; y++) {
-    availableYears.push(y);
-  }
+  const availableYears = Array.from(yearSet).sort((a, b) => a - b);
 
   return {
     success: true,
@@ -1127,4 +1332,18 @@ function generateDashboardOverview({ orders, products, categories, users, alertS
 module.exports = {
   resolveReportingWindow,
   generateDashboardOverview,
+  getOrderGrossMerch,
+  isFailedPayment,
+  isAbandonedPrepaid,
+  isRecognizedSaleOrder,
+  classifyPaymentMode,
+  stripGst,
+  toPaise,
+  fromPaise,
+  round2,
+  getISTParts,
+  formatISTDateKey,
+  formatISTMonthKey,
+  istStartOfDay,
+  istEndOfDay,
 };
