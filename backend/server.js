@@ -18,7 +18,12 @@ app.use(cors({
   origin: '*',
   credentials: true
 }));
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, res, buf) => {
+    req.rawBody = buf.toString('utf8');
+  }
+}));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(morgan('dev'));
 
@@ -45,16 +50,20 @@ app.use('/api/categories', require('./routes/categoryRoutes'));
 app.use('/api/navbar', require('./routes/navbarRoutes'));
 app.use('/api/orders', require('./routes/orderRoutes'));
 app.use('/api/upload', require('./routes/uploadRoutes'));
+app.use('/api/admin/access', require('./routes/accessControlRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
 app.use('/api/hero', require('./routes/heroRoutes'));
 app.use('/api/about', require('./routes/aboutRoutes'));
 app.use('/api/only-for-you', require('./routes/onlyForYouRoutes'));
 app.use('/api/policies', require('./routes/policyRoutes'));
 app.use('/api/coupons', require('./routes/couponRoutes'));
+app.use('/api/combo-offers', require('./routes/comboOfferRoutes'));
 app.use('/api/feedback', require('./routes/feedbackRoutes'));
 app.use('/api/offers', require('./routes/offerRoutes'));
 app.use('/api/sales', require('./routes/salesRoutes'));
 app.use('/api/blogs', require('./routes/blogRoutes'));
+app.use('/api/returns', require('./routes/returnRoutes'));
+app.use('/api/documents', require('./routes/documentRoutes'));
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

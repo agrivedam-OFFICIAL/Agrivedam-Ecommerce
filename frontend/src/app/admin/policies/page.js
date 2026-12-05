@@ -1,11 +1,17 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { api } from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
 import AdminHeader from '../../../components/AdminHeader';
+import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
 import FeedbackBanner from '../../../components/FeedbackBanner';
-import { Shield, FileText, Truck, Save, CheckCircle, RefreshCw } from 'lucide-react';
+import { Shield, FileText, Truck, RefreshCw as RefundIcon, RotateCcw, XCircle, Save, RefreshCw } from 'lucide-react';
 
 export default function AdminPoliciesPage() {
+  const { isHead, canAccessModule, canPerformAction } = useAuth();
+  const canViewPolicies = isHead || canAccessModule('content');
+  const canEditPolicies = isHead || canPerformAction('content', 'edit');
+
   const [activeTab, setActiveTab] = useState('privacy');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -16,21 +22,32 @@ export default function AdminPoliciesPage() {
     privacyPolicy: '',
     termsOfService: '',
     shippingPolicy: '',
+    refundPolicy: '',
+    returnPolicy: '',
+    cancellationPolicy: '',
     updatedAt: null,
   });
 
   useEffect(() => {
+    if (!canViewPolicies) {
+      setLoading(false);
+      return;
+    }
     loadPolicies();
-  }, []);
+  }, [canViewPolicies]);
 
   const loadPolicies = async () => {
     setLoading(true);
     try {
-      const data = await api.getPolicies();
+      const res = await api.getPolicies();
+      const data = res?.policies || res || {};
       setPolicies({
         privacyPolicy: data.privacyPolicy || '',
         termsOfService: data.termsOfService || '',
         shippingPolicy: data.shippingPolicy || '',
+        refundPolicy: data.refundPolicy || '',
+        returnPolicy: data.returnPolicy || '',
+        cancellationPolicy: data.cancellationPolicy || '',
         updatedAt: data.updatedAt || null,
       });
     } catch (err) {
@@ -46,19 +63,26 @@ export default function AdminPoliciesPage() {
     setSuccessMsg('');
     setErrorMsg('');
     try {
-      const updated = await api.updatePolicies({
+      const res = await api.updatePolicies({
         privacyPolicy: policies.privacyPolicy,
         termsOfService: policies.termsOfService,
         shippingPolicy: policies.shippingPolicy,
+        refundPolicy: policies.refundPolicy,
+        returnPolicy: policies.returnPolicy,
+        cancellationPolicy: policies.cancellationPolicy,
       });
+      const updated = res?.policies || res || {};
       setPolicies((prev) => ({
         ...prev,
-        privacyPolicy: updated.privacyPolicy,
-        termsOfService: updated.termsOfService,
-        shippingPolicy: updated.shippingPolicy,
-        updatedAt: updated.updatedAt,
+        privacyPolicy: updated.privacyPolicy ?? prev.privacyPolicy,
+        termsOfService: updated.termsOfService ?? prev.termsOfService,
+        shippingPolicy: updated.shippingPolicy ?? prev.shippingPolicy,
+        refundPolicy: updated.refundPolicy ?? prev.refundPolicy,
+        returnPolicy: updated.returnPolicy ?? prev.returnPolicy,
+        cancellationPolicy: updated.cancellationPolicy ?? prev.cancellationPolicy,
+        updatedAt: updated.updatedAt || new Date().toISOString(),
       }));
-      setSuccessMsg('Policy updated successfully and live on the website!');
+      setSuccessMsg('All policies updated successfully and live on the website!');
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err) {
       console.error('Failed to save policies:', err);
@@ -70,17 +94,24 @@ export default function AdminPoliciesPage() {
 
   const tabs = [
     { id: 'privacy', label: 'Privacy Policy', field: 'privacyPolicy', icon: Shield, url: '/privacy' },
-    { id: 'terms', label: 'Terms of Service', field: 'termsOfService', icon: FileText, url: '/terms' },
-    { id: 'shipping', label: 'Shipping & Delivery', field: 'shippingPolicy', icon: Truck, url: '/shipping' },
+    { id: 'terms', label: 'Terms & Conditions', field: 'termsOfService', icon: FileText, url: '/terms' },
+    { id: 'shipping', label: 'Shipping Policy', field: 'shippingPolicy', icon: Truck, url: '/shipping' },
+    { id: 'refund', label: 'Refund Policy', field: 'refundPolicy', icon: RefundIcon, url: '/refund' },
+    { id: 'return', label: 'Return Policy', field: 'returnPolicy', icon: RotateCcw, url: '/returns' },
+    { id: 'cancel', label: 'Cancellation Policy', field: 'cancellationPolicy', icon: XCircle, url: '/cancel-order' },
   ];
 
   const currentTab = tabs.find((t) => t.id === activeTab) || tabs[0];
+
+  if (!canViewPolicies) {
+    return <ModuleAccessDenied moduleTitle="Policies & Legal Content" />;
+  }
 
   return (
     <>
       <AdminHeader
         title="Policies & Legal Content"
-        subtitle="Admin controls for public Privacy Policy, Terms of Service, and Shipping & Delivery pages"
+        subtitle="Admin controls for Privacy Policy, Terms & Conditions, Shipping Policy, Refund Policy, Return Policy & Cancellation Policy"
       />
 
       <main className="p-4 sm:p-6 lg:p-8 space-y-6">
@@ -93,14 +124,16 @@ export default function AdminPoliciesPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </button>
-          <button
-            onClick={handleSave}
-            disabled={saving || loading}
-            className="px-4 py-2 text-xs font-semibold text-white bg-agri-green rounded-lg hover:bg-[#02402b] transition-colors inline-flex items-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
-          >
-            {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin text-agri-gold" /> : <Save className="w-3.5 h-3.5 text-agri-gold" />}
-            Save & Publish
-          </button>
+          {canEditPolicies && (
+            <button
+              onClick={handleSave}
+              disabled={saving || loading}
+              className="px-4 py-2 text-xs font-semibold text-white bg-agri-green rounded-lg hover:bg-[#02402b] transition-colors inline-flex items-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
+            >
+              {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin text-agri-gold" /> : <Save className="w-3.5 h-3.5 text-agri-gold" />}
+              Save &amp; Publish
+            </button>
+          )}
         </div>
 
       <FeedbackBanner

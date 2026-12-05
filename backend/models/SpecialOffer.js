@@ -86,6 +86,42 @@ const SpecialOfferSchema = new mongoose.Schema({
   footerDescription: { type: String, default: 'Rooted in timeless Vedic traditions, Agrivedam brings pure, unprocessed, and ethically sourced organic staples directly from our gaushalas and natural farms to your family table.' },
   footerCopyright: { type: String, default: '© 2026 Agrivedam. All rights reserved. Pure Organic Living.' },
 
+  // Footer Contact & Social Links (Editable by Admin)
+  footerAddress: { type: String, default: 'Agrivedam Natural Organic Farmhouse, Jaipur, Rajasthan - 302001' },
+  footerPhoneText: { type: String, default: '+91 9610058300 / WhatsApp Support' },
+  footerEmail: { type: String, default: 'care.agrivedam@gmail.com' },
+  socialFacebookUrl: { type: String, default: 'https://www.facebook.com/share/1FGGtqfbeE/' },
+  socialInstagramUrl: { type: String, default: 'https://www.instagram.com/agrivedam_organic?rpxt=MWVqcXVxZzFjbzI1cw==' },
+  socialWhatsappUrl: { type: String, default: 'https://wa.me/919610058300' },
+
+  // Customer Help & Support Desk + FAQs (Editable by Admin)
+  supportTitle: { type: String, default: 'Help & Support' },
+  supportSubtitle: { type: String, default: 'Reach our dedicated customer care desk anytime' },
+  supportPhone: { type: String, default: '+91 98765 43210' },
+  supportEmail: { type: String, default: 'care.agrivedam@gmail.com' },
+  supportWhatsapp: { type: String, default: '919876543210' },
+  supportHours: { type: String, default: 'Mon - Sat: 9:00 AM - 7:00 PM IST' },
+  supportFaqs: {
+    type: [{
+      q: { type: String, default: '' },
+      a: { type: String, default: '' }
+    }],
+    default: [
+      {
+        q: 'How does the Agrivedam Wallet work?',
+        a: 'Store credits from refunds and welcome rewards are stored in your Agrivedam Wallet. They can be applied during checkout to reduce your total payable amount.'
+      },
+      {
+        q: 'What is your cancellation and refund policy?',
+        a: 'You can cancel any unfulfilled order directly from the My Orders tab. You can choose instant refund to your Agrivedam Wallet or original payment method.'
+      },
+      {
+        q: 'How are your products tested and certified?',
+        a: 'Every batch of A2 Bilona Ghee and Chakki Fresh Atta is certified for purity, zero adulteration, and traditional wood-fired processing below 35°C.'
+      }
+    ]
+  },
+
   isActive: {
     type: Boolean,
     default: true

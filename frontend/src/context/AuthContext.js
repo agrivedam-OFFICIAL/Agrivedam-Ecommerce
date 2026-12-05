@@ -6,6 +6,50 @@ import { getCookie, setCookie, deleteCookie, clearAllAuthCookies } from '../lib/
 
 const AuthContext = createContext();
 
+const ADMIN_ROLES = ['admin', 'head', 'manager'];
+const HEAD_ROLES = ['admin', 'head'];
+const isAdminRole = (role) => ADMIN_ROLES.includes(String(role || '').toLowerCase());
+const isHeadRole = (role) => HEAD_ROLES.includes(String(role || '').toLowerCase());
+
+const MODULE_ALIAS_MAP = {
+  overview: 'dashboard',
+  dashboard: 'dashboard',
+  sales: 'sales',
+  accounts: 'sales',
+  accounting: 'sales',
+  products: 'products',
+  inventory: 'products',
+  feedback: 'products',
+  categories: 'products',
+  orders: 'orders',
+  shipping: 'orders',
+  returns: 'returns',
+  customers: 'customers',
+  users: 'customers',
+  media_farms: 'media_farms',
+  hero: 'media_farms',
+  about: 'media_farms',
+  'only-for-you': 'media_farms',
+  farms: 'media_farms',
+  media: 'media_farms',
+  content: 'content',
+  blogs: 'content',
+  documents: 'content',
+  policies: 'content',
+  coupons: 'content',
+  offers: 'content',
+  delivery: 'content',
+  navbar: 'content',
+  settings: 'settings',
+  audit: 'settings',
+  'activity-logs': 'settings',
+};
+
+function normalizeModuleKey(key) {
+  const k = String(key || '').trim().toLowerCase();
+  return MODULE_ALIAS_MAP[k] || k;
+}
+
 function isTokenExpired(token) {
   if (!token || typeof token !== 'string') return true;
   try {
@@ -70,7 +114,7 @@ export function AuthProvider({ children }) {
       const savedToken = localStorage.getItem('agrivedam_token') || getCookie('agrivedam_token');
       if (savedUserStr && savedToken) {
         const parsed = JSON.parse(savedUserStr);
-        if (parsed && parsed.role !== 'admin') {
+        if (parsed && !isAdminRole(parsed.role)) {
           setUser(parsed);
           setToken(savedToken);
         }
@@ -80,7 +124,7 @@ export function AuthProvider({ children }) {
       const savedAdminTok = localStorage.getItem('agrivedam_admin_token') || getCookie('agrivedam_admin_token');
       if (savedAdminStr && savedAdminTok) {
         const parsedAdmin = JSON.parse(savedAdminStr);
-        if (parsedAdmin && parsedAdmin.role === 'admin') {
+        if (parsedAdmin && isAdminRole(parsedAdmin.role)) {
           setAdminUser(parsedAdmin);
           setAdminToken(savedAdminTok);
         }
@@ -127,7 +171,7 @@ export function AuthProvider({ children }) {
             // Verify and refresh Admin profile in MongoDB in background
             try {
               const meRes = await api.getMe(adminTok);
-              if (meRes && meRes.success && meRes.user && meRes.user.role === 'admin') {
+              if (meRes && meRes.success && meRes.user && isAdminRole(meRes.user.role)) {
                 setAdminToken(adminTok);
                 setAdminUser(meRes.user);
                 try {
@@ -163,7 +207,7 @@ export function AuthProvider({ children }) {
             // Validate Customer User in MongoDB with explicit user token
             try {
               const meRes = await api.getMe(userTok);
-              if (meRes && meRes.success && meRes.user && meRes.user.role !== 'admin') {
+              if (meRes && meRes.success && meRes.user && !isAdminRole(meRes.user.role)) {
                 if (meRes.user.isBlocked) {
                   deleteCookie('agrivedam_token');
                   try {
@@ -306,7 +350,7 @@ export function AuthProvider({ children }) {
     const res = await api.login({ email, password });
     if (res && res.success && res.token) {
       const userData = res.user?._doc || res.user;
-      if (userData?.role === 'admin') {
+      if (isAdminRole(userData?.role)) {
         return {
           success: false,
           message: 'Invalid email or password. Please check your credentials and try again.'
@@ -345,11 +389,11 @@ export function AuthProvider({ children }) {
   };
 
   // Admin Dashboard Login (Strictly for Admin at /admin)
-  const adminLogin = async (email, password) => {
-    const res = await api.adminLogin({ email, password });
+  const adminLogin = async (email, password, totpCode = '') => {
+    const res = await api.adminLogin({ email, password, ...(totpCode ? { totpCode } : {}) });
     if (res && res.success && res.token) {
       const adminData = res.user?._doc || res.user;
-      if (adminData?.role !== 'admin') {
+      if (!isAdminRole(adminData?.role)) {
         return { success: false, message: 'Access Denied: This account does not possess Admin privileges.' };
       }
       setCookie('agrivedam_admin_token', res.token);
@@ -361,7 +405,11 @@ export function AuthProvider({ children }) {
       setAdminUser(adminData);
       return { success: true, user: adminData };
     }
-    return { success: false, message: res?.message || 'Invalid admin credentials' };
+    return {
+      success: false,
+      requiresMfa: Boolean(res?.requiresMfa),
+      message: res?.message || 'Invalid admin credentials',
+    };
   };
 
   // Admin Dashboard Register (First-time setup in MongoDB)
@@ -389,7 +437,7 @@ export function AuthProvider({ children }) {
     const res = await api.verifyOtpLogin({ email, otp });
     if (res && res.success && res.token && res.user) {
       const userData = res.user?._doc || res.user;
-      if (userData?.role === 'admin') {
+      if (isAdminRole(userData?.role)) {
         setCookie('agrivedam_admin_token', res.token);
         try {
           localStorage.setItem('agrivedam_admin_token', res.token);
@@ -605,9 +653,9 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{
         // Customer session (strictly for website)
-        user: user && user.role !== 'admin' ? user : null,
+        user: user && !isAdminRole(user.role) ? user : null,
         token,
-        isAuthenticated: !!user && user.role !== 'admin',
+        isAuthenticated: !!user && !isAdminRole(user.role),
         login,
         register,
         logout,
@@ -628,7 +676,31 @@ export function AuthProvider({ children }) {
         // Admin session (strictly for Admin Dashboard)
         adminUser,
         adminToken,
-        isAdmin: !!adminUser || user?.role === 'admin',
+        isAdmin: !!adminUser || isAdminRole(user?.role),
+        isHead: isHeadRole((adminUser || user)?.role),
+        isManager: String((adminUser || user)?.role || '').toLowerCase() === 'manager',
+        canAccessModule: (moduleKey) => {
+          const actor = adminUser || user;
+          if (!actor || !isAdminRole(actor.role)) return false;
+          if (isHeadRole(actor.role)) return true;
+          const norm = normalizeModuleKey(moduleKey);
+          if (actor.effectivePermissions && actor.effectivePermissions[norm]) {
+            return Boolean(actor.effectivePermissions[norm].view);
+          }
+          const mods = Array.isArray(actor.assignedModules) ? actor.assignedModules : [];
+          return mods.map(normalizeModuleKey).includes(norm);
+        },
+        canPerformAction: (moduleKey, action = 'view') => {
+          const actor = adminUser || user;
+          if (!actor || !isAdminRole(actor.role)) return false;
+          if (isHeadRole(actor.role)) return true;
+          const norm = normalizeModuleKey(moduleKey);
+          const normAct = String(action || 'view').toLowerCase();
+          if (actor.effectivePermissions && actor.effectivePermissions[norm]) {
+            return Boolean(actor.effectivePermissions[norm][normAct]);
+          }
+          return false;
+        },
         adminLogin,
         adminRegister,
         adminLogout,

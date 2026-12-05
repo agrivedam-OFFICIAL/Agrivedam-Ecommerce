@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Storage = require('../services/storage');
-const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { protect, adminOnly, requirePermission } = require('../middleware/authMiddleware');
 
 // @route GET /api/only-for-you
 // @desc  Get all Only For You items
@@ -17,7 +17,7 @@ router.get('/', async (req, res) => {
 
 // @route POST /api/only-for-you
 // @desc  Create a new Only For You showcase item (Admin only)
-router.post('/', protect, adminOnly, async (req, res) => {
+router.post('/', protect, adminOnly, requirePermission('media_farms', 'add'), async (req, res) => {
   try {
     const {
       title,
@@ -70,7 +70,7 @@ router.post('/', protect, adminOnly, async (req, res) => {
 
 // @route PUT /api/only-for-you/:id
 // @desc  Update an Only For You showcase item (Admin only)
-router.put('/:id', protect, adminOnly, async (req, res) => {
+router.put('/:id', protect, adminOnly, requirePermission('media_farms', 'edit'), async (req, res) => {
   try {
     const { id } = req.params;
     const updateData = req.body;
@@ -93,7 +93,7 @@ router.put('/:id', protect, adminOnly, async (req, res) => {
 
 // @route DELETE /api/only-for-you/:id
 // @desc  Delete an Only For You showcase item (Admin only)
-router.delete('/:id', protect, adminOnly, async (req, res) => {
+router.delete('/:id', protect, adminOnly, requirePermission('media_farms', 'delete'), async (req, res) => {
   try {
     const { id } = req.params;
     await Storage.deleteOnlyForYouItem(id);

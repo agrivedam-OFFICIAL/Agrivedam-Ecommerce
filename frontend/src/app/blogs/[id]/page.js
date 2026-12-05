@@ -155,9 +155,14 @@ export default function SingleBlogPage() {
             <span>•</span>
             <span className="flex items-center gap-1 text-gray-500">
               <Calendar className="w-3.5 h-3.5" />
-              {new Date(blog.createdAt).toLocaleDateString('en-IN', { dateStyle: 'long' })}
+              {new Date(blog.publishDate || blog.createdAt).toLocaleDateString('en-IN', { dateStyle: 'long' })}
             </span>
           </div>
+          {blog.excerpt && (
+            <p className="text-sm sm:text-base text-gray-600 italic leading-relaxed">
+              {blog.excerpt}
+            </p>
+          )}
         </header>
 
         {/* Featured Media Showcase (Image or Video) */}
@@ -175,7 +180,7 @@ export default function SingleBlogPage() {
             <div className="relative w-full h-full">
               <Image
                 src={blog.mediaUrl || '/logo.png'}
-                alt={blog.title}
+                alt={blog.imageAlt || blog.title}
                 fill
                 priority
                 sizes="(max-width: 1000px) 100vw, 1000px"

@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Storage = require('../services/storage');
-const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { protect, adminOnly, requirePermission } = require('../middleware/authMiddleware');
 
 // @route GET /api/navbar
 router.get('/', async (req, res) => {
@@ -14,7 +14,7 @@ router.get('/', async (req, res) => {
 });
 
 // @route POST /api/navbar (Admin only - add section)
-router.post('/', protect, adminOnly, async (req, res) => {
+router.post('/', protect, adminOnly, requirePermission('content', 'add'), async (req, res) => {
   try {
     const { title, url } = req.body;
     if (!title || !url) {
@@ -32,7 +32,7 @@ router.post('/', protect, adminOnly, async (req, res) => {
 });
 
 // @route PUT /api/navbar/:id (Admin only - edit section)
-router.put('/:id', protect, adminOnly, async (req, res) => {
+router.put('/:id', protect, adminOnly, requirePermission('content', 'edit'), async (req, res) => {
   try {
     const updated = await Storage.updateNavbarSection(req.params.id, req.body);
     if (!updated) {
@@ -49,7 +49,7 @@ router.put('/:id', protect, adminOnly, async (req, res) => {
 });
 
 // @route DELETE /api/navbar/:id (Admin only - delete section)
-router.delete('/:id', protect, adminOnly, async (req, res) => {
+router.delete('/:id', protect, adminOnly, requirePermission('content', 'delete'), async (req, res) => {
   try {
     const success = await Storage.deleteNavbarSection(req.params.id);
     if (!success) {

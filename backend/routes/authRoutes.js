@@ -1,72 +1,110 @@
 const express = require('express');
 const router = express.Router();
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const Storage = require('../services/storage');
 const { sendPasswordResetOtpEmail } = require('../services/emailService');
-const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { protect, adminOnly, headOnly, requirePermission } = require('../middleware/authMiddleware');
+const { isHeadRole, isAdminRole, resolveUserStatus, isUserAccessExpired } = require('../utils/rbac');
+const { verifyTotp } = require('../utils/totp');
 
-const generateToken = (id, expiresIn = '365d') => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || 'agrivedam_super_secret_jwt_key_2026_vedic_purity', {
+const generateToken = (idOrUser, expiresIn = '365d') => {
+  const id = typeof idOrUser === 'object' && idOrUser !== null ? String(idOrUser._id) : String(idOrUser);
+  const tv = typeof idOrUser === 'object' && idOrUser !== null ? Number(idOrUser.tokenVersion || 0) : 0;
+  const sid = crypto.randomBytes(8).toString('hex');
+  return jwt.sign({ id, tv, sid }, process.env.JWT_SECRET || 'agrivedam_super_secret_jwt_key_2026_vedic_purity', {
     expiresIn,
   });
 };
 
 // @route GET /api/auth/admin-status
-// Checks if Admin is already registered in the system
+// Checks if Head/Admin is already registered in the system
 router.get('/admin-status', async (req, res) => {
   try {
     const adminExists = await Storage.hasAdmin();
-    return res.json({ success: true, adminExists });
+    const sec = await Storage.getSecuritySettings();
+    const maskedOfficialEmail = sec.officialCompanyEmail
+      ? sec.officialCompanyEmail.replace(/(^.{2}).*(@.*$)/, '$1***$2')
+      : '';
+    return res.json({ success: true, adminExists, maskedOfficialEmail });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route POST /api/auth/bootstrap-head-otp
+// Issues OTP ONLY to configured official company email for initial first-time Head bootstrap
+router.post('/bootstrap-head-otp', async (req, res) => {
+  try {
+    const adminExists = await Storage.hasAdmin();
+    if (adminExists) {
+      return res.status(403).json({
+        success: false,
+        message: 'Public Head bootstrap is permanently disabled once a Head Administrator exists.',
+      });
+    }
+    const result = await Storage.requestOfficialCompanyOtp({
+      purpose: 'BOOTSTRAP_HEAD',
+      requesterName: req.body?.name || 'Initial Setup',
+    });
+    if (!result.success) return res.status(400).json(result);
+    return res.json(result);
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
 });
 
 // @route POST /api/auth/admin-register
-// Allows first-time setup of the single Admin. Once registered, permanently locks!
+// Strictly locked once any Head exists; even initial setup requires Official Company Email OTP
 router.post('/admin-register', async (req, res) => {
   try {
     const adminExists = await Storage.hasAdmin();
     if (adminExists) {
+      await Storage.logAdminActivity({
+        actionType: 'PUBLIC_HEAD_REGISTER_BLOCKED',
+        module: 'settings',
+        outcome: 'Denied',
+        reason: 'Public Head registration attempted after initialization',
+        actorName: req.body?.email || 'Anonymous',
+        actorRole: 'anonymous',
+        entityType: 'Auth',
+        entityRef: String(req.body?.email || ''),
+        summary: `Blocked unauthorized public /admin-register attempt for "${req.body?.email || 'unknown'}"`,
+      }).catch(() => {});
       return res.status(403).json({
         success: false,
-        message: 'Admin is already registered for this platform. New admin creation is locked!'
+        message: 'Public Head registration is permanently disabled. Existing Head Administrators must create additional Heads after Official Company Email OTP verification.',
       });
     }
 
-    const { name, email, password } = req.body;
-    if (!name || !email || !password) {
+    const { name, email, password, otp, phone, employeeId } = req.body || {};
+    if (!name || !email || !password || !otp) {
       return res.status(400).json({
         success: false,
-        message: 'Full Name, Email and Password are required for Admin registration.'
+        message: 'Full Name, Email, Password, and Official Company Email OTP are required for Head setup.'
       });
     }
 
-    if (password.length < 6) {
-      return res.status(400).json({
-        success: false,
-        message: 'Admin password must be at least 6 characters long.'
-      });
+    const otpCheck = await Storage.verifyOfficialCompanyOtp({ otp, purpose: 'BOOTSTRAP_HEAD' });
+    if (!otpCheck.success) {
+      return res.status(403).json({ success: false, message: otpCheck.message });
     }
 
-    const newAdmin = await Storage.createUser({
-      name,
-      email: email.toLowerCase(),
-      password,
-      role: 'admin',
-      phone: req.body.phone || ''
-    });
+    const newHead = await Storage.createHeadAdministrator(
+      { name, email, password, phone, employeeId },
+      { name: 'Initial Verified Setup', role: 'head' }
+    );
 
-    const token = generateToken(newAdmin._id, '24h');
+    const token = generateToken(newHead, '24h');
     return res.status(201).json({
       success: true,
-      message: 'Admin registered successfully! You now have permanent administrative control.',
+      message: 'Initial Head Administrator verified & activated successfully.',
       token,
-      user: newAdmin
+      user: newHead
     });
   } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(400).json({ success: false, message: error.message });
   }
 });
 
@@ -313,21 +351,108 @@ router.post('/admin-login', async (req, res) => {
 
     const user = await Storage.getUserByEmail(email);
     if (!user) {
+      await Storage.logAdminActivity({
+        actionType: 'ADMIN_LOGIN_FAILED',
+        module: 'settings',
+        outcome: 'Failed',
+        reason: 'Unknown email attempted on admin portal',
+        actorName: String(email),
+        actorRole: 'unknown',
+        entityType: 'Auth',
+        entityRef: String(email),
+        summary: `Failed admin portal login attempt for unknown email "${email}"`,
+      }).catch(() => {});
       return res.status(401).json({ success: false, message: 'Invalid admin credentials. Please check and try again.' });
     }
 
     // STRICT ISOLATION: Only accounts with admin, head, or manager role can sign in here!
-    if (!['admin', 'head', 'manager'].includes(String(user.role || '').toLowerCase())) {
+    if (!isAdminRole(user.role)) {
       return res.status(403).json({ success: false, message: 'Access Denied: This account does not possess Admin privileges.' });
+    }
+
+    const status = resolveUserStatus(user);
+    if (status !== 'active' || user.isBlocked) {
+      await Storage.logAdminActivity({
+        actionType: 'ADMIN_LOGIN_BLOCKED',
+        module: 'settings',
+        outcome: 'Denied',
+        reason: `Account lifecycle status is ${status}`,
+        actorId: String(user._id || ''),
+        actorName: user.name || 'Staff',
+        actorRole: user.role || 'manager',
+        entityType: 'Auth',
+        entityRef: user.email || '',
+        summary: `Blocked login for ${user.role} "${user.name}" (status: ${status})`,
+      }).catch(() => {});
+      return res.status(403).json({ success: false, message: `Account is ${status}. Contact a Head Administrator.` });
+    }
+
+    if (isUserAccessExpired(user)) {
+      await Storage.logAdminActivity({
+        actionType: 'ADMIN_LOGIN_EXPIRED',
+        module: 'settings',
+        outcome: 'Denied',
+        reason: 'Access window expired',
+        actorId: String(user._id || ''),
+        actorName: user.name || 'Staff',
+        actorRole: user.role || 'manager',
+        entityType: 'Auth',
+        entityRef: user.email || '',
+        summary: `Denied expired admin login for "${user.name}"`,
+      }).catch(() => {});
+      return res.status(403).json({ success: false, message: 'Administrative access validity date has expired. Contact a Head Administrator.' });
     }
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
+      await Storage.logAdminActivity({
+        actionType: 'ADMIN_LOGIN_FAILED',
+        module: 'settings',
+        outcome: 'Failed',
+        reason: 'Incorrect password entered',
+        actorId: String(user._id || ''),
+        actorName: user.name || 'Staff',
+        actorRole: user.role || 'admin',
+        entityType: 'Auth',
+        entityRef: user.email || '',
+        summary: `Invalid password entered for "${user.name}" (${user.email})`,
+      }).catch(() => {});
       return res.status(401).json({ success: false, message: 'Invalid admin credentials. Please check and try again.' });
     }
 
+    if (user.mfaEnabled && user.mfaSecret) {
+      const cleanTotp = String(req.body?.totpCode || '').replace(/\D/g, '').trim();
+      if (!cleanTotp) {
+        return res.json({
+          success: false,
+          requiresMfa: true,
+          message: 'Two-factor MFA code required from your authenticator app.',
+        });
+      }
+      if (!verifyTotp(user.mfaSecret, cleanTotp)) {
+        await Storage.logAdminActivity({
+          actionType: 'ADMIN_LOGIN_MFA_FAILED',
+          module: 'settings',
+          outcome: 'Failed',
+          reason: 'Invalid TOTP MFA code',
+          actorId: String(user._id || ''),
+          actorName: user.name || 'Staff',
+          actorRole: user.role || 'admin',
+          entityType: 'Auth',
+          entityRef: user.email || '',
+          summary: `Invalid TOTP MFA code entered for "${user.name}"`,
+        }).catch(() => {});
+        return res.status(401).json({ success: false, requiresMfa: true, message: 'Invalid 6-digit MFA authenticator code.' });
+      }
+    }
+
+    const token = generateToken(user, '24h');
+    const safeUser = await Storage.attachEffectivePermissions(user);
+
     await Storage.logAdminActivity({
       actionType: 'ADMIN_LOGIN',
+      module: 'settings',
+      outcome: 'Success',
       actorId: String(user._id || ''),
       actorName: user.name || 'Admin',
       actorRole: user.role || 'admin',
@@ -336,10 +461,6 @@ router.post('/admin-login', async (req, res) => {
       entityRef: user.email || '',
       summary: `${user.name || 'Admin'} signed into Admin Portal (${user.role})`,
     });
-
-    const token = generateToken(user._id, '24h');
-    const safeUser = typeof user.toObject === 'function' ? user.toObject() : { ...user };
-    delete safeUser.password;
 
     return res.json({
       success: true,
@@ -359,6 +480,14 @@ router.post('/forgot-password', async (req, res) => {
     const { email } = req.body;
     if (!email) {
       return res.status(400).json({ success: false, message: 'Please provide registered email address.' });
+    }
+
+    const existing = await Storage.getUserByEmail(email);
+    if (existing && String(existing.role || '').toLowerCase() === 'manager') {
+      return res.status(403).json({
+        success: false,
+        message: 'Manager accounts cannot self-reset passwords via OTP. Please contact or request a Head Administrator to approve your password reset.',
+      });
     }
 
     const result = await Storage.setResetOtp(email);
@@ -403,9 +532,15 @@ router.post('/verify-otp-login', async (req, res) => {
     }
 
     const user = result.user;
-    const token = generateToken(user._id, user.role === 'admin' ? '24h' : '365d');
-    const safeUser = typeof user.toObject === 'function' ? user.toObject() : { ...user };
-    delete safeUser.password;
+    if (resolveUserStatus(user) !== 'active' || user.isBlocked || isUserAccessExpired(user)) {
+      return res.status(403).json({ success: false, message: 'Account is suspended, blocked, or expired.' });
+    }
+    const token = generateToken(user, isAdminRole(user.role) ? '24h' : '365d');
+    const safeUser = isAdminRole(user.role) ? await Storage.attachEffectivePermissions(user) : (() => {
+      const o = typeof user.toObject === 'function' ? user.toObject() : { ...user };
+      delete o.password;
+      return o;
+    })();
 
     return res.json({
       success: true,
@@ -429,6 +564,14 @@ router.post('/reset-password', async (req, res) => {
       });
     }
 
+    const existing = await Storage.getUserByEmail(email);
+    if (existing && String(existing.role || '').toLowerCase() === 'manager') {
+      return res.status(403).json({
+        success: false,
+        message: 'Manager accounts require Head Administrator approval for password resets.',
+      });
+    }
+
     if (newPassword.length < 6) {
       return res.status(400).json({
         success: false,
@@ -445,6 +588,51 @@ router.post('/reset-password', async (req, res) => {
       success: true,
       message: 'Password reset successful! You can now log in with your new password.'
     });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route POST /api/auth/accept-invitation (Staff member sets private password via single-use expiring invite token)
+router.post('/accept-invitation', async (req, res) => {
+  try {
+    const { email, token, newPassword } = req.body || {};
+    const result = await Storage.acceptStaffInvitation({ email, token, newPassword });
+    if (!result.success) {
+      return res.status(400).json(result);
+    }
+    return res.json(result);
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route POST /api/auth/manager-reset-request (Manager requests Head approval for password reset)
+router.post('/manager-reset-request', protect, adminOnly, async (req, res) => {
+  try {
+    if (String(req.user.role || '').toLowerCase() !== 'manager') {
+      return res.status(400).json({ success: false, message: 'Only Manager accounts submit reset approval requests.' });
+    }
+    const result = await Storage.requestManagerPasswordReset(req.user._id, req.body?.reason || '');
+    return res.json({
+      success: true,
+      message: 'Password reset request submitted to Head Administrators for approval.',
+      ...result,
+    });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// @route POST /api/auth/manager-reset-complete (Completes Head-approved single-use expiring password reset)
+router.post('/manager-reset-complete', async (req, res) => {
+  try {
+    const { token, email, newPassword } = req.body || {};
+    const result = await Storage.completeManagerPasswordReset({ token, email, newPassword });
+    if (!result.success) {
+      return res.status(400).json(result);
+    }
+    return res.json(result);
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
@@ -510,6 +698,56 @@ router.put('/coupon', protect, async (req, res) => {
 router.put('/profile', protect, async (req, res) => {
   try {
     const { name, email, password, phone, address, addresses, gstDetails, privacySettings, themePreference } = req.body;
+    const actorRole = String(req.user?.role || '').toLowerCase();
+    const isManager = actorRole === 'manager';
+
+    // PDF Module 01 Rule: Managers CANNOT directly change own password or role/duties
+    if (isManager && password && String(password).trim()) {
+      await Storage.logAdminActivity({
+        actionType: 'MANAGER_PASSWORD_CHANGE_DENIED',
+        module: 'settings',
+        outcome: 'Denied',
+        reason: 'Managers cannot directly change their own password; Head approval required',
+        sessionId: req.sessionId || '',
+        requestId: req.requestId || '',
+        actorId: String(req.user._id || ''),
+        actorName: req.user.name || 'Manager',
+        actorRole: 'manager',
+        entityType: 'Staff',
+        entityRef: req.user.email || '',
+        summary: `Denied Manager "${req.user.name}" from changing own password directly`,
+      }).catch(() => {});
+      return res.status(403).json({
+        success: false,
+        message: 'Managers cannot change their own password directly. Please submit a password reset request for Head Administrator approval.',
+      });
+    }
+
+    if (
+      isManager &&
+      (req.body.role !== undefined ||
+        req.body.assignedModules !== undefined ||
+        req.body.roleCategories !== undefined ||
+        req.body.modulePermissions !== undefined ||
+        req.body.accountStatus !== undefined)
+    ) {
+      await Storage.logAdminActivity({
+        actionType: 'PRIVILEGE_ESCALATION_DENIED',
+        module: 'settings',
+        outcome: 'Denied',
+        reason: 'Managers cannot modify their own role, status, or permissions',
+        actorId: String(req.user._id || ''),
+        actorName: req.user.name || 'Manager',
+        actorRole: 'manager',
+        entityType: 'Staff',
+        entityRef: req.user.email || '',
+        summary: `Denied Manager "${req.user.name}" from modifying own role/permissions`,
+      }).catch(() => {});
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: Only Head Administrators can change roles, statuses, or permissions.',
+      });
+    }
 
     if (email && email.trim().toLowerCase() !== req.user.email.toLowerCase()) {
       const existing = await Storage.getUserByEmail(email.trim());
@@ -548,18 +786,21 @@ router.put('/profile', protect, async (req, res) => {
       gstDetails,
       privacySettings,
       themePreference,
-      password: password && String(password).trim() ? String(password) : null
+      password: !isManager && password && String(password).trim() ? String(password) : null
     });
 
     if (!updatedUser) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    const token = generateToken(updatedUser._id, updatedUser.role === 'admin' ? '24h' : '365d');
+    const finalUser = isAdminRole(updatedUser.role)
+      ? await Storage.attachEffectivePermissions(updatedUser)
+      : updatedUser;
+    const token = generateToken(finalUser, isAdminRole(finalUser.role) ? '24h' : '365d');
     return res.json({
       success: true,
       message: 'Profile updated successfully!',
-      user: updatedUser,
+      user: finalUser,
       token
     });
   } catch (error) {
@@ -649,9 +890,24 @@ router.get('/payment-history', protect, async (req, res) => {
   }
 });
 
-// @route POST /api/auth/send-delete-otp (Requests OTP to confirm account deletion)
+// @route POST /api/auth/send-delete-otp (Requests OTP to confirm account deletion - Customers only)
 router.post('/send-delete-otp', protect, async (req, res) => {
   try {
+    if (isAdminRole(req.user?.role)) {
+      await Storage.logAdminActivity({
+        actionType: 'STAFF_SELF_DELETE_DENIED',
+        module: 'settings',
+        outcome: 'Denied',
+        reason: 'Staff accounts cannot self-delete via customer deletion OTP flow',
+        actorId: String(req.user._id || ''),
+        actorName: req.user.name || 'Staff',
+        actorRole: req.user.role || 'manager',
+        entityType: 'Staff',
+        entityRef: req.user.email || '',
+        summary: `Denied self-deletion request from ${req.user.role} "${req.user.name}"`,
+      }).catch(() => {});
+      return res.status(403).json({ success: false, message: 'Staff accounts cannot delete their own account. Contact a Head Administrator.' });
+    }
     const result = await Storage.sendDeleteOtp(req.user._id);
     if (!result.success) {
       return res.status(400).json(result);
@@ -662,9 +918,12 @@ router.post('/send-delete-otp', protect, async (req, res) => {
   }
 });
 
-// @route POST /api/auth/confirm-delete-account (Verifies OTP & processes deletion request)
+// @route POST /api/auth/confirm-delete-account (Verifies OTP & processes deletion request - Customers only)
 router.post('/confirm-delete-account', protect, async (req, res) => {
   try {
+    if (isAdminRole(req.user?.role)) {
+      return res.status(403).json({ success: false, message: 'Staff accounts cannot delete their own account.' });
+    }
     const { otp } = req.body;
     const result = await Storage.confirmDeleteAccount(req.user._id, otp);
     if (!result.success) {
@@ -676,8 +935,8 @@ router.post('/confirm-delete-account', protect, async (req, res) => {
   }
 });
 
-// @route GET /api/auth/users (Admin only - to view customer list only, excluding admin)
-router.get('/users', protect, adminOnly, async (req, res) => {
+// @route GET /api/auth/users (Authorized Admin/Manager - view customer list only, excluding staff)
+router.get('/users', protect, adminOnly, requirePermission('customers', 'view'), async (req, res) => {
   try {
     const allUsers = await Storage.getUsers();
     // STRICT FILTER: Only show users whose role is strictly 'user'
@@ -736,13 +995,25 @@ router.get('/users', protect, adminOnly, async (req, res) => {
   }
 });
 
-// @route PUT /api/auth/users/:id/toggle-block (Admin only - toggle block/unblock)
-router.put('/users/:id/toggle-block', protect, adminOnly, async (req, res) => {
+// @route PUT /api/auth/users/:id/toggle-block (Head only - toggle customer block/unblock)
+router.put('/users/:id/toggle-block', protect, headOnly, async (req, res) => {
   try {
     const updatedUser = await Storage.toggleBlockUser(req.params.id);
     if (!updatedUser) {
       return res.status(404).json({ success: false, message: 'Customer not found' });
     }
+    await Storage.logAdminActivity({
+      actionType: updatedUser.isBlocked ? 'CUSTOMER_BLOCKED' : 'CUSTOMER_ACTIVATED',
+      module: 'customers',
+      actorId: String(req.user._id || ''),
+      actorName: req.user.name || 'Head',
+      actorRole: req.user.role || 'head',
+      entityType: 'Customer',
+      entityId: String(updatedUser._id),
+      entityRef: `${updatedUser.name || ''} (${updatedUser.email || ''})`,
+      summary: `${updatedUser.isBlocked ? 'Blocked' : 'Activated'} customer "${updatedUser.name || updatedUser.email}"`,
+      details: { previousValues: { isBlocked: !updatedUser.isBlocked }, updatedValues: { isBlocked: updatedUser.isBlocked } },
+    });
     return res.json({
       success: true,
       message: updatedUser.isBlocked ? 'Customer blocked successfully' : 'Customer activated successfully',
@@ -753,13 +1024,25 @@ router.put('/users/:id/toggle-block', protect, adminOnly, async (req, res) => {
   }
 });
 
-// @route DELETE /api/auth/users/:id (Admin only - permanent delete)
-router.delete('/users/:id', protect, adminOnly, async (req, res) => {
+// @route DELETE /api/auth/users/:id (Head only - permanent delete customer)
+router.delete('/users/:id', protect, headOnly, async (req, res) => {
   try {
+    const target = await Storage.getUserById(req.params.id);
     const success = await Storage.deleteUser(req.params.id);
     if (!success) {
       return res.status(404).json({ success: false, message: 'Customer not found or cannot be deleted' });
     }
+    await Storage.logAdminActivity({
+      actionType: 'CUSTOMER_DELETED',
+      module: 'customers',
+      actorId: String(req.user._id || ''),
+      actorName: req.user.name || 'Head',
+      actorRole: req.user.role || 'head',
+      entityType: 'Customer',
+      entityId: String(req.params.id),
+      entityRef: target ? `${target.name || ''} (${target.email || ''})` : String(req.params.id),
+      summary: `Permanently deleted customer "${target?.name || target?.email || req.params.id}"`,
+    });
     return res.json({
       success: true,
       message: 'Customer account permanently deleted'

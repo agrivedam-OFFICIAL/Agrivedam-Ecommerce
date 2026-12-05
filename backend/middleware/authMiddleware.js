@@ -1,74 +1,145 @@
 const jwt = require('jsonwebtoken');
 const Storage = require('../services/storage');
+const {
+  ADMIN_ROLES,
+  HEAD_ROLES,
+  normalizeModuleKey,
+  isHeadRole,
+  isAdminRole,
+  hasEffectivePermission,
+  resolveUserStatus,
+  isUserAccessExpired,
+} = require('../utils/rbac');
 
 const protect = async (req, res, next) => {
   let token;
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
     try {
       token = req.headers.authorization.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'agrivedam_super_secret_jwt_key_2026_vedic_purity');
-      const user = await Storage.getUserById(decoded.id);
-      if (!user) {
-        return res.status(401).json({ success: false, message: 'User not found' });
+      const decoded = jwt.verify(
+        token,
+        process.env.JWT_SECRET || 'agrivedam_super_secret_jwt_key_2026_vedic_purity'
+      );
+
+      const rawUser = await Storage.getUserById(decoded.id);
+      if (!rawUser) {
+        return res.status(401).json({ success: false, message: 'User not found or session invalid' });
       }
-      if (user.isBlocked) {
-        return res.status(403).json({ success: false, message: 'Your account is temporary blocked', isBlocked: true });
+
+      const status = resolveUserStatus(rawUser);
+      if (status !== 'active' || rawUser.isBlocked) {
+        return res.status(403).json({
+          success: false,
+          code: 'ACCOUNT_INACTIVE',
+          message: `Account is ${status}. Access revoked by Administrator.`,
+        });
       }
-      req.user = user;
+
+      if (isUserAccessExpired(rawUser)) {
+        return res.status(403).json({
+          success: false,
+          code: 'ACCESS_EXPIRED',
+          message: 'Your temporary administrative access has expired. Contact a Head Administrator.',
+        });
+      }
+
+      // Immediate session invalidation on permission, status, or password change
+      const currentTv = Number(rawUser.tokenVersion || 0);
+      const tokenTv = Number(decoded.tv !== undefined ? decoded.tv : 0);
+      if (tokenTv !== currentTv) {
+        return res.status(401).json({
+          success: false,
+          code: 'SESSION_REVOKED',
+          message: 'Your session was invalidated after a permission, status, or security update. Please sign in again.',
+        });
+      }
+
+      req.user = await Storage.attachEffectivePermissions(rawUser);
+      req.sessionId = String(decoded.sid || '');
+      req.requestId = `REQ-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
       return next();
     } catch (error) {
-      return res.status(401).json({ success: false, message: 'Not authorized, token failed' });
+      return res.status(401).json({ success: false, message: 'Not authorized, token failed or expired' });
     }
   }
-
-  if (!token) {
-    return res.status(401).json({ success: false, message: 'Not authorized, no token provided' });
-  }
+  return res.status(401).json({ success: false, message: 'Not authorized, no token provided' });
 };
-
-const ADMIN_ROLES = ['admin', 'head', 'manager'];
-const HEAD_ROLES = ['admin', 'head'];
-
-const normalizeRole = (role) => String(role || 'user').toLowerCase();
 
 const adminOnly = (req, res, next) => {
-  if (req.user && ADMIN_ROLES.includes(normalizeRole(req.user.role))) {
+  if (req.user && isAdminRole(req.user.role)) {
     return next();
   }
-  return res.status(403).json({ success: false, message: 'Access denied: Admin privileges required' });
+  return res.status(403).json({ success: false, message: 'Not authorized as Admin, Head, or Manager' });
 };
 
-const headOnly = (req, res, next) => {
-  if (req.user && HEAD_ROLES.includes(normalizeRole(req.user.role))) {
+const headOnly = async (req, res, next) => {
+  if (req.user && isHeadRole(req.user.role)) {
     return next();
   }
-  return res.status(403).json({ success: false, message: 'Access denied: Head privileges required' });
+  if (req.user && isAdminRole(req.user.role)) {
+    await Storage.logAdminActivity({
+      actionType: 'UNAUTHORIZED_HEAD_ACTION',
+      module: 'settings',
+      outcome: 'Denied',
+      reason: 'Head Administrator authority required',
+      sessionId: req.sessionId || '',
+      requestId: req.requestId || '',
+      ipAddress: String(req.ip || ''),
+      actorId: String(req.user._id || ''),
+      actorName: req.user.name || 'Manager',
+      actorRole: req.user.role || 'manager',
+      entityType: 'Route',
+      entityRef: `${req.method} ${req.originalUrl}`,
+      summary: `Denied Manager "${req.user.name}" from Head-only endpoint ${req.method} ${req.originalUrl}`,
+    }).catch(() => {});
+  }
+  return res.status(403).json({ success: false, message: 'Head Administrator authority required' });
 };
 
-const requireModule = (moduleKey) => (req, res, next) => {
-  if (!req.user) {
-    return res.status(401).json({ success: false, message: 'Not authorized' });
+const requirePermission = (moduleKey, action = 'view') => async (req, res, next) => {
+  if (!req.user || !isAdminRole(req.user.role)) {
+    return res.status(403).json({ success: false, message: 'Not authorized' });
   }
-  const role = normalizeRole(req.user.role);
-  if (HEAD_ROLES.includes(role)) {
+  if (isHeadRole(req.user.role)) {
     return next();
   }
-  if (role === 'manager') {
-    const modules = Array.isArray(req.user.assignedModules) ? req.user.assignedModules : [];
-    if (!modules.length || modules.includes(moduleKey)) {
-      return next();
-    }
+
+  const normMod = normalizeModuleKey(moduleKey);
+  const normAction = String(action || 'view').toLowerCase();
+
+  if (!hasEffectivePermission(req.user, [], normMod, normAction)) {
+    await Storage.logAdminActivity({
+      actionType: 'PERMISSION_DENIED',
+      module: normMod,
+      outcome: 'Denied',
+      reason: `Missing "${normMod}:${normAction}" duty permission`,
+      sessionId: req.sessionId || '',
+      requestId: req.requestId || '',
+      ipAddress: String(req.ip || ''),
+      actorId: String(req.user._id || ''),
+      actorName: req.user.name || 'Manager',
+      actorRole: req.user.role || 'manager',
+      entityType: 'PermissionGate',
+      entityRef: `${normMod}:${normAction} -> ${req.method} ${req.originalUrl}`,
+      summary: `Denied Manager "${req.user.name}" on ${normMod}:${normAction} (${req.method} ${req.originalUrl})`,
+    }).catch(() => {});
+
+    return res.status(403).json({
+      success: false,
+      message: `Access Denied: You do not have "${normAction}" permission for the "${normMod}" module.`,
+    });
   }
-  return res.status(403).json({ success: false, message: `Access denied: Missing permission for ${moduleKey}` });
+  return next();
 };
+
+const requireModule = (moduleKey) => requirePermission(moduleKey, 'view');
 
 module.exports = {
   protect,
   adminOnly,
   headOnly,
   requireModule,
+  requirePermission,
   ADMIN_ROLES,
   HEAD_ROLES,
-  requireAuth: protect,
-  requireAdmin: adminOnly
 };

@@ -162,8 +162,149 @@ async function sendVerificationOtpEmail(toEmail, otp, purpose = 'Login', userNam
   }
 }
 
+async function sendHeadNotificationEmail(toEmails, { subject, summary, actorName, actorRole, entityRef, details = {} }) {
+  try {
+    const recipients = Array.isArray(toEmails) ? toEmails.filter(Boolean) : [toEmails].filter(Boolean);
+    if (!recipients.length || !process.env.EMAIL_PASS) {
+      return { success: false, skipped: true };
+    }
+    const sender = process.env.EMAIL_USER || 'therahulsharma15@gmail.com';
+    const transporter = getTransporter();
+    const detailsJson = JSON.stringify(details, null, 2);
+    const mailOptions = {
+      from: `"Agrivedam Admin Governance" <${sender}>`,
+      to: recipients.join(', '),
+      subject: `[Agrivedam Alert] ${subject}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #dfcbba; border-radius: 12px; overflow: hidden;">
+          <div style="background: #01422e; color: #ecac10; padding: 16px 20px;">
+            <h2 style="margin: 0; font-size: 16px;">AGRIVEDAM MODULE 03 • SENSITIVE CHANGE NOTICE</h2>
+          </div>
+          <div style="padding: 20px; background: #ffffff; color: #222; font-size: 13px; line-height: 1.6;">
+            <p><strong>Summary:</strong> ${summary}</p>
+            <p><strong>Actor:</strong> ${actorName} (${actorRole})</p>
+            ${entityRef ? `<p><strong>Reference:</strong> ${entityRef}</p>` : ''}
+            <pre style="background: #f7f4ee; padding: 12px; border-radius: 8px; font-size: 11px; overflow-x: auto;">${detailsJson}</pre>
+          </div>
+        </div>
+      `,
+    };
+    const info = await transporter.sendMail(mailOptions);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.warn('[EmailService] Head notification skipped/failed:', error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+async function sendReturnStatusEmail(toEmail, { customerName = 'Customer', returnNumber, orderNumber, eventTitle, message, reason = '', refundAmount = 0, refundMethod = '' }) {
+  try {
+    if (!toEmail || !process.env.EMAIL_PASS || toEmail.includes('@agrivedam.com')) {
+      return { success: false, skipped: true };
+    }
+    const sender = process.env.EMAIL_USER || 'therahulsharma15@gmail.com';
+    const transporter = getTransporter();
+    const mailOptions = {
+      from: `"Agrivedam Returns & Care" <${sender}>`,
+      to: toEmail,
+      subject: `[Agrivedam] Return ${returnNumber}: ${eventTitle}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 580px; margin: 0 auto; border: 1px solid #dfcbba; border-radius: 12px; overflow: hidden;">
+          <div style="background: #01422e; color: #ecac10; padding: 16px 20px;">
+            <h2 style="margin: 0; font-size: 16px;">AGRIVEDAM • ${eventTitle}</h2>
+          </div>
+          <div style="padding: 20px; background: #ffffff; color: #222; font-size: 13px; line-height: 1.6;">
+            <p>Namaste ${customerName},</p>
+            <p>${message}</p>
+            <p><strong>Return ID:</strong> ${returnNumber}<br><strong>Order Number:</strong> #${orderNumber}</p>
+            ${reason ? `<p><strong>Recorded Note / Reason:</strong> ${reason}</p>` : ''}
+            ${refundAmount > 0 ? `<p><strong>Refund Amount:</strong> ₹${refundAmount}${refundMethod ? ` (${refundMethod})` : ''}</p>` : ''}
+          </div>
+        </div>
+      `,
+    };
+    const info = await transporter.sendMail(mailOptions);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.warn('[EmailService] Return status email skipped/failed:', error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+async function sendOfficialCompanyOtpEmail(toEmail, otp, purpose = 'Head Administrator Verification', requesterName = 'Authorized Administrator') {
+  try {
+    if (!toEmail || !process.env.EMAIL_PASS) {
+      return { success: false, skipped: true };
+    }
+    const sender = process.env.EMAIL_USER || 'therahulsharma15@gmail.com';
+    const transporter = getTransporter();
+    const mailOptions = {
+      from: `"Agrivedam Security Governance" <${sender}>`,
+      to: toEmail,
+      subject: `[CRITICAL SECURITY] Official Company Verification Code (${purpose})`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; border: 1px solid #dfcbba; border-radius: 14px; overflow: hidden;">
+          <div style="background: #01422e; color: #ecac10; padding: 18px 24px; text-align: center;">
+            <h2 style="margin: 0; font-size: 18px; letter-spacing: 1px;">AGRIVEDAM • OFFICIAL GOVERNANCE OTP</h2>
+          </div>
+          <div style="padding: 24px; background: #ffffff; color: #232d1e; font-size: 13px; line-height: 1.6; text-align: center;">
+            <p><strong>Action Requested:</strong> ${purpose}</p>
+            <p><strong>Initiated By:</strong> ${requesterName}</p>
+            <div style="background: #f4f8f3; border: 2px dashed #01422e; border-radius: 12px; padding: 16px 24px; display: inline-block; margin: 16px 0;">
+              <div style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #01422e; font-family: monospace;">${otp}</div>
+            </div>
+            <p style="color: #b33939; font-weight: 600; font-size: 12px;">Single-use verification code valid for 10 minutes. Max 5 attempts. Never share this code.</p>
+          </div>
+        </div>
+      `,
+    };
+    const info = await transporter.sendMail(mailOptions);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.warn('[EmailService] Official company OTP email skipped/failed:', error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+async function sendStaffInvitationEmail(toEmail, { name = 'Team Member', employeeId = '', roleLabel = 'Manager', expiresText = '24 hours' }) {
+  try {
+    if (!toEmail || !process.env.EMAIL_PASS || toEmail.includes('@agrivedam.com')) {
+      return { success: false, skipped: true };
+    }
+    const sender = process.env.EMAIL_USER || 'therahulsharma15@gmail.com';
+    const transporter = getTransporter();
+    const mailOptions = {
+      from: `"Agrivedam Access Control" <${sender}>`,
+      to: toEmail,
+      subject: `Welcome to Agrivedam Admin Team (${roleLabel})`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; border: 1px solid #dfcbba; border-radius: 14px; overflow: hidden;">
+          <div style="background: #01422e; color: #ecac10; padding: 18px 24px;">
+            <h2 style="margin: 0; font-size: 17px;">AGRIVEDAM • STAFF ACCESS INVITATION</h2>
+          </div>
+          <div style="padding: 22px; background: #ffffff; color: #232d1e; font-size: 13px; line-height: 1.6;">
+            <p>Namaste <strong>${name}</strong>,</p>
+            <p>Your administrative account has been provisioned with designated duty access.</p>
+            <p><strong>Role / Category:</strong> ${roleLabel}${employeeId ? `<br><strong>Employee ID:</strong> ${employeeId}` : ''}</p>
+            <p style="font-size: 12px; color: #555;">Please use the login credentials / activation details shared via authorized channels. Note: ${expiresText}</p>
+          </div>
+        </div>
+      `,
+    };
+    const info = await transporter.sendMail(mailOptions);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.warn('[EmailService] Staff invite email skipped/failed:', error.message);
+    return { success: false, error: error.message };
+  }
+}
+
 module.exports = {
   getTransporter,
   sendPasswordResetOtpEmail,
   sendVerificationOtpEmail,
+  sendHeadNotificationEmail,
+  sendReturnStatusEmail,
+  sendOfficialCompanyOtpEmail,
+  sendStaffInvitationEmail,
 };

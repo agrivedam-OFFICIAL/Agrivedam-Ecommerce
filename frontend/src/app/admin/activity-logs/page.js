@@ -1,134 +1,276 @@
-"use client";
+'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import AdminHeader from '../../../components/AdminHeader';
-import FeedbackBanner from '../../../components/FeedbackBanner';
 import { api } from '../../../lib/api';
-import { ShieldCheck, RefreshCw, Filter, Clock, Download, XCircle, Truck, Bell } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
+import {
+  ShieldCheck,
+  RefreshCw,
+  Clock,
+  User,
+  Lock,
+  Search,
+  AlertTriangle,
+  CheckCircle2,
+  XCircle,
+} from 'lucide-react';
 
-const ACTION_BADGE_MAP = {
-  ORDER_CANCELLED: { label: 'Order Cancelled', cls: 'bg-rose-100 text-rose-800 border-rose-200', icon: XCircle },
-  EXPORT: { label: 'Excel Export', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', icon: Download },
-  TRACKING_UPDATED: { label: 'Status / Tracking', cls: 'bg-amber-100 text-amber-800 border-amber-200', icon: Truck },
-  ALERT_RESOLVED: { label: 'Alert Resolved', cls: 'bg-blue-100 text-blue-800 border-blue-200', icon: Bell },
-  ORDER_DELETED: { label: 'Order Deleted', cls: 'bg-red-100 text-red-800 border-red-200', icon: XCircle },
-  ADMIN_LOGIN: { label: 'Admin Sign-In', cls: 'bg-purple-100 text-purple-800 border-purple-200', icon: ShieldCheck },
+const OUTCOME_BADGES = {
+  Success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Denied: 'bg-red-50 text-red-700 border-red-200',
+  Failed: 'bg-amber-50 text-amber-800 border-amber-200',
 };
 
+const MODULES_FILTER = [
+  'all',
+  'dashboard',
+  'sales',
+  'products',
+  'orders',
+  'returns',
+  'customers',
+  'media_farms',
+  'content',
+  'settings',
+];
+
 export default function AdminActivityLogsPage() {
+  const { isHead } = useAuth();
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [scope, setScope] = useState('all');
+
   const [actionType, setActionType] = useState('all');
-  const [feedback, setFeedback] = useState({ text: '', type: '' });
+  const [moduleFilter, setModuleFilter] = useState('all');
+  const [outcomeFilter, setOutcomeFilter] = useState('all');
+  const [actorIdFilter, setActorIdFilter] = useState('all');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [search, setSearch] = useState('');
+
+  const [actors, setActors] = useState([]);
 
   const loadLogs = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await api.getAdminActivityLogs({ actionType, limit: 150 });
-      if (res?.success) {
+      const res = await api.getAdminActivityLogs({
+        actionType,
+        module: moduleFilter,
+        outcome: outcomeFilter,
+        actorId: isHead ? actorIdFilter : undefined,
+        startDate,
+        endDate,
+        search,
+        limit: 200,
+      });
+      if (res && res.success) {
         setLogs(res.logs || []);
-      } else {
-        setFeedback({ text: res?.message || 'Failed to load activity logs', type: 'error' });
+        setScope(res.scope || (isHead ? 'all' : 'self'));
       }
-    } catch (err) {
-      setFeedback({ text: 'Unable to connect to audit log endpoint', type: 'error' });
     } finally {
       setLoading(false);
     }
-  }, [actionType]);
+  }, [actionType, moduleFilter, outcomeFilter, actorIdFilter, startDate, endDate, search, isHead]);
 
   useEffect(() => {
     loadLogs();
   }, [loadLogs]);
 
+  useEffect(() => {
+    if (!isHead) return;
+    api.getStaffAccounts().then((res) => {
+      if (res?.success) {
+        setActors(res.staff || []);
+      }
+    }).catch(() => {});
+  }, [isHead]);
+
   return (
     <>
       <AdminHeader
-        title="Admin Activity & Accountability Logs"
-        subtitle="Immutable audit trail for logins, Excel exports, tracking updates, alert resolutions & cancellations"
+        title="Activity & Security Audit Logs"
+        subtitle={
+          isHead
+            ? 'Tamper-resistant append-only trail of every Head & Manager action, permission change & denied attempt'
+            : 'Read-only record of your own administrative activity'
+        }
       />
 
-      <main className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
-        {feedback.text && (
-          <FeedbackBanner
-            message={feedback.text}
-            type={feedback.type}
-            onClose={() => setFeedback({ text: '', type: '' })}
-          />
-        )}
-
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs">
-            <Filter className="w-4 h-4 text-gray-400" />
-            <span className="font-bold text-gray-700">Filter Activity Type:</span>
-            <select
-              value={actionType}
-              onChange={(e) => setActionType(e.target.value)}
-              className="px-3 py-1.5 rounded-xl border border-gray-200 bg-gray-50 font-bold text-gray-800"
-            >
-              <option value="all">All Activities</option>
-              <option value="ORDER_CANCELLED">Order Cancellations</option>
-              <option value="TRACKING_UPDATED">Status & Tracking Updates</option>
-              <option value="EXPORT">Dashboard Excel Exports</option>
-              <option value="ALERT_RESOLVED">Alert Resolutions</option>
-              <option value="ADMIN_LOGIN">Admin Logins</option>
-              <option value="ORDER_DELETED">Order Deletions</option>
-            </select>
+      <main className="p-4 sm:p-6 lg:p-8 space-y-5">
+        {/* Tamper-Resistant Notice Banner */}
+        <div className="bg-[#01422e] text-white rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-start gap-3 text-xs">
+            <Lock className="w-5 h-5 text-agri-gold shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold text-white">
+                Append-Only &amp; Tamper-Resistant Audit Ledger ({scope === 'all' ? 'All Staff Scope' : 'Own Activity Only'})
+              </p>
+              <p className="text-white/80 text-[11px] mt-0.5">
+                Audit records include event IDs, before/after state snapshots, and outcomes. Editing or erasing history is permanently disabled; passwords and OTPs are never logged.
+              </p>
+            </div>
           </div>
-
           <button
-            type="button"
             onClick={loadLogs}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-agri-green text-white text-xs font-bold hover:bg-agri-green-light transition cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-agri-gold text-[#01422e] text-xs font-extrabold flex items-center gap-1.5 self-start sm:self-center cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh Logs</span>
+            Refresh
           </button>
         </div>
 
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-          <div className="divide-y divide-gray-100">
-            {loading ? (
-              <div className="p-10 text-center text-sm text-gray-400">Loading audit logs...</div>
-            ) : logs.length === 0 ? (
-              <div className="p-10 text-center text-sm text-gray-500">
-                No activity logs recorded yet for this filter.
-              </div>
-            ) : (
-              logs.map((log) => {
-                const cfg = ACTION_BADGE_MAP[log.actionType] || {
-                  label: log.actionType,
-                  cls: 'bg-gray-100 text-gray-700 border-gray-200',
-                  icon: Clock,
-                };
-                const BadgeIcon = cfg.icon;
+        {/* Rich Multi-Facet Filter Bar (Date range, Actor, Module, Action, Outcome, Search) */}
+        <div className="bg-white rounded-2xl border border-[#dfcbba] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs shadow-2xs">
+          <div>
+            <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">Start Date</label>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-[#dfcbba] bg-white"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">End Date</label>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-[#dfcbba] bg-white"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">Module</label>
+            <select
+              value={moduleFilter}
+              onChange={(e) => setModuleFilter(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-[#dfcbba] bg-white"
+            >
+              {MODULES_FILTER.map((m) => (
+                <option key={m} value={m}>
+                  {m === 'all' ? 'All Modules' : m}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">Outcome</label>
+            <select
+              value={outcomeFilter}
+              onChange={(e) => setOutcomeFilter(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-[#dfcbba] bg-white"
+            >
+              <option value="all">All Outcomes</option>
+              <option value="Success">Success</option>
+              <option value="Denied">Denied</option>
+              <option value="Failed">Failed</option>
+            </select>
+          </div>
+          {isHead && (
+            <div>
+              <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">Actor</label>
+              <select
+                value={actorIdFilter}
+                onChange={(e) => setActorIdFilter(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-[#dfcbba] bg-white"
+              >
+                <option value="all">All Staff Actors</option>
+                {actors.map((a) => (
+                  <option key={a._id} value={a._id}>
+                    {a.name} ({a.role})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div>
+            <label className="block text-[10px] font-bold text-stone-500 uppercase mb-1">Action / Search</label>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Event ID, summary, entity..."
+                className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#dfcbba]"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Logs List */}
+        <div className="bg-white rounded-2xl border border-[#dfcbba] shadow-xs overflow-hidden">
+          {loading ? (
+            <div className="p-10 text-center text-xs text-stone-500">Loading tamper-resistant audit logs...</div>
+          ) : logs.length === 0 ? (
+            <div className="p-10 text-center text-xs text-stone-500">No audit records match your selected filters.</div>
+          ) : (
+            <div className="divide-y divide-stone-100">
+              {logs.map((log, i) => {
+                const outcome = log.outcome || 'Success';
+                const hasPrev = log.details?.previousValues !== undefined;
+                const hasNew = log.details?.updatedValues !== undefined || log.details?.newValues !== undefined;
+                const updatedVals = log.details?.updatedValues ?? log.details?.newValues;
+
                 return (
-                  <div key={log._id || `${log.createdAt}_${log.summary}`} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-50/70 transition text-xs">
-                    <div className="space-y-1">
+                  <div key={log._id || log.eventId || i} className="p-4 sm:p-5 hover:bg-[#fcfbf9] transition">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold ${cfg.cls}`}>
-                          <BadgeIcon className="w-3 h-3" />
-                          <span>{cfg.label}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase border ${OUTCOME_BADGES[outcome] || OUTCOME_BADGES.Success}`}>
+                          {outcome}
                         </span>
-                        <span className="font-bold text-gray-900">{log.actorName || 'Admin'}</span>
-                        <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 text-[10px] uppercase font-bold">
-                          {log.actorRole || 'admin'}
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-agri-cream text-[#01422e] border border-[#dfcbba]">
+                          {log.actionType}
+                        </span>
+                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-stone-100 text-stone-600">
+                          {log.module || log.entityType || 'general'}
                         </span>
                         {log.entityRef && (
-                          <span className="font-mono text-[11px] text-agri-green font-bold">#{log.entityRef}</span>
+                          <span className="text-xs font-mono font-semibold text-stone-700">{log.entityRef}</span>
                         )}
                       </div>
-                      <p className="text-gray-700 font-medium">{log.summary}</p>
+                      <div className="text-[11px] text-stone-400 flex items-center gap-2 font-mono shrink-0">
+                        {log.eventId && <span className="text-[10px] bg-stone-100 px-1.5 py-0.5 rounded text-stone-600">{log.eventId}</span>}
+                        <Clock className="w-3 h-3" />
+                        <span>{log.createdAt ? new Date(log.createdAt).toLocaleString('en-IN') : ''}</span>
+                      </div>
                     </div>
 
-                    <div className="text-[11px] text-gray-400 shrink-0">
-                      {new Date(log.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                    <p className="text-sm font-medium text-stone-900 mt-1.5">{log.summary}</p>
+                    {log.reason && (
+                      <p className="text-xs text-red-700 mt-1 font-medium">Reason: {log.reason}</p>
+                    )}
+
+                    <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-stone-500">
+                      <span className="inline-flex items-center gap-1">
+                        <User className="w-3.5 h-3.5" />
+                        <strong className="text-stone-700">{log.actorName || 'Admin'}</strong> ({log.actorRole || 'head'})
+                      </span>
+                      {log.requestId && <span className="font-mono text-[10px] text-stone-400">Req: {log.requestId}</span>}
                     </div>
+
+                    {(hasPrev || hasNew) && (
+                      <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                        {hasPrev && (
+                          <div className="bg-red-50/60 border border-red-200 rounded-xl p-2.5 font-mono text-stone-700 overflow-x-auto">
+                            <span className="block font-sans font-bold text-red-700 mb-1">Before State</span>
+                            <pre className="whitespace-pre-wrap break-all">{JSON.stringify(log.details.previousValues, null, 2)}</pre>
+                          </div>
+                        )}
+                        {hasNew && (
+                          <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-2.5 font-mono text-stone-700 overflow-x-auto">
+                            <span className="block font-sans font-bold text-emerald-700 mb-1">After State</span>
+                            <pre className="whitespace-pre-wrap break-all">{JSON.stringify(updatedVals, null, 2)}</pre>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
-              })
-            )}
-          </div>
+              })}
+            </div>
+          )}
         </div>
       </main>
     </>

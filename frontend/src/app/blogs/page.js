@@ -118,7 +118,7 @@ export default function BlogsPage() {
                       <div className="relative w-full h-full">
                         <Image
                           src={blog.mediaUrl || '/logo.png'}
-                          alt={blog.title}
+                          alt={blog.imageAlt || blog.title}
                           fill
                           sizes="(max-width: 768px) 100vw, 33vw"
                           className="object-cover group-hover:scale-105 transition-transform duration-500"
@@ -148,7 +148,7 @@ export default function BlogsPage() {
                       </h2>
 
                       <p className="text-xs text-gray-600 line-clamp-3 leading-relaxed">
-                        {blog.description}
+                        {blog.excerpt || blog.description}
                       </p>
                     </div>
 
@@ -160,12 +160,12 @@ export default function BlogsPage() {
                           {blog.readTime || '3 min read'}
                         </span>
                         <span>•</span>
-                        <span>{new Date(blog.createdAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                        <span>{new Date(blog.publishDate || blog.createdAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                       </div>
 
                       {/* Read More Button */}
                       <Link
-                        href={`/blogs/${blogId}`}
+                        href={`/blogs/${blog.slug || blogId}`}
                         className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#f5efe6] hover:bg-[#01422e] text-[#01422e] hover:text-white rounded-xl text-xs font-bold transition-colors cursor-pointer group/btn"
                       >
                         <span>Read More</span>

@@ -1,12 +1,33 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
+import { api } from '../../lib/api';
 import { Mail, Phone, MapPin, Send, CheckCircle2, Clock, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 
 export default function ContactPage() {
+  const [contactInfo, setContactInfo] = useState({
+    address: 'Agrivedam Natural Organic Farmhouse, Jaipur, Rajasthan - 302001, India',
+    phone: '+91 9610058300',
+    email: 'care.agrivedam@gmail.com',
+    hours: 'Mon - Sat: 9:00 AM - 7:00 PM IST'
+  });
+
+  useEffect(() => {
+    api.getOfferSettings().then((res) => {
+      if (res?.success && res.settings) {
+        const s = res.settings;
+        setContactInfo((prev) => ({
+          address: s.footerAddress || prev.address,
+          phone: s.supportPhone || s.footerPhoneText || prev.phone,
+          email: s.supportEmail || s.footerEmail || prev.email,
+          hours: s.supportHours || prev.hours,
+        }));
+      }
+    }).catch(() => {});
+  }, []);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -61,8 +82,8 @@ export default function ContactPage() {
                       <MapPin className="w-5 h-5 text-agri-gold-dark" />
                     </div>
                     <div>
-                      <h4 className="font-bold text-gray-900">Farm Location & Office</h4>
-                      <p className="text-gray-600 mt-0.5">Agrivedam Natural Organic Farmhouse, Jaipur, Rajasthan - 302001, India</p>
+                      <h4 className="font-bold text-gray-900">Farm Location &amp; Office</h4>
+                      <p className="text-gray-600 mt-0.5">{contactInfo.address}</p>
                     </div>
                   </div>
 
@@ -71,9 +92,9 @@ export default function ContactPage() {
                       <Phone className="w-5 h-5 text-agri-gold-dark" />
                     </div>
                     <div>
-                      <h4 className="font-bold text-gray-900">Helpline & WhatsApp</h4>
-                      <p className="text-gray-600 mt-0.5">+91 9610058300</p>
-                      <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">Mon - Sat: 9:00 AM - 7:00 PM IST</p>
+                      <h4 className="font-bold text-gray-900">Helpline &amp; WhatsApp</h4>
+                      <p className="text-gray-600 mt-0.5">{contactInfo.phone}</p>
+                      <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">{contactInfo.hours}</p>
                     </div>
                   </div>
 
@@ -83,7 +104,7 @@ export default function ContactPage() {
                     </div>
                     <div>
                       <h4 className="font-bold text-gray-900">Email Customer Care</h4>
-                      <p className="text-gray-600 mt-0.5">care.agrivedam@gmail.com</p>
+                      <p className="text-gray-600 mt-0.5">{contactInfo.email}</p>
                       <p className="text-[11px] text-gray-500 mt-0.5">Replies within 12 business hours</p>
                     </div>
                   </div>

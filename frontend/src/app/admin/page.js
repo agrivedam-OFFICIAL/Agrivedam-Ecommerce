@@ -70,8 +70,8 @@ function MetricTooltip({ text }) {
   if (!text) return null;
   return (
     <span className="relative group inline-flex items-center ml-1 cursor-help" title={text}>
-      <Info className="w-3.5 h-3.5 text-gray-400 group-hover:text-agri-green transition" />
-      <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-60 p-2.5 rounded-xl bg-gray-900 text-white text-[11px] leading-relaxed font-normal shadow-xl z-40">
+      <Info className="w-3.5 h-3.5 text-gray-400 group-hover:text-agri-green transition shrink-0" />
+      <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full left-0 sm:left-1/2 sm:-translate-x-1/2 mb-2 w-52 sm:w-60 max-w-[calc(100vw-2rem)] p-2.5 rounded-xl bg-gray-900 text-white text-[11px] leading-relaxed font-normal shadow-xl z-40">
         {text}
       </span>
     </span>
@@ -103,8 +103,10 @@ const INITIATOR_COLORS = {
 };
 
 export default function AdminDashboardOverview() {
-  const { adminUser, user } = useAuth();
+  const { adminUser, user, isHead, canAccessModule, canPerformAction } = useAuth();
   const activeAdmin = adminUser || user;
+  const canViewDashboard = isHead || canAccessModule('dashboard');
+  const canExportDashboard = isHead || canPerformAction('dashboard', 'export') || canPerformAction('sales', 'export');
   const { year: curYear, month: curMonth } = getCurrentISTMonthAndYear();
   const todayIST = getTodayIST();
 
@@ -268,15 +270,78 @@ export default function AdminDashboardOverview() {
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December',
   ];
-  const fallbackYears = [];
-  const startYr = Math.min(2024, curYear);
-  const endYr = Math.max(curYear + 5, selectedYear);
-  for (let y = startYr; y <= endYr; y++) {
-    fallbackYears.push(y);
-  }
   const yearOptions = Array.isArray(overview?.period?.availableYears) && overview.period.availableYears.length
     ? overview.period.availableYears
-    : fallbackYears;
+    : [curYear];
+
+  const availableDutyCards = [
+    { key: 'sales', title: 'Sales & Accounts', href: '/admin/sales', desc: 'Revenue, GST ledger & statements' },
+    { key: 'orders', title: 'Orders & Tracking', href: '/admin/orders', desc: 'Shipment fulfillment & AWB tracking' },
+    { key: 'returns', title: 'Returns & Refunds', href: '/admin/returns', desc: 'RTO, inspection & refund workflow' },
+    { key: 'products', title: 'Product Catalog', href: '/admin/products', desc: 'Inventory, pricing & categories' },
+    { key: 'customers', title: 'Registered Users', href: '/admin/users', desc: 'View authorized customer directory' },
+    { key: 'media_farms', title: 'Hero, Only For You & Farms', href: '/admin/about', desc: 'Media showcase & Know Your Farms' },
+    { key: 'content', title: 'Blogs, Coupons & Docs', href: '/admin/blogs', desc: 'Articles, coupons, offers & filings' },
+    { key: 'settings', title: 'My Activity Logs', href: '/admin/activity-logs', desc: 'Read-only personal activity log' },
+  ].filter((c) => isHead || canAccessModule(c.key));
+
+  if (!canViewDashboard) {
+    return (
+      <>
+        <AdminHeader
+          title="Manager Duty Workspace"
+          subtitle="Restricted view — only modules explicitly granted to your role are displayed"
+        />
+        <main className="w-full p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-6">
+          <div className="bg-white rounded-3xl border border-[#dfcbba] p-6 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-stone-100">
+              <div>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold uppercase">
+                  <ShieldCheck className="w-3.5 h-3.5" /> Duty-Restricted Manager Session
+                </span>
+                <h2 className="font-serif text-xl font-bold text-[#01422e] mt-1">
+                  Welcome, {activeAdmin?.name || 'Manager'}
+                </h2>
+                <p className="text-xs text-stone-500">
+                  Your dashboard automatically adapts to your assigned duties. Access to unassigned modules or financial/admin settings is blocked.
+                </p>
+              </div>
+              <Link
+                href="/admin/profile"
+                className="px-3.5 py-2 rounded-xl bg-[#01422e] text-white text-xs font-bold hover:bg-agri-green-light"
+              >
+                View My Profile &amp; Duties
+              </Link>
+            </div>
+
+            {availableDutyCards.length === 0 ? (
+              <div className="py-10 text-center text-xs text-red-700 bg-red-50/50 rounded-2xl border border-red-200 mt-4 px-4">
+                No modules are currently assigned to your account. Please ask a Head Administrator to grant category or module permissions.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-5">
+                {availableDutyCards.map((card) => (
+                  <Link
+                    key={card.key}
+                    href={card.href}
+                    className="p-4 rounded-2xl border border-[#dfcbba] bg-[#fcfbf9] hover:bg-agri-cream/50 transition flex flex-col justify-between gap-3"
+                  >
+                    <div>
+                      <h3 className="font-serif font-bold text-sm text-[#01422e]">{card.title}</h3>
+                      <p className="text-[11px] text-stone-500 mt-1">{card.desc}</p>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#01422e]">
+                      Open Module <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        </main>
+      </>
+    );
+  }
 
   return (
     <>
@@ -285,7 +350,7 @@ export default function AdminDashboardOverview() {
         subtitle="Live financials, operational alerts, cancellation accountability & multi-sheet reporting"
       />
 
-      <main className="w-full p-4 sm:p-6 lg:p-8 xl:px-10 space-y-6">
+      <main className="w-full p-3.5 sm:p-6 lg:p-8 xl:px-10 space-y-5 sm:space-y-6">
         {feedback.text && (
           <FeedbackBanner
             message={feedback.text}
@@ -304,7 +369,7 @@ export default function AdminDashboardOverview() {
                   <span>{overview?.period?.label || 'Loading period...'}</span>
                 </span>
                 <span className="text-[11px] text-gray-500 font-medium">
-                  IST (Asia/Kolkata) • Role: <strong className="uppercase text-gray-700">{activeAdmin?.role || 'Head'}</strong>
+                  IST (Asia/Kolkata) • Role: <strong className="uppercase text-gray-700">{activeAdmin?.role || '-'}</strong>
                 </span>
               </div>
               {overview?.generatedAt && (
@@ -325,23 +390,27 @@ export default function AdminDashboardOverview() {
                 <span>Refresh</span>
               </button>
 
-              <Link
-                href="/admin/activity-logs"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50 transition"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-agri-green" />
-                <span>Activity Logs</span>
-              </Link>
+              {(isHead || canAccessModule('settings')) && (
+                <Link
+                  href="/admin/activity-logs"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50 transition"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-agri-green" />
+                  <span>Activity Logs</span>
+                </Link>
+              )}
 
-              <button
-                type="button"
-                onClick={handleExportExcel}
-                disabled={exporting || !overview}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-agri-green hover:bg-agri-green-light text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-50"
-              >
-                <Download className="w-3.5 h-3.5 text-agri-gold" />
-                <span>{exporting ? 'Exporting...' : 'Export Excel (.xlsx)'}</span>
-              </button>
+              {canExportDashboard && (
+                <button
+                  type="button"
+                  onClick={handleExportExcel}
+                  disabled={exporting || !overview}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-agri-green hover:bg-agri-green-light text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5 text-agri-gold" />
+                  <span>{exporting ? 'Exporting...' : 'Export Excel (.xlsx)'}</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -484,10 +553,13 @@ export default function AdminDashboardOverview() {
           </div>
         </section>
 
-        {/* Section 01: Core Financial & Operations KPI Grid (12 Wireframe Cards) */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+        {/* Section 01: Core Financial & Operations KPI Grid (12 Clickable Redirect Cards) */}
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6 gap-3.5 sm:gap-4">
           {/* 1. Total Sales */}
-          <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between">
+          <Link
+            href="/admin/sales"
+            className="bg-white p-4 rounded-2xl border border-gray-100 hover:border-agri-green shadow-sm hover:shadow transition flex flex-col justify-between"
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center text-xs font-bold text-gray-500">
                 <span>Total Sales (Excl. GST)</span>
@@ -506,10 +578,13 @@ export default function AdminDashboardOverview() {
                 <span className="text-[10px] text-gray-400">Prev: {formatINR(kpis.totalSales?.previous)}</span>
               </div>
             </div>
-          </div>
+          </Link>
 
           {/* 2. Net Revenue */}
-          <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between">
+          <Link
+            href="/admin/sales"
+            className="bg-white p-4 rounded-2xl border border-gray-100 hover:border-teal-400 shadow-sm hover:shadow transition flex flex-col justify-between"
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center text-xs font-bold text-gray-500">
                 <span>Net Revenue</span>
@@ -530,10 +605,13 @@ export default function AdminDashboardOverview() {
                 </span>
               </div>
             </div>
-          </div>
+          </Link>
 
           {/* 3. Total Orders */}
-          <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between">
+          <Link
+            href="/admin/orders"
+            className="bg-white p-4 rounded-2xl border border-gray-100 hover:border-amber-400 shadow-sm hover:shadow transition flex flex-col justify-between"
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center text-xs font-bold text-gray-500">
                 <span>Total Orders</span>
@@ -552,10 +630,13 @@ export default function AdminDashboardOverview() {
                 <span className="text-[10px] text-gray-400">Prev: {kpis.totalOrders?.previous ?? 0}</span>
               </div>
             </div>
-          </div>
+          </Link>
 
           {/* 4. Total Customers */}
-          <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between">
+          <Link
+            href="/admin/users"
+            className="bg-white p-4 rounded-2xl border border-gray-100 hover:border-purple-400 shadow-sm hover:shadow transition flex flex-col justify-between"
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center text-xs font-bold text-gray-500">
                 <span>Total Customers</span>
@@ -575,10 +656,13 @@ export default function AdminDashboardOverview() {
                 </span>
               </div>
             </div>
-          </div>
+          </Link>
 
           {/* 5. Delivered Orders */}
-          <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between">
+          <Link
+            href="/admin/orders?status=Delivered"
+            className="bg-white p-4 rounded-2xl border border-gray-100 hover:border-emerald-400 shadow-sm hover:shadow transition flex flex-col justify-between"
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center text-xs font-bold text-gray-500">
                 <span>Delivered Orders</span>
@@ -597,13 +681,12 @@ export default function AdminDashboardOverview() {
                 <span className="text-[10px] text-gray-400">Confirmed Fulfilled</span>
               </div>
             </div>
-          </div>
+          </Link>
 
-          {/* 6. Pending Orders (Clickable Drill-down) */}
-          <button
-            type="button"
-            onClick={() => setPendingModalOpen(true)}
-            className="text-left bg-white p-4 rounded-2xl border border-gray-100 hover:border-amber-300 shadow-sm hover:shadow transition flex flex-col justify-between cursor-pointer"
+          {/* 6. Pending Orders */}
+          <Link
+            href="/admin/orders"
+            className="text-left bg-white p-4 rounded-2xl border border-gray-100 hover:border-amber-300 shadow-sm hover:shadow transition flex flex-col justify-between"
           >
             <div className="flex items-center justify-between w-full">
               <div className="flex items-center text-xs font-bold text-gray-500">
@@ -621,17 +704,16 @@ export default function AdminDashboardOverview() {
               <div className="mt-1.5 flex items-center justify-between text-[11px] font-semibold">
                 <span className="text-gray-500">Live Open: {kpis.pendingOrders?.liveOpenCount ?? 0}</span>
                 <span className="text-agri-green inline-flex items-center gap-0.5">
-                  Drill-down <Eye className="w-3 h-3" />
+                  Manage <ArrowRight className="w-3 h-3" />
                 </span>
               </div>
             </div>
-          </button>
+          </Link>
 
-          {/* 7. Cancelled Orders & Manager vs Other Accountability */}
-          <button
-            type="button"
-            onClick={() => setCancelModalOpen(true)}
-            className="text-left bg-white p-4 rounded-2xl border border-gray-100 hover:border-rose-300 shadow-sm hover:shadow transition flex flex-col justify-between cursor-pointer"
+          {/* 7. Cancelled Orders */}
+          <Link
+            href="/admin/orders?status=Cancelled"
+            className="text-left bg-white p-4 rounded-2xl border border-gray-100 hover:border-rose-300 shadow-sm hover:shadow transition flex flex-col justify-between"
           >
             <div className="flex items-center justify-between w-full">
               <div className="flex items-center text-xs font-bold text-gray-500">
@@ -655,10 +737,13 @@ export default function AdminDashboardOverview() {
                 </span>
               </div>
             </div>
-          </button>
+          </Link>
 
           {/* 8. Total Refunds */}
-          <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between">
+          <Link
+            href="/admin/returns"
+            className="bg-white p-4 rounded-2xl border border-gray-100 hover:border-rose-300 shadow-sm hover:shadow transition flex flex-col justify-between"
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center text-xs font-bold text-gray-500">
                 <span>Total Refunds</span>
@@ -679,10 +764,13 @@ export default function AdminDashboardOverview() {
                 </span>
               </div>
             </div>
-          </div>
+          </Link>
 
           {/* 9. Total Returns */}
-          <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between">
+          <Link
+            href="/admin/returns"
+            className="bg-white p-4 rounded-2xl border border-gray-100 hover:border-orange-300 shadow-sm hover:shadow transition flex flex-col justify-between"
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center text-xs font-bold text-gray-500">
                 <span>Total Returns</span>
@@ -701,7 +789,7 @@ export default function AdminDashboardOverview() {
                 <span className="text-emerald-700">Done: {kpis.totalReturns?.completedReturnsCount ?? 0}</span>
               </div>
             </div>
-          </div>
+          </Link>
 
           {/* 10. View Stock Products */}
           <Link
@@ -732,13 +820,9 @@ export default function AdminDashboardOverview() {
           </Link>
 
           {/* 11. Cancelled by Manager */}
-          <button
-            type="button"
-            onClick={() => {
-              setCancelInitiatorFilter('Manager');
-              setCancelModalOpen(true);
-            }}
-            className="text-left bg-white p-4 rounded-2xl border border-gray-100 hover:border-rose-300 shadow-sm hover:shadow transition flex flex-col justify-between cursor-pointer"
+          <Link
+            href="/admin/orders?status=Cancelled"
+            className="text-left bg-white p-4 rounded-2xl border border-gray-100 hover:border-rose-300 shadow-sm hover:shadow transition flex flex-col justify-between"
           >
             <div className="flex items-center justify-between w-full">
               <div className="flex items-center text-xs font-bold text-gray-500">
@@ -755,19 +839,15 @@ export default function AdminDashboardOverview() {
               </div>
               <div className="mt-1.5 flex items-center justify-between text-[10px] font-semibold">
                 <span className="text-gray-500">Manager initiated</span>
-                <span className="text-rose-700">View Audit →</span>
+                <span className="text-rose-700">View Orders →</span>
               </div>
             </div>
-          </button>
+          </Link>
 
           {/* 12. Other Cancellations */}
-          <button
-            type="button"
-            onClick={() => {
-              setCancelInitiatorFilter('All');
-              setCancelModalOpen(true);
-            }}
-            className="text-left bg-white p-4 rounded-2xl border border-gray-100 hover:border-gray-300 shadow-sm hover:shadow transition flex flex-col justify-between cursor-pointer"
+          <Link
+            href="/admin/orders?status=Cancelled"
+            className="text-left bg-white p-4 rounded-2xl border border-gray-100 hover:border-gray-300 shadow-sm hover:shadow transition flex flex-col justify-between"
           >
             <div className="flex items-center justify-between w-full">
               <div className="flex items-center text-xs font-bold text-gray-500">
@@ -787,7 +867,7 @@ export default function AdminDashboardOverview() {
                 <span>Head/Sys: {(kpis.cancelledOrders?.breakdown?.Head ?? 0) + (kpis.cancelledOrders?.breakdown?.System ?? 0) + (kpis.cancelledOrders?.breakdown?.Other ?? 0)}</span>
               </div>
             </div>
-          </button>
+          </Link>
         </section>
 
         {/* Section 03: Interactive Charts (Full-width Sales Performance + 2-Column Category & Payment Breakdown) */}
@@ -1024,13 +1104,15 @@ export default function AdminDashboardOverview() {
             <h2 className="font-serif font-bold text-lg text-gray-900 mb-3">Quick Store Operations</h2>
             <div className="grid grid-cols-2 gap-2.5 text-xs">
               {[
-                { label: 'Orders & Tracking', href: '/admin/orders' },
-                { label: 'Product Catalog', href: '/admin/products' },
-                { label: 'Sales & Accounts', href: '/admin/sales' },
-                { label: 'Registered Users', href: '/admin/users' },
-                { label: 'Coupons & Offers', href: '/admin/coupons' },
-                { label: 'Activity Logs', href: '/admin/activity-logs' },
-              ].map((q) => (
+                { label: 'Orders & Tracking', href: '/admin/orders', key: 'orders' },
+                { label: 'Product Catalog', href: '/admin/products', key: 'products' },
+                { label: 'Sales & Accounts', href: '/admin/sales', key: 'sales' },
+                { label: 'Registered Users', href: '/admin/users', key: 'customers' },
+                { label: 'Coupons & Offers', href: '/admin/coupons', key: 'content' },
+                { label: 'Activity Logs', href: '/admin/activity-logs', key: 'settings' },
+              ]
+                .filter((q) => isHead || canAccessModule(q.key))
+                .map((q) => (
                 <Link
                   key={q.href}
                   href={q.href}

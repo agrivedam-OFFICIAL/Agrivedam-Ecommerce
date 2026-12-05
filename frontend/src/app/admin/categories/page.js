@@ -5,7 +5,9 @@ import Image from 'next/image';
 import AdminHeader from '../../../components/AdminHeader';
 import ConfirmModal from '../../../components/ConfirmModal';
 import FeedbackBanner from '../../../components/FeedbackBanner';
+import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
 import { api } from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
 import {
   Layers,
   Plus,
@@ -19,6 +21,12 @@ import {
 } from 'lucide-react';
 
 export default function AdminCategoriesPage() {
+  const { isHead, canAccessModule, canPerformAction } = useAuth();
+  const canViewCat = isHead || canAccessModule('products');
+  const canAddCat = isHead || canPerformAction('products', 'add');
+  const canEditCat = isHead || canPerformAction('products', 'edit');
+  const canDeleteCat = isHead || canPerformAction('products', 'delete');
+
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -172,6 +180,10 @@ export default function AdminCategoriesPage() {
     }
   };
 
+  if (!canViewCat) {
+    return <ModuleAccessDenied moduleTitle="Category Division Manager" />;
+  }
+
   return (
     <>
       <AdminHeader
@@ -190,13 +202,15 @@ export default function AdminCategoriesPage() {
             <p className="text-xs text-gray-500">Categories dictate the main navigation and filtering for customers</p>
           </div>
 
-          <button
-            onClick={openAddModal}
-            className="px-4 py-2 bg-agri-green hover:bg-agri-green-light text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer"
-          >
-            <Plus className="w-4 h-4 text-agri-gold" />
-            <span>Create New Category</span>
-          </button>
+          {canAddCat && (
+            <button
+              onClick={openAddModal}
+              className="px-4 py-2 bg-agri-green hover:bg-agri-green-light text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer"
+            >
+              <Plus className="w-4 h-4 text-agri-gold" />
+              <span>Create New Category</span>
+            </button>
+          )}
         </div>
 
         {/* Categories Grid */}
@@ -239,20 +253,24 @@ export default function AdminCategoriesPage() {
                     </div>
 
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      <button
-                        onClick={() => openEditModal(cat)}
-                        className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer"
-                        title="Edit Category"
-                      >
-                        <Edit className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => setDeleteTarget({ id: cat._id || cat.id, name: cat.name })}
-                        className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg cursor-pointer"
-                        title="Delete Category"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {canEditCat && (
+                        <button
+                          onClick={() => openEditModal(cat)}
+                          className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer"
+                          title="Edit Category"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                      )}
+                      {canDeleteCat && (
+                        <button
+                          onClick={() => setDeleteTarget({ id: cat._id || cat.id, name: cat.name })}
+                          className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg cursor-pointer"
+                          title="Delete Category"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
 

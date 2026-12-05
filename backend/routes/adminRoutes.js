@@ -1,14 +1,20 @@
 const express = require('express');
 const router = express.Router();
 const Storage = require('../services/storage');
-const { protect, adminOnly, HEAD_ROLES } = require('../middleware/authMiddleware');
+const { protect, adminOnly, headOnly, requirePermission, HEAD_ROLES } = require('../middleware/authMiddleware');
+const { hasEffectivePermission } = require('../utils/rbac');
 
 // @route GET /api/admin/stats
 router.get('/stats', protect, adminOnly, async (req, res) => {
   try {
+    const isHead = HEAD_ROLES.includes(String(req.user?.role || '').toLowerCase());
+    const canViewProducts = isHead || hasEffectivePermission(req.user, [], 'products', 'view');
+    const canViewOrders = isHead || hasEffectivePermission(req.user, [], 'orders', 'view');
+    const canViewSales = isHead || hasEffectivePermission(req.user, [], 'sales', 'view');
+
     const stats = await Storage.getAdminStats();
-    const recentOrders = (await Storage.getOrders()).slice(0, 5);
-    const allProducts = await Storage.getProducts();
+    const recentOrders = canViewOrders ? (await Storage.getOrders()).slice(0, 5) : [];
+    const allProducts = canViewProducts ? await Storage.getProducts() : [];
     const outOfStockItems = allProducts.filter(
       (p) => Number(p.stock) <= 0 || p.inStock === false || p.stockStatus === 'Out of Stock'
     );
@@ -18,9 +24,19 @@ router.get('/stats', protect, adminOnly, async (req, res) => {
       return stock > 0 && stock <= threshold;
     });
 
+    const scopedStats = isHead
+      ? stats
+      : {
+          totalOrders: canViewOrders ? stats.totalOrders : 0,
+          totalRevenue: canViewSales ? stats.totalRevenue : 0,
+          totalProducts: canViewProducts ? stats.totalProducts : 0,
+          lowStockCount: canViewProducts ? stats.lowStockCount : 0,
+          outOfStockCount: canViewProducts ? stats.outOfStockCount : 0,
+        };
+
     return res.json({
       success: true,
-      stats,
+      stats: scopedStats,
       recentOrders,
       lowStockItems,
       outOfStockItems
@@ -51,9 +67,20 @@ function assertAlertModuleAccess(req, res) {
   if (HEAD_ROLES.includes(role)) return true;
   const key = String(req.params.alertKey || '').toLowerCase();
   const neededModule = (key.startsWith('lowstock_') || key.startsWith('outofstock_')) ? 'products' : 'orders';
-  const assigned = Array.isArray(req.user?.assignedModules) ? req.user.assignedModules : [];
-  if (assigned.length > 0 && !assigned.includes(neededModule)) {
-    res.status(403).json({ success: false, message: `Access denied: Missing ${neededModule} permission for this alert.` });
+  if (!hasEffectivePermission(req.user, [], neededModule, 'edit')) {
+    Storage.logAdminActivity({
+      actionType: 'PERMISSION_DENIED',
+      module: neededModule,
+      outcome: 'Denied',
+      reason: `Missing ${neededModule}:edit permission for alert action`,
+      actorId: String(req.user?._id || ''),
+      actorName: req.user?.name || 'Manager',
+      actorRole: role,
+      entityType: 'Alert',
+      entityRef: key,
+      summary: `Denied Manager "${req.user?.name}" from modifying alert "${key}"`,
+    }).catch(() => {});
+    res.status(403).json({ success: false, message: `Access denied: Missing ${neededModule}:edit permission for this alert.` });
     return false;
   }
   return true;
@@ -89,9 +116,15 @@ router.put('/alerts/:alertKey/resolve', protect, adminOnly, async (req, res) => 
 // @route POST /api/admin/dashboard-export-log
 router.post('/dashboard-export-log', protect, adminOnly, async (req, res) => {
   try {
+    const isHead = HEAD_ROLES.includes(String(req.user?.role || '').toLowerCase());
+    if (!isHead && !hasEffectivePermission(req.user, [], 'dashboard', 'export') && !hasEffectivePermission(req.user, [], 'sales', 'export')) {
+      return res.status(403).json({ success: false, message: 'Access Denied: Missing export permission.' });
+    }
     const { range, startDate, endDate, fileName, totalOrders } = req.body || {};
     const log = await Storage.logAdminActivity({
       actionType: 'EXPORT',
+      module: 'dashboard',
+      outcome: 'Success',
       actorId: String(req.user._id || ''),
       actorName: req.user.name || 'Admin',
       actorRole: req.user.role || 'admin',
@@ -108,19 +141,55 @@ router.post('/dashboard-export-log', protect, adminOnly, async (req, res) => {
 });
 
 // @route GET /api/admin/activity-logs
+// Head sees all audit events with full filters; Manager can view own activity summary ONLY (cannot view others' logs)
 router.get('/activity-logs', protect, adminOnly, async (req, res) => {
   try {
-    const { actionType, limit } = req.query;
-    let logs = await Storage.getAdminActivityLogs({ actionType, limit });
+    const { actionType, module: modFilter, outcome, actorId, startDate, endDate, search, limit } = req.query;
     const role = String(req.user.role || '').toLowerCase();
-    if (!HEAD_ROLES.includes(role)) {
-      logs = logs.filter((l) => String(l.actorId) === String(req.user._id) || l.entityType !== 'Auth');
-    }
-    return res.json({ success: true, count: logs.length, logs });
+    const isHead = HEAD_ROLES.includes(role);
+
+    const logs = await Storage.getAdminActivityLogs({
+      actionType,
+      module: modFilter,
+      outcome,
+      actorId: isHead ? actorId : String(req.user._id),
+      startDate,
+      endDate,
+      search,
+      limit,
+    });
+    return res.json({ success: true, count: logs.length, logs, scope: isHead ? 'all' : 'self' });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
 });
+
+// Tamper-resistance: Reject ANY attempt (even by Head!) to alter or erase audit logs
+async function rejectAuditTamper(req, res) {
+  await Storage.logAdminActivity({
+    actionType: 'AUDIT_LOG_TAMPER_ATTEMPT',
+    module: 'settings',
+    outcome: 'Denied',
+    reason: 'Audit logs are strictly append-only and immutable',
+    sessionId: req.sessionId || '',
+    requestId: req.requestId || '',
+    actorId: String(req.user?._id || ''),
+    actorName: req.user?.name || 'Unknown',
+    actorRole: req.user?.role || 'unknown',
+    entityType: 'AdminActivityLog',
+    entityRef: `${req.method} ${req.originalUrl}`,
+    summary: `Blocked attempt by ${req.user?.name || 'user'} to modify/delete immutable audit logs`,
+  }).catch(() => {});
+  return res.status(403).json({
+    success: false,
+    message: 'Access Denied: Activity logs are strictly append-only and cannot be edited or erased.',
+  });
+}
+router.put('/activity-logs', protect, adminOnly, rejectAuditTamper);
+router.put('/activity-logs/:id', protect, adminOnly, rejectAuditTamper);
+router.patch('/activity-logs/:id', protect, adminOnly, rejectAuditTamper);
+router.delete('/activity-logs', protect, adminOnly, rejectAuditTamper);
+router.delete('/activity-logs/:id', protect, adminOnly, rejectAuditTamper);
 
 // @route GET /api/admin/delivery-settings
 router.get('/delivery-settings', async (req, res) => {
@@ -133,7 +202,7 @@ router.get('/delivery-settings', async (req, res) => {
 });
 
 // @route PUT /api/admin/delivery-settings
-router.put('/delivery-settings', protect, adminOnly, async (req, res) => {
+router.put('/delivery-settings', protect, adminOnly, requirePermission('content', 'edit'), async (req, res) => {
   try {
     const { freeDeliveryThreshold, standardDeliveryCharge } = req.body;
     const settings = await Storage.updateDeliverySettings({

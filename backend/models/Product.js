@@ -147,6 +147,85 @@ const productSchema = new mongoose.Schema({
   freeShipping: { type: Boolean, default: false },
   shippingCharge: { type: Number, default: 0, min: 0 },
 
+  // Publishing status & Draft saving (Module 03)
+  status: {
+    type: String,
+    enum: ['draft', 'published'],
+    default: 'published',
+  },
+  publishedAt: {
+    type: Date,
+    default: null,
+  },
+
+  // SEO Settings & Permanent Slug Redirects (Module 03)
+  previousSlugs: {
+    type: [String],
+    default: [],
+  },
+  seo: {
+    title: { type: String, default: '', trim: true },
+    metaDescription: { type: String, default: '', trim: true },
+    canonicalUrl: { type: String, default: '', trim: true },
+    imageAlt: { type: String, default: '', trim: true },
+    socialTitle: { type: String, default: '', trim: true },
+    socialDescription: { type: String, default: '', trim: true },
+    socialImage: { type: String, default: '', trim: true },
+  },
+
+  // Structured Product Media (Primary, Hover, Gallery, Video) (Module 03)
+  primaryImage: {
+    url: { type: String, default: '' },
+    originalUrl: { type: String, default: '' },
+    webpUrl: { type: String, default: '' },
+    avifUrl: { type: String, default: '' },
+    responsiveUrls: { type: mongoose.Schema.Types.Mixed, default: {} },
+    width: { type: Number, default: 0 },
+    height: { type: Number, default: 0 },
+    sizeBytes: { type: Number, default: 0 },
+    aspectRatio: { type: String, default: '' },
+    fitMode: { type: String, enum: ['cover', 'contain'], default: 'contain' },
+    alt: { type: String, default: '' },
+  },
+  hoverImage: {
+    url: { type: String, default: '' },
+    originalUrl: { type: String, default: '' },
+    webpUrl: { type: String, default: '' },
+    avifUrl: { type: String, default: '' },
+    responsiveUrls: { type: mongoose.Schema.Types.Mixed, default: {} },
+    width: { type: Number, default: 0 },
+    height: { type: Number, default: 0 },
+    sizeBytes: { type: Number, default: 0 },
+    aspectRatio: { type: String, default: '' },
+    fitMode: { type: String, enum: ['cover', 'contain'], default: 'contain' },
+    alt: { type: String, default: '' },
+  },
+  galleryImages: [{
+    url: { type: String, default: '' },
+    originalUrl: { type: String, default: '' },
+    webpUrl: { type: String, default: '' },
+    avifUrl: { type: String, default: '' },
+    responsiveUrls: { type: mongoose.Schema.Types.Mixed, default: {} },
+    width: { type: Number, default: 0 },
+    height: { type: Number, default: 0 },
+    sizeBytes: { type: Number, default: 0 },
+    aspectRatio: { type: String, default: '' },
+    fitMode: { type: String, enum: ['cover', 'contain'], default: 'contain' },
+    alt: { type: String, default: '' },
+    order: { type: Number, default: 0 },
+  }],
+  productVideo: {
+    sourceType: { type: String, enum: ['none', 'upload', 'url'], default: 'none' },
+    url: { type: String, default: '' },
+    embedUrl: { type: String, default: '' },
+    thumbnailUrl: { type: String, default: '' },
+    width: { type: Number, default: 0 },
+    height: { type: Number, default: 0 },
+    durationSeconds: { type: Number, default: 0 },
+    sizeBytes: { type: Number, default: 0 },
+    format: { type: String, default: '' },
+  },
+
   rating: {
     type: Number,
     default: 0,
@@ -154,6 +233,23 @@ const productSchema = new mongoose.Schema({
   numReviews: {
     type: Number,
     default: 0,
+  },
+  writtenReviewCount: {
+    type: Number,
+    default: 0,
+  },
+  ratingDistribution: {
+    type: mongoose.Schema.Types.Mixed,
+    default: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+  },
+  lastModifiedBy: {
+    id: { type: String, default: '' },
+    name: { type: String, default: '' },
+    role: { type: String, default: '' },
+  },
+  updatedAt: {
+    type: Date,
+    default: Date.now,
   },
   createdAt: {
     type: Date,

@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Storage = require('../services/storage');
-const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { protect, adminOnly, requirePermission } = require('../middleware/authMiddleware');
 
 // @route GET /api/hero
 // @desc  Get all 4 hero slides
@@ -17,7 +17,7 @@ router.get('/', async (req, res) => {
 
 // @route PUT /api/hero/:slideNumber
 // @desc  Update a single hero slide by slideNumber (1, 2, 3, or 4)
-router.put('/:slideNumber', protect, adminOnly, async (req, res) => {
+router.put('/:slideNumber', protect, adminOnly, requirePermission('media_farms', 'edit'), async (req, res) => {
   try {
     const { slideNumber } = req.params;
     const { mediaType, mediaUrl, subheading, heading, description, buttonText, buttonLink, isActive } = req.body;

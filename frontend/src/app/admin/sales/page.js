@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import AdminHeader from '../../../components/AdminHeader';
 import ConfirmModal from '../../../components/ConfirmModal';
 import { api } from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
 import * as XLSX from 'xlsx';
 import {
   TrendingUp,
@@ -34,6 +35,11 @@ import {
 } from 'lucide-react';
 
 export default function SalesManagementPage() {
+  const { isHead, canPerformAction } = useAuth();
+  const canAddTx = isHead || canPerformAction('sales', 'add');
+  const canDeleteTx = isHead || canPerformAction('sales', 'delete');
+  const canExportSales = isHead || canPerformAction('sales', 'export');
+
   const [range, setRange] = useState('daily'); // 'daily' | 'monthly' | 'yearly' | 'custom'
   const [startDate, setStartDate] = useState(() => {
     const d = new Date();
@@ -58,10 +64,7 @@ export default function SalesManagementPage() {
       p.name?.toLowerCase().trim() === it.name?.toLowerCase().trim()
     );
 
-    const cleanName = (it.name || 'ITEM').replace(/[^a-zA-Z0-9]/g, '').substring(0, 6).toUpperCase();
-    const cleanUnit = (it.unit || '1U').replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase();
-    const fallbackSku = `AGRI-${cleanName}-${cleanUnit}`;
-    const sku = it.sku || matched?.sku || fallbackSku;
+    const sku = it.sku || matched?.sku || 'N/A';
 
     let discountPct = Number(it.discountPercent) || 0;
     if (!discountPct && it.originalPrice && it.price && it.originalPrice > it.price) {
@@ -275,84 +278,204 @@ export default function SalesManagementPage() {
     };
   };
 
-  // 1. FULL PAGE EXCEL EXPORT (Triggered by top header button)
-  const handleExportFullPageExcel = () => {
+  // Force specified identifier/phone columns strictly as Excel Text ('s' / '@') to prevent scientific notation
+  const applyWorksheetColumnRules = (ws, textHeaders = [], widths = []) => {
+    if (!ws || !ws['!ref']) return;
+    const rangeRef = XLSX.utils.decode_range(ws['!ref']);
+    const textColIndices = new Set();
+    for (let C = rangeRef.s.c; C <= rangeRef.e.c; C++) {
+      const hdrCell = ws[XLSX.utils.encode_cell({ r: 0, c: C })];
+      if (hdrCell && textHeaders.includes(String(hdrCell.v || ''))) {
+        textColIndices.add(C);
+      }
+    }
+    for (let R = 1; R <= rangeRef.e.r; R++) {
+      textColIndices.forEach((C) => {
+        const addr = XLSX.utils.encode_cell({ r: R, c: C });
+        const cell = ws[addr];
+        if (cell) {
+          cell.t = 's';
+          cell.v = cell.v === null || cell.v === undefined ? '' : String(cell.v);
+          cell.z = '@';
+        }
+      });
+    }
+    if (widths.length) {
+      ws['!cols'] = widths.map((w) => ({ wch: w }));
+    }
+  };
+
+  // 1. FULL PAGE EXCEL EXPORT (Module 05 Structured 4-Sheet Workbook + Audit Log)
+  const handleExportFullPageExcel = async () => {
     if (!report) return;
 
     try {
+      const ds = report.exportDatasets || {};
       const wb = XLSX.utils.book_new();
 
-      // Sheet 1: Financial Overview KPIs
-      const summaryRows = [
-        { "Metric": "Report Timeframe", "Value": range.toUpperCase() },
-        { "Metric": "Start Date", "Value": report.filter?.startDate || startDate || "-" },
-        { "Metric": "End Date", "Value": report.filter?.endDate || endDate || "-" },
-        { "Metric": "Total Gross Revenue (₹)", "Value": report.summary?.totalRevenue || 0 },
-        { "Metric": "Net Products Sales (₹)", "Value": report.summary?.netSales || 0 },
-        { "Metric": "Total Orders Placed", "Value": report.summary?.totalOrders || 0 },
-        { "Metric": "Completed / Delivered Orders", "Value": report.summary?.completedOrders || 0 },
-        { "Metric": "Pending Orders", "Value": report.summary?.pendingOrders || 0 },
-        { "Metric": "Cancelled Orders", "Value": report.summary?.cancelledOrders || 0 },
-        { "Metric": "Total Items Sold (Units)", "Value": report.summary?.totalItemsSold || 0 },
-        { "Metric": "Average Order Value (AOV ₹)", "Value": report.summary?.avgOrderValue || 0 },
-        { "Metric": "Total Coupon Discounts (₹)", "Value": report.summary?.totalDiscounts || 0 },
-        { "Metric": "Delivery Fees Collected (₹)", "Value": report.summary?.totalDeliveryCharges || 0 },
-        { "Metric": "Cash on Delivery Revenue (₹)", "Value": report.summary?.codRevenue || 0 },
-        { "Metric": "Online Payments Revenue (₹)", "Value": report.summary?.onlineRevenue || 0 },
-        { "Metric": "Total Recorded Expenses (₹)", "Value": report.summary?.totalExpenses || 0 },
-        { "Metric": "Manual Income (₹)", "Value": report.summary?.manualIncome || 0 },
-        { "Metric": "Calculated Net Profit (₹)", "Value": report.summary?.netProfit || 0 }
-      ];
+      // Sheet 1: Invoice Summary (1 row per order/invoice; keeps phone, invoice no, GSTIN, TXN ID as Text)
+      const invRows = (ds.invoiceSummaryRows || []).length > 0
+        ? ds.invoiceSummaryRows.map((r) => ({
+            "Order Date": r.orderDate || '',
+            "Invoice Date": r.invoiceDate || '',
+            "Invoice Number": String(r.invoiceNumber || ''),
+            "Order ID": String(r.orderId || ''),
+            "Customer Name": r.customerName || '',
+            "Email": r.email || '',
+            "Phone Number": String(r.phoneNumber || ''),
+            "GSTIN": String(r.gstin || ''),
+            "Transaction ID": String(r.transactionId || ''),
+            "Payment Method": r.paymentMethod || '',
+            "Payment Status": r.paymentStatus || '',
+            "Promo Code": r.promoCode || '',
+            "Taxable Value": Number(r.taxableValue || 0),
+            "GST Amount": Number(r.gstAmount || 0),
+            "Invoice Value": Number(r.invoiceValue || 0),
+            "Discount": Number(r.discount || 0),
+            "Shipping Charges": Number(r.shippingCharges || 0),
+            "Refund Amount": Number(r.refundAmount || 0),
+            "Order Status": r.orderStatus || '',
+            "Delivery Status": r.deliveryStatus || '',
+            "Delivered Date": r.deliveredDate || '',
+          }))
+        : (report.orders || []).map((o) => {
+            const cleanId = String(o.orderNumber || o._id || '').replace(/^#/, '');
+            const isCod = String(o.paymentMethod || 'COD').toUpperCase() === 'COD';
+            return {
+              "Order Date": o.createdAt ? new Date(o.createdAt).toISOString().split('T')[0] : '',
+              "Invoice Date": o.createdAt ? new Date(o.createdAt).toISOString().split('T')[0] : '',
+              "Invoice Number": `INV-${cleanId}`,
+              "Order ID": cleanId,
+              "Customer Name": o.customerDetails?.name || '',
+              "Email": o.customerDetails?.email || '',
+              "Phone Number": String(o.customerDetails?.phone || ''),
+              "GSTIN": String(o.gstDetails?.gstin || ''),
+              "Transaction ID": isCod ? String(o.refundReference || '') : String(o.razorpayPaymentId || o.refundReference || ''),
+              "Payment Method": o.paymentMethod || 'COD',
+              "Payment Status": o.paymentStatus || 'Pending',
+              "Promo Code": o.couponCode || '',
+              "Taxable Value": Number(o.subtotal || 0),
+              "GST Amount": Number(o.gstAmount || 0),
+              "Invoice Value": Number(o.totalAmount || 0) + Number(o.walletAmountApplied || 0),
+              "Discount": Number(o.discountAmount || 0),
+              "Shipping Charges": Number(o.deliveryCharge || 0),
+              "Refund Amount": Number(o.refundAmount || 0),
+              "Order Status": o.currentStatus || '',
+              "Delivery Status": o.currentStatus || '',
+              "Delivered Date": o.deliveredAt ? new Date(o.deliveredAt).toISOString().split('T')[0] : '',
+            };
+          });
+
+      const wsInvoices = XLSX.utils.json_to_sheet(
+        invRows.length ? invRows : [{ "Info": "No invoices found for selected dates/filter." }]
+      );
+      applyWorksheetColumnRules(
+        wsInvoices,
+        ['Invoice Number', 'Order ID', 'Phone Number', 'GSTIN', 'Transaction ID'],
+        [14, 14, 20, 18, 22, 24, 16, 18, 24, 14, 14, 14, 14, 12, 14, 12, 16, 14, 16, 16, 14]
+      );
+      XLSX.utils.book_append_sheet(wb, wsInvoices, "Invoice Summary");
+
+      // Sheet 2: Product Details (Line-item granularity avoids double-counting invoice totals)
+      const prodDetailRows = (ds.productDetailsRows || []).map((p) => ({
+        "Order ID": String(p.orderId || ''),
+        "Invoice Number": String(p.invoiceNumber || ''),
+        "Order Date": p.orderDate || '',
+        "Product Name": p.productName || '',
+        "SKU": String(p.sku || ''),
+        "Quantity": Number(p.quantity || 0),
+        "GST %": Number(p.gstPercent ?? 5),
+        "Taxable Value": Number(p.taxableValue || 0),
+        "GST Amount": Number(p.gstAmount || 0),
+        "Line Total": Number(p.lineTotal || 0),
+      }));
+      const wsProducts = XLSX.utils.json_to_sheet(
+        prodDetailRows.length ? prodDetailRows : [{ "Info": "No product line items found in selected date window." }]
+      );
+      applyWorksheetColumnRules(wsProducts, ['Order ID', 'Invoice Number', 'SKU'], [18, 20, 14, 30, 18, 10, 10, 14, 14, 14]);
+      XLSX.utils.book_append_sheet(wb, wsProducts, "Product Details");
+
+      // Sheet 3: Returns & Refunds
+      const retRows = (ds.returnsRefundsRows || []).map((r) => ({
+        "Return ID": String(r.returnId || ''),
+        "Order ID": String(r.orderId || ''),
+        "Invoice Number": String(r.invoiceNumber || ''),
+        "Customer Name": r.customerName || '',
+        "Product": r.productName || '',
+        "Return Status": r.returnStatus || '',
+        "Returned By": r.returnedBy || '',
+        "Processed By": r.processedBy || '',
+        "Return Date": r.returnDate || '',
+        "Returned Quantity": Number(r.returnedQuantity || 0),
+        "Return Reason": r.returnReason || '',
+        "Refund Amount": Number(r.refundAmount || 0),
+        "Refund Status": r.refundStatus || '',
+      }));
+      const wsReturns = XLSX.utils.json_to_sheet(
+        retRows.length ? retRows : [{ "Info": "No returns or refunds in selected date window." }]
+      );
+      applyWorksheetColumnRules(wsReturns, ['Return ID', 'Order ID', 'Invoice Number'], [18, 18, 20, 22, 28, 16, 20, 20, 14, 16, 28, 14, 14]);
+      XLSX.utils.book_append_sheet(wb, wsReturns, "Returns & Refunds");
+
+      // Sheet 4: Report Summary
+      const summaryRows = (ds.reportSummaryRows || []).length > 0
+        ? ds.reportSummaryRows.map((row) => ({ "Metric": row.metric, "Value": row.value }))
+        : [
+            { "Metric": "Report Timeframe", "Value": range.toUpperCase() },
+            { "Metric": "Start Date (IST)", "Value": report.filter?.startDate || startDate || "" },
+            { "Metric": "End Date (IST)", "Value": report.filter?.endDate || endDate || "" },
+            { "Metric": "Invoice Count", "Value": report.summary?.recognizedOrdersCount || 0 },
+            { "Metric": "Gross Sales (₹)", "Value": report.summary?.totalRevenue || 0 },
+            { "Metric": "Discounts (₹)", "Value": report.summary?.totalDiscounts || 0 },
+            { "Metric": "Shipping Charges (₹)", "Value": report.summary?.totalDeliveryCharges || 0 },
+            { "Metric": "Refunds (₹)", "Value": report.summary?.returnRefundsTotal || 0 },
+            { "Metric": "Net Sales (₹)", "Value": report.summary?.netSales || 0 },
+            { "Metric": "Operating Expenses (₹)", "Value": report.summary?.totalExpenses || 0 },
+            { "Metric": "Manual Income (₹)", "Value": report.summary?.manualIncome || 0 },
+            { "Metric": "Net Profit (₹)", "Value": report.summary?.netProfit || 0 },
+          ];
       const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
-      XLSX.utils.book_append_sheet(wb, wsSummary, "Overview KPIs");
+      wsSummary['!cols'] = [{ wch: 36 }, { wch: 24 }];
+      XLSX.utils.book_append_sheet(wb, wsSummary, "Report Summary");
 
-      // Sheet 2: All Orders in selected Date Range
-      const allOrders = report.orders || [];
-      if (allOrders.length > 0) {
-        const orderRows = allOrders.map((o, idx) => formatOrderForExcel(o, idx));
-        const wsOrders = XLSX.utils.json_to_sheet(orderRows);
-        XLSX.utils.book_append_sheet(wb, wsOrders, `Orders (${range.toUpperCase()})`);
-      }
-
-      // Sheet 3: Products Performance
-      if (report.topProducts && report.topProducts.length > 0) {
-        const prodRows = report.topProducts.map(p => ({
-          "Product Title": p.name,
-          "Category": p.category,
-          "Units Sold": p.unitsSold,
-          "Total Orders Count": p.ordersCount,
-          "Total Revenue Generated (₹)": p.revenue
-        }));
-        const wsProducts = XLSX.utils.json_to_sheet(prodRows);
-        XLSX.utils.book_append_sheet(wb, wsProducts, "Product Sales");
-      }
-
-      // Sheet 4: Accounts Ledger
+      // Extra Sheet: Accounts Ledger (when operating/manual ledger entries exist)
       if (transactions && transactions.length > 0) {
         const txnRows = transactions.map(t => ({
-          "Date": new Date(t.date).toLocaleDateString('en-IN'),
-          "Title": t.title,
+          "Date": t.date ? new Date(t.date).toISOString().split('T')[0] : '',
+          "Title": t.title || '',
           "Type": t.type ? t.type.toUpperCase() : "EXPENSE",
-          "Category": t.category || "General",
-          "Amount (₹)": t.amount,
-          "Payment Method": t.paymentMethod || "Bank Transfer",
-          "Reference / Bill No": t.referenceNo || "-",
-          "Description": t.description || "-"
+          "Category": t.category || '',
+          "Amount": Number(t.amount || 0),
+          "Payment Method": t.paymentMode || t.paymentMethod || '',
+          "Reference No": String(t.referenceNo || ''),
+          "Notes": t.notes || t.description || '',
         }));
         const wsTxns = XLSX.utils.json_to_sheet(txnRows);
+        applyWorksheetColumnRules(wsTxns, ['Reference No'], [14, 28, 12, 20, 14, 16, 20, 30]);
         XLSX.utils.book_append_sheet(wb, wsTxns, "Accounts Ledger");
       }
 
-      const filename = `Agrivedam_Sales_Comprehensive_${range}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      const filename = `Agrivedam_Sales_Accounts_${range}_${new Date().toISOString().split('T')[0]}.xlsx`;
       XLSX.writeFile(wb, filename);
+
+      // Record Export Audit Log (Non-blocking)
+      api.logSalesExport({
+        range,
+        startDate: report.filter?.startDate || startDate || '',
+        endDate: report.filter?.endDate || endDate || '',
+        fileName: filename,
+        invoiceCount: invRows.length,
+        productRowsCount: prodDetailRows.length,
+        returnsCount: retRows.length,
+      }).catch(() => {});
     } catch (err) {
       console.error('Error exporting full sales excel:', err);
       alert('Failed to generate Excel file: ' + err.message);
     }
   };
 
-  // 2. LEDGER-ONLY EXCEL EXPORT (Triggered by button right above the Detailed Order Transactions Ledger table)
-  const handleExportLedgerOnlyExcel = () => {
+  // 2. LEDGER-ONLY EXCEL EXPORT (Respects Active Status Filter & Text/Number Types + Audit Log)
+  const handleExportLedgerOnlyExcel = async () => {
     if (!filteredLedgerOrders || filteredLedgerOrders.length === 0) {
       alert('No orders found matching the current filter.');
       return;
@@ -360,14 +483,56 @@ export default function SalesManagementPage() {
 
     try {
       const wb = XLSX.utils.book_new();
-      const orderRows = filteredLedgerOrders.map((o, idx) => formatOrderForExcel(o, idx));
-      const sheetTitle = ledgerStatusFilter !== 'all' ? `Orders (${ledgerStatusFilter})` : "Orders Ledger";
-      const wsOrders = XLSX.utils.json_to_sheet(orderRows);
+      const filteredOrderIds = new Set(
+        filteredLedgerOrders.map((o) => String(o.orderNumber || o._id || '').replace(/^#/, ''))
+      );
+      const ds = report?.exportDatasets || {};
+      const invRows = (ds.invoiceSummaryRows || [])
+        .filter((r) => filteredOrderIds.has(String(r.orderId || '')))
+        .map((r) => ({
+          "Order Date": r.orderDate || '',
+          "Invoice Date": r.invoiceDate || '',
+          "Invoice Number": String(r.invoiceNumber || ''),
+          "Order ID": String(r.orderId || ''),
+          "Customer Name": r.customerName || '',
+          "Email": r.email || '',
+          "Phone Number": String(r.phoneNumber || ''),
+          "GSTIN": String(r.gstin || ''),
+          "Transaction ID": String(r.transactionId || ''),
+          "Payment Method": r.paymentMethod || '',
+          "Payment Status": r.paymentStatus || '',
+          "Promo Code": r.promoCode || '',
+          "Taxable Value": Number(r.taxableValue || 0),
+          "GST Amount": Number(r.gstAmount || 0),
+          "Invoice Value": Number(r.invoiceValue || 0),
+          "Discount": Number(r.discount || 0),
+          "Shipping Charges": Number(r.shippingCharges || 0),
+          "Refund Amount": Number(r.refundAmount || 0),
+          "Order Status": r.orderStatus || '',
+          "Delivery Status": r.deliveryStatus || '',
+          "Delivered Date": r.deliveredDate || '',
+        }));
+
+      const rowsToWrite = invRows.length ? invRows : filteredLedgerOrders.map((o, idx) => formatOrderForExcel(o, idx));
+      const sheetTitle = ledgerStatusFilter !== 'all' ? `Orders (${ledgerStatusFilter})` : "Invoice Summary";
+      const wsOrders = XLSX.utils.json_to_sheet(rowsToWrite);
+      applyWorksheetColumnRules(
+        wsOrders,
+        ['Invoice Number', 'Order ID', 'Order Number', 'Phone Number', 'Customer Phone', 'GSTIN', 'Transaction ID'],
+        [14, 14, 20, 18, 22, 24, 16, 18, 24]
+      );
       XLSX.utils.book_append_sheet(wb, wsOrders, sheetTitle);
 
       const statusSlug = ledgerStatusFilter !== 'all' ? `_${ledgerStatusFilter.toLowerCase().replace(/\s+/g, '_')}` : '';
       const filename = `Agrivedam_Detailed_Ledger${statusSlug}_${range}_${new Date().toISOString().split('T')[0]}.xlsx`;
       XLSX.writeFile(wb, filename);
+
+      api.logSalesExport({
+        range,
+        statusFilter: ledgerStatusFilter,
+        fileName: filename,
+        invoiceCount: rowsToWrite.length,
+      }).catch(() => {});
     } catch (err) {
       console.error('Error exporting ledger excel:', err);
       alert('Failed to export table Excel: ' + err.message);
@@ -392,7 +557,7 @@ export default function SalesManagementPage() {
         subtitle="Real-time sales tracking, Daily/Monthly/Yearly reports, visual bar & line graph analytics, and Excel export"
       />
 
-      <main className="p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 max-w-[1550px] w-full mx-auto pb-16">
+      <main className="p-3.5 sm:p-6 lg:p-8 space-y-5 sm:space-y-8 max-w-[1550px] w-full mx-auto pb-16">
         {/* Top Control Strip */}
         <div className="bg-white rounded-3xl p-5 md:p-6 shadow-xs border border-[#dfcbba] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div>
@@ -409,22 +574,26 @@ export default function SalesManagementPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              onClick={() => setIsModalOpen(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-[#dfcbba]/30 hover:bg-[#dfcbba]/60 text-[#01422e] rounded-xl font-bold text-xs transition border border-[#01422e]/15 cursor-pointer shadow-2xs"
-            >
-              <Plus className="w-4 h-4 text-[#01422e]" />
-              Add Expense / Income
-            </button>
+            {canAddTx && (
+              <button
+                onClick={() => setIsModalOpen(true)}
+                className="flex items-center gap-2 px-4 py-2 bg-[#dfcbba]/30 hover:bg-[#dfcbba]/60 text-[#01422e] rounded-xl font-bold text-xs transition border border-[#01422e]/15 cursor-pointer shadow-2xs"
+              >
+                <Plus className="w-4 h-4 text-[#01422e]" />
+                Add Expense / Income
+              </button>
+            )}
 
-            <button
-              onClick={handleExportFullPageExcel}
-              disabled={loading || !report}
-              className="flex items-center gap-2 px-5 py-2 bg-[#01422e] hover:bg-[#025a3f] text-[#dfcbba] rounded-xl font-bold text-xs transition shadow-xs hover:shadow-md disabled:opacity-50 cursor-pointer"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-[#ecac10]" />
-              Export Excel (.xlsx)
-            </button>
+            {canExportSales && (
+              <button
+                onClick={handleExportFullPageExcel}
+                disabled={loading || !report}
+                className="flex items-center gap-2 px-5 py-2 bg-[#01422e] hover:bg-[#025a3f] text-[#dfcbba] rounded-xl font-bold text-xs transition shadow-xs hover:shadow-md disabled:opacity-50 cursor-pointer"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-[#ecac10]" />
+                Export Excel (.xlsx)
+              </button>
+            )}
 
             <button
               onClick={fetchReport}
@@ -622,6 +791,11 @@ export default function SalesManagementPage() {
                 <div className="text-sm sm:text-base font-bold text-gray-900">
                   ₹{(report?.summary?.onlineRevenue || 0).toLocaleString('en-IN')}
                 </div>
+                {Number(report?.summary?.walletRevenue || 0) > 0 && (
+                  <div className="text-[10px] text-teal-700 font-semibold">
+                    + Wallet Applied: ₹{(report?.summary?.walletRevenue || 0).toLocaleString('en-IN')}
+                  </div>
+                )}
               </div>
             </div>
             <span className="text-[10px] font-bold px-2 py-0.5 bg-blue-50 text-blue-700 rounded-lg">Prepaid</span>
@@ -636,6 +810,9 @@ export default function SalesManagementPage() {
                 <div className="text-[11px] text-gray-500 font-medium">Cash on Delivery (COD)</div>
                 <div className="text-sm sm:text-base font-bold text-gray-900">
                   ₹{(report?.summary?.codRevenue || 0).toLocaleString('en-IN')}
+                </div>
+                <div className="text-[10px] text-gray-500">
+                  Collected: ₹{(report?.summary?.codCollectedRevenue || 0).toLocaleString('en-IN')} • Pending: ₹{(report?.summary?.codPendingRevenue || 0).toLocaleString('en-IN')}
                 </div>
               </div>
             </div>
@@ -1002,13 +1179,15 @@ export default function SalesManagementPage() {
                           {t.type === 'expense' ? '-' : '+'}₹{Number(t.amount).toLocaleString('en-IN')}
                         </td>
                         <td className="p-2.5 text-center">
-                          <button
-                            onClick={() => handleDeleteTransaction(t._id)}
-                            className="p-1 text-gray-400 hover:text-red-600 transition cursor-pointer"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {canDeleteTx && (
+                            <button
+                              onClick={() => handleDeleteTransaction(t._id)}
+                              className="p-1 text-gray-400 hover:text-red-600 transition cursor-pointer"
+                              title="Delete"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))
@@ -1059,14 +1238,16 @@ export default function SalesManagementPage() {
               </div>
 
               {/* Download XLSX Button */}
-              <button
-                onClick={handleExportLedgerOnlyExcel}
-                className="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 text-emerald-900 border border-emerald-300 rounded-xl text-xs font-bold hover:bg-emerald-100 transition cursor-pointer shadow-2xs"
-                title={`Download ${ledgerStatusFilter === 'all' ? 'All' : ledgerStatusFilter} Orders Table Excel (.xlsx)`}
-              >
-                <Download className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Download XLSX ({filteredLedgerOrders.length})</span>
-              </button>
+              {canExportSales && (
+                <button
+                  onClick={handleExportLedgerOnlyExcel}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 text-emerald-900 border border-emerald-300 rounded-xl text-xs font-bold hover:bg-emerald-100 transition cursor-pointer shadow-2xs"
+                  title={`Download ${ledgerStatusFilter === 'all' ? 'All' : ledgerStatusFilter} Orders Table Excel (.xlsx)`}
+                >
+                  <Download className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Download XLSX ({filteredLedgerOrders.length})</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -1247,7 +1428,7 @@ export default function SalesManagementPage() {
               </div>
 
               <form onSubmit={handleCreateTransaction} className="space-y-4 text-xs">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold text-gray-700 mb-1">Transaction Type</label>
                     <select
@@ -1284,7 +1465,7 @@ export default function SalesManagementPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold text-gray-700 mb-1">Category</label>
                     <select
@@ -1316,7 +1497,7 @@ export default function SalesManagementPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold text-gray-700 mb-1">Date</label>
                     <input

@@ -160,6 +160,43 @@ function ProfilePageContent() {
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [expandedFaq, setExpandedFaq] = useState(null);
+  const [supportConfig, setSupportConfig] = useState({
+    supportTitle: 'Help & Support',
+    supportSubtitle: 'Reach our dedicated customer care desk anytime',
+    supportPhone: '+91 98765 43210',
+    supportEmail: 'care.agrivedam@gmail.com',
+    supportWhatsapp: '919876543210',
+    supportFaqs: [
+      {
+        q: 'How does the Agrivedam Wallet work?',
+        a: 'Store credits from refunds and welcome rewards are stored in your Agrivedam Wallet. They can be applied during checkout to reduce your total payable amount.'
+      },
+      {
+        q: 'What is your cancellation and refund policy?',
+        a: 'You can cancel any unfulfilled order directly from the My Orders tab. You can choose instant refund to your Agrivedam Wallet or original payment method.'
+      },
+      {
+        q: 'How are your products tested and certified?',
+        a: 'Every batch of A2 Bilona Ghee and Chakki Fresh Atta is certified for purity, zero adulteration, and traditional wood-fired processing below 35°C.'
+      }
+    ]
+  });
+
+  useEffect(() => {
+    api.getOfferSettings().then((res) => {
+      if (res?.success && res.settings) {
+        const s = res.settings;
+        setSupportConfig((prev) => ({
+          supportTitle: s.supportTitle || prev.supportTitle,
+          supportSubtitle: s.supportSubtitle || prev.supportSubtitle,
+          supportPhone: s.supportPhone || prev.supportPhone,
+          supportEmail: s.supportEmail || prev.supportEmail,
+          supportWhatsapp: s.supportWhatsapp || prev.supportWhatsapp,
+          supportFaqs: Array.isArray(s.supportFaqs) && s.supportFaqs.length > 0 ? s.supportFaqs : prev.supportFaqs,
+        }));
+      }
+    }).catch(() => {});
+  }, []);
 
   // Sync user profile details
   useEffect(() => {
@@ -2538,34 +2575,34 @@ function ProfilePageContent() {
                 <div className="bg-white dark:bg-[#121c17] rounded-3xl p-6 sm:p-8 shadow-sm border border-[#eedccd] dark:border-emerald-950 space-y-6">
                   <div>
                     <h2 className="font-serif text-2xl font-bold text-[#01422e] dark:text-emerald-300">
-                      Help & Support
+                      {supportConfig.supportTitle}
                     </h2>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      Reach our dedicated customer care desk anytime
+                      {supportConfig.supportSubtitle}
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <a
-                      href="tel:+919876543210"
+                      href={`tel:${String(supportConfig.supportPhone || '').replace(/\s+/g, '')}`}
                       className="p-4 rounded-2xl bg-[#f8f5f0] dark:bg-[#0c1410] border border-[#eedccd] dark:border-emerald-950 text-center hover:border-[#01422e] transition"
                     >
                       <Phone className="w-5 h-5 text-[#01422e] dark:text-emerald-400 mx-auto mb-1.5" />
                       <div className="font-bold text-xs text-gray-900 dark:text-white">Phone Support</div>
-                      <div className="text-[11px] text-gray-500 mt-0.5">+91 98765 43210</div>
+                      <div className="text-[11px] text-gray-500 mt-0.5">{supportConfig.supportPhone}</div>
                     </a>
 
                     <a
-                      href="mailto:care.agrivedam@gmail.com"
+                      href={`mailto:${supportConfig.supportEmail}`}
                       className="p-4 rounded-2xl bg-[#f8f5f0] dark:bg-[#0c1410] border border-[#eedccd] dark:border-emerald-950 text-center hover:border-[#01422e] transition"
                     >
                       <Mail className="w-5 h-5 text-[#01422e] dark:text-emerald-400 mx-auto mb-1.5" />
                       <div className="font-bold text-xs text-gray-900 dark:text-white">Email Helpdesk</div>
-                      <div className="text-[11px] text-gray-500 mt-0.5">care.agrivedam@gmail.com</div>
+                      <div className="text-[11px] text-gray-500 mt-0.5">{supportConfig.supportEmail}</div>
                     </a>
 
                     <a
-                      href="https://wa.me/919876543210"
+                      href={`https://wa.me/${String(supportConfig.supportWhatsapp || '').replace(/\D/g, '')}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="p-4 rounded-2xl bg-[#f8f5f0] dark:bg-[#0c1410] border border-[#eedccd] dark:border-emerald-950 text-center hover:border-[#01422e] transition"
@@ -2583,20 +2620,7 @@ function ProfilePageContent() {
                     </h3>
 
                     <div className="space-y-2.5">
-                      {[
-                        {
-                          q: 'How does the Agrivedam Wallet work?',
-                          a: 'Store credits from refunds and welcome rewards are stored in your Agrivedam Wallet. They can be applied during checkout to reduce your total payable amount.'
-                        },
-                        {
-                          q: 'What is your cancellation and refund policy?',
-                          a: 'You can cancel any unfulfilled order directly from the My Orders tab. You can choose instant refund to your Agrivedam Wallet or original payment method.'
-                        },
-                        {
-                          q: 'How are your products tested and certified?',
-                          a: 'Every batch of A2 Bilona Ghee and Chakki Fresh Atta is certified for purity, zero adulteration, and traditional wood-fired processing below 35°C.'
-                        }
-                      ].map((faq, i) => (
+                      {(supportConfig.supportFaqs || []).map((faq, i) => (
                         <div
                           key={i}
                           className="rounded-2xl border border-gray-200 dark:border-emerald-950 overflow-hidden"

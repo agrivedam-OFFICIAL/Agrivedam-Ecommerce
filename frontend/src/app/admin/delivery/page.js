@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react';
 import AdminHeader from '../../../components/AdminHeader';
 import FeedbackBanner from '../../../components/FeedbackBanner';
 import { api } from '../../../lib/api';
+import { useAuth } from '../../../context/AuthContext';
+import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
 import {
   Truck,
   Save,
@@ -20,6 +22,10 @@ import {
 } from 'lucide-react';
 
 export default function AdminDeliveryPage() {
+  const { isHead, canAccessModule, canPerformAction } = useAuth();
+  const canViewDelivery = isHead || canAccessModule('content');
+  const canEditDelivery = isHead || canPerformAction('content', 'edit');
+
   const [freeDeliveryThreshold, setFreeDeliveryThreshold] = useState(999);
   const [standardDeliveryCharge, setStandardDeliveryCharge] = useState(70);
   const [testCartValue, setTestCartValue] = useState(850);
@@ -81,6 +87,10 @@ export default function AdminDeliveryPage() {
   const isSimulatedFree = simulatedCart >= Number(freeDeliveryThreshold);
   const simulatedDeliveryFee = isSimulatedFree ? 0 : Number(standardDeliveryCharge);
   const simulatedTotal = simulatedCart + simulatedDeliveryFee;
+
+  if (!canViewDelivery) {
+    return <ModuleAccessDenied moduleTitle="Delivery & Shipping Configuration" />;
+  }
 
   return (
     <>
@@ -289,16 +299,18 @@ export default function AdminDeliveryPage() {
             </div>
           </div>
 
-          <div className="pt-2 flex justify-end">
-            <button
-              type="submit"
-              disabled={saving || loading}
-              className="inline-flex items-center gap-2 px-8 py-3 bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold text-xs sm:text-sm rounded-xl shadow-md transition disabled:opacity-50 cursor-pointer"
-            >
-              <Save className="w-4 h-4" />
-              <span>{saving ? 'Updating Rates...' : 'Save & Publish Rates'}</span>
-            </button>
-          </div>
+          {canEditDelivery && (
+            <div className="pt-2 flex justify-end">
+              <button
+                type="submit"
+                disabled={saving || loading}
+                className="inline-flex items-center gap-2 px-8 py-3 bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold text-xs sm:text-sm rounded-xl shadow-md transition disabled:opacity-50 cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                <span>{saving ? 'Updating Rates...' : 'Save & Publish Rates'}</span>
+              </button>
+            </div>
+          )}
 
         </form>
 

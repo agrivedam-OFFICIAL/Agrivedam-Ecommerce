@@ -1,89 +1,73 @@
 'use client';
 
-import React from 'react';
-import Navbar from '../../components/Navbar';
-import Footer from '../../components/Footer';
-import { PackageCheck, ShieldCheck, Clock, ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
+import React, { useState, useEffect } from 'react';
+import PolicyPageShell from '../../components/PolicyPageShell';
+import { api } from '../../lib/api';
+import { PackageCheck, ShieldCheck } from 'lucide-react';
 
 export default function ReturnsPolicyPage() {
+  const [livePolicy, setLivePolicy] = useState(null);
+  const [adminReturnText, setAdminReturnText] = useState('');
+  const [updatedAt, setUpdatedAt] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    Promise.all([
+      api.getReturnPolicy().then((res) => {
+        if (res?.success && res.policy) setLivePolicy(res.policy);
+      }).catch(() => {}),
+      api.getPolicies().then((res) => {
+        const p = res?.policies || res;
+        if (p?.returnPolicy) setAdminReturnText(p.returnPolicy);
+        if (p?.updatedAt) setUpdatedAt(p.updatedAt);
+      }).catch(() => {}),
+    ]).finally(() => setLoading(false));
+  }, []);
+
+  const foodHours = livePolicy?.foodReportingWindowHours || 48;
+  const nonFoodDays = livePolicy?.nonFoodReportingWindowDays || 7;
+
   return (
-    <>
-      <Navbar />
-
-      <main className="bg-[#fdfbf9] min-h-screen py-10 sm:py-16">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          
-          <div className="mb-4">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 text-xs font-semibold text-stone-600 hover:text-agri-green transition"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Home</span>
-            </Link>
-          </div>
-
-          {/* Header Card */}
-          <div className="bg-white rounded-3xl border border-[#dfcbba] p-8 sm:p-12 shadow-sm text-center space-y-4">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 text-agri-gold-dark flex items-center justify-center border border-amber-200">
-              <PackageCheck className="w-7 h-7" />
-            </div>
-            <span className="text-[11px] font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-4 py-1.5 rounded-full border border-agri-gold/30">
-              Purity Assurance
-            </span>
-            <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-[#01422e]">
-              Return Policy
-            </h1>
-            <p className="text-xs sm:text-sm text-gray-600 max-w-xl mx-auto">
-              Clear and transparent guidelines for returns and replacements of Agrivedam farm products.
-            </p>
-          </div>
-
-          {/* Policy Content */}
-          <div className="bg-white rounded-3xl border border-[#dfcbba] p-8 sm:p-12 shadow-xs space-y-6 text-gray-700 text-xs sm:text-sm leading-relaxed">
-            <section className="space-y-3">
-              <h2 className="font-serif text-xl font-bold text-[#01422e]">1. Perishable Food Items Notice</h2>
-              <p>
-                Due to the natural, preservative-free, and consumable nature of our Vedic pantry staples (A2 Bilona Ghee, fresh stone-ground flours, cold-pressed oils, organic spices), opened food packages are not eligible for routine physical return to maintain the highest food safety and hygienic integrity for all our customers.
-              </p>
-            </section>
-
-            <section className="space-y-3 pt-4 border-t border-gray-100">
-              <h2 className="font-serif text-xl font-bold text-[#01422e]">2. 48-Hour Free Replacement Guarantee</h2>
-              <p>
-                If your parcel is received in a damaged condition, glass bottle leaking, seal tampered with, or wrong variant delivered, please notify us within <strong>48 hours of delivery</strong>. We will arrange a free immediate replacement delivered to your doorstep without requiring you to ship the compromised food item back.
-              </p>
-            </section>
-
-            <section className="space-y-3 pt-4 border-t border-gray-100">
-              <h2 className="font-serif text-xl font-bold text-[#01422e]">3. Return Process for Non-Consumable Goods</h2>
-              <p>
-                For non-consumable traditional items (e.g., brass diyas, traditional churning tools, earthen vessels):
-              </p>
-              <ul className="list-disc pl-5 space-y-1.5">
-                <li>Return window is 7 days from the date of physical delivery.</li>
-                <li>Product must be unused, in original wooden/cardboard packaging with tags intact.</li>
-                <li>Reverse pickup is arranged by our courier partners at zero cost to you.</li>
-              </ul>
-            </section>
-
-            <section className="space-y-3 pt-4 border-t border-gray-100">
-              <h2 className="font-serif text-xl font-bold text-[#01422e]">4. Contact Support</h2>
-              <p>
-                Need help with a return or replacement? Contact our care desk:
-                <br />
-                WhatsApp / Phone: <span className="font-bold text-[#01422e]">+91 9610058300</span>
-                <br />
-                Email: <a href="mailto:care.agrivedam@gmail.com" className="font-bold text-[#01422e] underline">care.agrivedam@gmail.com</a>
-              </p>
-            </section>
-          </div>
-
+    <PolicyPageShell
+      icon={PackageCheck}
+      badge="Purity Assurance"
+      title="Return Policy"
+      subtitle="Clear and transparent guidelines for returns and replacements of Agrivedam farm products."
+      updatedAt={updatedAt}
+      footerNoteIcon={ShieldCheck}
+      footerNoteText={`${foodHours}-Hour Food Safety Reporting Window • ${nonFoodDays}-Day Non-Consumable Return`}
+    >
+      {loading ? (
+        <div className="bg-white rounded-2xl border border-[#dfcbba] p-12 text-center text-stone-400 text-sm">
+          Loading Return Policy...
         </div>
-      </main>
-
-      <Footer />
-    </>
+      ) : adminReturnText ? (
+        <div className="bg-white rounded-2xl border border-[#dfcbba] p-6 sm:p-8 shadow-2xs text-stone-700 text-sm sm:text-base leading-relaxed whitespace-pre-wrap font-sans">
+          {adminReturnText}
+        </div>
+      ) : (
+        <div className="bg-white rounded-2xl border border-[#dfcbba] p-6 sm:p-8 shadow-2xs space-y-5 text-gray-700 text-xs sm:text-sm leading-relaxed">
+          <section className="space-y-2">
+            <h2 className="font-serif text-lg font-bold text-[#01422e]">1. Perishable Food Items Notice</h2>
+            <p>
+              Due to the natural, preservative-free nature of our Vedic pantry staples (A2 Bilona Ghee, fresh stone-ground flours, cold-pressed oils, organic spices), opened food packages are not eligible for routine physical return to maintain food safety integrity.
+            </p>
+          </section>
+          <section className="space-y-2 pt-4 border-t border-gray-100">
+            <h2 className="font-serif text-lg font-bold text-[#01422e]">2. {foodHours}-Hour Replacement / Refund Guarantee</h2>
+            <p>
+              {livePolicy?.policySummaryForCustomers || `If your parcel is received damaged, expired, wrong variant, or missing items, please report it from My Orders within ${foodHours} hours of delivery (${nonFoodDays} days for non-consumables). We provide free replacement, original-payment refund, or customer-chosen wallet credit.`}
+            </p>
+          </section>
+          <section className="space-y-2 pt-4 border-t border-gray-100">
+            <h2 className="font-serif text-lg font-bold text-[#01422e]">3. Return Process for Non-Consumable Goods</h2>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>Return window is {nonFoodDays} days from delivery in unused condition with original packaging.</li>
+              <li>Reverse pickup is arranged by our courier partners at zero cost to you.</li>
+            </ul>
+          </section>
+        </div>
+      )}
+    </PolicyPageShell>
   );
 }
