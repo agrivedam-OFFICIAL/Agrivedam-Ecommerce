@@ -65,7 +65,7 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
   const params = useParams();
   const router = useRouter();
   const { id } = params;
-  const { user, adminUser, loading: authLoading } = useAuth();
+  const { user, adminUser, loading: authLoading, setAuthModalOpen, setAuthModalMessage } = useAuth();
   const activeReviewer = user || adminUser;
 
   const [product, setProduct] = useState(initialProduct);
@@ -105,28 +105,27 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
   const [loadingReviews, setLoadingReviews] = useState(!initialReviews);
   const [myReview, setMyReview] = useState(initialReviews?.myReview || null);
   const [deletingReview, setDeletingReview] = useState(false);
-  const [showReviewForm, setShowReviewForm] = useState(false);
   const [submittingReview, setSubmittingReview] = useState(false);
   const [uploadingReviewMedia, setUploadingReviewMedia] = useState(false);
   const [reviewSuccess, setReviewSuccess] = useState('');
   const [reviewError, setReviewError] = useState('');
   const [reviewForm, setReviewForm] = useState({
-    name: user?.name || '',
-    email: user?.email || '',
     rating: 5,
     comment: '',
     media: []
   });
 
   useEffect(() => {
-    if (activeReviewer) {
-      setReviewForm((prev) => ({
-        ...prev,
-        name: prev.name || activeReviewer.name || '',
-        email: prev.email || activeReviewer.email || '',
-      }));
-    }
-  }, [activeReviewer]);
+    if (!reviewSuccess) return;
+    const t = setTimeout(() => setReviewSuccess(''), 5000);
+    return () => clearTimeout(t);
+  }, [reviewSuccess]);
+
+  useEffect(() => {
+    if (!reviewError) return;
+    const t = setTimeout(() => setReviewError(''), 5000);
+    return () => clearTimeout(t);
+  }, [reviewError]);
 
   // Accordion Dropdowns State: "Product Specifications" open by default
   const [openSections, setOpenSections] = useState({
@@ -432,8 +431,9 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
 
   const handleReviewSubmit = async (e) => {
     e.preventDefault();
-    if (!reviewForm.name.trim()) {
-      setReviewError('Please enter your name to submit your rating.');
+    if (!activeReviewer) {
+      if (setAuthModalMessage) setAuthModalMessage('Please sign in first to submit a rating and review.');
+      setAuthModalOpen(true);
       return;
     }
     setSubmittingReview(true);
@@ -441,8 +441,8 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
     setReviewSuccess('');
     try {
       const res = await api.submitFeedback({
-        userName: reviewForm.name.trim(),
-        userEmail: reviewForm.email.trim() || 'customer@agrivedam.com',
+        userName: activeReviewer.name || 'Customer',
+        userEmail: activeReviewer.email || '',
         productId: String(product._id || product.id || id),
         productSlug: product.slug || '',
         productName: product.name,
@@ -455,16 +455,13 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
         setReviewSuccess(
           res.feedback?.isVerifiedPurchase
             ? 'Thank you! Your Verified Purchase review has been recorded.'
-            : 'Thank you! Your rating has been recorded.'
+            : 'Thank you! Your rating and review have been recorded.'
         );
         setReviewForm({
-          name: activeReviewer?.name || '',
-          email: activeReviewer?.email || '',
           rating: 5,
           comment: '',
           media: [],
         });
-        setShowReviewForm(false);
         fetchProductReviews(product._id || product.id || product.slug || id);
       } else {
         setReviewError(res.message || 'Failed to submit review.');
@@ -493,7 +490,6 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
             ? 'Your written comment has been removed.'
             : 'Your rating and review have been deleted.'
         );
-        if (target === 'all') setShowReviewForm(false);
         await fetchProductReviews(product._id || product.id || product.slug || id);
       } else {
         setReviewError(res?.message || 'Unable to delete your review.');
@@ -544,7 +540,14 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
   };
 
   const handleBuyNow = () => {
-    const itemToAdd = {
+    if (!user) {
+      if (setAuthModalMessage) setAuthModalMessage('Please sign in first to proceed with Instant Checkout.');
+      setAuthModalOpen(true);
+      return;
+    }
+    const buyQty = Math.max(1, Number(quantity) || 1);
+    const variantTag = currentWeightLabel || '';
+    const instantItem = {
       ...product,
       price: sellPrice,
       originalPrice: origPrice,
@@ -552,10 +555,14 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
       sku: currentSku,
       weight: currentWeightLabel,
       unit: currentWeightLabel,
-      selectedVariant: currentWeightLabel
+      selectedVariant: currentWeightLabel,
+      quantity: buyQty,
+      cartItemId: variantTag ? `${product._id || product.id}_${variantTag}` : `${product._id || product.id}`
     };
-    addToCart(itemToAdd, quantity);
-    router.push('/checkout');
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('agrivedam_instant_buy', JSON.stringify(instantItem));
+    }
+    router.push('/checkout?mode=buynow');
   };
 
   return (
@@ -1254,16 +1261,25 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
         
         {/* VIEW SIMILAR PRODUCTS SECTION (Placed above Ratings & Reviews) */}
         {relatedProducts.length > 0 && (
-          <section className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-10 sm:py-14 border-t border-[#dfcbba] dark:border-white/10">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 sm:mb-8 gap-4">
-              <div>
+          <section className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12 py-10 sm:py-14 border-t border-[#dfcbba] dark:border-white/10">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-5 sm:mb-8 gap-3">
+              <div className="w-full sm:w-auto">
                 <span className="text-xs font-bold text-agri-gold-dark dark:text-agri-gold uppercase tracking-widest flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-agri-gold-dark dark:text-agri-gold" />
                   <span>Curated From Same Category ({product.category || 'Organic'})</span>
                 </span>
-                <h2 className="font-serif text-lg sm:text-3xl font-bold text-[#01422e] dark:text-emerald-300 mt-1">
-                  View Similar Products
-                </h2>
+                <div className="flex items-center justify-between gap-2 mt-1">
+                  <h2 className="font-serif text-lg sm:text-3xl font-bold text-[#01422e] dark:text-emerald-300">
+                    View Similar Products
+                  </h2>
+                  <Link
+                    href={product.category ? `/products?category=${encodeURIComponent(product.category)}` : '/products'}
+                    className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
+                  >
+                    <span>View All</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
                 <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
                   Authentic certified organic staples handcrafted with the same pure tradition
                 </p>
@@ -1290,10 +1306,10 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
               </div>
             </div>
 
-            {/* Horizontal Side-scroller Container (Left-aligned even for single product) */}
+            {/* Horizontal Side-scroller Container (Max 5 products on mobile side scroll; View All shows full list) */}
             <div
               ref={scrollRef}
-              className="flex items-stretch justify-start gap-3 sm:gap-5 overflow-x-auto scroll-smooth pb-5 pt-1 no-scrollbar"
+              className="flex items-stretch justify-start gap-2 sm:gap-3.5 overflow-x-auto scroll-smooth pb-5 pt-1 no-scrollbar"
               style={{
                 scrollbarWidth: 'none',
                 msOverflowStyle: 'none',
@@ -1301,10 +1317,10 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
                 scrollSnapType: 'x mandatory'
               }}
             >
-              {relatedProducts.map((p) => (
+              {relatedProducts.map((p, idx) => (
                 <div
                   key={p._id || p.id}
-                  className="w-[172px] sm:w-[244px] flex-shrink-0 flex"
+                  className={`w-[48.5%] sm:w-[240px] lg:w-[255px] flex-shrink-0 ${idx >= 5 ? 'hidden sm:flex' : 'flex'}`}
                   style={{ scrollSnapAlign: 'start' }}
                 >
                   <ProductCard product={p} />
@@ -1316,7 +1332,7 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
 
         {/* CUSTOMER RATINGS & REVIEWS SECTION (Below View Similar Products) */}
         <section id="customer-reviews" className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 border-t border-[#dfcbba] dark:border-white/10">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
             <div>
               <span className="text-xs font-bold text-agri-gold-dark dark:text-agri-gold uppercase tracking-widest flex items-center gap-1.5">
                 <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
@@ -1327,7 +1343,7 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
               </h2>
             </div>
 
-            {myReview ? (
+            {myReview && (
               <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
                 <span className="px-3.5 py-2 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold inline-flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -1358,15 +1374,6 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
                   <span>Delete My Rating</span>
                 </button>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowReviewForm((prev) => !prev)}
-                className="self-start md:self-auto px-5 py-2.5 rounded-full bg-[#01422e] hover:bg-[#025a3f] text-agri-gold text-xs font-bold shadow-xs transition flex items-center gap-2 cursor-pointer"
-              >
-                <Edit3 className="w-4 h-4" />
-                <span>{showReviewForm ? 'Close Review Form' : 'Rate & Review Product'}</span>
-              </button>
             )}
           </div>
 
@@ -1383,132 +1390,141 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
             </div>
           )}
 
-          {/* Review Submission Form */}
-          {showReviewForm && (
-            <form onSubmit={handleReviewSubmit} className="mb-8 bg-white dark:bg-[#121c17] rounded-3xl border border-[#dfcbba] dark:border-emerald-950 p-4 sm:p-6 shadow-xs space-y-4 text-xs overflow-hidden">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="font-serif font-bold text-base text-[#01422e] dark:text-emerald-300">
-                    Share Your Experience with {product.name}
-                  </h3>
-                  <p className="text-[11px] text-gray-500 mt-0.5">
-                    Verified purchases are automatically detected from your orders by email/account.
+          {/* Direct Inline Rating & Review Box right below Heading */}
+          {!myReview && (
+            activeReviewer ? (
+              <form onSubmit={handleReviewSubmit} className="mb-8 bg-white dark:bg-[#121c17] rounded-3xl border border-[#dfcbba] dark:border-emerald-950 p-4 sm:p-6 shadow-xs space-y-4 text-xs overflow-hidden">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="font-serif font-bold text-base text-[#01422e] dark:text-emerald-300">
+                      Rate &amp; Review {product.name}
+                    </h3>
+                    <p className="text-[11px] text-gray-500 mt-0.5">
+                      Posting as <strong className="text-[#01422e] dark:text-emerald-300">{activeReviewer.name || activeReviewer.email}</strong> (1 rating/review per customer per product)
+                    </p>
+                  </div>
+
+                  {/* Clickable 1-5 Star Selector directly visible */}
+                  <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 max-w-full">
+                    <span className="font-bold text-gray-700 dark:text-gray-300 mr-1 text-xs">Select Rating:</span>
+                    {[1, 2, 3, 4, 5].map((starVal) => (
+                      <button
+                        key={starVal}
+                        type="button"
+                        onClick={() => setReviewForm((prev) => ({ ...prev, rating: starVal }))}
+                        className="p-0.5 sm:p-1 cursor-pointer transition hover:scale-110 flex-shrink-0"
+                        aria-label={`Rate ${starVal} stars`}
+                      >
+                        <Star
+                          className={`w-6 h-6 sm:w-7 sm:h-7 ${
+                            starVal <= Number(reviewForm.rating)
+                              ? 'fill-amber-400 text-amber-400'
+                              : 'text-gray-300'
+                          }`}
+                        />
+                      </button>
+                    ))}
+                    <span className="font-bold text-[#01422e] dark:text-emerald-300 ml-1 text-xs whitespace-nowrap">
+                      {reviewForm.rating}/5
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1.5">
+                    Write Your Review Message (Optional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={reviewForm.comment}
+                    onChange={(e) => setReviewForm((prev) => ({ ...prev, comment: e.target.value }))}
+                    placeholder="Share your honest experience about aroma, purity, packaging, or taste..."
+                    className="w-full min-h-[96px] px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0c1410] resize-none overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                  />
+                </div>
+
+                {/* Photo / Video Attachment Upload + Submit */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#dfcbba] bg-[#f5efe6]/70 text-[#01422e] font-bold cursor-pointer hover:bg-[#f5efe6]">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{uploadingReviewMedia ? 'Uploading...' : 'Add Photo / Video'}</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                        onChange={handleReviewMediaUpload}
+                        disabled={uploadingReviewMedia}
+                        className="hidden"
+                      />
+                    </label>
+                    {reviewForm.media.map((m, i) => (
+                      <div key={i} className="relative w-12 h-12 rounded-lg overflow-hidden border border-gray-300">
+                        {m.type === 'video' ? (
+                          <video src={m.url} className="w-full h-full object-cover" />
+                        ) : (
+                          <img src={m.url} alt="Review upload" className="w-full h-full object-cover" />
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReviewForm((prev) => ({
+                              ...prev,
+                              media: prev.media.filter((_, idx) => idx !== i),
+                            }))
+                          }
+                          className="absolute top-0 right-0 bg-red-600 text-white p-0.5 rounded-bl"
+                        >
+                          <X className="w-2.5 h-2.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submittingReview || uploadingReviewMedia}
+                    className="px-6 py-2.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold shadow-xs transition disabled:opacity-50 cursor-pointer"
+                  >
+                    {submittingReview ? 'Submitting...' : 'Submit Rating & Review'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="mb-8 bg-white dark:bg-[#121c17] rounded-3xl border border-[#dfcbba] dark:border-emerald-950 p-4 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((starVal) => (
+                      <button
+                        key={starVal}
+                        type="button"
+                        onClick={() => {
+                          if (setAuthModalMessage) setAuthModalMessage('Please sign in first to rate and write a review.');
+                          setAuthModalOpen(true);
+                        }}
+                        className="p-0.5 cursor-pointer transition hover:scale-110"
+                        aria-label={`Sign in to rate ${starVal} stars`}
+                      >
+                        <Star className="w-6 h-6 text-gray-300 hover:text-amber-400" />
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-gray-600 dark:text-gray-300 font-medium">
+                    Sign in to select a star rating and write your review for {product.name}.
                   </p>
                 </div>
 
-                {/* Clickable 1-5 Star Selector */}
-                <div className="flex flex-wrap items-center gap-0.5 sm:gap-1.5 max-w-full">
-                  <span className="font-bold text-gray-700 dark:text-gray-300 mr-1 text-[11px] sm:text-xs">Rating:</span>
-                  {[1, 2, 3, 4, 5].map((starVal) => (
-                    <button
-                      key={starVal}
-                      type="button"
-                      onClick={() => setReviewForm((prev) => ({ ...prev, rating: starVal }))}
-                      className="p-0.5 sm:p-1 cursor-pointer transition hover:scale-110 flex-shrink-0"
-                      aria-label={`Rate ${starVal} stars`}
-                    >
-                      <Star
-                        className={`w-[18px] h-[18px] sm:w-6 sm:h-6 ${
-                          starVal <= Number(reviewForm.rating)
-                            ? 'fill-amber-400 text-amber-400'
-                            : 'text-gray-300'
-                        }`}
-                      />
-                    </button>
-                  ))}
-                  <span className="font-bold text-[#01422e] dark:text-emerald-300 ml-1 text-[11px] sm:text-xs whitespace-nowrap">
-                    {reviewForm.rating}/5
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
-                    Your Name <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={reviewForm.name}
-                    onChange={(e) => setReviewForm((prev) => ({ ...prev, name: e.target.value }))}
-                    placeholder="e.g. Ananya Deshmukh"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0c1410]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
-                    Order Email (for Verified Purchase badge)
-                  </label>
-                  <input
-                    type="email"
-                    value={reviewForm.email}
-                    onChange={(e) => setReviewForm((prev) => ({ ...prev, email: e.target.value }))}
-                    placeholder="Optional — matches your Agrivedam order email"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0c1410]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
-                  Written Review (Optional)
-                </label>
-                <textarea
-                  rows={5}
-                  value={reviewForm.comment}
-                  onChange={(e) => setReviewForm((prev) => ({ ...prev, comment: e.target.value }))}
-                  placeholder="Tell others about aroma, purity, packaging, or taste (optional — you can also submit a star rating alone)..."
-                  className="w-full min-h-[120px] px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0c1410] resize-none overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-                />
-              </div>
-
-              {/* Photo / Video Attachment Upload */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#dfcbba] bg-[#f5efe6]/70 text-[#01422e] font-bold cursor-pointer hover:bg-[#f5efe6]">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{uploadingReviewMedia ? 'Uploading...' : 'Add Photo / Video'}</span>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
-                      onChange={handleReviewMediaUpload}
-                      disabled={uploadingReviewMedia}
-                      className="hidden"
-                    />
-                  </label>
-                  {reviewForm.media.map((m, i) => (
-                    <div key={i} className="relative w-12 h-12 rounded-lg overflow-hidden border border-gray-300">
-                      {m.type === 'video' ? (
-                        <video src={m.url} className="w-full h-full object-cover" />
-                      ) : (
-                        <img src={m.url} alt="Review upload" className="w-full h-full object-cover" />
-                      )}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setReviewForm((prev) => ({
-                            ...prev,
-                            media: prev.media.filter((_, idx) => idx !== i),
-                          }))
-                        }
-                        className="absolute top-0 right-0 bg-red-600 text-white p-0.5 rounded-bl"
-                      >
-                        <X className="w-2.5 h-2.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
                 <button
-                  type="submit"
-                  disabled={submittingReview || uploadingReviewMedia}
-                  className="px-6 py-2.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold shadow-xs transition disabled:opacity-50 cursor-pointer"
+                  type="button"
+                  onClick={() => {
+                    if (setAuthModalMessage) setAuthModalMessage('Please sign in first to rate and write a review.');
+                    setAuthModalOpen(true);
+                  }}
+                  className="self-start sm:self-auto px-5 py-2.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-agri-gold text-xs font-bold shadow-xs transition cursor-pointer whitespace-nowrap"
                 >
-                  {submittingReview ? 'Submitting...' : 'Submit Rating'}
+                  Sign In to Rate &amp; Review
                 </button>
               </div>
-            </form>
+            )
           )}
 
           {/* Rating Summary & Distribution Grid */}
@@ -1578,7 +1594,7 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
                 <div className="p-8 text-center bg-white dark:bg-[#121c17] rounded-3xl border border-[#dfcbba] dark:border-emerald-950">
                   <MessageSquare className="w-9 h-9 text-gray-300 mx-auto mb-2" />
                   <p className="text-xs text-gray-500">
-                    No written reviews for {product.name} yet. Click &quot;Rate &amp; Review Product&quot; to leave honest feedback.
+                    No written reviews for {product.name} yet. Select stars above to leave honest feedback.
                   </p>
                 </div>
               ) : (

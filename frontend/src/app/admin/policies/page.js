@@ -18,6 +18,18 @@ export default function AdminPoliciesPage() {
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
+  useEffect(() => {
+    if (!successMsg) return;
+    const t = setTimeout(() => setSuccessMsg(''), 5000);
+    return () => clearTimeout(t);
+  }, [successMsg]);
+
+  useEffect(() => {
+    if (!errorMsg) return;
+    const t = setTimeout(() => setErrorMsg(''), 5000);
+    return () => clearTimeout(t);
+  }, [errorMsg]);
+
   const [policies, setPolicies] = useState({
     privacyPolicy: '',
     termsOfService: '',

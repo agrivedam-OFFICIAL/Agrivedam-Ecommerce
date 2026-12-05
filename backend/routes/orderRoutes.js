@@ -321,6 +321,7 @@ router.get('/track/:orderNumber', async (req, res) => {
 
     // Determine whether viewer is authenticated owner/admin OR verified via phone last-4 / email
     let isVerifiedViewer = false;
+    let isStaffViewer = false;
     if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
       try {
         const token = req.headers.authorization.split(' ')[1];
@@ -333,6 +334,7 @@ router.get('/track/:orderNumber', async (req, res) => {
           const role = String(viewer.role || '').toLowerCase();
           if (['admin', 'head', 'manager'].includes(role)) {
             isVerifiedViewer = true;
+            isStaffViewer = true;
           } else if (
             String(order.user || '') === String(viewer._id) ||
             (viewer.email && order.customerDetails?.email && viewer.email.toLowerCase() === order.customerDetails.email.toLowerCase()) ||
@@ -342,6 +344,13 @@ router.get('/track/:orderNumber', async (req, res) => {
           }
         }
       } catch {}
+    }
+
+    if (!isStaffViewer && order.customerHidden) {
+      return res.status(404).json({
+        success: false,
+        message: 'No order or shipment found matching the provided Order ID or AWB / Shipment ID.',
+      });
     }
 
     const { verifyPhone, verifyEmail } = req.query || {};
@@ -465,6 +474,22 @@ router.put('/:id/tracking', protect, adminOnly, requirePermission('orders', 'edi
       success: true,
       message: `Tracking manually updated to "${status}" successfully!`,
       order: updatedOrder
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route DELETE /api/orders/my/:id (Customer removes order from own My Orders & Track Order without deleting DB/Admin record)
+router.delete('/my/:id', protect, async (req, res) => {
+  try {
+    const result = await Storage.hideOrderForCustomer(req.params.id, req.user);
+    if (!result.ok) {
+      return res.status(result.status || 400).json({ success: false, message: result.message || 'Unable to remove order.' });
+    }
+    return res.json({
+      success: true,
+      message: 'Order deleted from your view successfully.'
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });

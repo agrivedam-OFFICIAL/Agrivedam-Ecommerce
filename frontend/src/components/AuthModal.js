@@ -88,6 +88,18 @@ export default function AuthModal() {
     }
   }, [authModalOpen]);
 
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(''), 5000);
+    return () => clearTimeout(t);
+  }, [error]);
+
+  useEffect(() => {
+    if (!success) return;
+    const t = setTimeout(() => setSuccess(''), 5000);
+    return () => clearTimeout(t);
+  }, [success]);
+
   // Resend cooldown timer
   useEffect(() => {
     let timer;

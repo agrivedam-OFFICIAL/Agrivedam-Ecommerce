@@ -22,7 +22,8 @@ import {
   MessageSquare,
   FileText,
   RotateCcw,
-  Upload
+  Upload,
+  Trash2
 } from 'lucide-react';
 
 function OrdersPageContent() {
@@ -37,6 +38,15 @@ function OrdersPageContent() {
   const [returnOrder, setReturnOrder] = useState(null);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [invoiceOrder, setInvoiceOrder] = useState(null);
+  const [deleteTargetOrder, setDeleteTargetOrder] = useState(null);
+  const [deletingOrder, setDeletingOrder] = useState(false);
+  const [orderNotice, setOrderNotice] = useState({ text: '', type: '' });
+
+  useEffect(() => {
+    if (!orderNotice?.text) return;
+    const t = setTimeout(() => setOrderNotice({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [orderNotice]);
 
   const [feedbackModal, setFeedbackModal] = useState({
     isOpen: false,
@@ -48,6 +58,12 @@ function OrdersPageContent() {
     success: false,
     error: ''
   });
+
+  useEffect(() => {
+    if (!feedbackModal.error) return;
+    const t = setTimeout(() => setFeedbackModal((prev) => ({ ...prev, error: '' })), 5000);
+    return () => clearTimeout(t);
+  }, [feedbackModal.error]);
 
   const handleOpenFeedback = (order, item) => {
     setFeedbackModal({
@@ -141,6 +157,32 @@ function OrdersPageContent() {
     } catch {}
   };
 
+  const handleConfirmDeleteOrder = async () => {
+    if (!deleteTargetOrder) return;
+    const targetId = deleteTargetOrder._id || deleteTargetOrder.id || deleteTargetOrder.orderNumber;
+    setDeletingOrder(true);
+    try {
+      const res = await api.hideMyOrder(targetId);
+      if (res && res.success) {
+        setOrders((prev) =>
+          prev.filter(
+            (o) =>
+              String(o._id || o.id || o.orderNumber) !== String(targetId) &&
+              String(o.orderNumber || '') !== String(deleteTargetOrder.orderNumber || '')
+          )
+        );
+        setOrderNotice({ text: 'Order deleted from your orders and track history.', type: 'success' });
+        setDeleteTargetOrder(null);
+      } else {
+        setOrderNotice({ text: res?.message || 'Failed to delete order.', type: 'error' });
+      }
+    } catch (err) {
+      setOrderNotice({ text: 'Unable to delete order right now. Please try again.', type: 'error' });
+    } finally {
+      setDeletingOrder(false);
+    }
+  };
+
   return (
     <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       
@@ -180,6 +222,17 @@ function OrdersPageContent() {
 
       {/* ================= ORDER HISTORY LIST ================= */}
       <div>
+        {orderNotice?.text && (
+          <div
+            className={`mb-5 p-3.5 rounded-2xl border text-xs font-semibold flex items-center justify-between gap-2 ${
+              orderNotice.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                : 'bg-red-50 border-red-200 text-red-700'
+            }`}
+          >
+            <span>{orderNotice.text}</span>
+          </div>
+        )}
         <div className="flex items-center justify-between mb-5">
           <h2 className="font-serif font-bold text-lg sm:text-xl text-[#01422e]">
             Your Complete Order History
@@ -248,9 +301,20 @@ function OrdersPageContent() {
                         <span className="font-mono font-bold text-[#01422e] text-sm">
                           {cleanOrderNumber}
                         </span>
-                        <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                          {order.currentStatus || 'Processing'}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            {order.currentStatus || 'Processing'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTargetOrder(order)}
+                            className="p-1.5 rounded-full text-red-500 hover:text-red-700 hover:bg-red-50 transition cursor-pointer"
+                            title="Delete order from my history"
+                            aria-label={`Delete order ${cleanOrderNumber}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
 
                       <div className="flex items-center justify-between text-[11px] text-gray-500">
@@ -619,6 +683,43 @@ function OrdersPageContent() {
         policy={returnPolicy}
         onSuccess={() => refreshOrdersAndReturns()}
       />
+
+      {/* ================= DELETE ORDER CONFIRMATION MODAL ================= */}
+      {deleteTargetOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-3xl border border-[#dfcbba] max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center mx-auto">
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <div className="text-center space-y-1.5">
+              <h3 className="font-serif font-bold text-lg text-gray-900">
+                Are you sure want to delete?
+              </h3>
+              <p className="text-xs text-gray-600 leading-relaxed">
+                Order <strong className="font-mono text-[#01422e]">#{String(deleteTargetOrder.orderNumber || '').replace(/^#/, '')}</strong> will be deleted from your My Orders and Track Order list.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={deletingOrder}
+                onClick={() => setDeleteTargetOrder(null)}
+                className="flex-1 py-2.5 px-4 rounded-xl border border-gray-300 text-xs font-bold text-gray-700 hover:bg-gray-50 transition cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingOrder}
+                onClick={handleConfirmDeleteOrder}
+                className="flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50"
+              >
+                {deletingOrder ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

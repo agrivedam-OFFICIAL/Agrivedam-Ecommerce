@@ -736,11 +736,13 @@ export default function Navbar() {
               <div className="relative hidden md:block flex-shrink-0">
                 <button
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className="relative flex p-2 rounded-full text-[#01422e] bg-[#f5efe6] hover:bg-[#ece3d4] border border-[#dfcbba] hover:border-agri-gold transition shadow-2xs flex-shrink-0 items-center justify-center cursor-pointer"
+                  className="relative flex w-9 h-9 rounded-full text-[#01422e] bg-[#f5efe6] hover:bg-[#ece3d4] border border-[#dfcbba] hover:border-agri-gold transition shadow-2xs flex-shrink-0 items-center justify-center cursor-pointer"
                   title={user?.name || user?.email || 'My Account'}
                   aria-label="Account menu"
                 >
-                  <User className="w-5 h-5" />
+                  <span className="font-serif font-extrabold text-sm leading-none uppercase">
+                    {(String(user?.name || user?.email || 'U').trim().charAt(0) || 'U').toUpperCase()}
+                  </span>
                 </button>
 
                 {userDropdownOpen && (

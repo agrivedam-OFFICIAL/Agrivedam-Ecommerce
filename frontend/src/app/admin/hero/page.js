@@ -31,6 +31,12 @@ export default function AdminHeroPage() {
   const [uploading, setUploading] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
 
+  useEffect(() => {
+    if (!feedback?.text) return;
+    const t = setTimeout(() => setFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [feedback]);
+
   // Section Headings State
   const [headings, setHeadings] = useState({
     homeIntroTag: 'Welcome to Agrivedam',

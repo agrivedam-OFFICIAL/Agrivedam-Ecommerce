@@ -41,6 +41,12 @@ export default function ImageProcessorModal({ file, purpose = 'product_primary',
   const [padColor, setPadColor] = useState('#ffffff');
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(''), 5000);
+    return () => clearTimeout(t);
+  }, [error]);
   const previewCanvasRef = useRef(null);
 
   useEffect(() => {

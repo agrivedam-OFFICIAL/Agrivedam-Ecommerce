@@ -13,6 +13,12 @@ export default function ReturnPolicyModal({ isOpen, onClose, managers = [], onSa
   const [msg, setMsg] = useState({ text: '', type: '' });
 
   useEffect(() => {
+    if (!msg?.text) return;
+    const t = setTimeout(() => setMsg({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [msg]);
+
+  useEffect(() => {
     if (!isOpen) return;
     async function load() {
       setLoading(true);

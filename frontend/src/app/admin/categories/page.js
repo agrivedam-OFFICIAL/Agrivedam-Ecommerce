@@ -38,6 +38,12 @@ export default function AdminCategoriesPage() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
 
+  useEffect(() => {
+    if (!feedback?.text) return;
+    const t = setTimeout(() => setFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [feedback]);
+
   // Form states
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');

@@ -46,6 +46,12 @@ function AdminReturnsContent() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
+
+  useEffect(() => {
+    if (!feedback?.text) return;
+    const t = setTimeout(() => setFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [feedback]);
   const [viewMode, setViewMode] = useState('register'); // 'register' | 'reports'
 
   // Filters
@@ -168,10 +174,8 @@ function AdminReturnsContent() {
         subtitle="Food-safe return lifecycle, inspection & quarantine, reverse pickup, payment reconciliation & RTO register"
       />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-6">
-        {feedback.text && (
-          <FeedbackBanner message={feedback.text} type={feedback.type} onClose={() => setFeedback({ text: '', type: '' })} />
-        )}
+      <main className="p-4 sm:p-6 lg:p-8 space-y-6">
+        <FeedbackBanner feedback={feedback} onClose={() => setFeedback({ text: '', type: '' })} />
 
         {/* Action Header Bar */}
         <div className="bg-white rounded-2xl border border-[#dfcbba] p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
@@ -595,7 +599,7 @@ function AdminReturnsContent() {
             </div>
           </div>
         )}
-      </div>
+      </main>
 
       {/* Case Lifecycle Detail Modal */}
       <ReturnDetailModal

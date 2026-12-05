@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { useAuth } from './AuthContext';
 import { api } from '../lib/api';
 import { toPaise, fromPaise } from '../lib/pricing';
@@ -16,6 +16,7 @@ export function CartProvider({ children }) {
   const [comboDiscount, setComboDiscount] = useState(0);
   const [appliedCombos, setAppliedCombos] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
+  const toastTimerRef = useRef(null);
 
   // Load active public Discounts & Vedic Combo Offers
   useEffect(() => {
@@ -79,8 +80,10 @@ export function CartProvider({ children }) {
 
   const showNotification = (msg) => {
     setToastMessage(msg);
-    setTimeout(() => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
       setToastMessage(null);
+      toastTimerRef.current = null;
     }, 5000);
   };
 
@@ -193,6 +196,8 @@ export function CartProvider({ children }) {
             images: product.image ? [product.image] : ['/logo.png'],
             stock: product.stock,
             inStock: product.inStock,
+            freeShipping: Boolean(product.freeShipping),
+            shippingCharge: Number(product.shippingCharge || 0),
             cartItemId,
             quantity: 1,
           });

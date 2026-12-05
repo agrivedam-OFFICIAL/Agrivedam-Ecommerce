@@ -61,6 +61,12 @@ export default function AdminFeedbackPage() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [statusMsg, setStatusMsg] = useState({ text: '', type: '' });
 
+  useEffect(() => {
+    if (!statusMsg?.text) return;
+    const t = setTimeout(() => setStatusMsg({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [statusMsg]);
+
   // Video Feedback Modal State
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [submittingVideo, setSubmittingVideo] = useState(false);

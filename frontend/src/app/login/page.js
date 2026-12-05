@@ -72,6 +72,18 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(''), 5000);
+    return () => clearTimeout(t);
+  }, [error]);
+
+  useEffect(() => {
+    if (!success) return;
+    const t = setTimeout(() => setSuccess(''), 5000);
+    return () => clearTimeout(t);
+  }, [success]);
+
   const otpInputRefs = useRef([]);
 
   // Redirect if already logged in

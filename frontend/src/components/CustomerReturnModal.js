@@ -28,6 +28,12 @@ export default function CustomerReturnModal({ isOpen, onClose, order, policy, on
   const [createdReturn, setCreatedReturn] = useState(null);
 
   useEffect(() => {
+    if (!errorMsg) return;
+    const t = setTimeout(() => setErrorMsg(''), 5000);
+    return () => clearTimeout(t);
+  }, [errorMsg]);
+
+  useEffect(() => {
     if (!isOpen || !order) return;
     const initSel = {};
     (order.items || []).forEach((it, idx) => {

@@ -169,6 +169,12 @@ export default function AdminAboutPage() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
 
+  useEffect(() => {
+    if (!feedback?.text) return;
+    const t = setTimeout(() => setFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [feedback]);
+
   // Tab 1: About Us (Company Information & Gallery)
   const [aboutTag, setAboutTag] = useState('ABOUT AGRIVEDAM');
   const [aboutTitle, setAboutTitle] = useState('Pure Farm-to-Kitchen Vedic Staples');
@@ -664,12 +670,32 @@ export default function AdminAboutPage() {
 
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         
-        {/* Top Feedback Banner */}
+        {/* Top Feedback Banner + Sticky 5s Confirmation Toast */}
         <FeedbackBanner
-          message={feedback.text}
-          type={feedback.type}
+          feedback={feedback}
           onClose={() => setFeedback({ text: '', type: '' })}
         />
+        {feedback?.text && (
+          <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-fit max-w-[92vw] pointer-events-auto">
+            <div
+              className={`inline-flex items-center gap-3 px-5 py-3 rounded-2xl text-xs sm:text-sm font-bold shadow-xl border ${
+                feedback.type === 'success'
+                  ? 'bg-emerald-600 text-white border-emerald-700'
+                  : 'bg-red-600 text-white border-red-700'
+              }`}
+            >
+              <span>{feedback.text}</span>
+              <button
+                type="button"
+                onClick={() => setFeedback({ text: '', type: '' })}
+                className="hover:opacity-80 cursor-pointer"
+                aria-label="Close notification"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Tab Switcher & Save Button Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-agri-cream-dark shadow-xs">

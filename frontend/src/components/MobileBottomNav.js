@@ -187,7 +187,19 @@ export default function MobileBottomNav() {
                 )}
 
                 <div className="relative">
-                  <Icon className={`w-5 h-5 transition-transform ${isActive ? 'scale-110 text-agri-gold-dark stroke-[2.2]' : 'stroke-[1.8]'}`} />
+                  {tab.isAccount && isCustomer ? (
+                    <span
+                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-extrabold font-serif leading-none border transition-transform ${
+                        isActive
+                          ? 'scale-110 bg-[#01422e] text-agri-gold border-agri-gold'
+                          : 'bg-[#f5efe6] text-[#01422e] border-[#dfcbba]'
+                      }`}
+                    >
+                      {(String(user?.name || user?.email || 'U').trim().charAt(0) || 'U').toUpperCase()}
+                    </span>
+                  ) : (
+                    <Icon className={`w-5 h-5 transition-transform ${isActive ? 'scale-110 text-agri-gold-dark stroke-[2.2]' : 'stroke-[1.8]'}`} />
+                  )}
                   {tab.badge > 0 && (
                     <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 bg-agri-gold text-[#01422e] dark:text-black font-bold text-[9px] px-1 flex items-center justify-center rounded-full shadow-xs border border-white dark:border-[#121c17]">
                       {tab.badge}

@@ -32,6 +32,12 @@ export default function AdminUsersPage() {
   const [actionLoading, setActionLoading] = useState(null);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
 
+  useEffect(() => {
+    if (!feedback?.text) return;
+    const t = setTimeout(() => setFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [feedback]);
+
   // Custom Agrivedam Confirmation Modal (No native JS alert/confirm)
   const [confirmModal, setConfirmModal] = useState({
     isOpen: false,

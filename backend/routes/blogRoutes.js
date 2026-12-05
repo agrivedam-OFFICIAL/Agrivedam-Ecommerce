@@ -31,8 +31,7 @@ router.get('/homepage-config', async (req, res) => {
     let homepageBlogs = [];
     if (config.showOnHomepage) {
       const featured = publishedBlogs.filter((b) => Boolean(b.isFeatured));
-      const pool = featured.length > 0 ? featured : publishedBlogs;
-      homepageBlogs = pool.slice(0, Number(config.maxCards || 3));
+      homepageBlogs = featured.slice(0, Number(config.maxCards || 3));
     }
 
     return res.json({

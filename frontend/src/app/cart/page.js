@@ -9,7 +9,7 @@ import FireworksCelebration from '../../components/FireworksCelebration';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
-import { toPaise, fromPaise, formatRupee } from '../../lib/pricing';
+import { toPaise, fromPaise, formatRupee, computeShippingCharge } from '../../lib/pricing';
 import {
   Trash2,
   ArrowRight,
@@ -45,10 +45,17 @@ export default function CartPage() {
     freeDeliveryThreshold: 999,
     standardDeliveryCharge: 70
   });
+  const [productShippingMap, setProductShippingMap] = useState({});
 
   const [couponCode, setCouponCode] = useState('');
   const [couponError, setCouponError] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
+
+  useEffect(() => {
+    if (!couponError) return;
+    const t = setTimeout(() => setCouponError(''), 5000);
+    return () => clearTimeout(t);
+  }, [couponError]);
 
   useEffect(() => {
     api.getDeliverySettings().then((res) => {
@@ -56,19 +63,46 @@ export default function CartPage() {
         setDeliverySettings(res.settings);
       }
     }).catch((err) => console.error('Failed to load delivery settings:', err));
+
+    api.getProducts().then((res) => {
+      if (res && res.success && Array.isArray(res.products)) {
+        const map = {};
+        res.products.forEach((p) => {
+          const pid = String(p._id || p.id || '');
+          if (pid) {
+            map[pid] = {
+              freeShipping: Boolean(p.freeShipping),
+              shippingCharge: Number(p.shippingCharge || 0)
+            };
+          }
+        });
+        setProductShippingMap(map);
+      }
+    }).catch((err) => console.error('Failed to load product shipping metadata:', err));
   }, []);
 
-  const deliveryThreshold = Number(deliverySettings.freeDeliveryThreshold) || 999;
-  const standardCharge = Number(deliverySettings.standardDeliveryCharge) || 70;
+  const deliveryThreshold = deliverySettings.freeDeliveryThreshold !== undefined && deliverySettings.freeDeliveryThreshold !== null
+    ? Number(deliverySettings.freeDeliveryThreshold)
+    : 999;
+  const standardCharge = deliverySettings.standardDeliveryCharge !== undefined && deliverySettings.standardDeliveryCharge !== null
+    ? Number(deliverySettings.standardDeliveryCharge)
+    : 70;
   const subtotalPaise = toPaise(cartSubtotal);
-  const isFreeDelivery = cartSubtotal >= deliveryThreshold || cartSubtotal === 0;
-  const deliveryCharge = isFreeDelivery ? 0 : standardCharge;
+  const shippingSummary = computeShippingCharge({
+    items: cart,
+    subtotal: cartSubtotal,
+    freeDeliveryThreshold: deliveryThreshold,
+    standardDeliveryCharge: standardCharge,
+    productMap: productShippingMap
+  });
+  const deliveryCharge = shippingSummary.deliveryCharge;
+  const isFreeDelivery = shippingSummary.isFreeDelivery || cartSubtotal === 0;
   const discountPaise = appliedCoupon ? Math.min(subtotalPaise, toPaise(appliedCoupon.appliedDiscount)) : 0;
   const comboDiscountPaise = Math.min(Math.max(0, subtotalPaise - discountPaise), toPaise(comboDiscount || 0));
   const discountAmount = fromPaise(discountPaise);
   const comboDiscountAmount = fromPaise(comboDiscountPaise);
   const discountedSubtotal = fromPaise(Math.max(0, subtotalPaise - discountPaise - comboDiscountPaise));
-  const finalTotal = fromPaise(Math.max(0, subtotalPaise - discountPaise - comboDiscountPaise) + (isFreeDelivery ? 0 : toPaise(standardCharge)));
+  const finalTotal = fromPaise(Math.max(0, subtotalPaise - discountPaise - comboDiscountPaise) + shippingSummary.deliveryPaise);
   const amountNeededForFreeDelivery = Math.max(0, deliveryThreshold - cartSubtotal);
 
   const totalDirectSavings = fromPaise(
@@ -350,14 +384,22 @@ export default function CartPage() {
                         <span className="text-emerald-800 dark:text-emerald-400 font-bold flex items-center gap-1">
                           🎉 Free Delivery Unlocked
                         </span>
+                      ) : !shippingSummary.hasGlobalShippingItems && shippingSummary.customShippingPaise > 0 ? (
+                        <span>
+                          Product Shipping Applied: <strong>₹{formatRupee(deliveryCharge)}</strong>
+                        </span>
                       ) : (
                         <span>
-                          Add <strong>₹{amountNeededForFreeDelivery}</strong> for <strong>Free Delivery</strong>
+                          Add <strong>₹{formatRupee(amountNeededForFreeDelivery)}</strong> for <strong>Free Delivery</strong>
                         </span>
                       )}
                     </span>
                     <span className="text-[11px] font-mono text-gray-700 font-bold ml-1">
-                      {Math.min(100, Math.round((cartSubtotal / deliveryThreshold) * 100))}%
+                      {isFreeDelivery
+                        ? '100%'
+                        : (!shippingSummary.hasGlobalShippingItems && shippingSummary.customShippingPaise > 0)
+                          ? 'Fixed'
+                          : `${deliveryThreshold > 0 ? Math.min(100, Math.round((cartSubtotal / deliveryThreshold) * 100)) : 100}%`}
                     </span>
                   </div>
 
@@ -367,7 +409,9 @@ export default function CartPage() {
                       className={`h-full rounded-full transition-all duration-500 ${
                         isFreeDelivery ? 'bg-emerald-600' : 'bg-[#01422e]'
                       }`}
-                      style={{ width: `${Math.min(100, (cartSubtotal / deliveryThreshold) * 100)}%` }}
+                      style={{
+                        width: `${isFreeDelivery ? 100 : (deliveryThreshold > 0 ? Math.min(100, (cartSubtotal / deliveryThreshold) * 100) : 100)}%`
+                      }}
                     />
                   </div>
 

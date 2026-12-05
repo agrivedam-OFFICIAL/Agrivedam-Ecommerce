@@ -71,3 +71,78 @@ export function computeProductPricing({ price, originalPrice, discountPercent } 
     hasDiscount
   };
 }
+
+/**
+ * Computes delivery/shipping charges for cart or checkout items:
+ * 1. If product has freeShipping === true -> ₹0 shipping for that item.
+ * 2. If product has !freeShipping AND shippingCharge > 0 -> applies product's shippingCharge (replaces global charge).
+ * 3. If product has !freeShipping AND (shippingCharge || 0) === 0 -> applies global Standard Courier Charge (waived when subtotal >= freeDeliveryThreshold).
+ */
+export function computeShippingCharge({
+  items = [],
+  subtotal = 0,
+  freeDeliveryThreshold = 999,
+  standardDeliveryCharge = 70,
+  productMap = {}
+} = {}) {
+  const list = Array.isArray(items) ? items : [];
+  if (list.length === 0) {
+    return {
+      deliveryPaise: 0,
+      deliveryCharge: 0,
+      isFreeDelivery: true,
+      hasGlobalShippingItems: false,
+      globalShippingEligibleForFree: true,
+      customShippingPaise: 0,
+      globalShippingPaise: 0
+    };
+  }
+
+  const thresholdPaise = freeDeliveryThreshold !== undefined && freeDeliveryThreshold !== null
+    ? toPaise(freeDeliveryThreshold)
+    : toPaise(999);
+  const standardPaise = standardDeliveryCharge !== undefined && standardDeliveryCharge !== null
+    ? toPaise(standardDeliveryCharge)
+    : toPaise(70);
+  const subtotalPaise = toPaise(subtotal);
+
+  let customShippingPaise = 0;
+  let hasGlobalShippingItems = false;
+
+  for (const item of list) {
+    const pid = String(item?._id || item?.id || item?.productId || '');
+    const meta = (pid && productMap && productMap[pid]) || {};
+
+    const isFreeProduct = Boolean(
+      meta.freeShipping !== undefined ? meta.freeShipping : item?.freeShipping
+    );
+    if (isFreeProduct) {
+      continue;
+    }
+
+    const rawProdShipping = meta.shippingCharge !== undefined
+      ? Number(meta.shippingCharge)
+      : Number(item?.shippingCharge || 0);
+    const prodShippingPaise = toPaise(rawProdShipping);
+
+    if (prodShippingPaise > 0) {
+      customShippingPaise += prodShippingPaise;
+    } else {
+      hasGlobalShippingItems = true;
+    }
+  }
+
+  const globalWaivedByThreshold = thresholdPaise > 0 && subtotalPaise >= thresholdPaise;
+  const globalShippingPaise = (hasGlobalShippingItems && !globalWaivedByThreshold) ? standardPaise : 0;
+  const deliveryPaise = customShippingPaise + globalShippingPaise;
+
+  return {
+    deliveryPaise,
+    deliveryCharge: fromPaise(deliveryPaise),
+    isFreeDelivery: deliveryPaise === 0,
+    hasGlobalShippingItems,
+    globalShippingEligibleForFree: !hasGlobalShippingItems || globalWaivedByThreshold,
+    customShippingPaise,
+    globalShippingPaise
+  };
+}

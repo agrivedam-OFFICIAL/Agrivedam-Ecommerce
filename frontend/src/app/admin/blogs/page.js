@@ -43,6 +43,12 @@ export default function AdminBlogsPage() {
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
 
+  useEffect(() => {
+    if (!feedback?.text) return;
+    const t = setTimeout(() => setFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [feedback]);
+
   // Homepage Blog Integration Controls (PDF Page 4)
   const [homepageConfig, setHomepageConfig] = useState({
     showOnHomepage: true,
@@ -321,69 +327,6 @@ export default function AdminBlogsPage() {
       <main className="p-3.5 sm:p-6 lg:p-8 space-y-6 max-w-[1550px] w-full mx-auto">
         <FeedbackBanner feedback={feedback} onClose={() => setFeedback({ text: '', type: '' })} />
 
-        {/* Homepage Blog Section Publishing Controls */}
-        <form onSubmit={handleSaveHomepageConfig} className="bg-white rounded-2xl border border-[#dfcbba] p-4 sm:p-5 shadow-2xs space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-100">
-            <div>
-              <h2 className="font-serif font-bold text-sm sm:text-base text-[#01422e] flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-agri-gold-dark" />
-                <span>Homepage Blog Section Controls</span>
-              </h2>
-              <p className="text-[11px] text-gray-500">Toggle homepage visibility and configure how many featured articles appear on the storefront homepage.</p>
-            </div>
-            {canEditBlogs && (
-              <button
-                type="submit"
-                disabled={savingHomeCfg}
-                className="px-4 py-2 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-agri-gold text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>{savingHomeCfg ? 'Saving...' : 'Save Homepage Settings'}</span>
-              </button>
-            )}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs items-end">
-            <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#fcfbf9] border border-gray-200 cursor-pointer font-bold text-[#01422e]">
-              <input
-                type="checkbox"
-                checked={Boolean(homepageConfig.showOnHomepage)}
-                onChange={(e) => setHomepageConfig((p) => ({ ...p, showOnHomepage: e.target.checked }))}
-                className="w-4 h-4 accent-[#01422e]"
-              />
-              <span>Show Blog Section on Homepage</span>
-            </label>
-            <div>
-              <label className="block font-bold text-gray-700 mb-1">Homepage Cards Count (1–12)</label>
-              <input
-                type="number"
-                min={1}
-                max={12}
-                value={homepageConfig.maxCards}
-                onChange={(e) => setHomepageConfig((p) => ({ ...p, maxCards: Number(e.target.value) || 3 }))}
-                className="w-full px-3 py-2 rounded-xl border border-gray-300 font-bold"
-              />
-            </div>
-            <div>
-              <label className="block font-bold text-gray-700 mb-1">Homepage Section Tag</label>
-              <input
-                type="text"
-                value={homepageConfig.sectionTag}
-                onChange={(e) => setHomepageConfig((p) => ({ ...p, sectionTag: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl border border-gray-300"
-              />
-            </div>
-            <div>
-              <label className="block font-bold text-gray-700 mb-1">Homepage Section Heading</label>
-              <input
-                type="text"
-                value={homepageConfig.sectionTitle}
-                onChange={(e) => setHomepageConfig((p) => ({ ...p, sectionTitle: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl border border-gray-300"
-              />
-            </div>
-          </div>
-        </form>
-
         {/* Action Bar */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-agri-cream-dark shadow-xs">
           <div>
@@ -391,7 +334,7 @@ export default function AdminBlogsPage() {
               <BookOpen className="w-5 h-5 text-agri-gold-dark" />
               <span>All Blog Articles ({blogs.length})</span>
             </h2>
-            <p className="text-xs text-gray-500">Only Published articles (or Scheduled past trigger time) appear on /blogs and the Homepage.</p>
+            <p className="text-xs text-gray-500">Published articles appear exclusively on the Blogs page (/blogs).</p>
           </div>
 
           <div className="flex items-center gap-2">
@@ -446,11 +389,6 @@ export default function AdminBlogsPage() {
                         {st === 'published' ? <Globe className="w-3 h-3" /> : <FileClock className="w-3 h-3" />}
                         <span>{st}</span>
                       </span>
-                      {blog.isFeatured && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-agri-gold text-[#01422e] flex items-center gap-1">
-                          <Star className="w-2.5 h-2.5 fill-current" /> Homepage
-                        </span>
-                      )}
                     </div>
 
                     <div className="absolute top-2.5 right-2.5 flex gap-1 z-10">
@@ -477,13 +415,6 @@ export default function AdminBlogsPage() {
                       <div className="flex items-center justify-between gap-1.5">
                         {canEditBlogs ? (
                           <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleQuickToggle(blog, { isFeatured: !blog.isFeatured }, blog.isFeatured ? 'Removed from Homepage featured selection.' : 'Marked as Featured on Homepage!')}
-                              className={`px-2 py-1 rounded-lg text-[10px] font-bold border cursor-pointer ${blog.isFeatured ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-gray-50 border-gray-200 text-gray-600'}`}
-                            >
-                              {blog.isFeatured ? '★ Featured' : 'Feature'}
-                            </button>
                             <button
                               type="button"
                               onClick={() => handleQuickToggle(blog, { status: st === 'published' ? 'unpublished' : 'published', isPublished: st !== 'published' }, st === 'published' ? 'Article unpublished.' : 'Article published live!')}
@@ -610,10 +541,6 @@ export default function AdminBlogsPage() {
                       <input type="number" value={form.displayOrder} onChange={(e) => setForm({ ...form, displayOrder: Number(e.target.value) || 0 })} className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white" />
                     </div>
                   )}
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-gray-200 cursor-pointer font-bold text-[#01422e]">
-                    <input type="checkbox" checked={Boolean(form.isFeatured)} onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })} className="w-4 h-4 accent-[#01422e]" />
-                    <span>Featured on Homepage</span>
-                  </label>
                 </div>
 
                 <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">

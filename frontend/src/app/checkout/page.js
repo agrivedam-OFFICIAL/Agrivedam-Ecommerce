@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
@@ -9,7 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { api } from '../../lib/api';
 import { INDIAN_STATES } from '../../lib/constants';
-import { toPaise, fromPaise, formatRupee } from '../../lib/pricing';
+import { toPaise, fromPaise, formatRupee, computeShippingCharge } from '../../lib/pricing';
 import {
   ShieldCheck,
   Truck,
@@ -29,10 +29,31 @@ import {
   Bookmark
 } from 'lucide-react';
 
-export default function CheckoutPage() {
+function CheckoutContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const isBuyNowMode = searchParams.get('mode') === 'buynow';
   const { user, updateUserProfile, setAuthModalOpen, setAuthModalMessage } = useAuth();
   const { cart, cartSubtotal, clearCart, appliedCoupon, removeCoupon, comboDiscount, appliedCombos } = useCart();
+
+  const [buyNowItem, setBuyNowItem] = useState(null);
+  const [buyNowHydrated, setBuyNowHydrated] = useState(!isBuyNowMode);
+
+  useEffect(() => {
+    if (!isBuyNowMode) {
+      setBuyNowItem(null);
+      setBuyNowHydrated(true);
+      return;
+    }
+    try {
+      const raw = typeof window !== 'undefined' ? sessionStorage.getItem('agrivedam_instant_buy') : null;
+      setBuyNowItem(raw ? JSON.parse(raw) : null);
+    } catch {
+      setBuyNowItem(null);
+    } finally {
+      setBuyNowHydrated(true);
+    }
+  }, [isBuyNowMode]);
 
   // Saved Addresses & Selection State
   const [savedAddresses, setSavedAddresses] = useState([]);
@@ -58,6 +79,24 @@ export default function CheckoutPage() {
   const [addressSaveError, setAddressSaveError] = useState('');
   const [savingAddress, setSavingAddress] = useState(false);
 
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(''), 5000);
+    return () => clearTimeout(t);
+  }, [error]);
+
+  useEffect(() => {
+    if (!addressSaveSuccess) return;
+    const t = setTimeout(() => setAddressSaveSuccess(''), 5000);
+    return () => clearTimeout(t);
+  }, [addressSaveSuccess]);
+
+  useEffect(() => {
+    if (!addressSaveError) return;
+    const t = setTimeout(() => setAddressSaveError(''), 5000);
+    return () => clearTimeout(t);
+  }, [addressSaveError]);
+
   // Agrivedam Wallet & GST checkout states
   const [applyWallet, setApplyWallet] = useState(false);
   const [showGstForm, setShowGstForm] = useState(false);
@@ -68,6 +107,7 @@ export default function CheckoutPage() {
     freeDeliveryThreshold: 999,
     standardDeliveryCharge: 70
   });
+  const [productShippingMap, setProductShippingMap] = useState({});
 
   useEffect(() => {
     api.getDeliverySettings().then((res) => {
@@ -75,6 +115,22 @@ export default function CheckoutPage() {
         setDeliverySettings(res.settings);
       }
     }).catch((err) => console.error('Failed to load delivery settings in checkout:', err));
+
+    api.getProducts().then((res) => {
+      if (res && res.success && Array.isArray(res.products)) {
+        const map = {};
+        res.products.forEach((p) => {
+          const pid = String(p._id || p.id || '');
+          if (pid) {
+            map[pid] = {
+              freeShipping: Boolean(p.freeShipping),
+              shippingCharge: Number(p.shippingCharge || 0)
+            };
+          }
+        });
+        setProductShippingMap(map);
+      }
+    }).catch((err) => console.error('Failed to load product shipping metadata in checkout:', err));
   }, []);
 
   // Sync user saved addresses & GST details
@@ -220,7 +276,6 @@ export default function CheckoutPage() {
       console.warn('Failed to persist new address to profile:', e);
     } finally {
       setSavingAddress(false);
-      setTimeout(() => setAddressSaveSuccess(''), 3000);
     }
   };
 
@@ -253,14 +308,41 @@ export default function CheckoutPage() {
     );
   }
 
-  if (cart.length === 0 && !orderSuccess) {
+  const checkoutItems = isBuyNowMode ? (buyNowItem ? [buyNowItem] : []) : cart;
+  const checkoutSubtotal = isBuyNowMode
+    ? fromPaise(toPaise(buyNowItem?.price) * Math.max(1, Number(buyNowItem?.quantity) || 1))
+    : cartSubtotal;
+  const activeCoupon = isBuyNowMode ? null : appliedCoupon;
+  const activeComboDiscount = isBuyNowMode ? 0 : comboDiscount;
+  const activeCombos = isBuyNowMode ? [] : appliedCombos;
+
+  if (!buyNowHydrated && !orderSuccess) {
+    return (
+      <>
+        <Navbar />
+        <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center">
+          <div className="w-10 h-10 rounded-full border-4 border-agri-gold border-t-[#01422e] animate-spin mb-3" />
+          <p className="text-xs font-bold text-[#01422e]">Preparing Instant Checkout...</p>
+        </div>
+        <Footer />
+      </>
+    );
+  }
+
+  if (checkoutItems.length === 0 && !orderSuccess) {
     return (
       <>
         <Navbar />
         <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center">
           <ShoppingBag className="w-12 h-12 text-gray-400 mb-2" />
-          <h2 className="font-serif text-xl font-bold text-gray-800 mb-1">Your Cart is Empty</h2>
-          <p className="text-xs text-gray-500 mb-4">Please add products to your cart before checking out.</p>
+          <h2 className="font-serif text-xl font-bold text-gray-800 mb-1">
+            {isBuyNowMode ? 'No Instant Buy Item Selected' : 'Your Cart is Empty'}
+          </h2>
+          <p className="text-xs text-gray-500 mb-4">
+            {isBuyNowMode
+              ? 'Please select a product and click Instant Checkout to proceed.'
+              : 'Please add products to your cart before checking out.'}
+          </p>
           <Link href="/products" className="px-5 py-2 bg-[#01422e] text-agri-gold text-xs font-bold rounded-full shadow-xs">
             Browse Products
           </Link>
@@ -271,14 +353,24 @@ export default function CheckoutPage() {
   }
 
 
-  const deliveryThreshold = Number(deliverySettings.freeDeliveryThreshold) || 999;
-  const standardCharge = Number(deliverySettings.standardDeliveryCharge) || 70;
+  const deliveryThreshold = deliverySettings.freeDeliveryThreshold !== undefined && deliverySettings.freeDeliveryThreshold !== null
+    ? Number(deliverySettings.freeDeliveryThreshold)
+    : 999;
+  const standardCharge = deliverySettings.standardDeliveryCharge !== undefined && deliverySettings.standardDeliveryCharge !== null
+    ? Number(deliverySettings.standardDeliveryCharge)
+    : 70;
 
-  const subtotalPaise = toPaise(cartSubtotal);
-  const deliveryThresholdPaise = toPaise(deliveryThreshold);
-  const deliveryPaise = (subtotalPaise >= deliveryThresholdPaise || subtotalPaise === 0) ? 0 : toPaise(standardCharge);
-  const discountPaise = appliedCoupon ? Math.min(subtotalPaise, toPaise(appliedCoupon.appliedDiscount)) : 0;
-  const comboDiscountPaise = Math.min(Math.max(0, subtotalPaise - discountPaise), toPaise(comboDiscount || 0));
+  const subtotalPaise = toPaise(checkoutSubtotal);
+  const shippingSummary = computeShippingCharge({
+    items: checkoutItems,
+    subtotal: checkoutSubtotal,
+    freeDeliveryThreshold: deliveryThreshold,
+    standardDeliveryCharge: standardCharge,
+    productMap: productShippingMap
+  });
+  const deliveryPaise = shippingSummary.deliveryPaise;
+  const discountPaise = activeCoupon ? Math.min(subtotalPaise, toPaise(activeCoupon.appliedDiscount)) : 0;
+  const comboDiscountPaise = Math.min(Math.max(0, subtotalPaise - discountPaise), toPaise(activeComboDiscount || 0));
   const grossTotalPaise = Math.max(0, subtotalPaise - discountPaise - comboDiscountPaise) + deliveryPaise;
   const userWalletBalancePaise = toPaise(user?.wallet?.balance || 0);
   const walletDeductionPaise = applyWallet ? Math.min(userWalletBalancePaise, grossTotalPaise) : 0;
@@ -377,7 +469,7 @@ export default function CheckoutPage() {
             pincode: pincode.trim()
           }
         },
-        items: cart.map(item => {
+        items: checkoutItems.map(item => {
           const itemPrice = Number(item.price) || 0;
           const origPrice = Number(item.originalPrice) || (item.discountPercent ? Math.round(itemPrice / (1 - item.discountPercent / 100)) : itemPrice);
           const discPct = Number(item.discountPercent) || (origPrice > itemPrice ? Math.round(((origPrice - itemPrice) / origPrice) * 100) : 0);
@@ -394,12 +486,12 @@ export default function CheckoutPage() {
             category: item.category || ''
           };
         }),
-        subtotal: cartSubtotal,
+        subtotal: checkoutSubtotal,
         discountAmount,
         comboDiscountAmount,
-        appliedComboOffers: appliedCombos || [],
+        appliedComboOffers: activeCombos || [],
         walletAmountApplied: walletDeduction,
-        couponCode: appliedCoupon ? appliedCoupon.code : '',
+        couponCode: activeCoupon ? activeCoupon.code : '',
         deliveryCharge,
         totalAmount,
         paymentMethod: resolvedMethod,
@@ -429,8 +521,8 @@ export default function CheckoutPage() {
             customer_name: name.trim(),
             customer_email: user.email || '',
             city: city.trim(),
-            items_count: String(cart.length),
-            coupon_code: appliedCoupon ? appliedCoupon.code : 'NONE',
+            items_count: String(checkoutItems.length),
+            coupon_code: activeCoupon ? activeCoupon.code : 'NONE',
             storefront: 'Agrivedam'
           }
         });
@@ -466,7 +558,7 @@ export default function CheckoutPage() {
           amount: rzpOrderRes.amount,
           currency: rzpOrderRes.currency || 'INR',
           name: 'Agrivedam Foods',
-          description: `${cart.length} ${cart.length === 1 ? 'Pure Vedic Item' : 'Pure Vedic Items'} • Secure Checkout`,
+          description: `${checkoutItems.length} ${checkoutItems.length === 1 ? 'Pure Vedic Item' : 'Pure Vedic Items'} • Secure Checkout`,
           image: originUrl ? `${originUrl}/logo.png` : '/logo.png',
           order_id: rzpOrderRes.order_id,
           prefill: {
@@ -525,8 +617,13 @@ export default function CheckoutPage() {
 
               if (finalRes?.success && finalRes?.order) {
                 setOrderSuccess(finalRes.order);
-                clearCart();
-                if (removeCoupon) removeCoupon();
+                if (isBuyNowMode) {
+                  if (typeof window !== 'undefined') sessionStorage.removeItem('agrivedam_instant_buy');
+                  setBuyNowItem(null);
+                } else {
+                  clearCart();
+                  if (removeCoupon) removeCoupon();
+                }
               } else {
                 setError(finalRes?.message || 'Payment succeeded, but saving order failed. Please contact support with Payment ID: ' + response.razorpay_payment_id);
               }
@@ -557,8 +654,13 @@ export default function CheckoutPage() {
       });
       if (res.success && res.order) {
         setOrderSuccess(res.order);
-        clearCart();
-        if (removeCoupon) removeCoupon();
+        if (isBuyNowMode) {
+          if (typeof window !== 'undefined') sessionStorage.removeItem('agrivedam_instant_buy');
+          setBuyNowItem(null);
+        } else {
+          clearCart();
+          if (removeCoupon) removeCoupon();
+        }
       } else {
         setError(res.message || 'Failed to place order. Please try again.');
       }
@@ -1126,25 +1228,6 @@ export default function CheckoutPage() {
                       </div>
                     </label>
                   </div>
-
-                  {paymentMethod === 'Online' && totalAmount > 0 && (
-                    <div className="rounded-2xl bg-[#f8f5f0] dark:bg-[#101c16] border border-[#dfcbba] dark:border-emerald-900/70 p-3.5 text-[11px] text-gray-600 dark:text-gray-300 space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-[#01422e] dark:text-emerald-300 flex items-center gap-1.5">
-                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Secured by Razorpay Standard Checkout</span>
-                        </span>
-                        {String(process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '').startsWith('rzp_test_') && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
-                            Test Mode Active
-                          </span>
-                        )}
-                      </div>
-                      <p className="leading-relaxed">
-                        Click <strong className="text-[#01422e] dark:text-white">Pay Online &amp; Place Order</strong> to open the Razorpay payment window where you can enter your Card, UPI ID / QR, or NetBanking details.
-                      </p>
-                    </div>
-                  )}
                 </div>
               </div>
 
@@ -1152,12 +1235,12 @@ export default function CheckoutPage() {
               <div className="lg:col-span-5 min-w-0 space-y-5 sm:space-y-6">
                 <div className="bg-[#f5efe6] p-4 sm:p-6 rounded-3xl border border-[#dfcbba] shadow-xs space-y-4 overflow-hidden">
                   <h3 className="font-serif font-bold text-base text-[#01422e] dark:!text-white border-b border-[#dfcbba] dark:border-emerald-950/60 pb-3">
-                    Order Summary ({cart.length} {cart.length === 1 ? 'item' : 'items'})
+                    Order Summary ({checkoutItems.length} {checkoutItems.length === 1 ? 'item' : 'items'})
                   </h3>
 
                   {/* Items Mini List */}
                   <div className="max-h-60 overflow-y-auto space-y-2 pr-1 divide-y divide-[#dfcbba]/40">
-                    {cart.map((item) => (
+                    {checkoutItems.map((item) => (
                       <div key={item.cartItemId || item._id || item.id} className="pt-2 first:pt-0 flex items-center justify-between text-xs">
                         <div className="min-w-0 pr-2">
                           <p className="font-bold text-gray-800 truncate">{item.name}</p>
@@ -1203,19 +1286,19 @@ export default function CheckoutPage() {
                   <div className="border-t border-[#dfcbba] dark:border-emerald-950/60 pt-3 space-y-2 text-xs">
                     <div className="flex justify-between text-gray-600 dark:text-gray-300">
                       <span>Subtotal:</span>
-                      <span className="font-semibold text-gray-900 dark:text-white">₹{formatRupee(cartSubtotal)}</span>
+                      <span className="font-semibold text-gray-900 dark:text-white">₹{formatRupee(checkoutSubtotal)}</span>
                     </div>
 
-                    {appliedCoupon && (
+                    {activeCoupon && (
                       <div className="flex justify-between text-purple-700 dark:text-purple-400 font-semibold">
-                        <span>Coupon ({appliedCoupon.code}):</span>
+                        <span>Coupon ({activeCoupon.code}):</span>
                         <span>-₹{formatRupee(discountAmount)}</span>
                       </div>
                     )}
 
                     {comboDiscountAmount > 0 && (
                       <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
-                        <span>Vedic Combo ({appliedCombos?.[0]?.title || 'Bundle Offer'}):</span>
+                        <span>Vedic Combo ({activeCombos?.[0]?.title || 'Bundle Offer'}):</span>
                         <span>-₹{formatRupee(comboDiscountAmount)}</span>
                       </div>
                     )}
@@ -1284,5 +1367,19 @@ export default function CheckoutPage() {
 
       <Footer />
     </>
+  );
+}
+
+export default function CheckoutPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-[60vh] flex items-center justify-center p-6 text-xs font-bold text-[#01422e]">
+          Loading Checkout...
+        </div>
+      }
+    >
+      <CheckoutContent />
+    </Suspense>
   );
 }
