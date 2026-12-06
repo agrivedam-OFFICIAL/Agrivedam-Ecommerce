@@ -272,6 +272,48 @@ export function CartProvider({ children }) {
     cart.reduce((totalPaise, item) => totalPaise + toPaise(item.price) * (Number(item.quantity) || 1), 0)
   );
 
+  // Live-recalculate applied coupon discount whenever cart subtotal changes (supports percentage & minOrderValue checks)
+  const appliedCouponCode = appliedCoupon?.code || '';
+  const appliedCouponDiscount = Number(appliedCoupon?.appliedDiscount || 0);
+  useEffect(() => {
+    if (!appliedCouponCode) return;
+    if (!Array.isArray(cart) || cart.length === 0 || cartSubtotal <= 0) {
+      setAppliedCouponState(null);
+      if (user) {
+        api.updateAppliedCoupon(null).catch(() => {});
+      }
+      return;
+    }
+
+    let cancelled = false;
+    api.applyCoupon({
+      code: appliedCouponCode,
+      subtotal: cartSubtotal,
+      email: user?.email || ''
+    }).then((res) => {
+      if (cancelled) return;
+      if (res && res.success && res.coupon) {
+        const nextDisc = Number(res.coupon.appliedDiscount || 0);
+        if (Math.abs(nextDisc - appliedCouponDiscount) > 0.009) {
+          setAppliedCouponState(res.coupon);
+          if (user) {
+            api.updateAppliedCoupon(res.coupon).catch(() => {});
+          }
+        }
+      } else {
+        setAppliedCouponState(null);
+        if (user) {
+          api.updateAppliedCoupon(null).catch(() => {});
+        }
+        if (res?.message) {
+          showNotification(`Coupon ${appliedCouponCode} removed: ${res.message}`);
+        }
+      }
+    }).catch(() => {});
+
+    return () => { cancelled = true; };
+  }, [cartSubtotal, cart.length, appliedCouponCode, appliedCouponDiscount, user]);
+
   return (
     <CartContext.Provider
       value={{

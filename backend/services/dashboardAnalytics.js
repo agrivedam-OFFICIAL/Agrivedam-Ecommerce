@@ -24,8 +24,32 @@ function getOrderGrossMerch(order) {
   }
   const payablePaise = toPaise(order.totalAmount) + toPaise(order.walletAmountApplied);
   const deliveryPaise = toPaise(order.deliveryCharge);
-  const discountPaise = toPaise(order.discountAmount);
+  const discountPaise = toPaise(order.discountAmount) + toPaise(order.comboDiscountAmount);
   return fromPaise(Math.max(0, payablePaise - deliveryPaise + discountPaise));
+}
+
+/**
+ * Returns total discount applied on an order (coupon discount + combo discount),
+ * automatically reconciling legacy multi-item split orders where combo was folded into discountAmount.
+ */
+function getOrderTotalDiscount(order) {
+  if (!order) return 0;
+  const discPaise = toPaise(order.discountAmount || 0);
+  const comboPaise = toPaise(order.comboDiscountAmount || 0);
+  if (comboPaise === 0) return fromPaise(discPaise);
+
+  const subPaise = toPaise(getOrderGrossMerch(order));
+  const delPaise = toPaise(order.deliveryCharge || 0);
+  const walPaise = toPaise(order.walletAmountApplied || 0);
+  const totPaise = toPaise(order.totalAmount || 0);
+
+  const expectedWithoutExtraCombo = Math.max(0, subPaise - discPaise + delPaise - walPaise);
+  const expectedWithCombo = Math.max(0, subPaise - discPaise - comboPaise + delPaise - walPaise);
+
+  if (Math.abs(expectedWithoutExtraCombo - totPaise) <= 2 && Math.abs(expectedWithCombo - totPaise) > 2) {
+    return fromPaise(discPaise);
+  }
+  return fromPaise(discPaise + comboPaise);
 }
 
 function getISTParts(dateInput = new Date()) {
@@ -326,7 +350,7 @@ function computeKpisForWindow({ orders, users, returnRequests = [], windowStart,
     const grossMerch = getOrderGrossMerch(o);
     const gst = Number(o.gstAmount || 0);
     totalSalesExclGstPaise += toPaise(stripGst(grossMerch, gst, grossMerch));
-    totalDiscountsExclGstPaise += toPaise(stripGst(Number(o.discountAmount || 0), gst, grossMerch));
+    totalDiscountsExclGstPaise += toPaise(stripGst(getOrderTotalDiscount(o), gst, grossMerch));
   }
 
   // Reconcile Returns & Refunds cleanly across ReturnRequest records + legacy Order fields
@@ -353,14 +377,15 @@ function computeKpisForWindow({ orders, users, returnRequests = [], windowStart,
     const ord = orderById.get(String(ret.orderId || '')) || orderById.get(String(ret.orderNumber || ''));
     const isCancelledOrd = ord?.currentStatus === 'Cancelled';
     const isReplacementCase = ret.refund?.method === 'replacement';
-    const refDate =
-      status === 'completed' || status === 'closed'
-        ? (ret.closedAt || ret.updatedAt || ret.createdAt)
-        : (ret.createdAt || ret.updatedAt);
+    const refundSt = String(ret.refund?.status || '').toLowerCase();
+    const isSettledReturnOrRefund = ['completed', 'closed'].includes(status) || refundSt === 'processed';
+    const refDate = isSettledReturnOrRefund
+      ? (ret.refund?.processedAt || ret.refund?.settledAt || ret.closedAt || ret.updatedAt || ret.createdAt)
+      : (ret.createdAt || ret.updatedAt);
 
     if (inWindow(refDate, windowStart, windowEnd)) {
       returnCasesInWindowCount += 1;
-      if (['completed', 'closed'].includes(status)) {
+      if (isSettledReturnOrRefund) {
         completedReturnCasesCount += 1;
         if (!isCancelledOrd && !isReplacementCase) {
           const ordIdKey = String(ret.orderId || ret.orderNumber || ret._id);
@@ -368,7 +393,7 @@ function computeKpisForWindow({ orders, users, returnRequests = [], windowStart,
           const grossMerch = ord ? getOrderGrossMerch(ord) : rawRetAmt;
           const gst = Number(ord?.gstAmount || 0);
           const netOrderMerchCapPaise = ord
-            ? Math.max(0, toPaise(grossMerch) - toPaise(ord.discountAmount || 0))
+            ? Math.max(0, toPaise(grossMerch) - toPaise(getOrderTotalDiscount(ord)))
             : toPaise(rawRetAmt);
           const prevUsed = cumulativeReturnPaiseByOrder.get(ordIdKey) || 0;
           const allowedRawPaise = Math.max(0, Math.min(toPaise(rawRetAmt), netOrderMerchCapPaise - prevUsed));
@@ -381,7 +406,6 @@ function computeKpisForWindow({ orders, users, returnRequests = [], windowStart,
     }
 
     // Track Refunds from ReturnRequests
-    const refundSt = String(ret.refund?.status || '').toLowerCase();
     if (!isReplacementCase && refundSt && !['not_applicable', 'waived'].includes(refundSt)) {
       const refundDate = ret.refund?.processedAt || ret.refund?.initiatedAt || ret.updatedAt || ret.createdAt;
       if (inWindow(refundDate, windowStart, windowEnd)) {
@@ -399,28 +423,32 @@ function computeKpisForWindow({ orders, users, returnRequests = [], windowStart,
     }
   }
 
-  // Fallback for Orders without ReturnRequest docs (legacy returns or pre-dispatch cancellations)
+  // Fallback for Orders without ReturnRequest docs (legacy returns, manual refunds, or pre-dispatch cancellations)
   const returnOrdersFallback = orders.filter((o) => {
     if (orderIdsWithReturnDocs.has(String(o._id))) return false;
     const rs = o.returnStatus || 'None';
-    if (rs === 'None' || rs === 'Rejected') return false;
-    const refDate = o.returnedAt || o.returnRequestedAt || o.createdAt;
+    const refSt = o.refundStatus || 'None';
+    const hasReturn = rs !== 'None' && rs !== 'Rejected';
+    const hasRefund = refSt !== 'None' && refSt !== 'Rejected';
+    if (!hasReturn && !hasRefund) return false;
+    const refDate = o.refundedAt || o.returnedAt || o.returnRequestedAt || o.refundRequestedAt || o.createdAt;
     return inWindow(refDate, windowStart, windowEnd);
   });
 
   for (const o of returnOrdersFallback) {
     returnCasesInWindowCount += 1;
-    if (o.returnStatus === 'Completed') {
+    if (o.returnStatus === 'Completed' || o.refundStatus === 'Refunded') {
       completedReturnCasesCount += 1;
       if (o.currentStatus !== 'Cancelled' && o.refundMethod !== 'replacement') {
         const grossMerch = getOrderGrossMerch(o);
-        const netCap = Math.max(0, grossMerch - Number(o.discountAmount || 0));
-        const retRaw = o.returnAmount !== undefined && o.returnAmount !== null
-          ? Math.min(netCap, Number(o.returnAmount || 0))
-          : netCap;
+        const netCap = Math.max(0, grossMerch - getOrderTotalDiscount(o));
+        const rawFallback = o.refundStatus === 'Refunded' && o.refundAmount !== undefined && o.refundAmount !== null
+          ? Number(o.refundAmount || 0)
+          : (o.returnAmount !== undefined && o.returnAmount !== null ? Number(o.returnAmount || 0) : netCap);
+        const retRaw = Math.min(netCap, rawFallback);
         completedReturnsExclGstPaise += toPaise(stripGst(retRaw, Number(o.gstAmount || 0), grossMerch || retRaw));
       }
-    } else if (['Requested', 'Approved'].includes(o.returnStatus)) {
+    } else if (['Requested', 'Approved'].includes(o.returnStatus) || ['Requested', 'Approved'].includes(o.refundStatus)) {
       requestedReturnCasesCount += 1;
     }
   }
@@ -636,7 +664,7 @@ function buildSalesTimeline({ orders = [], ordersInWindow, returnRequests = [], 
       const grossMerch = getOrderGrossMerch(ord);
       const gst = Number(ord.gstAmount || 0);
       const salesExcl = stripGst(grossMerch, gst, grossMerch);
-      const discExcl = stripGst(Number(ord.discountAmount || 0), gst, grossMerch);
+      const discExcl = stripGst(getOrderTotalDiscount(ord), gst, grossMerch);
 
       targetBucket.totalSales = round2(targetBucket.totalSales + salesExcl);
       targetBucket.discounts = round2(targetBucket.discounts + discExcl);
@@ -657,11 +685,13 @@ function buildSalesTimeline({ orders = [], ordersInWindow, returnRequests = [], 
 
   for (const ret of returnRequests || []) {
     const status = String(ret.status || '').toLowerCase();
-    if (!['completed', 'closed'].includes(status)) continue;
+    const refundSt = String(ret.refund?.status || '').toLowerCase();
+    const isSettled = ['completed', 'closed'].includes(status) || refundSt === 'processed';
+    if (!isSettled || status === 'rejected' || status === 'cancelled') continue;
     if (ret.refund?.method === 'replacement') continue;
     const ord = orderById.get(String(ret.orderId || '')) || orderById.get(String(ret.orderNumber || ''));
     if (ord?.currentStatus === 'Cancelled') continue;
-    const retDate = ret.closedAt || ret.updatedAt || ret.createdAt;
+    const retDate = ret.refund?.processedAt || ret.refund?.settledAt || ret.closedAt || ret.updatedAt || ret.createdAt;
     if (!inWindow(retDate, start, end)) continue;
     const targetBucket = pickBucket(retDate);
     if (!targetBucket) continue;
@@ -671,7 +701,7 @@ function buildSalesTimeline({ orders = [], ordersInWindow, returnRequests = [], 
     const grossMerch = ord ? getOrderGrossMerch(ord) : rawRetAmt;
     const gst = Number(ord?.gstAmount || 0);
     const netCapPaise = ord
-      ? Math.max(0, toPaise(grossMerch) - toPaise(ord.discountAmount || 0))
+      ? Math.max(0, toPaise(grossMerch) - toPaise(getOrderTotalDiscount(ord)))
       : toPaise(rawRetAmt);
     const prevUsed = cumulativeReturnPaiseByOrder.get(ordIdKey) || 0;
     const allowedPaise = Math.max(0, Math.min(toPaise(rawRetAmt), netCapPaise - prevUsed));
@@ -682,16 +712,17 @@ function buildSalesTimeline({ orders = [], ordersInWindow, returnRequests = [], 
 
   for (const ord of allOrders) {
     if (orderIdsWithReturnDocs.has(String(ord._id))) continue;
-    if (ord.returnStatus !== 'Completed' || ord.currentStatus === 'Cancelled' || ord.refundMethod === 'replacement') continue;
-    const retDate = ord.returnedAt || ord.returnRequestedAt || ord.createdAt;
+    if ((ord.returnStatus !== 'Completed' && ord.refundStatus !== 'Refunded') || ord.currentStatus === 'Cancelled' || ord.refundMethod === 'replacement') continue;
+    const retDate = ord.refundedAt || ord.returnedAt || ord.returnRequestedAt || ord.refundRequestedAt || ord.createdAt;
     if (!inWindow(retDate, start, end)) continue;
     const targetBucket = pickBucket(retDate);
     if (!targetBucket) continue;
     const grossMerch = getOrderGrossMerch(ord);
-    const netCap = Math.max(0, grossMerch - Number(ord.discountAmount || 0));
-    const retRaw = ord.returnAmount !== undefined && ord.returnAmount !== null
-      ? Math.min(netCap, Number(ord.returnAmount || 0))
-      : netCap;
+    const netCap = Math.max(0, grossMerch - getOrderTotalDiscount(ord));
+    const rawFallback = ord.refundStatus === 'Refunded' && ord.refundAmount !== undefined && ord.refundAmount !== null
+      ? Number(ord.refundAmount || 0)
+      : (ord.returnAmount !== undefined && ord.returnAmount !== null ? Number(ord.returnAmount || 0) : netCap);
+    const retRaw = Math.min(netCap, rawFallback);
     const retExcl = stripGst(retRaw, Number(ord.gstAmount || 0), grossMerch || retRaw);
     targetBucket.returns = round2(targetBucket.returns + retExcl);
   }
@@ -789,22 +820,32 @@ function buildPaymentModeBreakdown(ordersInWindow, returnRequests = []) {
     const totalOrderPaise = primaryPayablePaise + walletAppliedPaise;
 
     const retRefundInfo = processedReturnsByOrderId.get(String(ord._id || ''));
+    let orderRefundedPaise = 0;
     if (retRefundInfo) {
+      orderRefundedPaise = Math.min(totalOrderPaise, retRefundInfo.paise);
       refundsSeparatePaise += retRefundInfo.paise;
       refundsSeparateCount += retRefundInfo.count;
     } else if (ord.refundStatus === 'Refunded') {
       const refAmt = ord.refundAmount !== undefined && ord.refundAmount !== null
         ? Math.min(totalOrderPaise, toPaise(ord.refundAmount))
         : totalOrderPaise;
+      orderRefundedPaise = refAmt;
       refundsSeparatePaise += refAmt;
       refundsSeparateCount += 1;
     }
 
     if (ord.currentStatus === 'Cancelled') continue;
 
+    // Deduct refunded portion from collected totals on non-cancelled orders so payment breakdown updates after refund
+    const netCollectedTotalPaise = Math.max(0, totalOrderPaise - orderRefundedPaise);
+    const walletNetPaise = totalOrderPaise > 0
+      ? Math.min(walletAppliedPaise, Math.round((walletAppliedPaise / totalOrderPaise) * netCollectedTotalPaise))
+      : 0;
+    const primaryNetPaise = Math.max(0, netCollectedTotalPaise - walletNetPaise);
+
     // Split payment allocation: allocate wallet portion explicitly to Wallet and remaining payable to primary method
-    if (walletAppliedPaise > 0) {
-      modes.Wallet.collectedAmount = fromPaise(toPaise(modes.Wallet.collectedAmount) + walletAppliedPaise);
+    if (walletNetPaise > 0) {
+      modes.Wallet.collectedAmount = fromPaise(toPaise(modes.Wallet.collectedAmount) + walletNetPaise);
       if (primaryPayablePaise <= 0) {
         modes.Wallet.ordersCount += 1;
       }
@@ -818,16 +859,16 @@ function buildPaymentModeBreakdown(ordersInWindow, returnRequests = []) {
       if (bucketKey === 'COD') {
         const isCollected = ps === 'completed' || ps === 'refunded' || ord.currentStatus === 'Delivered';
         if (isCollected) {
-          bucket.collectedAmount = fromPaise(toPaise(bucket.collectedAmount) + primaryPayablePaise);
+          bucket.collectedAmount = fromPaise(toPaise(bucket.collectedAmount) + primaryNetPaise);
           bucket.ordersCount += 1;
         } else {
-          bucket.pendingCodAmount = fromPaise(toPaise(bucket.pendingCodAmount) + primaryPayablePaise);
+          bucket.pendingCodAmount = fromPaise(toPaise(bucket.pendingCodAmount) + primaryNetPaise);
           bucket.pendingCodCount += 1;
         }
       } else {
         const isReceived = ps === 'completed' || ps === 'refunded' || Boolean(ord.razorpayPaymentId);
         if (isReceived) {
-          bucket.collectedAmount = fromPaise(toPaise(bucket.collectedAmount) + primaryPayablePaise);
+          bucket.collectedAmount = fromPaise(toPaise(bucket.collectedAmount) + primaryNetPaise);
           bucket.ordersCount += 1;
         }
       }
@@ -1181,7 +1222,7 @@ function generateDashboardOverview({ orders, products, categories, users, alertS
           currentStatus: o.currentStatus,
           trackingNumber: o.trackingNumber || '',
           subtotalExclGst: stripGst(getOrderGrossMerch(o), Number(o.gstAmount || 0), getOrderGrossMerch(o)),
-          discountAmount: Number(o.discountAmount || 0),
+          discountAmount: getOrderTotalDiscount(o),
           deliveryCharge: Number(o.deliveryCharge || 0),
           totalAmount: Number(o.totalAmount || 0),
           refundStatus: o.refundStatus || 'None',
@@ -1333,6 +1374,7 @@ module.exports = {
   resolveReportingWindow,
   generateDashboardOverview,
   getOrderGrossMerch,
+  getOrderTotalDiscount,
   isFailedPayment,
   isAbandonedPrepaid,
   isRecognizedSaleOrder,

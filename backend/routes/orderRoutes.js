@@ -46,19 +46,25 @@ router.post('/', protect, async (req, res) => {
       }
     }
 
+    const toPaise = (v) => Math.max(0, Math.round((Number(v || 0) + Number.EPSILON) * 100));
+    const fromPaise = (p) => Math.round(p) / 100;
+
     // If multiple items are in cart, create distinct orders with exact 1-paise integer remainder distribution
     if (items.length > 1) {
-      const toPaise = (v) => Math.max(0, Math.round((Number(v || 0) + Number.EPSILON) * 100));
-      const fromPaise = (p) => Math.round(p) / 100;
-
       const createdOrders = [];
       const itemSubtotalsPaise = items.map((it) => toPaise(it.price) * Math.max(1, Number(it.quantity) || 1));
       const totalCartSubtotalPaise = itemSubtotalsPaise.reduce((acc, p) => acc + p, 0);
 
-      const totalCombinedDiscountInputPaise = toPaise(discountAmount) + toPaise(comboDiscountAmount);
-      let remainingDiscountPaise = Math.min(totalCartSubtotalPaise, totalCombinedDiscountInputPaise);
+      let remainingCouponPaise = Math.min(totalCartSubtotalPaise, toPaise(discountAmount));
+      let remainingComboPaise = Math.min(
+        Math.max(0, totalCartSubtotalPaise - remainingCouponPaise),
+        toPaise(comboDiscountAmount)
+      );
+      const totalCouponInputPaise = remainingCouponPaise;
+      const totalComboInputPaise = remainingComboPaise;
+
       const totalDeliveryPaise = toPaise(deliveryCharge);
-      const totalPayableGrossPaise = Math.max(0, totalCartSubtotalPaise - remainingDiscountPaise) + totalDeliveryPaise;
+      const totalPayableGrossPaise = Math.max(0, totalCartSubtotalPaise - remainingCouponPaise - remainingComboPaise) + totalDeliveryPaise;
       let remainingWalletPaise = Math.min(totalPayableGrossPaise, toPaise(req.body.walletAmountApplied));
 
       for (let i = 0; i < items.length; i++) {
@@ -66,15 +72,22 @@ router.post('/', protect, async (req, res) => {
         const isLast = i === items.length - 1;
         const itemSubPaise = itemSubtotalsPaise[i];
 
-        const itemDiscPaise = isLast
-          ? remainingDiscountPaise
+        const itemCouponPaise = isLast
+          ? remainingCouponPaise
           : (totalCartSubtotalPaise > 0
-            ? Math.min(remainingDiscountPaise, Math.round((itemSubPaise / totalCartSubtotalPaise) * totalCombinedDiscountInputPaise))
+            ? Math.min(remainingCouponPaise, Math.round((itemSubPaise / totalCartSubtotalPaise) * totalCouponInputPaise))
             : 0);
-        remainingDiscountPaise = Math.max(0, remainingDiscountPaise - itemDiscPaise);
+        remainingCouponPaise = Math.max(0, remainingCouponPaise - itemCouponPaise);
+
+        const itemComboPaise = isLast
+          ? remainingComboPaise
+          : (totalCartSubtotalPaise > 0
+            ? Math.min(remainingComboPaise, Math.round((itemSubPaise / totalCartSubtotalPaise) * totalComboInputPaise))
+            : 0);
+        remainingComboPaise = Math.max(0, remainingComboPaise - itemComboPaise);
 
         const itemDelPaise = i === 0 ? totalDeliveryPaise : 0;
-        const itemNetBeforeWalletPaise = Math.max(0, itemSubPaise - itemDiscPaise) + itemDelPaise;
+        const itemNetBeforeWalletPaise = Math.max(0, itemSubPaise - itemCouponPaise - itemComboPaise) + itemDelPaise;
 
         const itemWalletPaise = isLast
           ? Math.min(itemNetBeforeWalletPaise, remainingWalletPaise)
@@ -88,8 +101,8 @@ router.post('/', protect, async (req, res) => {
           customerDetails,
           items: [item],
           subtotal: fromPaise(itemSubPaise),
-          discountAmount: fromPaise(itemDiscPaise),
-          comboDiscountAmount: i === 0 ? (Number(comboDiscountAmount) || 0) : 0,
+          discountAmount: fromPaise(itemCouponPaise),
+          comboDiscountAmount: fromPaise(itemComboPaise),
           appliedComboOffers: i === 0 && Array.isArray(appliedComboOffers) ? appliedComboOffers : [],
           deliveryCharge: fromPaise(itemDelPaise),
           walletAmountApplied: fromPaise(itemWalletPaise),
@@ -114,20 +127,28 @@ router.post('/', protect, async (req, res) => {
       });
     }
 
+    const singleSubPaise = (subtotal !== undefined && subtotal !== null)
+      ? toPaise(subtotal)
+      : items.reduce((acc, it) => acc + toPaise(it.price) * Math.max(1, Number(it.quantity) || 1), 0);
+    const singleCouponPaise = Math.min(singleSubPaise, toPaise(discountAmount));
+    const singleComboPaise = Math.min(Math.max(0, singleSubPaise - singleCouponPaise), toPaise(comboDiscountAmount));
+    const singleDelPaise = toPaise(deliveryCharge);
+    const singleGrossPaise = Math.max(0, singleSubPaise - singleCouponPaise - singleComboPaise) + singleDelPaise;
+    const singleWalletPaise = Math.min(singleGrossPaise, toPaise(req.body.walletAmountApplied));
+    const computedSingleTotalPaise = Math.max(0, singleGrossPaise - singleWalletPaise);
+
     const orderData = {
       user: req.user._id,
       customerDetails,
       items,
-      subtotal: subtotal !== undefined && subtotal !== null
-        ? Number(subtotal)
-        : Math.round((items.reduce((acc, it) => acc + (Number(it.price || 0) * Math.max(1, Number(it.quantity) || 1)), 0)) * 100) / 100,
-      discountAmount: Number(discountAmount) || 0,
-      comboDiscountAmount: Number(comboDiscountAmount) || 0,
+      subtotal: fromPaise(singleSubPaise),
+      discountAmount: fromPaise(singleCouponPaise),
+      comboDiscountAmount: fromPaise(singleComboPaise),
       appliedComboOffers: Array.isArray(appliedComboOffers) ? appliedComboOffers : [],
-      deliveryCharge: Number(deliveryCharge) || 0,
-      walletAmountApplied: Number(req.body.walletAmountApplied) || 0,
+      deliveryCharge: fromPaise(singleDelPaise),
+      walletAmountApplied: fromPaise(singleWalletPaise),
       couponCode: couponCode || '',
-      totalAmount,
+      totalAmount: fromPaise(computedSingleTotalPaise),
       paymentMethod: resolvedMethod,
       paymentStatus: paymentStatus || (resolvedMethod === 'COD' ? 'Pending' : 'Completed'),
       razorpayOrderId: razorpayOrderId || '',

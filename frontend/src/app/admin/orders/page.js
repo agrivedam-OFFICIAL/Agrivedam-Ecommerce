@@ -725,6 +725,23 @@ function OrdersAdminContent() {
                                 Save: ₹{ord.discountAmount}
                               </div>
                             )}
+                            {(() => {
+                              const rawCombo = Number(ord.comboDiscountAmount || 0);
+                              if (rawCombo <= 0) return null;
+                              const sub = Number(ord.subtotal ?? ord.totalAmount ?? 0);
+                              const disc = Number(ord.discountAmount || 0);
+                              const del = Number(ord.deliveryCharge || 0);
+                              const wal = Number(ord.walletAmountApplied || 0);
+                              const tot = Number(ord.totalAmount || 0);
+                              const matchesWithoutCombo = Math.abs(Math.max(0, sub - disc + del - wal) - tot) <= 0.05;
+                              const matchesWithCombo = Math.abs(Math.max(0, sub - disc - rawCombo + del - wal) - tot) <= 0.05;
+                              if (matchesWithoutCombo && !matchesWithCombo) return null;
+                              return (
+                                <div className="text-emerald-700 font-bold">
+                                  Combo: -₹{rawCombo}
+                                </div>
+                              );
+                            })()}
                             {Number(ord.walletAmountApplied || 0) > 0 && (
                               <div className="text-teal-700 font-bold">
                                 Wallet: ₹{ord.walletAmountApplied}

@@ -1678,8 +1678,11 @@ const Storage = {
         : Math.round((Array.isArray(data.items)
           ? data.items.reduce((acc, it) => acc + (Number(it.price || 0) * Math.max(1, Number(it.quantity) || 1)), 0)
           : 0) * 100) / 100,
-      deliveryCharge: data.deliveryCharge || 0,
-      discountAmount: data.discountAmount || 0,
+      deliveryCharge: Number(data.deliveryCharge || 0),
+      discountAmount: Number(data.discountAmount || 0),
+      comboDiscountAmount: Number(data.comboDiscountAmount || 0),
+      appliedComboOffers: Array.isArray(data.appliedComboOffers) ? data.appliedComboOffers : [],
+      couponCode: data.couponCode || '',
       walletAmountApplied: Number(data.walletAmountApplied || 0),
       gstDetails: data.gstDetails || { gstin: '', businessName: '', billingAddress: '' },
       totalAmount: data.totalAmount,
@@ -2845,38 +2848,41 @@ const Storage = {
     const orders = await this.getOrders();
     const users = await this.getUsers();
 
-    // Only count registered customers, never count Admin
-    const customerUsers = users.filter(u => u.role !== 'admin');
+    // Only count registered customers, never count Admin/Head/Manager staff
+    const customerUsers = users.filter(u => !['admin', 'head', 'manager'].includes(String(u.role || 'user').toLowerCase()));
 
-    const toPaise = (v) => Math.max(0, Math.round((Number(v || 0) + Number.EPSILON) * 100));
-    const isFailed = (o) => {
-      const ps = String(o.paymentStatus || '').toLowerCase();
-      return ps.includes('fail') || ps.includes('declin');
-    };
-    const isRecognized = (o) => {
-      if (o.isReplacement) return false;
-      if (o.currentStatus === 'Cancelled' || isFailed(o)) return false;
-      const pm = String(o.paymentMethod || 'COD').toLowerCase();
-      if (pm === 'cod' || pm === 'cash') return true;
-      return o.paymentStatus === 'Completed' || Number(o.walletAmountApplied || 0) > 0;
-    };
+    const { isFailedPayment, isAbandonedPrepaid, isRecognizedSaleOrder, toPaise, fromPaise } = require('./dashboardAnalytics');
 
     const totalSalesPaise = orders.reduce((sum, o) => {
-      if (!isRecognized(o)) return sum;
-      return sum + toPaise(o.totalAmount || 0) + toPaise(o.walletAmountApplied || 0);
+      if (!isRecognizedSaleOrder(o)) return sum;
+      const billedPaise = toPaise(o.totalAmount || 0) + toPaise(o.walletAmountApplied || 0);
+      let refundedPaise = 0;
+      if (o.refundMethod !== 'replacement') {
+        if (o.refundStatus === 'Refunded') {
+          refundedPaise = o.refundAmount !== undefined && o.refundAmount !== null
+            ? Math.min(billedPaise, toPaise(o.refundAmount))
+            : billedPaise;
+        } else if (o.returnStatus === 'Completed') {
+          refundedPaise = o.returnAmount !== undefined && o.returnAmount !== null
+            ? Math.min(billedPaise, toPaise(o.returnAmount))
+            : billedPaise;
+        }
+      }
+      return sum + Math.max(0, billedPaise - refundedPaise);
     }, 0);
-    const totalSales = Math.round(totalSalesPaise) / 100;
-    const pendingOrders = orders.filter(
-      o => o.currentStatus !== 'Delivered' && o.currentStatus !== 'Cancelled' && !isFailed(o)
+    const totalSales = fromPaise(totalSalesPaise);
+    const validOrders = orders.filter(o => !o.isReplacement && !isAbandonedPrepaid(o));
+    const pendingOrders = validOrders.filter(
+      o => o.currentStatus !== 'Delivered' && o.currentStatus !== 'Cancelled' && !isFailedPayment(o)
     ).length;
-    const deliveredOrders = orders.filter(o => o.currentStatus === 'Delivered').length;
+    const deliveredOrders = validOrders.filter(o => o.currentStatus === 'Delivered').length;
     const lowStockProducts = products.filter(p => Number(p.stock) > 0 && Number(p.stock) <= Number(p.minStockAlert ?? 10)).length;
     const outOfStockProducts = products.filter(p => Number(p.stock) <= 0 || p.inStock === false || p.stockStatus === 'Out of Stock').length;
 
     return {
       totalProducts: products.length,
       totalCategories: categories.length,
-      totalOrders: orders.length,
+      totalOrders: validOrders.length,
       totalUsers: customerUsers.length,
       totalSales,
       pendingOrders,
@@ -3426,22 +3432,22 @@ const Storage = {
     return digits.length >= 10 ? digits.slice(-10) : digits;
   },
 
-  maskIdentifier(identifier, type = 'mobile') {
+  maskIdentifier(identifier, type = 'email') {
     if (!identifier) return '';
     const str = String(identifier).trim();
-    if (type === 'mobile' || /^\+?\d{8,15}$/.test(str.replace(/[\s-]/g, ''))) {
-      const clean = this.normalizePhone(str);
-      if (clean.length === 10) {
-        return `+91 ${clean.slice(0, 2)}*** ***${clean.slice(-2)}`;
-      }
-      return `+91 ${clean.slice(0, 2)}***${clean.slice(-2)}`;
-    }
     const parts = str.split('@');
     if (parts.length === 2) {
       const name = parts[0];
       const domain = parts[1];
       const maskedName = name.length > 2 ? `${name.slice(0, 2)}***` : `${name.slice(0, 1)}***`;
       return `${maskedName}@${domain}`;
+    }
+    if (type === 'mobile' || /^\+?\d{8,15}$/.test(str.replace(/[\s-]/g, ''))) {
+      const clean = this.normalizePhone(str);
+      if (clean.length === 10) {
+        return `+91 ${clean.slice(0, 2)}*** ***${clean.slice(-2)}`;
+      }
+      return `+91 ${clean.slice(0, 2)}***${clean.slice(-2)}`;
     }
     return str;
   },
@@ -3475,14 +3481,13 @@ const Storage = {
     }) || null;
   },
 
-  async sendCustomerLoginOtp({ identifier, type = 'mobile' }) {
-    if (!identifier) {
-      return { success: false, message: 'Please provide registered Mobile Number or Email.' };
+  async sendCustomerLoginOtp({ identifier }) {
+    const cleanId = String(identifier || '').trim().toLowerCase();
+    if (!cleanId || !cleanId.includes('@')) {
+      return { success: false, message: 'Please provide your registered Email Address. OTP is only sent via Email.' };
     }
-    const cleanId = String(identifier).trim();
-    const cleanPhone = this.normalizePhone(cleanId);
-    const targetType = type === 'email' || cleanId.includes('@') ? 'email' : 'mobile';
-    const targetDestination = targetType === 'email' ? cleanId.toLowerCase() : cleanPhone;
+    const targetType = 'email';
+    const targetDestination = cleanId;
     const masked = this.maskIdentifier(cleanId, targetType);
 
     const user = await this.findUserByIdentifier(cleanId);
@@ -3530,7 +3535,7 @@ const Storage = {
         saveLocalDB(localDB);
       }
     } else {
-      // Store pending OTP in regOtpStore for seamless onboarding (Blinkit style)
+      // Store pending OTP in regOtpStore for seamless email onboarding
       Storage.regOtpStore.set(targetDestination, {
         code: otp,
         expiresAt: expiresAt.getTime(),
@@ -3539,40 +3544,33 @@ const Storage = {
       });
     }
 
-    // Send real OTP email to registered email address asynchronously (non-blocking)
-    const recipientEmail = targetType === 'email'
-      ? cleanId.toLowerCase()
-      : (user?.email && user.email.includes('@') && !user.email.includes('@customer.agrivedam.com') ? user.email : null);
-
-    if (recipientEmail) {
-      try {
-        const { sendVerificationOtpEmail } = require('./emailService');
-        sendVerificationOtpEmail(recipientEmail, otp, 'Login', user?.name || 'Valued Customer')
-          .then(r => console.log(`[Storage] Login OTP email dispatched to ${recipientEmail}:`, r?.success))
-          .catch(e => console.warn('[Storage] Email dispatch warning:', e.message));
-      } catch (e) {
-        console.warn('[Storage] Email dispatch warning:', e.message);
-      }
+    // Send real OTP email asynchronously (non-blocking)
+    try {
+      const { sendVerificationOtpEmail } = require('./emailService');
+      sendVerificationOtpEmail(cleanId, otp, 'Login', user?.name || 'Valued Customer')
+        .then(r => console.log(`[Storage] Login OTP email dispatched to ${cleanId}:`, r?.success))
+        .catch(e => console.warn('[Storage] Email dispatch warning:', e.message));
+    } catch (e) {
+      console.warn('[Storage] Email dispatch warning:', e.message);
     }
 
     return {
       success: true,
       message: `OTP sent successfully to ${masked}`,
       maskedDestination: masked,
-      type: targetType,
+      type: 'email',
       expiresInSeconds: 600
     };
   },
 
-  async verifyCustomerLoginOtp({ identifier, otp, type = 'mobile' }) {
-    if (!identifier || !otp) {
-      return { success: false, message: 'Identifier and 6-digit OTP are required.' };
+  async verifyCustomerLoginOtp({ identifier, otp }) {
+    const cleanId = String(identifier || '').trim().toLowerCase();
+    if (!cleanId || !cleanId.includes('@') || !otp) {
+      return { success: false, message: 'Email Address and 6-digit OTP are required.' };
     }
     const cleanOtp = String(otp).trim();
-    const cleanId = String(identifier).trim();
-    const cleanPhone = this.normalizePhone(cleanId);
-    const targetType = type === 'email' || cleanId.includes('@') ? 'email' : 'mobile';
-    const targetDestination = targetType === 'email' ? cleanId.toLowerCase() : cleanPhone;
+    const targetType = 'email';
+    const targetDestination = cleanId;
 
     let user = await this.findUserByIdentifier(cleanId);
 
@@ -3595,11 +3593,7 @@ const Storage = {
           const u = await UserModel.findById(user._id);
           if (u) {
             u.loginOtp = { code: null, expiresAt: null, identifier: null, type: null };
-            if (targetType === 'mobile') {
-              u.isPhoneVerified = true;
-            } else {
-              u.isEmailVerified = true;
-            }
+            u.isEmailVerified = true;
             await u.save();
             const safe = u.toObject();
             delete safe.password;
@@ -3614,17 +3608,13 @@ const Storage = {
       const idx = (localDB.users || []).findIndex(u => String(u._id) === String(user._id) || String(u.id) === String(user._id));
       if (idx !== -1) {
         localDB.users[idx].loginOtp = { code: null, expiresAt: null, identifier: null, type: null };
-        if (targetType === 'mobile') {
-          localDB.users[idx].isPhoneVerified = true;
-        } else {
-          localDB.users[idx].isEmailVerified = true;
-        }
+        localDB.users[idx].isEmailVerified = true;
         saveLocalDB(localDB);
         const { password, loginOtp, ...safe } = localDB.users[idx];
         return { success: true, user: safe };
       }
     } else {
-      // Check pending OTP in regOtpStore for seamless instant onboarding
+      // Check pending OTP in regOtpStore for seamless email onboarding
       const pending = Storage.regOtpStore.get(targetDestination);
       if (!pending) {
         return { success: false, message: 'Invalid or expired OTP. Please request a new code.' };
@@ -3638,15 +3628,14 @@ const Storage = {
 
       Storage.regOtpStore.delete(targetDestination);
 
-      // Create new customer account with ₹250 welcome store credit!
-      const newName = targetType === 'mobile' ? `Customer ${cleanPhone.slice(-4)}` : cleanId.split('@')[0];
+      const newName = cleanId.split('@')[0];
       const newUserObj = {
         name: newName,
-        phone: targetType === 'mobile' ? cleanPhone : '',
-        email: targetType === 'email' ? cleanId.toLowerCase() : `${cleanPhone}@customer.agrivedam.com`,
+        phone: '',
+        email: cleanId,
         password: 'User@' + Math.random().toString(36).substring(2, 8),
-        isPhoneVerified: targetType === 'mobile',
-        isEmailVerified: targetType === 'email',
+        isPhoneVerified: false,
+        isEmailVerified: true,
         wallet: {
           balance: 250,
           transactions: [
@@ -3680,44 +3669,41 @@ const Storage = {
 
   regOtpStore: new Map(),
 
-  async sendRegisterOtp({ identifier, type = 'mobile' }) {
-    if (!identifier) {
-      return { success: false, message: 'Mobile Number or Email is required.' };
+  async sendRegisterOtp({ identifier }) {
+    const cleanId = String(identifier || '').trim().toLowerCase();
+    if (!cleanId || !cleanId.includes('@')) {
+      return { success: false, message: 'A valid Email Address is required for OTP verification.' };
     }
-    const cleanId = String(identifier).trim();
     const existing = await this.findUserByIdentifier(cleanId);
     if (existing) {
       return {
         success: false,
-        message: 'An account with this mobile number or email already exists. Please log in.'
+        message: 'An account with this email already exists. Please log in.'
       };
     }
 
-    const targetType = type === 'email' || cleanId.includes('@') ? 'email' : 'mobile';
-    const cleanKey = targetType === 'mobile' ? this.normalizePhone(cleanId) : cleanId.toLowerCase();
+    const cleanKey = cleanId;
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const expiresAt = Date.now() + 10 * 60 * 1000;
 
-    Storage.regOtpStore.set(cleanKey, { code: otp, expiresAt, type: targetType });
+    Storage.regOtpStore.set(cleanKey, { code: otp, expiresAt, type: 'email' });
 
-    // Send real OTP email if registering with email (non-blocking)
-    if (targetType === 'email' || cleanId.includes('@')) {
-      try {
-        const { sendVerificationOtpEmail } = require('./emailService');
-        sendVerificationOtpEmail(cleanId.toLowerCase(), otp, 'Registration', 'Customer')
-          .then(r => console.log(`[Storage] Register OTP email dispatched to ${cleanId}:`, r?.success))
-          .catch(e => console.warn('[Storage] Register email dispatch warning:', e.message));
-      } catch (e) {
-        console.warn('[Storage] Register email dispatch warning:', e.message);
-      }
+    // Send real OTP email asynchronously (non-blocking)
+    try {
+      const { sendVerificationOtpEmail } = require('./emailService');
+      sendVerificationOtpEmail(cleanKey, otp, 'Registration', 'Customer')
+        .then(r => console.log(`[Storage] Register OTP email dispatched to ${cleanKey}:`, r?.success))
+        .catch(e => console.warn('[Storage] Register email dispatch warning:', e.message));
+    } catch (e) {
+      console.warn('[Storage] Register email dispatch warning:', e.message);
     }
 
-    const masked = this.maskIdentifier(cleanId, targetType);
+    const masked = this.maskIdentifier(cleanKey, 'email');
     return {
       success: true,
       message: `Verification OTP sent to ${masked}`,
       maskedDestination: masked,
-      type: targetType
+      type: 'email'
     };
   },
 
@@ -3743,23 +3729,22 @@ const Storage = {
       return { success: false, message: 'An account with this mobile number already exists. Please log in.' };
     }
 
-    if (otp) {
-      const cleanOtp = String(otp).trim();
-      const phoneEntry = Storage.regOtpStore.get(cleanPhone);
-      const emailEntry = Storage.regOtpStore.get(cleanEmail);
-      const activeEntry = phoneEntry || emailEntry;
-
-      if (activeEntry) {
-        if (activeEntry.code !== cleanOtp) {
-          return { success: false, message: 'Invalid 6-digit verification OTP. Please try again.' };
-        }
-        if (Date.now() > activeEntry.expiresAt) {
-          return { success: false, message: 'Verification OTP has expired. Please request a new one.' };
-        }
-        Storage.regOtpStore.delete(cleanPhone);
-        Storage.regOtpStore.delete(cleanEmail);
-      }
+    if (!otp) {
+      return { success: false, message: 'Please enter the 6-digit Email OTP.' };
     }
+    const cleanOtp = String(otp).trim();
+    const emailEntry = Storage.regOtpStore.get(cleanEmail);
+
+    if (!emailEntry) {
+      return { success: false, message: 'Verification OTP expired or not found. Please request a new Email OTP.' };
+    }
+    if (emailEntry.code !== cleanOtp) {
+      return { success: false, message: 'Invalid 6-digit verification OTP. Please try again.' };
+    }
+    if (Date.now() > emailEntry.expiresAt) {
+      return { success: false, message: 'Verification OTP has expired. Please request a new one.' };
+    }
+    Storage.regOtpStore.delete(cleanEmail);
 
     const userData = {
       name: name.trim(),
@@ -3768,7 +3753,7 @@ const Storage = {
       password: String(password),
       address: address || { street: '', city: '', state: '', pincode: '', country: 'India' },
       addresses: [],
-      isPhoneVerified: true,
+      isPhoneVerified: false,
       isEmailVerified: true,
       wallet: {
         balance: 250,
@@ -3997,6 +3982,10 @@ const Storage = {
     const user = await this.getUserById(userId);
     if (!user) return { success: false, message: 'User not found' };
 
+    if (!user.email || !user.email.includes('@') || user.email.includes('@customer.agrivedam.com')) {
+      return { success: false, message: 'A valid registered email address is required to send confirmation OTP.' };
+    }
+
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
@@ -4018,17 +4007,15 @@ const Storage = {
       saveLocalDB(localDB);
     }
 
-    // Send real OTP email to registered email
-    if (user.email && user.email.includes('@') && !user.email.includes('@customer.agrivedam.com')) {
-      try {
-        const { sendVerificationOtpEmail } = require('./emailService');
-        await sendVerificationOtpEmail(user.email, otp, 'Account Deletion', user.name || 'Valued Customer');
-      } catch (e) {
-        console.warn('[Storage] Delete OTP email dispatch warning:', e.message);
-      }
+    // Send real OTP email strictly to registered email
+    try {
+      const { sendVerificationOtpEmail } = require('./emailService');
+      await sendVerificationOtpEmail(user.email, otp, 'Account Deletion', user.name || 'Valued Customer');
+    } catch (e) {
+      console.warn('[Storage] Delete OTP email dispatch warning:', e.message);
     }
 
-    const masked = this.maskIdentifier(user.email || user.phone, user.email ? 'email' : 'mobile');
+    const masked = this.maskIdentifier(user.email, 'email');
     return {
       success: true,
       message: `Account deletion confirmation code sent to ${masked}`,

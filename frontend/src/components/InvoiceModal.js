@@ -99,8 +99,20 @@ export default function InvoiceModal({ isOpen, onClose, order }) {
   });
 
   const couponDiscount = Number(order.discountAmount) || 0;
+  const rawComboDiscount = Number(order.comboDiscountAmount) || 0;
+  const walletApplied = Number(order.walletAmountApplied) || 0;
   const deliveryCharge = Number(order.deliveryCharge) || 0;
-  const orderTotal = Number(order.totalAmount) || Math.max(0, totalGrossMRP - totalProductDiscount - couponDiscount) + deliveryCharge;
+  const netMerchSubtotal = Math.max(0, totalGrossMRP - totalProductDiscount);
+
+  // Reconcile legacy split orders where combo discount was already folded inside discountAmount
+  const expectedWithoutExtraCombo = Math.max(0, netMerchSubtotal - couponDiscount + deliveryCharge - walletApplied);
+  const expectedWithCombo = Math.max(0, netMerchSubtotal - couponDiscount - rawComboDiscount + deliveryCharge - walletApplied);
+  const hasExplicitTotal = order.totalAmount !== undefined && order.totalAmount !== null;
+  const orderTotal = hasExplicitTotal ? Number(order.totalAmount) : expectedWithCombo;
+  const comboDiscount = (rawComboDiscount > 0 && hasExplicitTotal && Math.abs(expectedWithoutExtraCombo - orderTotal) <= 0.05 && Math.abs(expectedWithCombo - orderTotal) > 0.05)
+    ? 0
+    : rawComboDiscount;
+  const taxableBilledMerch = Math.max(0, netMerchSubtotal - couponDiscount - comboDiscount);
 
   return (
     <div className="fixed inset-0 !mt-0 z-[100] flex items-center justify-center p-2 sm:p-6 bg-black/70 backdrop-blur-xs animate-fade-in print:p-0 print:bg-white print:static print:block">
@@ -325,6 +337,18 @@ export default function InvoiceModal({ isOpen, onClose, order }) {
                   <span className="font-mono">-₹{couponDiscount.toLocaleString('en-IN')}</span>
                 </div>
               )}
+              {comboDiscount > 0 && (
+                <div className="flex justify-between text-emerald-800 font-semibold">
+                  <span>Combo Offer Savings:</span>
+                  <span className="font-mono">-₹{comboDiscount.toLocaleString('en-IN')}</span>
+                </div>
+              )}
+              {walletApplied > 0 && (
+                <div className="flex justify-between text-amber-700 font-semibold">
+                  <span>Agrivedam Wallet Applied:</span>
+                  <span className="font-mono">-₹{walletApplied.toLocaleString('en-IN')}</span>
+                </div>
+              )}
               <div className="flex justify-between text-stone-700">
                 <span>Shipping / Delivery Charges:</span>
                 <span className="font-mono font-semibold">
@@ -333,7 +357,7 @@ export default function InvoiceModal({ isOpen, onClose, order }) {
               </div>
               <div className="flex justify-between text-stone-500 text-[10px] pt-1 border-t border-stone-200">
                 <span>Total GST (5% Included in Price):</span>
-                <span className="font-mono">₹{Math.round((orderTotal * 5) / 105).toLocaleString('en-IN')}</span>
+                <span className="font-mono">₹{(Math.round((taxableBilledMerch * 5 / 105) * 100) / 100).toLocaleString('en-IN')}</span>
               </div>
               <div className="flex justify-between items-center text-sm font-black text-stone-900 pt-1.5 border-t-2 border-stone-800">
                 <span>Total Invoice Value:</span>

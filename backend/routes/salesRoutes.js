@@ -4,6 +4,7 @@ const ReturnService = require('../services/returnService');
 const Storage = require('../services/storage');
 const {
   getOrderGrossMerch,
+  getOrderTotalDiscount,
   isFailedPayment,
   isAbandonedPrepaid,
   isRecognizedSaleOrder,
@@ -113,6 +114,7 @@ async function buildSalesReportPayload({ range = 'daily', startDate, endDate, st
   // Settled monetary returns against non-cancelled recognized orders (capped per order to avoid over-deduction)
   let settledReturnsNonCancelledPaise = 0;
   let returnRefundsTotalPaise = 0;
+  let nonCancelledRefundsPaise = 0;
   const cumulativeReturnPaiseByOrder = new Map();
 
   for (const r of scopedReturns) {
@@ -120,17 +122,22 @@ async function buildSalesReportPayload({ range = 'daily', startDate, endDate, st
     const rStatus = String(r.status || '').toLowerCase();
     const refStatus = String(r.refund?.status || '').toLowerCase();
     const ord = orderById.get(String(r.orderId || '')) || orderById.get(String(r.orderNumber || ''));
+    const isSettledReturnOrRefund = ['completed', 'closed'].includes(rStatus) || refStatus === 'processed';
 
     if (!isReplacementCase && refStatus === 'processed') {
       const refAmtPaise = toPaise(r.refund?.approvedAmount || 0);
       returnRefundsTotalPaise += refAmtPaise;
+      if (ord?.currentStatus !== 'Cancelled') {
+        const ordCap = ord ? (toPaise(ord.totalAmount || 0) + toPaise(ord.walletAmountApplied || 0)) : refAmtPaise;
+        nonCancelledRefundsPaise += Math.min(ordCap, refAmtPaise);
+      }
     }
 
-    if (!isReplacementCase && ['completed', 'closed'].includes(rStatus) && ord?.currentStatus !== 'Cancelled') {
+    if (!isReplacementCase && isSettledReturnOrRefund && ord?.currentStatus !== 'Cancelled') {
       const key = String(r.orderId || r.orderNumber || r._id);
       const rawRetPaise = toPaise(r.refund?.approvedAmount ?? r.refund?.calculatedAmount ?? 0);
       const grossMerchPaise = ord ? toPaise(getOrderGrossMerch(ord)) : rawRetPaise;
-      const capPaise = ord ? Math.max(0, grossMerchPaise - toPaise(ord.discountAmount || 0)) : rawRetPaise;
+      const capPaise = ord ? Math.max(0, grossMerchPaise - toPaise(getOrderTotalDiscount(ord))) : rawRetPaise;
       const used = cumulativeReturnPaiseByOrder.get(key) || 0;
       const allowed = Math.max(0, Math.min(rawRetPaise, capPaise - used));
       cumulativeReturnPaiseByOrder.set(key, used + allowed);
@@ -138,20 +145,36 @@ async function buildSalesReportPayload({ range = 'daily', startDate, endDate, st
     }
   }
 
-  // Fallback for legacy orders without ReturnRequest documents
+  // Fallback for legacy orders or manual refunds without ReturnRequest documents
   for (const o of allOrdersRaw || []) {
     if (orderIdsWithReturnDocs.has(String(o._id))) continue;
-    if (o.returnStatus === 'Completed' && o.currentStatus !== 'Cancelled' && o.refundMethod !== 'replacement') {
-      const t = new Date(o.returnedAt || o.returnRequestedAt || o.createdAt || 0).getTime();
+    if (o.refundMethod === 'replacement') continue;
+    if ((o.returnStatus === 'Completed' || o.refundStatus === 'Refunded') && o.currentStatus !== 'Cancelled') {
+      const t = new Date(o.refundedAt || o.returnedAt || o.returnRequestedAt || o.createdAt || 0).getTime();
       if (!Number.isNaN(t) && t >= startMs && t <= endMs) {
-        const capPaise = Math.max(0, toPaise(getOrderGrossMerch(o)) - toPaise(o.discountAmount || 0));
-        const retPaise = o.returnAmount !== undefined && o.returnAmount !== null
-          ? Math.min(capPaise, toPaise(o.returnAmount))
-          : capPaise;
+        const capPaise = Math.max(0, toPaise(getOrderGrossMerch(o)) - toPaise(getOrderTotalDiscount(o)));
+        const rawFallbackPaise = o.refundStatus === 'Refunded' && o.refundAmount !== undefined && o.refundAmount !== null
+          ? toPaise(o.refundAmount)
+          : (o.returnAmount !== undefined && o.returnAmount !== null ? toPaise(o.returnAmount) : capPaise);
+        const retPaise = Math.min(capPaise, rawFallbackPaise);
         settledReturnsNonCancelledPaise += retPaise;
         if (o.refundStatus === 'Refunded') {
-          returnRefundsTotalPaise += Math.min(toPaise(o.totalAmount || 0) + toPaise(o.walletAmountApplied || 0), toPaise(o.refundAmount ?? retPaise));
+          const ordBilledCap = toPaise(o.totalAmount || 0) + toPaise(o.walletAmountApplied || 0);
+          const explicitRefPaise = o.refundAmount !== undefined && o.refundAmount !== null
+            ? Math.min(ordBilledCap, toPaise(o.refundAmount))
+            : Math.min(ordBilledCap, retPaise);
+          returnRefundsTotalPaise += explicitRefPaise;
+          nonCancelledRefundsPaise += explicitRefPaise;
         }
+      }
+    } else if (o.refundStatus === 'Refunded' && o.currentStatus === 'Cancelled') {
+      const t = new Date(o.refundedAt || o.cancelledAt || o.createdAt || 0).getTime();
+      if (!Number.isNaN(t) && t >= startMs && t <= endMs) {
+        const ordBilledCap = toPaise(o.totalAmount || 0) + toPaise(o.walletAmountApplied || 0);
+        const explicitRefPaise = o.refundAmount !== undefined && o.refundAmount !== null
+          ? Math.min(ordBilledCap, toPaise(o.refundAmount))
+          : ordBilledCap;
+        returnRefundsTotalPaise += explicitRefPaise;
       }
     }
   }
@@ -202,7 +225,7 @@ async function buildSalesReportPayload({ range = 'daily', startDate, endDate, st
     const walletPaise = toPaise(ord.walletAmountApplied || 0);
     const orderTotalCollectedOrBilledPaise = payableCashPaise + walletPaise;
     const grossMerchPaise = toPaise(getOrderGrossMerch(ord));
-    const discPaise = toPaise(ord.discountAmount || 0);
+    const discPaise = toPaise(getOrderTotalDiscount(ord));
     const delPaise = toPaise(ord.deliveryCharge || 0);
 
     totalRevenuePaise += orderTotalCollectedOrBilledPaise;
@@ -258,7 +281,9 @@ async function buildSalesReportPayload({ range = 'daily', startDate, endDate, st
     }
   }
 
-  const totalRevenue = fromPaise(totalRevenuePaise);
+  const grossBilledBeforeRefundPaise = totalRevenuePaise;
+  const netCollectedRevenuePaise = Math.max(0, grossBilledBeforeRefundPaise - nonCancelledRefundsPaise);
+  const totalRevenue = fromPaise(netCollectedRevenuePaise);
   const netSales = Math.max(0, fromPaise(grossMerchPaiseSum - totalDiscountsPaise - settledReturnsNonCancelledPaise));
   const totalDiscounts = fromPaise(totalDiscountsPaise);
   const totalDeliveryCharges = fromPaise(totalDeliveryChargesPaise);
@@ -368,8 +393,9 @@ async function buildSalesReportPayload({ range = 'daily', startDate, endDate, st
     .slice(0, 15);
 
   // Accounts Ledger expenses & income: deduplicate auto-recorded Credit Note refund rows vs Return Refunds
-  const creditNoteNumbers = new Set(
-    scopedReturns.map((r) => r.creditNote?.number).filter(Boolean)
+  // Exclude credit notes that belong to already-excluded Cancelled orders so netProfit isn't reduced twice
+  const creditNoteByNumber = new Map(
+    scopedReturns.filter((r) => r.creditNote?.number).map((r) => [r.creditNote.number, r])
   );
   let operatingExpensesPaise = 0;
   let ledgerCreditNoteExpensesPaise = 0;
@@ -378,10 +404,14 @@ async function buildSalesReportPayload({ range = 'daily', startDate, endDate, st
   for (const t of scopedTransactions || []) {
     const amtPaise = toPaise(t.amount || 0);
     const refNo = String(t.referenceNo || '').trim();
-    const isCreditNoteEntry = Boolean(refNo && (creditNoteNumbers.has(refNo) || refNo.startsWith('CN-')));
+    const linkedRet = refNo ? creditNoteByNumber.get(refNo) : null;
+    const isCreditNoteEntry = Boolean(linkedRet || (refNo && refNo.startsWith('CN-')));
     if (String(t.type || '').toLowerCase() === 'expense') {
       if (isCreditNoteEntry) {
-        ledgerCreditNoteExpensesPaise += amtPaise;
+        const linkedOrd = linkedRet ? (orderById.get(String(linkedRet.orderId || '')) || orderById.get(String(linkedRet.orderNumber || ''))) : null;
+        if (!linkedOrd || linkedOrd.currentStatus !== 'Cancelled') {
+          ledgerCreditNoteExpensesPaise += amtPaise;
+        }
       } else {
         operatingExpensesPaise += amtPaise;
       }
@@ -390,8 +420,8 @@ async function buildSalesReportPayload({ range = 'daily', startDate, endDate, st
     }
   }
 
-  // Total Refunds deducted once: use max of processed return refunds and credit note ledger entries so pre-existing ledger rows never double-deduct
-  const effectiveReturnDeductionPaise = Math.max(settledReturnsNonCancelledPaise, ledgerCreditNoteExpensesPaise);
+  // Total Refunds deducted once: use max of non-cancelled refunds/returns and non-cancelled credit note ledger entries
+  const effectiveReturnDeductionPaise = Math.max(settledReturnsNonCancelledPaise, nonCancelledRefundsPaise, ledgerCreditNoteExpensesPaise);
   const totalExpenses = fromPaise(operatingExpensesPaise);
   const manualIncome = fromPaise(manualIncomePaise);
   const returnRefundsTotal = fromPaise(returnRefundsTotalPaise);
@@ -405,7 +435,7 @@ async function buildSalesReportPayload({ range = 'daily', startDate, endDate, st
   const rtoOrdersCount = scopedReturns.filter((r) => r.caseType === 'rto').length;
 
   const netProfit = fromPaise(
-    totalRevenuePaise - effectiveReturnDeductionPaise + manualIncomePaise - operatingExpensesPaise
+    grossBilledBeforeRefundPaise - effectiveReturnDeductionPaise + manualIncomePaise - operatingExpensesPaise
   );
 
   // Build Module 05 Structured Excel Export Datasets (Invoice Summary, Product Details, Returns & Refunds, Report Summary)
@@ -441,7 +471,7 @@ async function buildSalesReportPayload({ range = 'daily', startDate, endDate, st
       (sum, it) => sum + toPaise(it.price || 0) * Math.max(1, Number(it.quantity) || 1),
       0
     );
-    const orderDiscPaise = toPaise(ord.discountAmount || 0);
+    const orderDiscPaise = toPaise(getOrderTotalDiscount(ord));
 
     let ordTaxablePaise = 0;
     let ordGstPaise = 0;
@@ -507,7 +537,7 @@ async function buildSalesReportPayload({ range = 'daily', startDate, endDate, st
       taxableValue: fromPaise(ordTaxablePaise),
       gstAmount: fromPaise(ordGstPaise),
       invoiceValue: Number(ord.totalAmount || 0) + Number(ord.walletAmountApplied || 0),
-      discount: Number(ord.discountAmount || 0),
+      discount: getOrderTotalDiscount(ord),
       shippingCharges: Number(ord.deliveryCharge || 0),
       refundAmount: Number(ord.refundAmount || 0),
       orderStatus: String(ord.currentStatus || 'Order Placed'),
