@@ -37,6 +37,7 @@ export default function ContactPage() {
   });
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [mailLinks, setMailLinks] = useState({ mailto: '', gmail: '' });
 
   useEffect(() => {
     if (!submitted) return;
@@ -47,10 +48,32 @@ export default function ContactPage() {
   const handleSubmit = (e) => {
     e.preventDefault();
     setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
-      setSubmitted(true);
-    }, 600);
+
+    const targetEmail = 'care.agrivedam@gmail.com';
+    const mailSubject = `[Agrivedam Support] ${formData.subject || 'General Enquiry'} - ${formData.name.trim()}`;
+    const mailBody = [
+      'Hello Agrivedam Support Team,',
+      '',
+      `Full Name: ${formData.name.trim()}`,
+      `Phone Number: ${formData.phone.trim()}`,
+      `Email Address: ${formData.email.trim()}`,
+      `Subject: ${formData.subject}`,
+      '',
+      'Message:',
+      formData.message.trim(),
+    ].join('\n');
+
+    const mailtoUrl = `mailto:${targetEmail}?subject=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
+    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(targetEmail)}&su=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
+
+    setMailLinks({ mailto: mailtoUrl, gmail: gmailUrl });
+
+    if (typeof window !== 'undefined') {
+      window.location.href = mailtoUrl;
+    }
+
+    setSubmitting(false);
+    setSubmitted(true);
   };
 
   return (
@@ -151,19 +174,39 @@ export default function ContactPage() {
                     <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
                       <CheckCircle2 className="w-8 h-8" />
                     </div>
-                    <h3 className="font-serif text-2xl font-bold text-[#01422e]">Message Sent Successfully!</h3>
+                    <h3 className="font-serif text-2xl font-bold text-[#01422e]">Ready to Send via Email!</h3>
                     <p className="text-xs sm:text-sm text-gray-600 max-w-md mx-auto">
-                      Thank you for reaching out to Agrivedam. Our team has received your message and will respond to your email shortly.
+                      Your message details are pre-filled for <strong>care.agrivedam@gmail.com</strong>. If your mail app did not open automatically, click below:
                     </p>
-                    <button
-                      onClick={() => {
-                        setSubmitted(false);
-                        setFormData({ name: '', email: '', phone: '', subject: 'General Enquiry', message: '' });
-                      }}
-                      className="px-6 py-2.5 bg-agri-gold text-[#01422e] font-bold text-xs rounded-lg hover:bg-agri-gold-dark transition"
-                    >
-                      Send Another Message
-                    </button>
+                    <div className="flex flex-wrap items-center justify-center gap-3">
+                      {mailLinks.mailto && (
+                        <a
+                          href={mailLinks.mailto}
+                          className="px-5 py-2.5 bg-[#01422e] text-white font-bold text-xs rounded-lg hover:bg-emerald-950 transition"
+                        >
+                          Open Mail App
+                        </a>
+                      )}
+                      {mailLinks.gmail && (
+                        <a
+                          href={mailLinks.gmail}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-5 py-2.5 bg-white border border-[#dfcbba] text-[#01422e] font-bold text-xs rounded-lg hover:bg-amber-50 transition"
+                        >
+                          Open in Gmail Web
+                        </a>
+                      )}
+                      <button
+                        onClick={() => {
+                          setSubmitted(false);
+                          setFormData({ name: '', email: '', phone: '', subject: 'General Enquiry', message: '' });
+                        }}
+                        className="px-6 py-2.5 bg-agri-gold text-[#01422e] font-bold text-xs rounded-lg hover:bg-agri-gold-dark transition cursor-pointer"
+                      >
+                        Send Another Message
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <form onSubmit={handleSubmit} className="space-y-4">
