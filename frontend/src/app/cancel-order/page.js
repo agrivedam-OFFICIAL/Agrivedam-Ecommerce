@@ -17,6 +17,12 @@ export default function CancelOrderPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    if (!submitted) return;
+    const t = setTimeout(() => setSubmitted(false), 5000);
+    return () => clearTimeout(t);
+  }, [submitted]);
+
+  useEffect(() => {
     api.getPolicies().then((res) => {
       const p = res?.policies || res;
       if (p?.cancellationPolicy) setPolicyText(p.cancellationPolicy);

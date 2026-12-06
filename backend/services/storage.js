@@ -1486,6 +1486,7 @@ const Storage = {
 
     const matchesLocalOrder = (o) => {
       if (!hasUserFilter) return true;
+      if (o.customerHidden) return false;
       if (filter.userId && o.user && String(o.user) === String(filter.userId)) return true;
       if (cleanEmail && o.customerDetails && o.customerDetails.email) {
         if (String(o.customerDetails.email).trim().toLowerCase() === cleanEmail) return true;
@@ -1516,7 +1517,12 @@ const Storage = {
           });
         }
         if (orConditions.length > 0) {
-          return await OrderModel.find({ $or: orConditions }).sort({ createdAt: -1 });
+          return await OrderModel.find({
+            $and: [
+              { $or: orConditions },
+              { customerHidden: { $ne: true } }
+            ]
+          }).sort({ createdAt: -1 });
         }
         return [];
       } catch (e) {
@@ -2080,6 +2086,69 @@ const Storage = {
       details: { shipmentId: result.shp.shipmentId, awbNumber: result.shp.awbNumber, previousStatus: result.prevStatus, newStatus: result.shp.status, reason: reasonText },
     });
     return localDB.orders[idx];
+  },
+
+  async hideOrderForCustomer(id, user) {
+    if (!id || !user) return { ok: false, status: 400, message: 'Order ID and user are required.' };
+    const normalizePhone = (p) => {
+      const digits = String(p || '').replace(/\D/g, '');
+      return digits.length >= 10 ? digits.slice(-10) : '';
+    };
+    const userIdStr = String(user._id || user.id || '');
+    const userEmail = String(user.email || '').trim().toLowerCase();
+    const userPhone = normalizePhone(user.phone);
+    const isOwner = (ord) => {
+      if (!ord) return false;
+      if (userIdStr && ord.user && String(ord.user) === userIdStr) return true;
+      const oe = String(ord.customerDetails?.email || '').trim().toLowerCase();
+      if (userEmail && oe && oe === userEmail) return true;
+      const op = normalizePhone(ord.customerDetails?.phone);
+      if (userPhone && op && op === userPhone) return true;
+      return false;
+    };
+
+    let found = null;
+    let updated = false;
+    if (getIsConnected()) {
+      try {
+        const clean = String(id).trim();
+        const query = mongoose.Types.ObjectId.isValid(clean)
+          ? { $or: [{ _id: clean }, { orderNumber: clean }, { orderNumber: clean.replace(/^#/, '') }] }
+          : { $or: [{ orderNumber: clean }, { orderNumber: `#${clean.replace(/^#/, '')}` }, { orderNumber: clean.replace(/^#/, '') }] };
+        found = await OrderModel.findOne(query);
+        if (found) {
+          if (!isOwner(found)) {
+            return { ok: false, status: 403, message: 'You can only remove your own orders.' };
+          }
+          found.customerHidden = true;
+          found.customerHiddenAt = new Date();
+          await found.save();
+          updated = true;
+        }
+      } catch (e) {
+        console.warn('Error hiding customer order in DB:', e.message);
+      }
+    }
+
+    const cleanId = String(id).trim().replace(/^#/, '').toLowerCase();
+    const idx = (localDB.orders || []).findIndex(
+      (o) => String(o._id) === String(id) || String(o.orderNumber || '').replace(/^#/, '').toLowerCase() === cleanId
+    );
+    if (idx !== -1) {
+      const localOrd = localDB.orders[idx];
+      if (!found && !isOwner(localOrd)) {
+        return { ok: false, status: 403, message: 'You can only remove your own orders.' };
+      }
+      localOrd.customerHidden = true;
+      localOrd.customerHiddenAt = new Date().toISOString();
+      saveLocalDB(localDB);
+      updated = true;
+    }
+
+    if (!updated) {
+      return { ok: false, status: 404, message: 'Order not found.' };
+    }
+    return { ok: true, order: found || (idx !== -1 ? localDB.orders[idx] : null) };
   },
 
   async deleteOrder(id) {
@@ -2921,7 +2990,14 @@ const Storage = {
       'footerAddress', 'footerPhoneText', 'footerEmail',
       'socialFacebookUrl', 'socialInstagramUrl', 'socialWhatsappUrl',
       'supportTitle', 'supportSubtitle', 'supportPhone', 'supportEmail',
-      'supportWhatsapp', 'supportHours', 'supportFaqs'
+      'supportWhatsapp', 'supportHours', 'supportFaqs',
+      'corporateBadge', 'corporateTitle', 'corporateSubtitle',
+      'corporateMetric1Title', 'corporateMetric1Desc',
+      'corporateMetric2Title', 'corporateMetric2Desc',
+      'corporateMetric3Title', 'corporateMetric3Desc',
+      'corporateName', 'corporateAddress', 'corporateCin',
+      'corporateFssai', 'corporateGstin', 'corporateCategory',
+      'corporateB2bTag', 'corporateB2bTitle', 'corporateB2bDesc', 'corporateB2bBtnText'
     ];
 
     if (getIsConnected()) {
@@ -4545,6 +4621,12 @@ const Storage = {
   },
 
   async submitProductReview(payload, authUser = null) {
+    if (!authUser || !authUser._id) {
+      const err = new Error('Please sign in first to rate and write a review.');
+      err.statusCode = 401;
+      throw err;
+    }
+
     const rating = Math.min(5, Math.max(1, Math.round(Number(payload.rating) || 0)));
     if (!rating || rating < 1 || rating > 5) {
       const err = new Error('Please select a 1 to 5 star rating.');
@@ -4552,14 +4634,8 @@ const Storage = {
       throw err;
     }
 
-    const userName = String(authUser?.name || payload.userName || '').trim();
-    if (!userName) {
-      const err = new Error('Your name is required to submit a rating.');
-      err.statusCode = 400;
-      throw err;
-    }
-
-    const userEmail = String(authUser?.email || payload.userEmail || 'guest@agrivedam.com').trim().toLowerCase();
+    const userName = String(authUser.name || payload.userName || 'Customer').trim();
+    const userEmail = String(authUser.email || payload.userEmail || '').trim().toLowerCase();
     const product = payload.productId ? await this.getProductById(payload.productId, { includeDrafts: true }) : null;
     const productId = product ? String(product._id || product.id) : String(payload.productId || '').trim();
     const productSlug = product ? String(product.slug || '') : String(payload.productSlug || '').trim().toLowerCase();
@@ -4574,11 +4650,9 @@ const Storage = {
 
     // One-rating-per-customer-per-product guard
     const existingAll = await this.getAllFeedbackRaw();
-    const authUserId = authUser?._id ? String(authUser._id) : '';
-    const isGuestEmail = !userEmail || userEmail === 'guest@agrivedam.com' || userEmail === 'customer@agrivedam.com';
+    const authUserId = String(authUser._id);
     const duplicateReview = existingAll.find((f) => {
       if (f.isVideoReview || f.videoUrl) return false;
-      if (Number(f.rating || 0) < 1) return false;
       const sameProduct =
         (productId && String(f.productId || '') === productId) ||
         (productSlug && String(f.productSlug || '').toLowerCase() === productSlug.toLowerCase()) ||
@@ -4586,7 +4660,7 @@ const Storage = {
       if (!sameProduct) return false;
       const sameUser =
         (authUserId && String(f.userId || '') === authUserId) ||
-        (!isGuestEmail && String(f.userEmail || '').trim().toLowerCase() === userEmail);
+        (userEmail && String(f.userEmail || '').trim().toLowerCase() === userEmail);
       return sameUser;
     });
 
@@ -6569,6 +6643,38 @@ const Storage = {
     });
     if (changed) saveLocalDB(localDB);
     return { success: true };
+  },
+
+  async deleteHeadNotification(notificationId) {
+    if (!notificationId) return { success: false, message: 'Notification ID is required.' };
+    if (getIsConnected()) {
+      try {
+        await HeadNotificationModel.findOneAndDelete({
+          $or: [
+            ...(mongoose.Types.ObjectId.isValid(notificationId) ? [{ _id: notificationId }] : []),
+            { notificationId: String(notificationId) }
+          ]
+        });
+      } catch (e) {}
+    }
+    if (Array.isArray(localDB.headNotifications)) {
+      localDB.headNotifications = localDB.headNotifications.filter(
+        (n) => String(n._id) !== String(notificationId) && String(n.notificationId) !== String(notificationId)
+      );
+      saveLocalDB(localDB);
+    }
+    return { success: true, message: 'Alert deleted.' };
+  },
+
+  async deleteAllHeadNotifications() {
+    if (getIsConnected()) {
+      try {
+        await HeadNotificationModel.deleteMany({});
+      } catch (e) {}
+    }
+    localDB.headNotifications = [];
+    saveLocalDB(localDB);
+    return { success: true, message: 'All alerts deleted.' };
   },
 
   async acceptStaffInvitation({ email, token, newPassword }) {

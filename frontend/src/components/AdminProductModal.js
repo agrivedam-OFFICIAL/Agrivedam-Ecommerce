@@ -128,6 +128,12 @@ export default function AdminProductModal({
   const [liveCategories, setLiveCategories] = useState(categories || []);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    if (!errorMsg) return;
+    const t = setTimeout(() => setErrorMsg(''), 5000);
+    return () => clearTimeout(t);
+  }, [errorMsg]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
 
@@ -846,7 +852,6 @@ export default function AdminProductModal({
     { id: 'placement', label: '7. Placement', icon: Sparkles },
     { id: 'media', label: '8. Media & Images', icon: ImageIcon, badge: 'New' },
     { id: 'seo', label: '9. SEO Settings', icon: Globe, badge: 'New' },
-    { id: 'reviews', label: '10. Ratings & Reviews', icon: Star, badge: 'New' },
   ];
 
   const availableImagesForSeo = [
@@ -1745,9 +1750,12 @@ export default function AdminProductModal({
                       min="0"
                       value={shippingCharge}
                       onChange={(e) => setShippingCharge(e.target.value)}
-                      placeholder="e.g. 50"
+                      placeholder="e.g. 50 (0 = use global courier charge)"
                       className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs bg-white focus:outline-hidden focus:border-[#01422e]"
                     />
+                    <p className="text-[10px] text-gray-500 mt-1">
+                      Keep 0 to use global Standard Courier Charge, or enter &gt; 0 to apply this custom product shipping fee.
+                    </p>
                   </div>
                 ) : (
                   <div className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
@@ -1870,14 +1878,6 @@ export default function AdminProductModal({
               setSeo={setSeo}
               availableImages={availableImagesForSeo}
               onSlugValidityChange={setIsSlugValid}
-            />
-          )}
-
-          {/* TAB 10: RATINGS & REVIEWS */}
-          {activeTab === 'reviews' && (
-            <ProductReviewsTab
-              productId={product?._id || product?.id || ''}
-              productName={name}
             />
           )}
 

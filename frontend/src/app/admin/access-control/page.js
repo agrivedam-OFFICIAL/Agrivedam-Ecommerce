@@ -23,6 +23,7 @@ import {
   Archive,
   RotateCcw,
   Eye,
+  EyeOff,
   AlertTriangle,
   Copy,
   RefreshCw,
@@ -86,7 +87,14 @@ export default function AccessControlPage() {
 
   const [activeTab, setActiveTab] = useState('directory');
   const [loading, setLoading] = useState(true);
+  const [showManagerPassword, setShowManagerPassword] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
+
+  useEffect(() => {
+    if (!feedback?.text) return;
+    const t = setTimeout(() => setFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [feedback]);
 
   const [modules, setModules] = useState([]);
   const [heads, setHeads] = useState([]);
@@ -526,6 +534,33 @@ export default function AccessControlPage() {
     setUnreadCount(0);
   };
 
+  const handleDeleteNotif = async (id) => {
+    const res = await api.deleteHeadNotification(id);
+    if (res?.success) {
+      setNotifications((prev) => {
+        const target = prev.find((n) => (n._id || n.notificationId) === id);
+        if (target && !target.isRead) {
+          setUnreadCount((c) => Math.max(0, c - 1));
+        }
+        return prev.filter((n) => (n._id || n.notificationId) !== id);
+      });
+      setFeedback({ text: 'Alert removed.', type: 'success' });
+    } else {
+      setFeedback({ text: res?.message || 'Failed to delete alert.', type: 'error' });
+    }
+  };
+
+  const handleDeleteAllNotifs = async () => {
+    const res = await api.deleteAllHeadNotifications();
+    if (res?.success) {
+      setNotifications([]);
+      setUnreadCount(0);
+      setFeedback({ text: res.message || 'All security alerts deleted.', type: 'success' });
+    } else {
+      setFeedback({ text: res?.message || 'Failed to delete alerts.', type: 'error' });
+    }
+  };
+
   if (!isHead) {
     return (
       <>
@@ -589,7 +624,6 @@ export default function AccessControlPage() {
             {[
               { id: 'directory', label: 'Heads & Managers', icon: Users },
               { id: 'manager-editor', label: editingManagerId ? 'Edit Manager Matrix' : 'Create Manager', icon: UserPlus },
-              { id: 'categories', label: 'Custom Categories', icon: Layers },
               { id: 'security', label: `Security & Alerts${unreadCount ? ` (${unreadCount})` : ''}`, icon: Bell },
             ].map((t) => {
               const Icon = t.icon;
@@ -945,15 +979,26 @@ export default function AccessControlPage() {
                   {!editingManagerId && (
                     <div>
                       <label className="block font-bold text-stone-700 mb-1">Initial Temporary Password *</label>
-                      <input
-                        type="password"
-                        value={managerForm.password}
-                        onChange={(e) => setManagerForm((p) => ({ ...p, password: e.target.value }))}
-                        placeholder="Minimum 6 characters"
-                        minLength={6}
-                        className="w-full px-3 py-2.5 rounded-xl border border-[#dfcbba]"
-                        required
-                      />
+                      <div className="relative">
+                        <input
+                          type={showManagerPassword ? 'text' : 'password'}
+                          value={managerForm.password}
+                          onChange={(e) => setManagerForm((p) => ({ ...p, password: e.target.value }))}
+                          placeholder="Minimum 6 characters"
+                          minLength={6}
+                          className="w-full pl-3 pr-10 py-2.5 rounded-xl border border-[#dfcbba]"
+                          required
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowManagerPassword((prev) => !prev)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-stone-500 hover:text-[#01422e] hover:bg-stone-100 transition cursor-pointer"
+                          aria-label={showManagerPassword ? 'Hide password' : 'Show password'}
+                          title={showManagerPassword ? 'Hide password' : 'Show password'}
+                        >
+                          {showManagerPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
                     </div>
                   )}
                   <div>
@@ -977,62 +1022,6 @@ export default function AccessControlPage() {
                     />
                   </div>
                 </div>
-
-                {/* Multi-Category Selection */}
-                <div className="pt-3 border-t border-stone-100">
-                  <label className="block text-xs font-bold text-stone-700 mb-2">
-                    Assigned Duty Categories (Multi-select merges category grants)
-                  </label>
-                  <div className="flex flex-wrap gap-2">
-                    {categories.filter((c) => !c.isArchived).length === 0 ? (
-                      <span className="text-xs text-stone-400">No custom categories created yet (assign custom matrix directly below or create categories in Tab 3).</span>
-                    ) : (
-                      categories
-                        .filter((c) => !c.isArchived)
-                        .map((cat) => {
-                          const checked = managerForm.roleCategories.includes(cat._id) || managerForm.roleCategories.includes(cat.slug);
-                          return (
-                            <button
-                              type="button"
-                              key={cat._id}
-                              onClick={() => toggleManagerCategory(cat._id)}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                                checked
-                                  ? 'bg-[#01422e] text-white border-[#01422e]'
-                                  : 'bg-[#fcfbf9] text-stone-700 border-[#dfcbba]'
-                              }`}
-                            >
-                              {checked ? '✓ ' : '+ '}
-                              {cat.name}
-                            </button>
-                          );
-                        })
-                    )}
-                  </div>
-                </div>
-
-                {!editingManagerId && (
-                  <div className="pt-3 border-t border-stone-100 flex flex-col sm:flex-row sm:items-center gap-3 text-xs">
-                    <label className="inline-flex items-center gap-2 font-bold text-stone-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={managerForm.saveAsTemplate}
-                        onChange={(e) => setManagerForm((p) => ({ ...p, saveAsTemplate: e.target.checked }))}
-                      />
-                      Save this permission matrix as reusable Category Template
-                    </label>
-                    {managerForm.saveAsTemplate && (
-                      <input
-                        type="text"
-                        value={managerForm.templateName}
-                        onChange={(e) => setManagerForm((p) => ({ ...p, templateName: e.target.value }))}
-                        placeholder="e.g. Accounts Specialist"
-                        className="px-3 py-1.5 rounded-xl border border-[#dfcbba] flex-1"
-                        required
-                      />
-                    )}
-                  </div>
-                )}
               </div>
 
               {/* Granular Module Permission Matrix */}
@@ -1165,125 +1154,7 @@ export default function AccessControlPage() {
           </form>
         )}
 
-        {/* TAB 3: CUSTOM DUTY CATEGORIES */}
-        {activeTab === 'categories' && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="bg-white rounded-3xl border border-[#dfcbba] p-5 space-y-3 shadow-2xs">
-              <div className="flex items-center justify-between">
-                <h2 className="font-serif font-bold text-base text-[#01422e]">Custom Role Categories ({categories.length})</h2>
-                <button
-                  onClick={startNewCategory}
-                  className="px-2.5 py-1 rounded-lg bg-[#01422e] text-white text-[11px] font-bold cursor-pointer"
-                >
-                  + New
-                </button>
-              </div>
-              <div className="space-y-2.5">
-                {categories.map((c) => (
-                  <div key={c._id} className={`p-3 rounded-2xl border ${c.isArchived ? 'bg-stone-50 border-stone-200 opacity-70' : 'bg-[#fcfbf9] border-[#dfcbba]'}`}>
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="font-bold text-xs text-[#01422e]">
-                          {c.name} {c.isArchived && <span className="text-[10px] text-stone-500">(Archived)</span>}
-                        </div>
-                        <div className="text-[11px] text-stone-500">{c.description || 'Reusable manager duty template'}</div>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => startEditCategory(c)}
-                          className="p-1.5 rounded-lg bg-white border border-[#dfcbba] text-stone-700 hover:bg-stone-50 cursor-pointer"
-                          title="Edit Category"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => handleToggleArchiveCategory(c)}
-                          className="p-1.5 rounded-lg bg-white border border-[#dfcbba] text-amber-700 hover:bg-amber-50 cursor-pointer"
-                          title={c.isArchived ? 'Restore Category' : 'Archive Category'}
-                        >
-                          {c.isArchived ? <RotateCcw className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-                {categories.length === 0 && (
-                  <p className="text-xs text-stone-500 py-4 text-center">No categories yet. Create templates like Accounts, Inventory, Operations, or Content.</p>
-                )}
-              </div>
-            </div>
-
-            <form onSubmit={handleSaveCategory} className="lg:col-span-2 bg-white rounded-3xl border border-[#dfcbba] p-6 space-y-4 shadow-2xs">
-              <h3 className="font-serif font-bold text-base text-[#01422e]">
-                {editingCategoryId ? `Edit Category "${catForm.name}"` : 'Create Unlimited Custom Category'}
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div>
-                  <label className="block font-bold text-stone-700 mb-1">Category Name *</label>
-                  <input
-                    type="text"
-                    value={catForm.name}
-                    onChange={(e) => setCatForm((p) => ({ ...p, name: e.target.value }))}
-                    placeholder="e.g. Accounts, Dispatch, Marketing"
-                    className="w-full px-3 py-2.5 rounded-xl border border-[#dfcbba]"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-stone-700 mb-1">Description</label>
-                  <input
-                    type="text"
-                    value={catForm.description}
-                    onChange={(e) => setCatForm((p) => ({ ...p, description: e.target.value }))}
-                    placeholder="Scope & team duties"
-                    className="w-full px-3 py-2.5 rounded-xl border border-[#dfcbba]"
-                  />
-                </div>
-              </div>
-
-              <div className="overflow-x-auto border border-[#dfcbba] rounded-2xl">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-[#faf7f2] border-b border-[#dfcbba] text-stone-600 uppercase text-[10px]">
-                    <tr>
-                      <th className="px-4 py-2.5">Module</th>
-                      {ACTIONS_LIST.map((a) => (
-                        <th key={a} className="px-3 py-2.5 text-center">{a}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-100">
-                    {modules.map((mod) => (
-                      <tr key={mod.key}>
-                        <td className="px-4 py-2.5 font-bold text-[#01422e]">{mod.label}</td>
-                        {ACTIONS_LIST.map((a) => (
-                          <td key={a} className="px-3 py-2.5 text-center">
-                            <input
-                              type="checkbox"
-                              disabled={mod.key === 'customers' && (a === 'delete' || a === 'approve')}
-                              checked={Boolean(catForm.modulePermissions?.[mod.key]?.[a])}
-                              onChange={() => toggleCatPerm(mod.key, a)}
-                              className="w-4 h-4 accent-[#01422e] cursor-pointer disabled:opacity-30"
-                            />
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <button
-                type="submit"
-                disabled={submittingCat}
-                className="px-5 py-2.5 rounded-xl bg-[#01422e] hover:bg-agri-green-light text-white text-xs font-bold cursor-pointer disabled:opacity-50"
-              >
-                {submittingCat ? 'Saving...' : editingCategoryId ? 'Update Category & Sync Managers' : 'Save Custom Category'}
-              </button>
-            </form>
-          </div>
-        )}
-
-        {/* TAB 4: SECURITY SETTINGS & HEAD NOTIFICATIONS */}
+        {/* SECURITY SETTINGS & HEAD NOTIFICATIONS */}
         {activeTab === 'security' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <form onSubmit={handleSaveSecuritySettings} className="bg-white rounded-3xl border border-[#dfcbba] p-6 space-y-4 shadow-2xs">
@@ -1335,52 +1206,76 @@ export default function AccessControlPage() {
             </form>
 
             <div className="bg-white rounded-3xl border border-[#dfcbba] p-6 space-y-4 shadow-2xs">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-serif font-bold text-base text-[#01422e]">Head Alert Center</h2>
-                {unreadCount > 0 && (
-                  <button
-                    onClick={handleMarkAllRead}
-                    className="px-3 py-1 rounded-lg bg-[#fcfbf9] border border-[#dfcbba] text-xs font-bold text-[#01422e] cursor-pointer"
-                  >
-                    Mark All Read
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  {unreadCount > 0 && (
+                    <button
+                      onClick={handleMarkAllRead}
+                      className="px-3 py-1 rounded-lg bg-[#fcfbf9] border border-[#dfcbba] text-xs font-bold text-[#01422e] hover:bg-stone-50 cursor-pointer"
+                    >
+                      Mark All Read
+                    </button>
+                  )}
+                  {notifications.length > 0 && (
+                    <button
+                      onClick={handleDeleteAllNotifs}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-700 hover:bg-red-100 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete All
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="space-y-2.5 max-h-[480px] overflow-y-auto pr-1">
                 {notifications.length === 0 ? (
                   <p className="text-xs text-stone-500 text-center py-8">No security notifications recorded yet.</p>
                 ) : (
-                  notifications.map((n) => (
-                    <div
-                      key={n._id || n.notificationId}
-                      className={`p-3.5 rounded-2xl border text-xs ${
-                        n.isRead ? 'bg-stone-50 border-stone-200 opacity-75' : 'bg-amber-50/50 border-amber-200'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className={`inline-block text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full mr-2 ${
-                            n.severity === 'critical' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'
-                          }`}>
-                            {n.severity}
-                          </span>
-                          <span className="font-bold text-[#01422e]">{n.title}</span>
-                          <p className="text-stone-600 mt-1">{n.message}</p>
-                          <p className="text-[10px] text-stone-400 mt-1">
-                            Actor: {n.actorName} ({n.actorRole || 'system'}) • {new Date(n.createdAt).toLocaleString('en-IN')}
-                          </p>
+                  notifications.map((n) => {
+                    const notifId = n._id || n.notificationId;
+                    return (
+                      <div
+                        key={notifId}
+                        className={`p-3.5 rounded-2xl border text-xs ${
+                          n.isRead ? 'bg-stone-50 border-stone-200 opacity-80' : 'bg-amber-50/50 border-amber-200'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className={`inline-block text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full mr-2 ${
+                              n.severity === 'critical' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'
+                            }`}>
+                              {n.severity}
+                            </span>
+                            <span className="font-bold text-[#01422e]">{n.title}</span>
+                            <p className="text-stone-600 mt-1">{n.message}</p>
+                            <p className="text-[10px] text-stone-400 mt-1">
+                              Actor: {n.actorName} ({n.actorRole || 'system'}) • {new Date(n.createdAt).toLocaleString('en-IN')}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {!n.isRead && (
+                              <button
+                                onClick={() => handleMarkNotifRead(notifId)}
+                                className="px-2 py-1 rounded bg-white border border-amber-300 text-[10px] font-bold text-amber-900 cursor-pointer"
+                              >
+                                Mark Read
+                              </button>
+                            )}
+                            <button
+                              onClick={() => handleDeleteNotif(notifId)}
+                              className="p-1.5 rounded-lg bg-white border border-red-200 text-red-600 hover:bg-red-50 transition cursor-pointer"
+                              title="Delete Alert"
+                              aria-label="Delete Alert"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
-                        {!n.isRead && (
-                          <button
-                            onClick={() => handleMarkNotifRead(n._id)}
-                            className="px-2 py-1 rounded bg-white border border-amber-300 text-[10px] font-bold text-amber-900 cursor-pointer shrink-0"
-                          >
-                            Mark Read
-                          </button>
-                        )}
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </div>

@@ -82,6 +82,12 @@ function OrdersAdminContent() {
   const [updating, setUpdating] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
 
+  useEffect(() => {
+    if (!feedback?.text) return;
+    const t = setTimeout(() => setFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [feedback]);
+
   // Multi-Shipment creation & per-shipment update state
   const [showCreateShipment, setShowCreateShipment] = useState(false);
   const [creatingShipment, setCreatingShipment] = useState(false);

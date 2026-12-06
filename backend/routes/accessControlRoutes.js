@@ -336,6 +336,26 @@ router.put('/notifications/:id/read', protect, headOnly, async (req, res) => {
   }
 });
 
+// @route DELETE /api/admin/access/notifications
+router.delete('/notifications', protect, headOnly, async (req, res) => {
+  try {
+    const result = await Storage.deleteAllHeadNotifications();
+    return res.json(result);
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route DELETE /api/admin/access/notifications/:id
+router.delete('/notifications/:id', protect, headOnly, async (req, res) => {
+  try {
+    const result = await Storage.deleteHeadNotification(req.params.id);
+    return res.json(result);
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 // @route POST /api/admin/access/mfa/setup (Generates individual TOTP MFA secret & URI for current Head/Staff)
 router.post('/mfa/setup', protect, adminOnly, async (req, res) => {
   try {

@@ -108,6 +108,9 @@ function ProfilePageContent() {
   const [selectedOrderForInvoice, setSelectedOrderForInvoice] = useState(null);
   const [cancelModal, setCancelModal] = useState({ isOpen: false, order: null, reason: '', refundMethod: 'wallet' });
   const [cancellingOrder, setCancellingOrder] = useState(false);
+  const [deleteOrderModal, setDeleteOrderModal] = useState({ isOpen: false, order: null });
+  const [deletingCustomerOrder, setDeletingCustomerOrder] = useState(false);
+  const [orderDeleteFeedback, setOrderDeleteFeedback] = useState({ text: '', type: '' });
 
   // Tracking State
   const [trackingQuery, setTrackingQuery] = useState('');
@@ -155,6 +158,42 @@ function ProfilePageContent() {
   const [deleteOtp, setDeleteOtp] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteFeedback, setDeleteFeedback] = useState({ text: '', type: '' });
+
+  useEffect(() => {
+    if (!profileFeedback?.text) return;
+    const t = setTimeout(() => setProfileFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [profileFeedback]);
+
+  useEffect(() => {
+    if (!trackingError) return;
+    const t = setTimeout(() => setTrackingError(''), 5000);
+    return () => clearTimeout(t);
+  }, [trackingError]);
+
+  useEffect(() => {
+    if (!gstFeedback?.text) return;
+    const t = setTimeout(() => setGstFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [gstFeedback]);
+
+  useEffect(() => {
+    if (!privacyFeedback?.text) return;
+    const t = setTimeout(() => setPrivacyFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [privacyFeedback]);
+
+  useEffect(() => {
+    if (!deleteFeedback?.text) return;
+    const t = setTimeout(() => setDeleteFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [deleteFeedback]);
+
+  useEffect(() => {
+    if (!orderDeleteFeedback?.text) return;
+    const t = setTimeout(() => setOrderDeleteFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [orderDeleteFeedback]);
 
   // Modals & UI States
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
@@ -279,10 +318,48 @@ function ProfilePageContent() {
   }, [token]);
 
   useEffect(() => {
-    if (token && activeTab === 'orders') {
+    if (token && (activeTab === 'orders' || activeTab === 'track')) {
       loadOrders();
     }
   }, [activeTab, token]);
+
+  const handleConfirmDeleteCustomerOrder = async () => {
+    const target = deleteOrderModal.order;
+    if (!target) return;
+    const targetId = target._id || target.id || target.orderNumber;
+    const targetOrdNum = String(target.orderNumber || '').replace(/^#/, '').toLowerCase();
+    setDeletingCustomerOrder(true);
+    try {
+      const res = await api.hideMyOrder(targetId);
+      if (res && res.success) {
+        setOrders((prev) =>
+          prev.filter(
+            (o) =>
+              String(o._id || o.id || o.orderNumber) !== String(targetId) &&
+              String(o.orderNumber || '').replace(/^#/, '').toLowerCase() !== targetOrdNum
+          )
+        );
+        if (
+          trackingResult &&
+          (String(trackingResult._id || '') === String(target._id || '') ||
+            String(trackingResult.orderNumber || '').replace(/^#/, '').toLowerCase() === targetOrdNum)
+        ) {
+          setTrackingResult(null);
+        }
+        if (String(trackingQuery || '').replace(/^#/, '').trim().toLowerCase() === targetOrdNum) {
+          setTrackingQuery('');
+        }
+        setOrderDeleteFeedback({ text: 'Order deleted from your orders & tracking list.', type: 'success' });
+        setDeleteOrderModal({ isOpen: false, order: null });
+      } else {
+        setOrderDeleteFeedback({ text: res?.message || 'Failed to delete order.', type: 'error' });
+      }
+    } catch (err) {
+      setOrderDeleteFeedback({ text: 'Unable to delete order. Please try again.', type: 'error' });
+    } finally {
+      setDeletingCustomerOrder(false);
+    }
+  };
 
   // Handle URL tab changes
   useEffect(() => {
@@ -1259,6 +1336,18 @@ function ProfilePageContent() {
                     </span>
                   </div>
 
+                  {orderDeleteFeedback?.text && (
+                    <div
+                      className={`mb-5 p-3.5 rounded-2xl border text-xs font-semibold ${
+                        orderDeleteFeedback.type === 'success'
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                          : 'bg-red-50 border-red-200 text-red-700'
+                      }`}
+                    >
+                      {orderDeleteFeedback.text}
+                    </div>
+                  )}
+
                   {loadingOrders ? (
                     <div className="py-12 text-center text-xs text-gray-400">Loading your orders...</div>
                   ) : orders.length === 0 ? (
@@ -1306,6 +1395,15 @@ function ProfilePageContent() {
                                   Refund: {ord.refundStatus}
                                 </span>
                               )}
+                              <button
+                                type="button"
+                                onClick={() => setDeleteOrderModal({ isOpen: true, order: ord })}
+                                className="p-1.5 rounded-full text-red-500 hover:text-red-700 hover:bg-red-50 transition cursor-pointer"
+                                title="Delete order from my history"
+                                aria-label={`Delete order ${ord.orderNumber}`}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
                             </div>
                           </div>
 
@@ -2959,6 +3057,19 @@ function ProfilePageContent() {
           </div>
         </div>
       )}
+
+      {/* DELETE ORDER CONFIRMATION MODAL */}
+      <ConfirmModal
+        isOpen={deleteOrderModal.isOpen}
+        title="Are you sure want to delete?"
+        message={`Order #${String(deleteOrderModal.order?.orderNumber || '').replace(/^#/, '')} will be removed from your My Orders and Track Order list.`}
+        confirmText="Delete"
+        cancelText="Cancel"
+        type="danger"
+        loading={deletingCustomerOrder}
+        onConfirm={handleConfirmDeleteCustomerOrder}
+        onCancel={() => setDeleteOrderModal({ isOpen: false, order: null })}
+      />
 
       {/* DELETE ADDRESS CONFIRMATION MODAL */}
       <ConfirmModal

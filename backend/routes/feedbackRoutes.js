@@ -68,11 +68,10 @@ router.get('/', protect, adminOnly, requirePermission('products', 'view'), async
 });
 
 // @route POST /api/feedback
-// @desc  Customer submits 1-5 star rating & optional written review, photo, or video
-router.post('/', async (req, res) => {
+// @desc  Signed-in customer submits 1-5 star rating & optional written review, photo, or video (once per product)
+router.post('/', protect, async (req, res) => {
   try {
-    const authUser = await getOptionalAuthUser(req);
-    const review = await Storage.submitProductReview(req.body, authUser);
+    const review = await Storage.submitProductReview(req.body, req.user);
     return res.status(201).json({
       success: true,
       message: 'Thank you! Your rating and review have been recorded.',

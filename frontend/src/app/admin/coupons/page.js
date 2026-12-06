@@ -47,6 +47,12 @@ export default function AdminCouponsPage() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsFeedback, setSettingsFeedback] = useState({ text: '', type: '' });
 
+  useEffect(() => {
+    if (!settingsFeedback?.text) return;
+    const t = setTimeout(() => setSettingsFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [settingsFeedback]);
+
   // New Coupon Form Fields
   const [code, setCode] = useState('');
   const [title, setTitle] = useState('');
@@ -59,6 +65,12 @@ export default function AdminCouponsPage() {
   const [validityDays, setValidityDays] = useState(7);
   const [creating, setCreating] = useState(false);
   const [couponFeedback, setCouponFeedback] = useState({ text: '', type: '' });
+
+  useEffect(() => {
+    if (!couponFeedback?.text) return;
+    const t = setTimeout(() => setCouponFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [couponFeedback]);
 
   // Custom Delete Confirm Modal State
   const [deleteConfirm, setDeleteConfirm] = useState({

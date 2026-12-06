@@ -35,6 +35,35 @@ const MODULES_FILTER = [
   'settings',
 ];
 
+function formatReadableValue(val) {
+  if (val === null || val === undefined) return 'None';
+  if (typeof val === 'boolean') return val ? 'Yes' : 'No';
+  if (typeof val !== 'object') return String(val);
+  if (Array.isArray(val)) return val.length ? val.map((v) => formatReadableValue(v)).join(', ') : 'None';
+  const parts = Object.entries(val)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => {
+      const label = k
+        .replace(/([A-Z])/g, ' $1')
+        .replace(/^./, (c) => c.toUpperCase())
+        .trim();
+      const formatted = k.toLowerCase().includes('price') || k.toLowerCase().includes('amount')
+        ? `₹${v}`
+        : formatReadableValue(v);
+      return `${label}: ${formatted}`;
+    });
+  return parts.length ? parts.join(' • ') : 'None';
+}
+
+function getActionHeadline(log) {
+  const act = String(log.actionType || '').toUpperCase();
+  const afterName = log.details?.updatedValues?.name || log.details?.newValues?.name || log.entityRef;
+  if (act === 'PRODUCT_CREATED') return `Product Created${afterName ? `: ${afterName}` : ''}`;
+  if (act === 'PRODUCT_UPDATED') return `Product Edited${afterName ? `: ${afterName}` : ''}`;
+  if (act === 'PRODUCT_DELETED') return `Product Deleted${afterName ? `: ${afterName}` : ''}`;
+  return log.summary;
+}
+
 export default function AdminActivityLogsPage() {
   const { isHead } = useAuth();
   const [logs, setLogs] = useState([]);
@@ -237,7 +266,7 @@ export default function AdminActivityLogsPage() {
                       </div>
                     </div>
 
-                    <p className="text-sm font-medium text-stone-900 mt-1.5">{log.summary}</p>
+                    <p className="text-sm font-medium text-stone-900 mt-1.5">{getActionHeadline(log)}</p>
                     {log.reason && (
                       <p className="text-xs text-red-700 mt-1 font-medium">Reason: {log.reason}</p>
                     )}
@@ -251,17 +280,17 @@ export default function AdminActivityLogsPage() {
                     </div>
 
                     {(hasPrev || hasNew) && (
-                      <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                      <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                         {hasPrev && (
-                          <div className="bg-red-50/60 border border-red-200 rounded-xl p-2.5 font-mono text-stone-700 overflow-x-auto">
-                            <span className="block font-sans font-bold text-red-700 mb-1">Before State</span>
-                            <pre className="whitespace-pre-wrap break-all">{JSON.stringify(log.details.previousValues, null, 2)}</pre>
+                          <div className="bg-red-50/60 border border-red-200 rounded-xl px-3 py-2 text-stone-700">
+                            <span className="font-bold text-red-700 mr-1.5">Before:</span>
+                            <span>{formatReadableValue(log.details.previousValues)}</span>
                           </div>
                         )}
                         {hasNew && (
-                          <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-2.5 font-mono text-stone-700 overflow-x-auto">
-                            <span className="block font-sans font-bold text-emerald-700 mb-1">After State</span>
-                            <pre className="whitespace-pre-wrap break-all">{JSON.stringify(updatedVals, null, 2)}</pre>
+                          <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl px-3 py-2 text-stone-700">
+                            <span className="font-bold text-emerald-700 mr-1.5">After:</span>
+                            <span>{formatReadableValue(updatedVals)}</span>
                           </div>
                         )}
                       </div>

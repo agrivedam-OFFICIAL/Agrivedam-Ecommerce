@@ -239,7 +239,7 @@ function ProductsCatalogContent() {
   });
 
   return (
-    <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-6 sm:py-8">
+    <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12 py-6 sm:py-8">
       
       {/* Compact Sleek Category Banner (Reduced Height per request) */}
       <div className="bg-[#01422e] text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 mb-6 relative overflow-hidden shadow-md border border-[#dfcbba]/30">
@@ -428,7 +428,7 @@ function ProductsCatalogContent() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 md:gap-5">
+        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3.5">
           {sorted.map((prod) => (
             <ProductCard key={prod._id || prod.id} product={prod} />
           ))}

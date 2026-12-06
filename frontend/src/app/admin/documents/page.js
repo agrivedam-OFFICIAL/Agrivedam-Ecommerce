@@ -28,7 +28,33 @@ import {
   FileClock,
   X,
   RotateCcw,
+  Building2,
+  Save,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
+
+const DEFAULT_CORPORATE_INFO = {
+  corporateBadge: 'Corporate Governance & Enterprise',
+  corporateTitle: 'Corporate Information',
+  corporateSubtitle: 'Agrivedam Foods Private Limited is committed to restoring pure, unadulterated Vedic nourishment across Indian households and institutions through direct farmer partnerships and pristine traditional processing.',
+  corporateMetric1Title: '100% Native',
+  corporateMetric1Desc: 'Pure Indian Gir Cow Breeds & Traditional Churning Units',
+  corporateMetric2Title: 'NABL Tested',
+  corporateMetric2Desc: 'Zero Pesticides, Preservatives or Synthetic Adulterants',
+  corporateMetric3Title: '25,000+',
+  corporateMetric3Desc: 'Families Nourished Across Pan-India Tier 1 & 2 Cities',
+  corporateName: 'AGRIVEDAM FOODS PRIVATE LIMITED',
+  corporateAddress: 'Agrivedam Natural Organic Farmhouse, Near Vedic Gram, Jaipur, Rajasthan - 302001, India',
+  corporateCin: 'U01111RJ2024PTC091244',
+  corporateFssai: '12224026000318 (Central & State Certified)',
+  corporateGstin: '08AABCA1234F1Z8',
+  corporateCategory: 'Agri-tech & Traditional Ayurvedic Nutrition',
+  corporateB2bTag: 'Bulk & Corporate Gifting',
+  corporateB2bTitle: 'Partner With Agrivedam for Enterprise Wellness',
+  corporateB2bDesc: 'We supply authentic Bilona Ghee, cold-pressed oils, and festive gift hampers for corporate gifting, Ayurvedic clinics, and organic retail partners.',
+  corporateB2bBtnText: 'Contact B2B Team',
+};
 
 const DOC_CATEGORIES = ['Statutory', 'Corporate', 'Compliance', 'Financial', 'Policy', 'Quality & Lab', 'Other'];
 const DOC_STATUSES = [
@@ -64,6 +90,12 @@ export default function AdminDocumentsPage() {
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
 
+  useEffect(() => {
+    if (!feedback?.text) return;
+    const t = setTimeout(() => setFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [feedback]);
+
   // Filters
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -92,6 +124,60 @@ export default function AdminDocumentsPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Corporate Info (/corporate) Page Content Editor State
+  const [corporateInfo, setCorporateInfo] = useState(DEFAULT_CORPORATE_INFO);
+  const [savingCorporateInfo, setSavingCorporateInfo] = useState(false);
+  const [corporateEditorOpen, setCorporateEditorOpen] = useState(true);
+
+  const loadCorporateSettings = useCallback(async () => {
+    try {
+      const offerRes = await api.getOfferSettings();
+      if (offerRes && offerRes.success && offerRes.settings) {
+        const s = offerRes.settings;
+        setCorporateInfo((prev) => ({
+          corporateBadge: s.corporateBadge || prev.corporateBadge,
+          corporateTitle: s.corporateTitle || prev.corporateTitle,
+          corporateSubtitle: s.corporateSubtitle || prev.corporateSubtitle,
+          corporateMetric1Title: s.corporateMetric1Title || prev.corporateMetric1Title,
+          corporateMetric1Desc: s.corporateMetric1Desc || prev.corporateMetric1Desc,
+          corporateMetric2Title: s.corporateMetric2Title || prev.corporateMetric2Title,
+          corporateMetric2Desc: s.corporateMetric2Desc || prev.corporateMetric2Desc,
+          corporateMetric3Title: s.corporateMetric3Title || prev.corporateMetric3Title,
+          corporateMetric3Desc: s.corporateMetric3Desc || prev.corporateMetric3Desc,
+          corporateName: s.corporateName || prev.corporateName,
+          corporateAddress: s.corporateAddress || prev.corporateAddress,
+          corporateCin: s.corporateCin || prev.corporateCin,
+          corporateFssai: s.corporateFssai || prev.corporateFssai,
+          corporateGstin: s.corporateGstin || prev.corporateGstin,
+          corporateCategory: s.corporateCategory || prev.corporateCategory,
+          corporateB2bTag: s.corporateB2bTag || prev.corporateB2bTag,
+          corporateB2bTitle: s.corporateB2bTitle || prev.corporateB2bTitle,
+          corporateB2bDesc: s.corporateB2bDesc || prev.corporateB2bDesc,
+          corporateB2bBtnText: s.corporateB2bBtnText || prev.corporateB2bBtnText,
+        }));
+      }
+    } catch (err) {
+      console.error('Failed to load corporate info settings:', err);
+    }
+  }, []);
+
+  const handleSaveCorporateInfo = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    try {
+      setSavingCorporateInfo(true);
+      const res = await api.updateOfferSettings(corporateInfo);
+      if (res && res.success) {
+        setFeedback({ text: 'Corporate Info page details updated live!', type: 'success' });
+      } else {
+        setFeedback({ text: res?.message || 'Failed to save Corporate Info settings.', type: 'error' });
+      }
+    } catch (err) {
+      setFeedback({ text: 'Error saving Corporate Info settings.', type: 'error' });
+    } finally {
+      setSavingCorporateInfo(false);
+    }
+  };
+
   const loadDocuments = useCallback(async () => {
     try {
       setLoading(true);
@@ -119,7 +205,8 @@ export default function AdminDocumentsPage() {
       return;
     }
     loadDocuments();
-  }, [loadDocuments, canViewDocs]);
+    loadCorporateSettings();
+  }, [loadDocuments, loadCorporateSettings, canViewDocs]);
 
   const handleSelectFiles = (e) => {
     const files = Array.from(e.target.files || []);
@@ -357,6 +444,217 @@ export default function AdminDocumentsPage() {
             </div>
           </div>
         </div>
+
+        {/* Corporate Info Page Content & Entity Details Controller */}
+        <section className="bg-white rounded-3xl border border-[#dfcbba] p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-gray-100">
+            <div>
+              <h2 className="font-serif font-bold text-base sm:text-lg text-[#01422e] flex items-center gap-2">
+                <Building2 className="w-5 h-5 text-agri-gold-dark" />
+                <span>Corporate Info Page Controls (/corporate)</span>
+              </h2>
+              <p className="text-xs text-gray-500">
+                Edit hero copy, entity compliance registration details, highlight metrics, and B2B banner displayed on the public Corporate Info page.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <a
+                href="/corporate"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-2 rounded-xl border border-[#dfcbba] text-[#01422e] text-xs font-bold hover:bg-[#fcfbf9] flex items-center gap-1"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>View /corporate</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => setCorporateEditorOpen((prev) => !prev)}
+                className="px-3 py-2 rounded-xl bg-[#f5efe6] text-[#01422e] text-xs font-bold flex items-center gap-1 cursor-pointer"
+              >
+                {corporateEditorOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                <span>{corporateEditorOpen ? 'Collapse' : 'Expand Editor'}</span>
+              </button>
+            </div>
+          </div>
+
+          {corporateEditorOpen && (
+            <form onSubmit={handleSaveCorporateInfo} className="space-y-5 text-xs">
+              {/* Hero Section Fields */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Header Badge</label>
+                  <input
+                    type="text"
+                    value={corporateInfo.corporateBadge}
+                    onChange={(e) => setCorporateInfo((p) => ({ ...p, corporateBadge: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Main Page Heading</label>
+                  <input
+                    type="text"
+                    value={corporateInfo.corporateTitle}
+                    onChange={(e) => setCorporateInfo((p) => ({ ...p, corporateTitle: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 font-semibold"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block font-bold text-gray-700 mb-1">Hero Intro Description</label>
+                  <textarea
+                    rows={2}
+                    value={corporateInfo.corporateSubtitle}
+                    onChange={(e) => setCorporateInfo((p) => ({ ...p, corporateSubtitle: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                  />
+                </div>
+              </div>
+
+              {/* 3 Key Metrics */}
+              <div className="pt-3 border-t border-gray-100 space-y-2.5">
+                <p className="font-bold text-[#01422e] uppercase tracking-wider text-[11px]">Key Corporate Highlights (3 Cards)</p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {[1, 2, 3].map((num) => (
+                    <div key={num} className="p-3 rounded-2xl bg-[#fcfbf9] border border-[#dfcbba]/70 space-y-2">
+                      <input
+                        type="text"
+                        placeholder={`Card ${num} Title`}
+                        value={corporateInfo[`corporateMetric${num}Title`]}
+                        onChange={(e) => setCorporateInfo((p) => ({ ...p, [`corporateMetric${num}Title`]: e.target.value }))}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 font-bold bg-white"
+                      />
+                      <textarea
+                        rows={2}
+                        placeholder={`Card ${num} Subtitle`}
+                        value={corporateInfo[`corporateMetric${num}Desc`]}
+                        onChange={(e) => setCorporateInfo((p) => ({ ...p, [`corporateMetric${num}Desc`]: e.target.value }))}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Registered Entity Compliance Details */}
+              <div className="pt-3 border-t border-gray-100 space-y-2.5">
+                <p className="font-bold text-[#01422e] uppercase tracking-wider text-[11px]">Registered Entity &amp; Compliance Details</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Corporate Name</label>
+                    <input
+                      type="text"
+                      value={corporateInfo.corporateName}
+                      onChange={(e) => setCorporateInfo((p) => ({ ...p, corporateName: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Enterprise Category</label>
+                    <input
+                      type="text"
+                      value={corporateInfo.corporateCategory}
+                      onChange={(e) => setCorporateInfo((p) => ({ ...p, corporateCategory: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="block font-bold text-gray-700 mb-1">Registered Office Address</label>
+                    <input
+                      type="text"
+                      value={corporateInfo.corporateAddress}
+                      onChange={(e) => setCorporateInfo((p) => ({ ...p, corporateAddress: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Corporate Identification Number (CIN)</label>
+                    <input
+                      type="text"
+                      value={corporateInfo.corporateCin}
+                      onChange={(e) => setCorporateInfo((p) => ({ ...p, corporateCin: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">FSSAI License Number</label>
+                    <input
+                      type="text"
+                      value={corporateInfo.corporateFssai}
+                      onChange={(e) => setCorporateInfo((p) => ({ ...p, corporateFssai: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">GSTIN Registration</label>
+                    <input
+                      type="text"
+                      value={corporateInfo.corporateGstin}
+                      onChange={(e) => setCorporateInfo((p) => ({ ...p, corporateGstin: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 font-mono uppercase"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* B2B Banner */}
+              <div className="pt-3 border-t border-gray-100 space-y-2.5">
+                <p className="font-bold text-[#01422e] uppercase tracking-wider text-[11px]">B2B &amp; Institutional Partnership Banner</p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">B2B Tag</label>
+                    <input
+                      type="text"
+                      value={corporateInfo.corporateB2bTag}
+                      onChange={(e) => setCorporateInfo((p) => ({ ...p, corporateB2bTag: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Banner Heading</label>
+                    <input
+                      type="text"
+                      value={corporateInfo.corporateB2bTitle}
+                      onChange={(e) => setCorporateInfo((p) => ({ ...p, corporateB2bTitle: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">Button Label</label>
+                    <input
+                      type="text"
+                      value={corporateInfo.corporateB2bBtnText}
+                      onChange={(e) => setCorporateInfo((p) => ({ ...p, corporateB2bBtnText: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                    />
+                  </div>
+                  <div className="md:col-span-3">
+                    <label className="block font-bold text-gray-700 mb-1">Banner Description</label>
+                    <textarea
+                      rows={2}
+                      value={corporateInfo.corporateB2bDesc}
+                      onChange={(e) => setCorporateInfo((p) => ({ ...p, corporateB2bDesc: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {canEditDocs && (
+                <div className="flex justify-end pt-2 border-t border-gray-100">
+                  <button
+                    type="submit"
+                    disabled={savingCorporateInfo}
+                    className="px-5 py-2.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50 shadow-xs"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>{savingCorporateInfo ? 'Saving...' : 'Save Corporate Info'}</span>
+                  </button>
+                </div>
+              )}
+            </form>
+          )}
+        </section>
 
         {/* Multi-File Upload Panel */}
         <section className="bg-white rounded-3xl border border-[#dfcbba] p-5 sm:p-6 shadow-xs space-y-4">

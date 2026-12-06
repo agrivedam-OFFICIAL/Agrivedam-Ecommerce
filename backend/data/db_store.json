@@ -986,7 +986,9 @@
           "employeeId": "HEAD-T1-1796314348477"
         }
       },
-      "readBy": [],
+      "readBy": [
+        "6af1daf3843636b8524b0f96"
+      ],
       "createdAt": "2026-12-03T16:12:28.745Z"
     }
   ]

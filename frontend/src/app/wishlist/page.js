@@ -33,7 +33,7 @@ export default function WishlistPage() {
           </div>
         </div>
 
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-8 sm:py-12">
+        <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12 py-8 sm:py-12">
 
         {!user && (
           <div className="mb-8 p-4 rounded-2xl bg-[#f5efe6] border border-[#dfcbba] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
@@ -73,7 +73,7 @@ export default function WishlistPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-6 justify-start items-start">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3.5 justify-start items-start">
             {wishlist.map((product) => (
               <ProductCard
                 key={product._id || product.id}

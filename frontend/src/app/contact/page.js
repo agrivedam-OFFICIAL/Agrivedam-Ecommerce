@@ -38,6 +38,12 @@ export default function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (!submitted) return;
+    const t = setTimeout(() => setSubmitted(false), 5000);
+    return () => clearTimeout(t);
+  }, [submitted]);
+
   const handleSubmit = (e) => {
     e.preventDefault();
     setSubmitting(true);

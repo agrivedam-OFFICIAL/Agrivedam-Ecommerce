@@ -322,6 +322,14 @@ const orderSchema = new mongoose.Schema({
   },
   shipments: [shipmentSchema],
   trackingHistory: [orderTrackingItemSchema],
+  customerHidden: {
+    type: Boolean,
+    default: false,
+  },
+  customerHiddenAt: {
+    type: Date,
+    default: null,
+  },
   createdAt: {
     type: Date,
     default: Date.now,

@@ -9,6 +9,7 @@ import Footer from '../components/Footer';
 import HeroSlider from '../components/HeroSlider';
 import ProductCard from '../components/ProductCard';
 import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import { computeProductPricing, formatRupee } from '../lib/pricing';
 import {
@@ -34,7 +35,8 @@ import {
 
 export default function HomePage() {
   const router = useRouter();
-  const { addToCart, comboOffers = [], addComboToCart } = useCart();
+  const { comboOffers = [], addComboToCart } = useCart();
+  const { user, setAuthModalOpen, setAuthModalMessage } = useAuth();
 
   const [customerReviews, setCustomerReviews] = useState([]);
   const [videoReviews, setVideoReviews] = useState([]);
@@ -45,14 +47,6 @@ export default function HomePage() {
   const [popularIndex, setPopularIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [selectedCategoryIcon, setSelectedCategoryIcon] = useState('All Products');
-  const [homepageBlogs, setHomepageBlogs] = useState([]);
-  const [blogHomepageConfig, setBlogHomepageConfig] = useState({
-    showOnHomepage: true,
-    maxCards: 3,
-    sectionTag: 'Vedic Journal & Insights',
-    sectionTitle: 'Agrivedam Stories & Wellness Guides',
-    sectionSubtitle: 'Explore farm wisdom, pure A2 bilona nutrition, and traditional kitchen practices.',
-  });
   const categoryScrollRef = useRef(null);
   const videoScrollRef = useRef(null);
 
@@ -161,18 +155,12 @@ export default function HomePage() {
 
     async function loadData() {
       try {
-        const [catRes, prodRes, ofyRes, offerRes, blogHpRes] = await Promise.all([
+        const [catRes, prodRes, ofyRes, offerRes] = await Promise.all([
           api.getCategories(),
           api.getProducts(),
           api.getOnlyForYou().catch(() => ({ items: [] })),
           api.getOfferSettings().catch(() => ({ settings: null })),
-          api.getBlogHomepageConfig().catch(() => null),
         ]);
-
-        if (blogHpRes && blogHpRes.success) {
-          if (blogHpRes.config) setBlogHomepageConfig((prev) => ({ ...prev, ...blogHpRes.config }));
-          if (Array.isArray(blogHpRes.blogs)) setHomepageBlogs(blogHpRes.blogs);
-        }
 
         if (catRes.success && Array.isArray(catRes.categories)) setCategories(catRes.categories);
         if (prodRes.success && Array.isArray(prodRes.products)) {
@@ -378,10 +366,27 @@ export default function HomePage() {
 
   const handleBuyNow = (product) => {
     if (!product) return;
-    const added = addToCart(product, 1);
-    if (added) {
-      router.push('/cart');
+    if (!user) {
+      if (setAuthModalMessage) setAuthModalMessage('Please sign in first to proceed with Instant Checkout.');
+      setAuthModalOpen(true);
+      return;
     }
+    const pricing = computeProductPricing(product);
+    const packLabel = product.unit || product.weight || 'Standard Pack';
+    const instantItem = {
+      ...product,
+      price: pricing.currentPrice,
+      originalPrice: pricing.origPrice,
+      discountPercent: pricing.discountPct,
+      unit: packLabel,
+      weight: packLabel,
+      quantity: 1,
+      cartItemId: `${product._id || product.id}_${packLabel}`
+    };
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('agrivedam_instant_buy', JSON.stringify(instantItem));
+    }
+    router.push('/checkout?mode=buynow');
   };
 
   const safePopularIndex = showcaseList.length > 0 ? (popularIndex % showcaseList.length) : 0;
@@ -464,7 +469,7 @@ export default function HomePage() {
         </section>
 
         {/* ================= 3. SHOP BY CATEGORY SECTION (Desktop / Tablet below Hero; Mobile above Hero) ================= */}
-        <section className="py-2 sm:py-8 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+        <section className="py-2 sm:py-8 max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
           
           <div className="hidden sm:block pt-4 pb-2 mb-2 space-y-6">
             
@@ -601,13 +606,13 @@ export default function HomePage() {
               </div>
             ) : (
               <div
-                className="flex flex-nowrap items-stretch gap-3 sm:gap-5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-2"
+                className="flex flex-nowrap items-stretch gap-2 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-2"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
-                {categoryGridProducts.map((product) => (
+                {categoryGridProducts.map((product, idx) => (
                   <div
                     key={`cat-row-${product._id || product.id}`}
-                    className="w-[47.5%] sm:w-[31.5%] md:w-[23.5%] lg:w-[18.8%] flex-shrink-0 snap-start flex"
+                    className={`w-[48.5%] sm:w-[31.8%] md:w-[24%] lg:w-[19.3%] flex-shrink-0 snap-start ${idx >= 5 ? 'hidden sm:flex' : 'flex'}`}
                   >
                     <ProductCard product={product} />
                   </div>
@@ -634,7 +639,7 @@ export default function HomePage() {
         {/* ================= NEW ARRIVALS SECTION (Visible on All Screen Sizes: Mobile, Tablet, Laptop, Desktop) ================= */}
         {newArrivalProducts.length > 0 && (
           <section className="py-7 sm:py-12 bg-[#fdfbf9] border-t border-agri-cream-dark">
-            <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+            <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
               <div className="mb-5 sm:mb-8 text-left">
                 <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30">
                   {sectionHeadings.newArrivalsTag || 'Fresh Harvest Batch'}
@@ -662,13 +667,13 @@ export default function HomePage() {
               </div>
 
               <div
-                className="flex items-stretch sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-6 overflow-x-auto sm:overflow-visible scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 sm:pb-0"
+                className="flex items-stretch sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3.5 overflow-x-auto sm:overflow-visible scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 sm:pb-0"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
                 {newArrivalProducts.map((product, idx) => (
                   <div
                     key={`new-arr-${product._id || product.id}`}
-                    className={`w-[47.5%] sm:w-auto flex-shrink-0 snap-start ${
+                    className={`w-[48.5%] sm:w-auto flex-shrink-0 snap-start ${
                       idx === 4 ? 'flex sm:hidden lg:flex' : idx === 3 ? 'flex sm:hidden md:flex' : 'flex'
                     }`}
                   >
@@ -741,7 +746,7 @@ export default function HomePage() {
 
         {/* ================= 4. FEATURED / BEST SELLER PRODUCTS (5 CARDS ON DESKTOP) ================= */}
         <section className="py-8 sm:py-12 bg-white border-t border-agri-cream-dark">
-          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+          <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
             <div className="mb-5 sm:mb-8 text-left">
               <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30">
                 {sectionHeadings.bestsellersTag || 'Farm-Fresh Essentials'}
@@ -767,7 +772,7 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-6">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3.5">
               {featuredBestsellers.map((product, idx) => (
                 <div
                   key={`feat-${product._id || product.id}`}
@@ -844,7 +849,7 @@ export default function HomePage() {
 
         {/* ================= 6. BEST SELLING PRODUCTS (SEPARATE SECTION IMMEDIATELY AFTER TRUST BAR) ================= */}
         <section className="py-8 sm:py-12 bg-[#fdfbf9] border-b border-agri-cream-dark">
-          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+          <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
             <div className="mb-5 sm:mb-8 text-left">
               <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30">
                 {sectionHeadings.bestSellingTag || 'Top Rated by Families'}
@@ -870,7 +875,7 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-6">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3.5">
               {bestSellingProducts.map((product, idx) => (
                 <div
                   key={`bestsell-after-trust-${product._id || product.id}`}
@@ -1081,10 +1086,10 @@ export default function HomePage() {
             {/* Admin Multi-Product Vedic Combo Bundles */}
             {comboOffers.filter((o) => o.showOnHome !== false).length > 0 && (
               <div className="mb-8 flex sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 overflow-x-auto sm:overflow-visible pb-3 sm:pb-0 -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-none snap-x snap-mandatory">
-                {comboOffers.filter((o) => o.showOnHome !== false).map((offer) => (
+                {comboOffers.filter((o) => o.showOnHome !== false).map((offer, cIdx) => (
                   <div
                     key={offer._id}
-                    className="w-[84vw] max-w-[340px] min-w-[280px] sm:w-auto sm:max-w-none sm:min-w-0 flex-shrink-0 snap-center bg-gradient-to-br from-[#fdf8f0] to-[#f8efe1] rounded-3xl border border-[#dfcbba] p-5 sm:p-6 shadow-xs hover:shadow-xl hover:border-agri-gold transition-all duration-300 flex flex-col justify-between"
+                    className={`w-[84vw] max-w-[340px] min-w-[280px] sm:w-auto sm:max-w-none sm:min-w-0 flex-shrink-0 snap-center bg-gradient-to-br from-[#fdf8f0] to-[#f8efe1] rounded-3xl border border-[#dfcbba] p-5 sm:p-6 shadow-xs hover:shadow-xl hover:border-agri-gold transition-all duration-300 flex-col justify-between ${cIdx >= 5 ? 'hidden sm:flex' : 'flex'}`}
                   >
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
@@ -1509,90 +1514,6 @@ export default function HomePage() {
             </div>
           </div>
         </section>
-
-        {/* ================= HOMEPAGE BLOG SECTION (ONLY PUBLISHED / FEATURED ARTICLES) ================= */}
-        {blogHomepageConfig.showOnHomepage && homepageBlogs && homepageBlogs.length > 0 && (
-          <section className="py-10 sm:py-16 bg-white dark:bg-[#0c1410] border-b border-[#dfcbba] dark:border-emerald-950">
-            <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 space-y-8">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                <div className="space-y-2 max-w-2xl">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-[#01422e] dark:text-emerald-300 uppercase tracking-widest bg-agri-gold/25 px-4 py-1 rounded-full border border-agri-gold/30">
-                    <Sparkles className="w-3.5 h-3.5 text-agri-gold-dark" />
-                    <span>{blogHomepageConfig.sectionTag || 'Vedic Journal & Insights'}</span>
-                  </span>
-                  <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e] dark:text-emerald-300">
-                    {blogHomepageConfig.sectionTitle || 'Agrivedam Stories & Wellness Guides'}
-                  </h2>
-                  {blogHomepageConfig.sectionSubtitle && (
-                    <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
-                      {blogHomepageConfig.sectionSubtitle}
-                    </p>
-                  )}
-                </div>
-                <Link
-                  href="/blogs"
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-agri-gold text-xs font-bold transition self-start sm:self-auto shrink-0 shadow-xs"
-                >
-                  <span>View All Blogs</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {homepageBlogs.slice(0, Number(blogHomepageConfig.maxCards || 3)).map((blog) => {
-                  const blogSlugOrId = blog.slug || blog._id || blog.id;
-                  return (
-                    <article
-                      key={blog._id || blogSlugOrId}
-                      className="bg-[#fcfbf9] dark:bg-[#121c17] rounded-3xl border border-[#dfcbba] dark:border-emerald-950 overflow-hidden shadow-xs hover:shadow-lg transition-all flex flex-col group"
-                    >
-                      <Link href={`/blogs/${blogSlugOrId}`} className="block relative aspect-video w-full bg-black/5 overflow-hidden">
-                        {blog.mediaType === 'video' ? (
-                          <video src={blog.mediaUrl} className="w-full h-full object-cover" preload="metadata" />
-                        ) : (
-                          <Image
-                            src={blog.mediaUrl || '/logo.png'}
-                            alt={blog.imageAlt || blog.title}
-                            fill
-                            sizes="(max-width: 768px) 100vw, 33vw"
-                            className="object-cover group-hover:scale-105 transition-transform duration-500"
-                          />
-                        )}
-                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#01422e]/90 text-agri-gold uppercase">
-                          {blog.category || 'Vedic Living'}
-                        </span>
-                      </Link>
-                      <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
-                        <div className="space-y-1.5">
-                          <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold">
-                            {new Date(blog.publishDate || blog.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })} • {blog.author || 'Agrivedam Team'}
-                          </div>
-                          <Link href={`/blogs/${blogSlugOrId}`}>
-                            <h3 className="font-serif text-base sm:text-lg font-bold text-[#01422e] dark:text-emerald-200 line-clamp-2 group-hover:text-agri-gold-dark transition-colors">
-                              {blog.title}
-                            </h3>
-                          </Link>
-                          <p className="text-xs text-gray-600 dark:text-gray-300 line-clamp-2 leading-relaxed">
-                            {blog.excerpt || blog.description}
-                          </p>
-                        </div>
-                        <div className="pt-2 border-t border-gray-100 dark:border-emerald-950">
-                          <Link
-                            href={`/blogs/${blogSlugOrId}`}
-                            className="inline-flex items-center gap-1 text-xs font-bold text-[#01422e] dark:text-agri-gold hover:underline"
-                          >
-                            <span>Read more</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </Link>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-        )}
 
         {/* Part B: Text-Based Customer Reviews */}
         {feedbackVisible && customerReviews && customerReviews.length > 0 && (

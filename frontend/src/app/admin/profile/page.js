@@ -42,6 +42,12 @@ export default function AdminProfilePage() {
   const [feedback, setFeedback] = useState({ text: '', type: '' });
 
   useEffect(() => {
+    if (!feedback?.text) return;
+    const t = setTimeout(() => setFeedback({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [feedback]);
+
+  useEffect(() => {
     if (currentAdmin) {
       setName(currentAdmin.name || '');
       setEmail(currentAdmin.email || '');

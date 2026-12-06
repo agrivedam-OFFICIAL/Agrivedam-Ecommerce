@@ -242,6 +242,7 @@ export const api = {
   updateOrderTracking: (id, updateInfo) => fetchAPI(`/orders/${id}/tracking`, { method: 'PUT', body: JSON.stringify(updateInfo) }),
   createOrderShipment: (id, data) => fetchAPI(`/orders/${encodeURIComponent(id)}/shipments`, { method: 'POST', body: JSON.stringify(data) }),
   updateOrderShipment: (id, shipmentId, data) => fetchAPI(`/orders/${encodeURIComponent(id)}/shipments/${encodeURIComponent(shipmentId)}`, { method: 'PUT', body: JSON.stringify(data) }),
+  hideMyOrder: (id) => fetchAPI(`/orders/my/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   deleteOrder: (id) => fetchAPI(`/orders/${id}`, { method: 'DELETE' }),
 
   // Admin Stats & Dashboard Overview
@@ -303,6 +304,8 @@ export const api = {
   getHeadNotifications: (limit = 80) => fetchAPI(`/admin/access/notifications?limit=${limit}`),
   markHeadNotificationRead: (id) => fetchAPI(`/admin/access/notifications/${encodeURIComponent(id)}/read`, { method: 'PUT' }),
   markAllHeadNotificationsRead: () => fetchAPI('/admin/access/notifications/read-all', { method: 'PUT' }),
+  deleteHeadNotification: (id) => fetchAPI(`/admin/access/notifications/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  deleteAllHeadNotifications: () => fetchAPI('/admin/access/notifications', { method: 'DELETE' }),
   setupMfa: () => fetchAPI('/admin/access/mfa/setup', { method: 'POST' }),
   enableMfa: (totpCode) => fetchAPI('/admin/access/mfa/enable', { method: 'POST', body: JSON.stringify({ totpCode }) }),
   disableMfa: () => fetchAPI('/admin/access/mfa/disable', { method: 'POST' }),
