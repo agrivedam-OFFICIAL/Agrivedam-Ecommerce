@@ -26,7 +26,9 @@ import {
   Edit2,
   Home,
   Briefcase,
-  Bookmark
+  Bookmark,
+  Tag,
+  X
 } from 'lucide-react';
 
 function CheckoutContent() {
@@ -34,10 +36,14 @@ function CheckoutContent() {
   const searchParams = useSearchParams();
   const isBuyNowMode = searchParams.get('mode') === 'buynow';
   const { user, updateUserProfile, setAuthModalOpen, setAuthModalMessage } = useAuth();
-  const { cart, cartSubtotal, clearCart, appliedCoupon, removeCoupon, comboDiscount, appliedCombos } = useCart();
+  const { cart, cartSubtotal, clearCart, appliedCoupon, applyCoupon, removeCoupon, comboDiscount, appliedCombos } = useCart();
 
   const [buyNowItem, setBuyNowItem] = useState(null);
   const [buyNowHydrated, setBuyNowHydrated] = useState(!isBuyNowMode);
+  const [buyNowCoupon, setBuyNowCoupon] = useState(null);
+  const [checkoutCouponCode, setCheckoutCouponCode] = useState('');
+  const [checkoutCouponError, setCheckoutCouponError] = useState('');
+  const [checkoutCouponLoading, setCheckoutCouponLoading] = useState(false);
 
   useEffect(() => {
     if (!isBuyNowMode) {
@@ -312,9 +318,47 @@ function CheckoutContent() {
   const checkoutSubtotal = isBuyNowMode
     ? fromPaise(toPaise(buyNowItem?.price) * Math.max(1, Number(buyNowItem?.quantity) || 1))
     : cartSubtotal;
-  const activeCoupon = isBuyNowMode ? null : appliedCoupon;
+  const activeCoupon = isBuyNowMode ? buyNowCoupon : appliedCoupon;
   const activeComboDiscount = isBuyNowMode ? 0 : comboDiscount;
   const activeCombos = isBuyNowMode ? [] : appliedCombos;
+
+  const handleApplyCheckoutCoupon = async (e) => {
+    e.preventDefault();
+    if (!checkoutCouponCode.trim()) return;
+    setCheckoutCouponError('');
+    setCheckoutCouponLoading(true);
+    try {
+      const res = await api.applyCoupon({
+        code: checkoutCouponCode.trim(),
+        subtotal: checkoutSubtotal,
+        email: user?.email || ''
+      });
+      if (res && res.success && res.coupon) {
+        if (isBuyNowMode) {
+          setBuyNowCoupon(res.coupon);
+        } else {
+          await applyCoupon(res.coupon);
+        }
+        setCheckoutCouponCode('');
+      } else {
+        setCheckoutCouponError(res?.message || 'Invalid or expired coupon code');
+      }
+    } catch (err) {
+      setCheckoutCouponError('Failed to apply coupon');
+    } finally {
+      setCheckoutCouponLoading(false);
+    }
+  };
+
+  const handleRemoveCheckoutCoupon = async () => {
+    setCheckoutCouponCode('');
+    setCheckoutCouponError('');
+    if (isBuyNowMode) {
+      setBuyNowCoupon(null);
+    } else if (removeCoupon) {
+      await removeCoupon();
+    }
+  };
 
   if (!buyNowHydrated && !orderSuccess) {
     return (
@@ -1281,6 +1325,55 @@ function CheckoutContent() {
                       </label>
                     </div>
                   )}
+
+                  {/* Coupon Code Input / Applied Display */}
+                  <div className="p-3 bg-white dark:bg-[#0c1410] rounded-2xl border border-[#dfcbba] dark:border-emerald-950 space-y-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#01422e] dark:text-emerald-300">
+                      <Tag className="w-3.5 h-3.5 text-agri-gold-dark" />
+                      <span>Discount Coupon</span>
+                    </div>
+                    {activeCoupon ? (
+                      <div className="flex items-center justify-between bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-xl px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
+                        <div>
+                          <span className="font-bold block tracking-wider uppercase">{activeCoupon.code}</span>
+                          <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                            -₹{formatRupee(discountAmount)} Savings Applied
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleRemoveCheckoutCoupon}
+                          className="text-red-500 hover:text-red-700 p-1 cursor-pointer"
+                          title="Remove coupon"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <form onSubmit={handleApplyCheckoutCoupon} className="flex items-center gap-2 w-full">
+                        <input
+                          type="text"
+                          value={checkoutCouponCode}
+                          onChange={(e) => {
+                            setCheckoutCouponCode(e.target.value.toUpperCase());
+                            setCheckoutCouponError('');
+                          }}
+                          placeholder="Enter coupon code"
+                          className="min-w-0 flex-1 w-full text-xs px-3 py-2 bg-[#fcfbf9] dark:bg-[#121c17] border border-[#dfcbba] dark:border-emerald-900 rounded-xl uppercase font-semibold focus:outline-none focus:ring-1 focus:ring-agri-gold"
+                        />
+                        <button
+                          type="submit"
+                          disabled={checkoutCouponLoading || !checkoutCouponCode.trim()}
+                          className="shrink-0 px-3.5 py-2 bg-yellow-400 hover:bg-yellow-500 text-black text-xs font-bold rounded-xl disabled:opacity-50 transition cursor-pointer shadow-2xs"
+                        >
+                          {checkoutCouponLoading ? '...' : 'Apply'}
+                        </button>
+                      </form>
+                    )}
+                    {checkoutCouponError && (
+                      <p className="text-[11px] text-red-600 font-medium">{checkoutCouponError}</p>
+                    )}
+                  </div>
 
                   {/* Price Breakdown */}
                   <div className="border-t border-[#dfcbba] dark:border-emerald-950/60 pt-3 space-y-2 text-xs">

@@ -252,6 +252,15 @@ export default function SalesManagementPage() {
       ? o.items.reduce((sum, it) => sum + (Number(it.quantity) || 1), 0)
       : 0;
 
+    const rawCouponDisc = Number(o.discountAmount || 0);
+    const rawComboDisc = Number(o.comboDiscountAmount || 0);
+    const subVal = o.subtotal !== undefined && o.subtotal !== null ? Number(o.subtotal) : Number(o.totalAmount || 0);
+    const delVal = Number(o.deliveryCharge || 0);
+    const walVal = Number(o.walletAmountApplied || 0);
+    const totVal = Number(o.totalAmount || 0);
+    const matchesNoExtraCombo = rawComboDisc > 0 && Math.abs(Math.max(0, subVal - rawCouponDisc + delVal - walVal) - totVal) <= 0.05 && Math.abs(Math.max(0, subVal - rawCouponDisc - rawComboDisc + delVal - walVal) - totVal) > 0.05;
+    const totalOrdDiscount = Math.round(((matchesNoExtraCombo ? rawCouponDisc : (rawCouponDisc + rawComboDisc)) + Number.EPSILON) * 100) / 100;
+
     return {
       "S.No.": index + 1,
       "Order Number": String(o.orderNumber || o._id).replace(/^#/, ''),
@@ -266,11 +275,11 @@ export default function SalesManagementPage() {
       "Product SKU(s)": skusSummary,
       "Product Discount": discountsSummary,
       "Total Quantity": totalQty,
-      "Items Subtotal (₹)": Number(o.subtotal || o.totalAmount || 0),
+      "Items Subtotal (₹)": subVal,
       "Coupon Code": o.couponCode || "None",
-      "Total Discount Amount (₹)": Number(o.discountAmount || 0),
-      "Delivery Fee (₹)": Number(o.deliveryCharge || 0),
-      "Grand Total Bill (₹)": Number(o.totalAmount || 0),
+      "Total Discount Amount (₹)": totalOrdDiscount,
+      "Delivery Fee (₹)": delVal,
+      "Grand Total Bill (₹)": totVal,
       "Payment Method": o.paymentMethod || "COD",
       "Payment Status": o.paymentStatus || "Pending",
       "Live Delivery Status": o.currentStatus || o.status || "Order Placed",
@@ -1362,11 +1371,32 @@ export default function SalesManagementPage() {
                             ₹{(ord.totalAmount || 0).toLocaleString('en-IN')}
                           </span>
                           <div className="text-[10px] text-gray-500 space-y-0.5 mt-0.5">
-                            <div>Subtotal: ₹{(ord.subtotal || ord.totalAmount || 0).toLocaleString('en-IN')}</div>
+                            <div>Subtotal: ₹{((ord.subtotal !== undefined && ord.subtotal !== null) ? ord.subtotal : (ord.totalAmount || 0)).toLocaleString('en-IN')}</div>
                             {ord.discountAmount > 0 && (
                               <div className="text-emerald-700 font-bold">
                                 Discount: -₹{ord.discountAmount.toLocaleString('en-IN')}
                                 {ord.couponCode ? ` (${ord.couponCode})` : ''}
+                              </div>
+                            )}
+                            {(() => {
+                              const rawCombo = Number(ord.comboDiscountAmount || 0);
+                              if (rawCombo <= 0) return null;
+                              const sub = Number(ord.subtotal ?? ord.totalAmount ?? 0);
+                              const disc = Number(ord.discountAmount || 0);
+                              const del = Number(ord.deliveryCharge || 0);
+                              const wal = Number(ord.walletAmountApplied || 0);
+                              const tot = Number(ord.totalAmount || 0);
+                              const matchesNoExtra = Math.abs(Math.max(0, sub - disc + del - wal) - tot) <= 0.05 && Math.abs(Math.max(0, sub - disc - rawCombo + del - wal) - tot) > 0.05;
+                              if (matchesNoExtra) return null;
+                              return (
+                                <div className="text-emerald-700 font-bold">
+                                  Combo Savings: -₹{rawCombo.toLocaleString('en-IN')}
+                                </div>
+                              );
+                            })()}
+                            {Number(ord.walletAmountApplied || 0) > 0 && (
+                              <div className="text-teal-700 font-bold">
+                                Wallet: -₹{Number(ord.walletAmountApplied).toLocaleString('en-IN')}
                               </div>
                             )}
                             {ord.deliveryCharge > 0 && (

@@ -359,8 +359,7 @@ export default function AdminDashboardOverview() {
       <main className="w-full p-3.5 sm:p-6 lg:p-8 xl:px-10 space-y-5 sm:space-y-6">
         {feedback.text && (
           <FeedbackBanner
-            message={feedback.text}
-            type={feedback.type}
+            feedback={feedback}
             onClose={() => setFeedback({ text: '', type: '' })}
           />
         )}

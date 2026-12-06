@@ -541,13 +541,13 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // OTP Login & Registration Methods
-  const sendLoginOtp = async ({ identifier, type = 'mobile' }) => {
-    return await api.sendLoginOtp({ identifier, type });
+  // OTP Login & Registration Methods (Email OTP Only)
+  const sendLoginOtp = async ({ identifier }) => {
+    return await api.sendLoginOtp({ identifier, type: 'email' });
   };
 
-  const verifyLoginOtp = async ({ identifier, otp, type = 'mobile' }) => {
-    const res = await api.verifyLoginOtp({ identifier, otp, type });
+  const verifyLoginOtp = async ({ identifier, otp }) => {
+    const res = await api.verifyLoginOtp({ identifier, otp, type: 'email' });
     if (res && res.success && res.token && res.user) {
       const userData = res.user?._doc || res.user;
       setCookie('agrivedam_token', res.token);
@@ -563,8 +563,8 @@ export function AuthProvider({ children }) {
     return { success: false, message: res?.message || 'OTP verification failed' };
   };
 
-  const sendRegisterOtp = async ({ identifier, type = 'mobile' }) => {
-    return await api.sendRegisterOtp({ identifier, type });
+  const sendRegisterOtp = async ({ identifier }) => {
+    return await api.sendRegisterOtp({ identifier, type: 'email' });
   };
 
   const registerWithOtp = async (userData) => {

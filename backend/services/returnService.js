@@ -8,7 +8,7 @@ const AccountTransactionModel = require('../models/AccountTransaction');
 const Storage = require('./storage');
 const { refundRazorpayPayment, verifyRazorpayWebhookSignature } = require('./razorpayService');
 const { sendHeadNotificationEmail, sendReturnStatusEmail } = require('./emailService');
-const { resolveReportingWindow } = require('./dashboardAnalytics');
+const { resolveReportingWindow, getOrderTotalDiscount } = require('./dashboardAnalytics');
 
 const toPaise = (v) => Math.max(0, Math.round((Number(v || 0) + Number.EPSILON) * 100));
 const fromPaise = (p) => Math.round(Number(p) || 0) / 100;
@@ -374,8 +374,10 @@ const ReturnService = {
    * 1-Paise accurate item-level refund calculation with discount/shipping/prior-refund capping.
    */
   computeItemRefundSummary({ order, selectedItems, allExistingReturns = [], noPickupRequired = false, policy, reasonCategory }) {
-    const orderSubtotalPaise = toPaise(order.subtotal || order.totalAmount || 0);
-    const orderDiscountPaise = toPaise(order.discountAmount || 0);
+    const orderSubtotalPaise = (order.subtotal !== undefined && order.subtotal !== null)
+      ? toPaise(order.subtotal)
+      : toPaise(order.totalAmount || 0);
+    const orderDiscountPaise = toPaise(getOrderTotalDiscount(order));
     const orderPaidCashPaise = toPaise(order.totalAmount || 0);
     const orderWalletPaise = toPaise(order.walletAmountApplied || 0);
     const totalEligibleOrderPaidPaise = orderPaidCashPaise + orderWalletPaise;

@@ -96,6 +96,7 @@ router.post('/apply', async (req, res) => {
         title: coupon.title,
         discountType: coupon.discountType,
         discountAmount: coupon.discountAmount,
+        minOrderValue: Number(coupon.minOrderValue || 0),
         appliedDiscount: discount
       },
       message: `Coupon ${coupon.code} applied! ₹${discount} savings.`

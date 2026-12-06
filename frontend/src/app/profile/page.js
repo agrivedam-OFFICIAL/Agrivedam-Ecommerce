@@ -1437,12 +1437,18 @@ function ProfilePageContent() {
                           <div className="pt-3 border-t border-dashed border-gray-200 dark:border-emerald-950 text-xs space-y-1 text-gray-600 dark:text-gray-400">
                             <div className="flex justify-between">
                               <span>Subtotal</span>
-                              <span>₹{ord.subtotal || ord.totalAmount}</span>
+                              <span>₹{ord.subtotal !== undefined && ord.subtotal !== null ? ord.subtotal : ord.totalAmount}</span>
                             </div>
                             {ord.discountAmount > 0 && (
                               <div className="flex justify-between text-emerald-600 font-medium">
                                 <span>Discount</span>
                                 <span>-₹{ord.discountAmount}</span>
+                              </div>
+                            )}
+                            {ord.comboDiscountAmount > 0 && (
+                              <div className="flex justify-between text-emerald-600 font-medium">
+                                <span>Combo Offer Savings</span>
+                                <span>-₹{ord.comboDiscountAmount}</span>
                               </div>
                             )}
                             {ord.walletAmountApplied > 0 && (
@@ -2885,9 +2891,12 @@ function ProfilePageContent() {
 
               {/* Summary */}
               <div className="border-t border-gray-200 pt-3 text-xs space-y-1 text-right">
-                <div>Subtotal: ₹{selectedOrderForInvoice.subtotal || selectedOrderForInvoice.totalAmount}</div>
+                <div>Subtotal: ₹{selectedOrderForInvoice.subtotal !== undefined && selectedOrderForInvoice.subtotal !== null ? selectedOrderForInvoice.subtotal : selectedOrderForInvoice.totalAmount}</div>
                 {selectedOrderForInvoice.discountAmount > 0 && (
                   <div className="text-emerald-700">Discount: -₹{selectedOrderForInvoice.discountAmount}</div>
+                )}
+                {selectedOrderForInvoice.comboDiscountAmount > 0 && (
+                  <div className="text-emerald-700">Combo Savings: -₹{selectedOrderForInvoice.comboDiscountAmount}</div>
                 )}
                 {selectedOrderForInvoice.walletAmountApplied > 0 && (
                   <div className="text-amber-700">Wallet Used: -₹{selectedOrderForInvoice.walletAmountApplied}</div>
@@ -3017,7 +3026,7 @@ function ProfilePageContent() {
               Confirm Account Deletion
             </h3>
             <p className="text-xs text-gray-600 dark:text-gray-400 mb-4">
-              Enter the 6-digit verification code sent to your registered contact.
+              Enter the 6-digit verification code sent to your registered email address.
             </p>
 
             {deleteFeedback.text && (

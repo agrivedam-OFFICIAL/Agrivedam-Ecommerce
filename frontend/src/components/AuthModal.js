@@ -154,11 +154,11 @@ export default function AuthModal() {
 
   // Send Login OTP (Email OTP Only)
   const handleSendLoginOtp = async (e) => {
-    if (e) e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     setError('');
     setSuccess('');
 
-    const identifier = emailAddress.trim();
+    const identifier = emailAddress.trim().toLowerCase();
     if (!identifier || !identifier.includes('@')) {
       setError('Please enter your registered email address.');
       return;
@@ -240,14 +240,31 @@ export default function AuthModal() {
     }
   };
 
-  // Register send OTP
+  // Register send OTP (Email OTP Only)
   const handleSendRegisterOtp = async (e) => {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     setError('');
     setSuccess('');
 
-    if (!regName.trim() || !regPhone.trim() || !regEmail.trim() || !regPassword) {
+    const cleanEmail = regEmail.trim().toLowerCase();
+    const cleanPhone = regPhone.replace(/\D/g, '');
+    if (!regName.trim() || !cleanPhone || !cleanEmail || !regPassword) {
       setError('Please fill all registration fields.');
+      return;
+    }
+
+    if (cleanPhone.length < 10) {
+      setError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      setError('Please enter a valid email address for OTP verification.');
+      return;
+    }
+
+    if (regPassword.length < 6) {
+      setError('Password must be at least 6 characters long.');
       return;
     }
 
@@ -258,12 +275,12 @@ export default function AuthModal() {
 
     setLoading(true);
     try {
-      const res = await sendRegisterOtp({ identifier: regPhone, type: 'mobile' });
+      const res = await sendRegisterOtp({ identifier: cleanEmail, type: 'email' });
       if (res && res.success) {
         setOtpSent(true);
-        setMaskedDestination(res.maskedDestination || regPhone);
+        setMaskedDestination(res.maskedDestination || cleanEmail);
         setResendCooldown(30);
-        setSuccess(`OTP sent to ${res.maskedDestination || regPhone}`);
+        setSuccess(`Email OTP sent to ${res.maskedDestination || cleanEmail}`);
         setTimeout(() => otpInputRefs.current[0]?.focus(), 150);
       } else {
         setError(res?.message || 'Registration failed.');
@@ -476,30 +493,32 @@ export default function AuthModal() {
                   ))}
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] px-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-0.5">
                   <button
                     type="button"
                     onClick={() => {
                       setOtpSent(false);
                       setOtpDigits(['', '', '', '', '', '']);
                     }}
-                    className="text-[#01422e] dark:text-emerald-400 font-semibold hover:underline flex items-center gap-1"
+                    className="min-h-[36px] px-2 py-1.5 rounded-lg text-[#01422e] dark:text-emerald-400 font-semibold hover:bg-[#f5efe6] dark:hover:bg-emerald-950/60 inline-flex items-center gap-1.5 cursor-pointer touch-manipulation select-none transition"
                   >
-                    <ArrowLeft className="w-3 h-3" />
-                    Change email
+                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                    <span>Change email</span>
                   </button>
 
                   {resendCooldown > 0 ? (
-                    <span className="text-gray-400">Resend in {resendCooldown}s</span>
+                    <span className="min-h-[36px] inline-flex items-center px-2 py-1.5 text-gray-400 font-medium">
+                      Resend in {resendCooldown}s
+                    </span>
                   ) : (
                     <button
                       type="button"
-                      onClick={() => handleSendLoginOtp()}
+                      onClick={handleSendLoginOtp}
                       disabled={loading}
-                      className="text-[#01422e] dark:text-emerald-400 font-bold hover:underline flex items-center gap-1"
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#f5efe6] hover:bg-[#ebdecb] dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-[#01422e] dark:text-emerald-300 font-bold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation select-none disabled:opacity-50 transition"
                     >
-                      <RotateCcw className="w-3 h-3" />
-                      Resend OTP
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                      <span>Resend OTP</span>
                     </button>
                   )}
                 </div>
@@ -604,16 +623,16 @@ export default function AuthModal() {
                 <button
                   type="submit"
                   disabled={loading || !acceptedTerms}
-                  className="w-full py-3 bg-[#01422e] hover:bg-[#02563c] text-white font-bold rounded-2xl text-xs sm:text-sm transition shadow-sm cursor-pointer mt-2"
+                  className="w-full py-3 bg-[#01422e] hover:bg-[#02563c] text-white font-bold rounded-2xl text-xs sm:text-sm transition shadow-sm cursor-pointer disabled:opacity-50 touch-manipulation mt-2"
                 >
-                  {loading ? 'Continuing...' : 'Continue & Verify Mobile OTP'}
+                  {loading ? 'Sending Email OTP...' : 'Continue & Verify Email OTP'}
                 </button>
               </form>
             ) : (
               <form onSubmit={handleVerifyRegister} className="space-y-4 animate-fadeIn">
                 <div className="text-center">
-                  <p className="text-xs text-gray-500">Enter code sent to:</p>
-                  <p className="font-bold text-xs text-[#01422e] dark:text-emerald-300">{maskedDestination}</p>
+                  <p className="text-xs text-gray-500">Enter verification code sent to email:</p>
+                  <p className="font-bold text-xs text-[#01422e] dark:text-emerald-300 break-all">{maskedDestination}</p>
                 </div>
 
                 <div className="flex justify-center items-center gap-1.5 sm:gap-2">
@@ -632,27 +651,31 @@ export default function AuthModal() {
                   ))}
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] px-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-0.5">
                   <button
                     type="button"
                     onClick={() => {
                       setOtpSent(false);
                       setOtpDigits(['', '', '', '', '', '']);
                     }}
-                    className="text-[#01422e] dark:text-emerald-400 font-semibold hover:underline"
+                    className="min-h-[36px] px-2 py-1.5 rounded-lg text-[#01422e] dark:text-emerald-400 font-semibold hover:bg-[#f5efe6] dark:hover:bg-emerald-950/60 inline-flex items-center gap-1 cursor-pointer touch-manipulation select-none transition"
                   >
-                    ← Edit details
+                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                    <span>Edit details</span>
                   </button>
                   {resendCooldown > 0 ? (
-                    <span className="text-gray-400">Resend in {resendCooldown}s</span>
+                    <span className="min-h-[36px] inline-flex items-center px-2 py-1.5 text-gray-400 font-medium">
+                      Resend in {resendCooldown}s
+                    </span>
                   ) : (
                     <button
                       type="button"
-                      onClick={() => handleSendRegisterOtp()}
+                      onClick={handleSendRegisterOtp}
                       disabled={loading}
-                      className="text-[#01422e] dark:text-emerald-400 font-bold hover:underline"
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#f5efe6] hover:bg-[#ebdecb] dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-[#01422e] dark:text-emerald-300 font-bold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation select-none disabled:opacity-50 transition"
                     >
-                      Resend OTP
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                      <span>Resend OTP</span>
                     </button>
                   )}
                 </div>

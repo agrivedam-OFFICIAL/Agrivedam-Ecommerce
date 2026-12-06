@@ -108,14 +108,14 @@ router.post('/admin-register', async (req, res) => {
   }
 });
 
-// @route POST /api/auth/send-login-otp (Mobile & Email OTP request)
+// @route POST /api/auth/send-login-otp (Email OTP Only)
 router.post('/send-login-otp', async (req, res) => {
   try {
-    const { identifier, type } = req.body;
-    if (!identifier) {
-      return res.status(400).json({ success: false, message: 'Please provide registered Mobile Number or Email.' });
+    const { identifier } = req.body;
+    if (!identifier || !String(identifier).includes('@')) {
+      return res.status(400).json({ success: false, message: 'Please provide your registered Email Address. OTP is only sent via Email.' });
     }
-    const result = await Storage.sendCustomerLoginOtp({ identifier, type });
+    const result = await Storage.sendCustomerLoginOtp({ identifier, type: 'email' });
     if (!result.success) {
       return res.status(400).json(result);
     }
@@ -125,14 +125,14 @@ router.post('/send-login-otp', async (req, res) => {
   }
 });
 
-// @route POST /api/auth/verify-login-otp (Verifies 6-digit OTP & signs customer in)
+// @route POST /api/auth/verify-login-otp (Verifies 6-digit Email OTP & signs customer in)
 router.post('/verify-login-otp', async (req, res) => {
   try {
-    const { identifier, otp, type } = req.body;
-    if (!identifier || !otp) {
-      return res.status(400).json({ success: false, message: 'Identifier and 6-digit OTP are required.' });
+    const { identifier, otp } = req.body;
+    if (!identifier || !String(identifier).includes('@') || !otp) {
+      return res.status(400).json({ success: false, message: 'Registered Email Address and 6-digit OTP are required.' });
     }
-    const result = await Storage.verifyCustomerLoginOtp({ identifier, otp, type });
+    const result = await Storage.verifyCustomerLoginOtp({ identifier, otp, type: 'email' });
     if (!result.success) {
       return res.status(400).json(result);
     }
@@ -154,14 +154,14 @@ router.post('/verify-login-otp', async (req, res) => {
   }
 });
 
-// @route POST /api/auth/send-register-otp (Sends OTP for registration verification)
+// @route POST /api/auth/send-register-otp (Sends Email OTP for registration verification)
 router.post('/send-register-otp', async (req, res) => {
   try {
-    const { identifier, type } = req.body;
-    if (!identifier) {
-      return res.status(400).json({ success: false, message: 'Mobile Number or Email is required.' });
+    const { identifier } = req.body;
+    if (!identifier || !String(identifier).includes('@')) {
+      return res.status(400).json({ success: false, message: 'A valid Email Address is required for OTP verification.' });
     }
-    const result = await Storage.sendRegisterOtp({ identifier, type });
+    const result = await Storage.sendRegisterOtp({ identifier, type: 'email' });
     if (!result.success) {
       return res.status(400).json(result);
     }
@@ -259,13 +259,13 @@ router.post('/login', async (req, res) => {
   try {
     const { email, password, identifier, otp, type, action, sendOtp } = req.body;
 
-    // Direct OTP Flow Fallback through /login
+    // Direct OTP Flow Fallback through /login (Email OTP Only)
     if (action === 'send-otp' || sendOtp || (identifier && !password && !otp)) {
-      const targetId = identifier || email || req.body.phone;
-      if (!targetId) {
-        return res.status(400).json({ success: false, message: 'Please provide registered Mobile Number or Email.' });
+      const targetId = identifier || email;
+      if (!targetId || !String(targetId).includes('@')) {
+        return res.status(400).json({ success: false, message: 'Please provide registered Email Address for OTP.' });
       }
-      const result = await Storage.sendCustomerLoginOtp({ identifier: targetId, type });
+      const result = await Storage.sendCustomerLoginOtp({ identifier: targetId, type: 'email' });
       if (!result.success) {
         return res.status(400).json(result);
       }
@@ -273,11 +273,11 @@ router.post('/login', async (req, res) => {
     }
 
     if (action === 'verify-otp' || (otp && !password)) {
-      const targetId = identifier || email || req.body.phone;
-      if (!targetId || !otp) {
-        return res.status(400).json({ success: false, message: 'Identifier and 6-digit OTP are required.' });
+      const targetId = identifier || email;
+      if (!targetId || !String(targetId).includes('@') || !otp) {
+        return res.status(400).json({ success: false, message: 'Email Address and 6-digit OTP are required.' });
       }
-      const result = await Storage.verifyCustomerLoginOtp({ identifier: targetId, otp, type });
+      const result = await Storage.verifyCustomerLoginOtp({ identifier: targetId, otp, type: 'email' });
       if (!result.success) {
         return res.status(400).json(result);
       }
