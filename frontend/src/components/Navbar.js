@@ -78,14 +78,13 @@ export default function Navbar() {
 
   const [adminCategories, setAdminCategories] = useState([]);
 
-  // Dynamically compute mega dropdown columns from Admin Panel Categories & Subcategories
+  // Dynamically compute dropdown columns from all active Admin Panel Categories & Subcategories
   const myntraDropdownCategories = useMemo(() => {
     if (adminCategories && adminCategories.length > 0) {
       return adminCategories
         .filter(c => c.isActive !== false)
-        .slice(0, 5)
         .map((cat) => {
-          const subItems = Array.isArray(cat.subcategories) ? cat.subcategories : [];
+          const subItems = Array.isArray(cat.subcategories) ? cat.subcategories.filter(Boolean) : [];
           const items = subItems.map((sub) => ({
             label: sub,
             href: `/products?category=${encodeURIComponent(cat.name)}&subCategory=${encodeURIComponent(sub)}`,
@@ -93,23 +92,14 @@ export default function Navbar() {
           }));
 
           items.push({
-            label: `All ${cat.name} Varieties →`,
+            label: `All ${cat.name}`,
             href: `/products?category=${encodeURIComponent(cat.name)}`,
             isAll: true
           });
 
-          let badge = 'Pure Vedic';
-          const nameLower = cat.name.toLowerCase();
-          if (nameLower.includes('atta') || nameLower.includes('flour')) badge = 'Stone-Ground';
-          else if (nameLower.includes('ghee')) badge = 'A2 Vedic';
-          else if (nameLower.includes('oil')) badge = 'Cold-Pressed';
-          else if (nameLower.includes('pulse') || nameLower.includes('spice')) badge = 'Sun-Dried';
-          else if (nameLower.includes('combo') || nameLower.includes('deal')) badge = 'Hot Offers';
-
           return {
             title: cat.name,
             slug: cat.slug || cat.name,
-            badge,
             href: `/products?category=${encodeURIComponent(cat.name)}`,
             items
           };
@@ -469,44 +459,49 @@ export default function Navbar() {
                 )}
               </Link>
 
-              {/* Myntra-Inspired Mega Dropdown */}
+              {/* Clean Amazon/Myntra-Style Category Dropdown */}
               {categoryDropdownOpen && (
                 <div
                   style={{ left: 0, right: 0, margin: '0 auto' }}
-                  className="fixed inset-x-0 mx-auto top-[108px] w-[95vw] max-w-[1380px] bg-white rounded-3xl shadow-2xl border border-agri-cream-dark p-6 z-50 animate-fade-in"
+                  className="fixed inset-x-0 mx-auto top-[104px] w-fit min-w-[300px] max-w-[92vw] xl:max-w-[1060px] max-h-[75vh] overflow-y-auto bg-white rounded-xl shadow-xl border border-gray-200/90 px-6 py-5 z-50 animate-fade-in"
                   onMouseEnter={handleCategoryMouseEnter}
                   onMouseLeave={handleCategoryMouseLeave}
                 >
-                  <div className="grid grid-cols-5 gap-6">
+                  <div
+                    className={`grid gap-x-8 gap-y-5 ${
+                      myntraDropdownCategories.length === 1
+                        ? 'grid-cols-1'
+                        : myntraDropdownCategories.length === 2
+                          ? 'grid-cols-2'
+                          : myntraDropdownCategories.length === 3
+                            ? 'grid-cols-3'
+                            : myntraDropdownCategories.length === 4
+                              ? 'grid-cols-2 md:grid-cols-4'
+                              : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5'
+                    }`}
+                  >
                     {myntraDropdownCategories.map((col, cIdx) => (
-                      <div key={cIdx} className="space-y-3 p-3 rounded-2xl hover:bg-[#faf7f2] transition">
-                        <div className="flex items-center justify-between pb-2 border-b border-[#dfcbba]/40">
-                          <Link
-                            href={col.href}
-                            onClick={() => setCategoryDropdownOpen(false)}
-                            className="font-serif font-bold text-sm text-[#01422e] hover:text-agri-gold-dark transition"
-                          >
-                            {col.title}
-                          </Link>
-                          {col.badge && (
-                            <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-agri-gold/20 text-[#01422e] uppercase tracking-wider">
-                              {col.badge}
-                            </span>
-                          )}
-                        </div>
+                      <div key={cIdx} className="min-w-[130px]">
+                        <Link
+                          href={col.href}
+                          onClick={() => setCategoryDropdownOpen(false)}
+                          className="inline-block font-bold text-[13px] text-[#01422e] hover:text-agri-gold-dark hover:underline transition-colors mb-1.5"
+                        >
+                          {col.title}
+                        </Link>
 
-                        <ul className="space-y-2">
+                        <ul className="space-y-1">
                           {col.items.map((item, iIdx) => (
                             <li key={iIdx}>
                               <Link
                                 href={item.href}
                                 onClick={() => setCategoryDropdownOpen(false)}
-                                className={`text-xs block py-0.5 transition ${
+                                className={`inline-block text-xs leading-snug transition-colors py-0.5 ${
                                   item.isAll
-                                    ? 'font-bold text-[#01422e] hover:text-agri-gold-dark pt-1'
+                                    ? 'font-semibold text-[#01422e]/85 hover:text-agri-gold-dark hover:underline pt-0.5'
                                     : item.isHighlight
-                                      ? 'font-bold text-rose-600 hover:text-rose-700'
-                                      : 'text-gray-600 hover:text-[#01422e] hover:translate-x-1'
+                                      ? 'font-semibold text-rose-600 hover:text-rose-700 hover:underline'
+                                      : 'text-gray-600 hover:text-[#01422e] hover:underline'
                                 }`}
                               >
                                 {item.label}
@@ -518,16 +513,12 @@ export default function Navbar() {
                     ))}
                   </div>
 
-                  {/* Mega Dropdown Bottom Strip */}
-                  <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
-                    <span className="flex items-center gap-2">
-                      <Sparkles className="w-3.5 h-3.5 text-agri-gold-dark" />
-                      <span>100% Traditional Bilona Churning • Stone Ground Below 35°C • Direct Farm Sourced</span>
-                    </span>
+                  {/* Clean Dropdown Bottom Strip */}
+                  <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-end text-xs text-gray-500">
                     <Link
                       href="/products"
                       onClick={() => setCategoryDropdownOpen(false)}
-                      className="font-bold text-[#01422e] hover:text-agri-gold-dark transition flex items-center gap-1"
+                      className="inline-flex items-center gap-1 font-bold text-[#01422e] hover:text-agri-gold-dark hover:underline transition-colors whitespace-nowrap"
                     >
                       <span>Explore Complete Vedic Pantry ({allProducts.length || '10+'} Products)</span>
                       <span>→</span>
@@ -1050,24 +1041,39 @@ export default function Navbar() {
                 </button>
 
                 {mobileCategoryExpanded && (
-                  <div className="pl-3 pr-2 py-2 space-y-1 bg-[#fbf9f6] rounded-xl my-1 border border-[#dfcbba]/40 animate-fade-in">
+                  <div className="pl-3 pr-2 py-2 space-y-2 bg-[#fbf9f6] rounded-xl my-1 border border-[#dfcbba]/40 animate-fade-in">
                     {myntraDropdownCategories.map((cat, idx) => (
-                      <Link
-                        key={idx}
-                        href={cat.href}
-                        onClick={() => {
-                          setMobileMenuOpen(false);
-                          setMobileCategoryExpanded(false);
-                        }}
-                        className="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-semibold text-gray-700 hover:text-[#01422e] hover:bg-white transition"
-                      >
-                        <span>{cat.title}</span>
-                        {cat.badge && (
-                          <span className="text-[9px] px-1.5 py-0.2 rounded-full font-bold bg-agri-gold/20 text-[#01422e]">
-                            {cat.badge}
-                          </span>
+                      <div key={idx} className="space-y-0.5">
+                        <Link
+                          href={cat.href}
+                          onClick={() => {
+                            setMobileMenuOpen(false);
+                            setMobileCategoryExpanded(false);
+                          }}
+                          className="inline-block px-2 py-1 text-xs font-bold text-[#01422e] hover:text-agri-gold-dark hover:underline transition-colors"
+                        >
+                          {cat.title}
+                        </Link>
+                        {cat.items && cat.items.filter(i => !i.isAll).length > 0 && (
+                          <div className="pl-4 flex flex-col items-start space-y-0.5">
+                            {cat.items
+                              .filter(i => !i.isAll)
+                              .map((sub, sIdx) => (
+                                <Link
+                                  key={sIdx}
+                                  href={sub.href}
+                                  onClick={() => {
+                                    setMobileMenuOpen(false);
+                                    setMobileCategoryExpanded(false);
+                                  }}
+                                  className="inline-block py-0.5 text-[11px] text-gray-600 hover:text-[#01422e] hover:underline transition-colors"
+                                >
+                                  {sub.label}
+                                </Link>
+                              ))}
+                          </div>
                         )}
-                      </Link>
+                      </div>
                     ))}
                     <Link
                       href="/products"
@@ -1075,7 +1081,7 @@ export default function Navbar() {
                         setMobileMenuOpen(false);
                         setMobileCategoryExpanded(false);
                       }}
-                      className="block px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#01422e] hover:underline"
+                      className="inline-block px-2 pt-1 text-xs font-bold text-[#01422e] hover:underline"
                     >
                       View All Products ({allProducts.length || '10+'}) →
                     </Link>
