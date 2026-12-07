@@ -465,29 +465,17 @@ export default function Navbar() {
               {categoryDropdownOpen && (
                 <div
                   style={{ left: 0, right: 0, margin: '0 auto' }}
-                  className="fixed inset-x-0 mx-auto top-[104px] w-fit min-w-[300px] max-w-[92vw] xl:max-w-[1060px] max-h-[75vh] overflow-y-auto bg-white rounded-xl shadow-xl border border-gray-200/90 px-6 py-5 z-50 animate-fade-in"
+                  className="fixed inset-x-0 mx-auto top-[104px] w-fit max-w-[94vw] 2xl:max-w-[1440px] max-h-[75vh] overflow-y-auto bg-white rounded-xl shadow-xl border border-gray-200/90 px-6 py-5 z-50 animate-fade-in"
                   onMouseEnter={handleCategoryMouseEnter}
                   onMouseLeave={handleCategoryMouseLeave}
                 >
-                  <div
-                    className={`grid gap-x-8 gap-y-5 ${
-                      myntraDropdownCategories.length === 1
-                        ? 'grid-cols-1'
-                        : myntraDropdownCategories.length === 2
-                          ? 'grid-cols-2'
-                          : myntraDropdownCategories.length === 3
-                            ? 'grid-cols-3'
-                            : myntraDropdownCategories.length === 4
-                              ? 'grid-cols-2 md:grid-cols-4'
-                              : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5'
-                    }`}
-                  >
+                  <div className="flex flex-wrap items-start gap-x-8 gap-y-5">
                     {myntraDropdownCategories.map((col, cIdx) => (
-                      <div key={cIdx} className="min-w-[130px]">
+                      <div key={cIdx} className="w-auto">
                         <Link
                           href={col.href}
                           onClick={() => setCategoryDropdownOpen(false)}
-                          className="inline-block font-bold text-[13px] text-[#01422e] hover:text-agri-gold-dark hover:underline transition-colors mb-1.5"
+                          className="inline-block whitespace-nowrap font-bold text-[13px] text-[#01422e] hover:text-agri-gold-dark hover:underline transition-colors mb-1.5"
                         >
                           {col.title}
                         </Link>
@@ -498,7 +486,7 @@ export default function Navbar() {
                               <Link
                                 href={item.href}
                                 onClick={() => setCategoryDropdownOpen(false)}
-                                className={`inline-block text-xs leading-snug transition-colors py-0.5 ${
+                                className={`inline-block whitespace-nowrap text-xs leading-snug transition-colors py-0.5 ${
                                   item.isAll
                                     ? 'font-semibold text-[#01422e]/85 hover:text-agri-gold-dark hover:underline pt-0.5'
                                     : item.isHighlight
@@ -513,18 +501,6 @@ export default function Navbar() {
                         </ul>
                       </div>
                     ))}
-                  </div>
-
-                  {/* Clean Dropdown Bottom Strip */}
-                  <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-end text-xs text-gray-500">
-                    <Link
-                      href="/products"
-                      onClick={() => setCategoryDropdownOpen(false)}
-                      className="inline-flex items-center gap-1 font-bold text-[#01422e] hover:text-agri-gold-dark hover:underline transition-colors whitespace-nowrap"
-                    >
-                      <span>Explore Complete Vedic Pantry ({allProducts.length || '10+'} Products)</span>
-                      <span>→</span>
-                    </Link>
                   </div>
                 </div>
               )}
