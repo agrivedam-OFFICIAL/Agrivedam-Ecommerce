@@ -55,14 +55,14 @@ export default function AdminHeroPage() {
     bestSellingTitle: 'Best Selling Products',
     bestSellingSubtitle: 'Our highest-reordered traditional essentials loved for authentic taste and purity.',
 
-    usp1Title: 'Bilona Churned',
-    usp1Subtitle: 'Wooden-bilora method',
-    usp2Title: 'Cold Stone-Milled',
-    usp2Subtitle: 'Retains bran & fibers',
-    usp3Title: 'Ahimsa Sourced',
-    usp3Subtitle: 'Cruelty-free native cows',
-    usp4Title: 'NABL Certified',
-    usp4Subtitle: 'Zero synthetic chemicals',
+    usp1Title: '100% Traditional Purity',
+    usp1Subtitle: 'Lab certified & zero chemicals',
+    usp2Title: 'Express Delivery',
+    usp2Subtitle: 'Safe tamper-proof packing',
+    usp3Title: 'Traditional Methods',
+    usp3Subtitle: 'Bilona Ghee & Stone Chakki',
+    usp4Title: 'Easy Returns',
+    usp4Subtitle: 'Hassle-free replacement',
 
     videoReviewsTag: 'Real Video Reviews & Unboxing Reels',
     videoReviewsTitle: 'Loved by Families Across India',
@@ -150,14 +150,14 @@ export default function AdminHeroPage() {
           bestSellingTag: s.bestSellingTag || prev.bestSellingTag,
           bestSellingTitle: s.bestSellingTitle || prev.bestSellingTitle,
           bestSellingSubtitle: s.bestSellingSubtitle || prev.bestSellingSubtitle,
-          usp1Title: s.usp1Title || prev.usp1Title,
-          usp1Subtitle: s.usp1Subtitle || prev.usp1Subtitle,
-          usp2Title: s.usp2Title || prev.usp2Title,
-          usp2Subtitle: s.usp2Subtitle || prev.usp2Subtitle,
-          usp3Title: s.usp3Title || prev.usp3Title,
-          usp3Subtitle: s.usp3Subtitle || prev.usp3Subtitle,
-          usp4Title: s.usp4Title || prev.usp4Title,
-          usp4Subtitle: s.usp4Subtitle || prev.usp4Subtitle,
+          usp1Title: !s.usp1Title || s.usp1Title === 'Bilona Churned' ? prev.usp1Title : s.usp1Title,
+          usp1Subtitle: !s.usp1Subtitle || s.usp1Subtitle === 'Wooden-bilora method' ? prev.usp1Subtitle : s.usp1Subtitle,
+          usp2Title: !s.usp2Title || s.usp2Title === 'Cold Stone-Milled' ? prev.usp2Title : s.usp2Title,
+          usp2Subtitle: !s.usp2Subtitle || s.usp2Subtitle === 'Retains bran & fibers' ? prev.usp2Subtitle : s.usp2Subtitle,
+          usp3Title: !s.usp3Title || s.usp3Title === 'Ahimsa Sourced' ? prev.usp3Title : s.usp3Title,
+          usp3Subtitle: !s.usp3Subtitle || s.usp3Subtitle === 'Cruelty-free native cows' ? prev.usp3Subtitle : s.usp3Subtitle,
+          usp4Title: !s.usp4Title || s.usp4Title === 'NABL Certified' ? prev.usp4Title : s.usp4Title,
+          usp4Subtitle: !s.usp4Subtitle || s.usp4Subtitle === 'Zero synthetic chemicals' ? prev.usp4Subtitle : s.usp4Subtitle,
           videoReviewsTag: s.videoReviewsTag || prev.videoReviewsTag,
           videoReviewsTitle: s.videoReviewsTitle || prev.videoReviewsTitle,
           videoReviewsSubtitle: s.videoReviewsSubtitle || prev.videoReviewsSubtitle,
@@ -890,14 +890,14 @@ export default function AdminHeroPage() {
                     type="text"
                     value={headings.usp1Title}
                     onChange={(e) => setHeadings(prev => ({ ...prev, usp1Title: e.target.value }))}
-                    placeholder="e.g. Bilona Churned"
+                    placeholder="e.g. 100% Traditional Purity"
                     className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
                   />
                   <input
                     type="text"
                     value={headings.usp1Subtitle}
                     onChange={(e) => setHeadings(prev => ({ ...prev, usp1Subtitle: e.target.value }))}
-                    placeholder="e.g. Wooden-bilora method"
+                    placeholder="e.g. Lab certified & zero chemicals"
                     className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
                   />
                 </div>
@@ -908,14 +908,14 @@ export default function AdminHeroPage() {
                     type="text"
                     value={headings.usp2Title}
                     onChange={(e) => setHeadings(prev => ({ ...prev, usp2Title: e.target.value }))}
-                    placeholder="e.g. Cold Stone-Milled"
+                    placeholder="e.g. Express Delivery"
                     className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
                   />
                   <input
                     type="text"
                     value={headings.usp2Subtitle}
                     onChange={(e) => setHeadings(prev => ({ ...prev, usp2Subtitle: e.target.value }))}
-                    placeholder="e.g. Retains bran & fibers"
+                    placeholder="e.g. Safe tamper-proof packing"
                     className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
                   />
                 </div>
@@ -926,14 +926,14 @@ export default function AdminHeroPage() {
                     type="text"
                     value={headings.usp3Title}
                     onChange={(e) => setHeadings(prev => ({ ...prev, usp3Title: e.target.value }))}
-                    placeholder="e.g. Ahimsa Sourced"
+                    placeholder="e.g. Traditional Methods"
                     className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
                   />
                   <input
                     type="text"
                     value={headings.usp3Subtitle}
                     onChange={(e) => setHeadings(prev => ({ ...prev, usp3Subtitle: e.target.value }))}
-                    placeholder="e.g. Cruelty-free native cows"
+                    placeholder="e.g. Bilona Ghee & Stone Chakki"
                     className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
                   />
                 </div>
@@ -944,14 +944,14 @@ export default function AdminHeroPage() {
                     type="text"
                     value={headings.usp4Title}
                     onChange={(e) => setHeadings(prev => ({ ...prev, usp4Title: e.target.value }))}
-                    placeholder="e.g. NABL Certified"
+                    placeholder="e.g. Easy Returns"
                     className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
                   />
                   <input
                     type="text"
                     value={headings.usp4Subtitle}
                     onChange={(e) => setHeadings(prev => ({ ...prev, usp4Subtitle: e.target.value }))}
-                    placeholder="e.g. Zero synthetic chemicals"
+                    placeholder="e.g. Hassle-free replacement"
                     className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
                   />
                 </div>

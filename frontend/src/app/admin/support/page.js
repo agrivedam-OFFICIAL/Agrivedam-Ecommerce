@@ -49,7 +49,7 @@ const DEFAULT_SETTINGS = {
   socialInstagramUrl: 'https://www.instagram.com/agrivedam_organic?rpxt=MWVqcXVxZzFjbzI1cw==',
   socialWhatsappUrl: 'https://wa.me/919610058300',
   footerDescription: 'Rooted in timeless Vedic traditions, Agrivedam brings pure, unprocessed, and ethically sourced organic staples directly from our gaushalas and natural farms to your family table.',
-  footerCopyright: '© 2026 Agrivedam. All rights reserved. Pure Organic Living.',
+  footerCopyright: '© 2027 Agrivedam. All rights reserved. Pure Organic Living.',
 };
 
 export default function AdminSupportAndFooterPage() {
@@ -83,7 +83,10 @@ export default function AdminSupportAndFooterPage() {
           socialInstagramUrl: s.socialInstagramUrl || DEFAULT_SETTINGS.socialInstagramUrl,
           socialWhatsappUrl: s.socialWhatsappUrl || DEFAULT_SETTINGS.socialWhatsappUrl,
           footerDescription: s.footerDescription || DEFAULT_SETTINGS.footerDescription,
-          footerCopyright: s.footerCopyright || DEFAULT_SETTINGS.footerCopyright,
+          footerCopyright:
+            !s.footerCopyright || s.footerCopyright === '© 2026 Agrivedam. All rights reserved. Pure Organic Living.'
+              ? DEFAULT_SETTINGS.footerCopyright
+              : s.footerCopyright,
         });
       }
     } catch (err) {
@@ -407,6 +410,16 @@ export default function AdminSupportAndFooterPage() {
                 rows={2}
                 value={form.footerDescription}
                 onChange={(e) => setForm({ ...form, footerDescription: e.target.value })}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#dfcbba] bg-[#fcfbf9]"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">Footer Copyright Text</label>
+              <input
+                type="text"
+                value={form.footerCopyright}
+                onChange={(e) => setForm({ ...form, footerCopyright: e.target.value })}
+                placeholder="© 2027 Agrivedam. All rights reserved. Pure Organic Living."
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[#dfcbba] bg-[#fcfbf9]"
               />
             </div>

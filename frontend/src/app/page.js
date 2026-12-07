@@ -112,14 +112,14 @@ export default function HomePage() {
     bestSellingTag: 'Top Rated by Families',
     bestSellingTitle: 'Best Selling Products',
     bestSellingSubtitle: 'Our highest-reordered traditional essentials loved for authentic taste and purity.',
-    usp1Title: 'Bilona Churned',
-    usp1Subtitle: 'Wooden-bilora method',
-    usp2Title: 'Cold Stone-Milled',
-    usp2Subtitle: 'Retains bran & fibers',
-    usp3Title: 'Ahimsa Sourced',
-    usp3Subtitle: 'Cruelty-free native cows',
-    usp4Title: 'NABL Certified',
-    usp4Subtitle: 'Zero synthetic chemicals',
+    usp1Title: '100% Traditional Purity',
+    usp1Subtitle: 'Lab certified & zero chemicals',
+    usp2Title: 'Express Delivery',
+    usp2Subtitle: 'Safe tamper-proof packing',
+    usp3Title: 'Traditional Methods',
+    usp3Subtitle: 'Bilona Ghee & Stone Chakki',
+    usp4Title: 'Easy Returns',
+    usp4Subtitle: 'Hassle-free replacement',
     videoReviewsTag: 'Real Video Reviews & Unboxing Reels',
     videoReviewsTitle: 'Loved by Families Across India',
     videoReviewsSubtitle: 'Watch genuine customer experiences, kitchen recipes & authentic feedback on our farm-pure staples.',
@@ -186,14 +186,14 @@ export default function HomePage() {
             bestSellingTag: s.bestSellingTag || prev.bestSellingTag,
             bestSellingTitle: s.bestSellingTitle || prev.bestSellingTitle,
             bestSellingSubtitle: s.bestSellingSubtitle || prev.bestSellingSubtitle,
-            usp1Title: s.usp1Title || prev.usp1Title,
-            usp1Subtitle: s.usp1Subtitle || prev.usp1Subtitle,
-            usp2Title: s.usp2Title || prev.usp2Title,
-            usp2Subtitle: s.usp2Subtitle || prev.usp2Subtitle,
-            usp3Title: s.usp3Title || prev.usp3Title,
-            usp3Subtitle: s.usp3Subtitle || prev.usp3Subtitle,
-            usp4Title: s.usp4Title || prev.usp4Title,
-            usp4Subtitle: s.usp4Subtitle || prev.usp4Subtitle,
+            usp1Title: !s.usp1Title || s.usp1Title === 'Bilona Churned' ? prev.usp1Title : s.usp1Title,
+            usp1Subtitle: !s.usp1Subtitle || s.usp1Subtitle === 'Wooden-bilora method' ? prev.usp1Subtitle : s.usp1Subtitle,
+            usp2Title: !s.usp2Title || s.usp2Title === 'Cold Stone-Milled' ? prev.usp2Title : s.usp2Title,
+            usp2Subtitle: !s.usp2Subtitle || s.usp2Subtitle === 'Retains bran & fibers' ? prev.usp2Subtitle : s.usp2Subtitle,
+            usp3Title: !s.usp3Title || s.usp3Title === 'Ahimsa Sourced' ? prev.usp3Title : s.usp3Title,
+            usp3Subtitle: !s.usp3Subtitle || s.usp3Subtitle === 'Cruelty-free native cows' ? prev.usp3Subtitle : s.usp3Subtitle,
+            usp4Title: !s.usp4Title || s.usp4Title === 'NABL Certified' ? prev.usp4Title : s.usp4Title,
+            usp4Subtitle: !s.usp4Subtitle || s.usp4Subtitle === 'Zero synthetic chemicals' ? prev.usp4Subtitle : s.usp4Subtitle,
             videoReviewsTag: s.videoReviewsTag || prev.videoReviewsTag,
             videoReviewsTitle: s.videoReviewsTitle || prev.videoReviewsTitle,
             videoReviewsSubtitle: s.videoReviewsSubtitle || prev.videoReviewsSubtitle,
@@ -508,11 +508,11 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Pure Image + Text Category Row (Zero background boxes, zero borders, moderately sized images) */}
+            {/* Compact Gallery-Framed Image + Text Category Row */}
             <div className="relative group/scroller">
               <div
                 ref={categoryScrollRef}
-                className="flex items-start gap-6 lg:gap-9 overflow-x-auto scrollbar-none py-2 scroll-smooth"
+                className="flex items-start gap-3.5 lg:gap-4 overflow-x-auto scrollbar-none py-2 px-1 scroll-smooth"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
                 {displayCategories.map((cat) => {
@@ -526,32 +526,41 @@ export default function HomePage() {
                       onClick={() => setSelectedCategoryIcon(catValue)}
                       className="group flex-shrink-0 flex flex-col items-center text-center cursor-pointer pb-1 focus:outline-none"
                     >
-                      {/* Moderately Sized Pure Image Only — No Background Color, No Border, No Ring */}
-                      <div className="relative w-28 h-28 md:w-32 md:h-32 rounded-2xl overflow-hidden transition-transform duration-300 group-hover:-translate-y-1">
-                        <Image
-                          src={cat.image}
-                          alt={catValue}
-                          fill
-                          sizes="140px"
-                          quality={92}
-                          className="object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
-                        />
+                      {/* Refined Smaller Gallery Frame Image for Tablet/Laptop/Desktop */}
+                      <div
+                        className={`w-24 h-24 lg:w-[88px] lg:h-[88px] xl:w-[96px] xl:h-[96px] p-1 bg-white dark:bg-[#0c1410] rounded-2xl transition-all duration-300 group-hover:-translate-y-1 ${
+                          isSelected
+                            ? 'ring-2 ring-[#01422e] dark:ring-emerald-400 ring-offset-2 ring-offset-[#fdfbf9] shadow-md'
+                            : 'ring-1 ring-[#dfcbba]/90 dark:ring-emerald-950 shadow-xs group-hover:shadow-md group-hover:ring-agri-gold-dark'
+                        }`}
+                      >
+                        <div className="relative w-full h-full rounded-xl overflow-hidden bg-[#f7f2ea]">
+                          <Image
+                            src={cat.image}
+                            alt={catValue}
+                            fill
+                            sizes="(max-width: 1024px) 96px, 96px"
+                            quality={92}
+                            className="object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/10 via-transparent to-transparent pointer-events-none" />
+                        </div>
                       </div>
 
                       {/* Pure Text Below Image + Active Bottom Line (Anveshan style) */}
-                      <div className="mt-2.5 flex flex-col items-center w-full">
-                        <span className={`font-serif text-xs sm:text-sm font-bold whitespace-nowrap flex items-center justify-center gap-1 transition-colors ${
+                      <div className="mt-1.5 flex flex-col items-center w-full">
+                        <span className={`font-serif text-[11px] lg:text-[11.5px] font-bold whitespace-nowrap flex items-center justify-center gap-0.5 transition-colors ${
                           isSelected
                             ? 'text-[#01422e] dark:text-emerald-300'
                             : 'text-[#1b2e22] dark:text-emerald-200 group-hover:text-[#01422e] dark:group-hover:text-amber-300'
                         }`}>
                           <span>{catValue}</span>
-                          <ChevronRight className={`w-3.5 h-3.5 transition-all duration-300 ${
+                          <ChevronRight className={`w-3 h-3 transition-all duration-300 ${
                             isSelected ? 'text-[#01422e] translate-x-0.5' : 'text-[#7a8a7e] group-hover:text-agri-gold-dark group-hover:translate-x-0.5'
                           }`} />
                         </span>
-                        <span className={`h-[2.5px] rounded-full transition-all duration-300 mt-1.5 ${
-                          isSelected ? 'w-full bg-[#01422e] dark:bg-emerald-400' : 'w-0 bg-transparent group-hover:w-8 group-hover:bg-agri-gold/60'
+                        <span className={`h-[2px] rounded-full transition-all duration-300 mt-1 ${
+                          isSelected ? 'w-full bg-[#01422e] dark:bg-emerald-400' : 'w-0 bg-transparent group-hover:w-6 group-hover:bg-agri-gold/60'
                         }`} />
                       </div>
                     </button>
@@ -707,38 +716,38 @@ export default function HomePage() {
                 <ShieldCheck className="w-3.5 h-3.5" />
               </div>
               <div className="leading-tight min-w-0">
-                <h4 className="text-[11px] font-bold text-[#01422e] truncate">Bilona Churned</h4>
-                <p className="text-[9.5px] text-gray-600 leading-snug">Wooden-bilora method</p>
+                <h4 className="text-[11px] font-bold text-[#01422e] truncate">{sectionHeadings.usp1Title || '100% Traditional Purity'}</h4>
+                <p className="text-[9.5px] text-gray-600 leading-snug">{sectionHeadings.usp1Subtitle || 'Lab certified & zero chemicals'}</p>
               </div>
             </div>
 
             <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-2 shadow-2xs min-w-0">
               <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
-                <Leaf className="w-3.5 h-3.5 text-emerald-700" />
+                <Truck className="w-3.5 h-3.5 text-emerald-700" />
               </div>
               <div className="leading-tight min-w-0">
-                <h4 className="text-[11px] font-bold text-[#01422e] truncate">Cold Stone-Milled</h4>
-                <p className="text-[9.5px] text-gray-600 leading-snug">Retains bran &amp; fibers</p>
+                <h4 className="text-[11px] font-bold text-[#01422e] truncate">{sectionHeadings.usp2Title || 'Express Delivery'}</h4>
+                <p className="text-[9.5px] text-gray-600 leading-snug">{sectionHeadings.usp2Subtitle || 'Safe tamper-proof packing'}</p>
               </div>
             </div>
 
             <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-2 shadow-2xs min-w-0">
               <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
-                <HeartHandshake className="w-3.5 h-3.5 text-agri-gold-dark" />
+                <Sparkles className="w-3.5 h-3.5 text-agri-gold-dark" />
               </div>
               <div className="leading-tight min-w-0">
-                <h4 className="text-[11px] font-bold text-[#01422e] truncate">Ahimsa Sourced</h4>
-                <p className="text-[9.5px] text-gray-600 leading-snug">Cruelty-free native cows</p>
+                <h4 className="text-[11px] font-bold text-[#01422e] truncate">{sectionHeadings.usp3Title || 'Traditional Methods'}</h4>
+                <p className="text-[9.5px] text-gray-600 leading-snug">{sectionHeadings.usp3Subtitle || 'Bilona Ghee & Stone Chakki'}</p>
               </div>
             </div>
 
             <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-2 shadow-2xs min-w-0">
               <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
-                <Award className="w-3.5 h-3.5" />
+                <RefreshCw className="w-3.5 h-3.5" />
               </div>
               <div className="leading-tight min-w-0">
-                <h4 className="text-[11px] font-bold text-[#01422e] truncate">NABL Certified</h4>
-                <p className="text-[9.5px] text-gray-600 leading-snug">Zero synthetic chemicals</p>
+                <h4 className="text-[11px] font-bold text-[#01422e] truncate">{sectionHeadings.usp4Title || 'Easy Returns'}</h4>
+                <p className="text-[9.5px] text-gray-600 leading-snug">{sectionHeadings.usp4Subtitle || 'Hassle-free replacement'}</p>
               </div>
             </div>
           </div>
@@ -808,38 +817,38 @@ export default function HomePage() {
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">Bilona Churned</h4>
-                  <p className="text-[10px] sm:text-xs text-gray-600">Wooden-bilora method</p>
+                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">{sectionHeadings.usp1Title || '100% Traditional Purity'}</h4>
+                  <p className="text-[10px] sm:text-xs text-gray-600">{sectionHeadings.usp1Subtitle || 'Lab certified & zero chemicals'}</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e] shadow-2xs">
-                  <Leaf className="w-5 h-5 text-emerald-700" />
+                  <Truck className="w-5 h-5 text-emerald-700" />
                 </div>
                 <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">Cold Stone-Milled</h4>
-                  <p className="text-[10px] sm:text-xs text-gray-600">Retains bran & fibers</p>
+                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">{sectionHeadings.usp2Title || 'Express Delivery'}</h4>
+                  <p className="text-[10px] sm:text-xs text-gray-600">{sectionHeadings.usp2Subtitle || 'Safe tamper-proof packing'}</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e] shadow-2xs">
-                  <HeartHandshake className="w-5 h-5 text-agri-gold-dark" />
+                  <Sparkles className="w-5 h-5 text-agri-gold-dark" />
                 </div>
                 <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">Ahimsa Sourced</h4>
-                  <p className="text-[10px] sm:text-xs text-gray-600">Cruelty-free native cows</p>
+                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">{sectionHeadings.usp3Title || 'Traditional Methods'}</h4>
+                  <p className="text-[10px] sm:text-xs text-gray-600">{sectionHeadings.usp3Subtitle || 'Bilona Ghee & Stone Chakki'}</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e] shadow-2xs">
-                  <Award className="w-5 h-5" />
+                  <RefreshCw className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">NABL Certified</h4>
-                  <p className="text-[10px] sm:text-xs text-gray-600">Zero synthetic chemicals</p>
+                  <h4 className="text-xs sm:text-sm font-bold text-[#01422e]">{sectionHeadings.usp4Title || 'Easy Returns'}</h4>
+                  <p className="text-[10px] sm:text-xs text-gray-600">{sectionHeadings.usp4Subtitle || 'Hassle-free replacement'}</p>
                 </div>
               </div>
 
