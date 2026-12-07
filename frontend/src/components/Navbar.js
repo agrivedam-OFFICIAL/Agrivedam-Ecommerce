@@ -398,27 +398,29 @@ export default function Navbar() {
             </button>
           </div>
 
-          {/* Brand Logo & Name (Dead-center on mobile/tablet <1024px, left-aligned on laptop & large screens lg+) */}
-          <Link href="/" className="flex flex-col items-center justify-center text-center flex-shrink-0 justify-self-center lg:justify-self-auto group">
-            <div className="relative w-6 h-6 md:w-7 md:h-7 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+          {/* Brand Logo & Name (Logo beside brand name on tablet, laptop & all desktop/full screens) */}
+          <Link href="/" className="flex items-center gap-2.5 text-left flex-shrink-0 justify-self-center lg:justify-self-auto group">
+            <div className="relative w-8 h-8 lg:w-9 lg:h-9 xl:w-10 xl:h-10 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
               <Image
                 src="/logo.png"
                 alt="Agrivedam Logo"
                 fill
-                sizes="(max-width: 768px) 24px, 28px"
+                sizes="(max-width: 1024px) 32px, 40px"
                 className="object-contain"
                 priority
               />
             </div>
-            <span className="font-agrivedam-logo font-bold text-lg sm:text-xl lg:text-[21px] xl:text-[26px] text-[#113c1a] leading-none mt-0.5">
-              AGRIVEDAM
-            </span>
-            <span
-              style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
-              className="font-agrivedam-tagline text-[7px] sm:text-[8px] md:text-[8.5px] tracking-wider sm:tracking-widest text-agri-gold-dark font-bold uppercase mt-0.5 leading-none"
-            >
-              FOR BETTER TOMORROW
-            </span>
+            <div className="flex flex-col items-start justify-center">
+              <span className="font-agrivedam-logo font-bold text-lg sm:text-xl lg:text-[21px] xl:text-[26px] text-[#113c1a] leading-none">
+                AGRIVEDAM
+              </span>
+              <span
+                style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
+                className="font-agrivedam-tagline text-[7px] sm:text-[8px] md:text-[8.5px] tracking-wider sm:tracking-widest text-agri-gold-dark font-bold uppercase mt-1 leading-none"
+              >
+                FOR BETTER TOMORROW
+              </span>
+            </div>
           </Link>
 
           {/* Desktop / Laptop Navigation Links (Shown from lg 1024px+ above tablet) */}

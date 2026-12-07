@@ -44,14 +44,14 @@ const SpecialOfferSchema = new mongoose.Schema({
   bestSellingSubtitle: { type: String, default: 'Our highest-reordered traditional essentials loved for authentic taste and purity.' },
 
   // USP / Trust Highlights Bar (4 Items Editable by Admin)
-  usp1Title: { type: String, default: 'Bilona Churned' },
-  usp1Subtitle: { type: String, default: 'Wooden-bilora method' },
-  usp2Title: { type: String, default: 'Cold Stone-Milled' },
-  usp2Subtitle: { type: String, default: 'Retains bran & fibers' },
-  usp3Title: { type: String, default: 'Ahimsa Sourced' },
-  usp3Subtitle: { type: String, default: 'Cruelty-free native cows' },
-  usp4Title: { type: String, default: 'NABL Certified' },
-  usp4Subtitle: { type: String, default: 'Zero synthetic chemicals' },
+  usp1Title: { type: String, default: '100% Traditional Purity' },
+  usp1Subtitle: { type: String, default: 'Lab certified & zero chemicals' },
+  usp2Title: { type: String, default: 'Express Delivery' },
+  usp2Subtitle: { type: String, default: 'Safe tamper-proof packing' },
+  usp3Title: { type: String, default: 'Traditional Methods' },
+  usp3Subtitle: { type: String, default: 'Bilona Ghee & Stone Chakki' },
+  usp4Title: { type: String, default: 'Easy Returns' },
+  usp4Subtitle: { type: String, default: 'Hassle-free replacement' },
 
   videoReviewsTag: { type: String, default: 'Real Video Reviews & Unboxing Reels' },
   videoReviewsTitle: { type: String, default: 'Loved by Families Across India' },
@@ -84,7 +84,7 @@ const SpecialOfferSchema = new mongoose.Schema({
 
   footerBgImage: { type: String, default: '' },
   footerDescription: { type: String, default: 'Rooted in timeless Vedic traditions, Agrivedam brings pure, unprocessed, and ethically sourced organic staples directly from our gaushalas and natural farms to your family table.' },
-  footerCopyright: { type: String, default: '© 2026 Agrivedam. All rights reserved. Pure Organic Living.' },
+  footerCopyright: { type: String, default: '© 2027 Agrivedam. All rights reserved. Pure Organic Living.' },
 
   // Footer Contact & Social Links (Editable by Admin)
   footerAddress: { type: String, default: 'Agrivedam Natural Organic Farmhouse, Jaipur, Rajasthan - 302001' },

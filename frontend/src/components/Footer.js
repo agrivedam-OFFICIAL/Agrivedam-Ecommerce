@@ -16,7 +16,7 @@ export default function Footer() {
   const [footerSettings, setFooterSettings] = useState({
     bgImage: '',
     description: 'Rooted in timeless Vedic traditions, Agrivedam brings pure, unprocessed, and ethically sourced organic staples directly from our gaushalas and natural farms to your family table.',
-    copyright: '© 2026 Agrivedam. All rights reserved. Pure Organic Living.',
+    copyright: '© 2027 Agrivedam. All rights reserved. Pure Organic Living.',
     address: 'Agrivedam Natural Organic Farmhouse, Jaipur, Rajasthan - 302001',
     phoneText: '+91 9610058300 / WhatsApp Support',
     email: 'care.agrivedam@gmail.com',
@@ -29,11 +29,15 @@ export default function Footer() {
     api.getOfferSettings().then((res) => {
       if (res && res.success && res.settings) {
         const s = res.settings;
+        const resolvedCopyright =
+          !s.footerCopyright || s.footerCopyright === '© 2026 Agrivedam. All rights reserved. Pure Organic Living.'
+            ? '© 2027 Agrivedam. All rights reserved. Pure Organic Living.'
+            : s.footerCopyright;
         setFooterSettings(prev => ({
           ...prev,
           bgImage: s.footerBgImage || prev.bgImage,
           description: s.footerDescription || prev.description,
-          copyright: s.footerCopyright || prev.copyright,
+          copyright: resolvedCopyright,
           address: s.footerAddress || prev.address,
           phoneText: s.footerPhoneText || prev.phoneText,
           email: s.footerEmail || prev.email,
