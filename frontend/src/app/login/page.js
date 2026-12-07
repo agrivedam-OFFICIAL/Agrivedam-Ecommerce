@@ -47,6 +47,7 @@ export default function LoginPage() {
   const [emailAddress, setEmailAddress] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [loginWithPasswordOnly, setLoginWithPasswordOnly] = useState(false);
 
   // Registration fields
@@ -943,14 +944,25 @@ export default function LoginPage() {
                       <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                         New Password (min 6 characters)
                       </label>
-                      <input
-                        type="password"
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Enter new password"
-                        className="w-full px-4 py-2.5 rounded-2xl border border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0a120e] text-sm text-gray-900 dark:text-white outline-none focus:border-[#01422e]"
-                        required
-                      />
+                      <div className="relative">
+                        <input
+                          type={showNewPassword ? 'text' : 'password'}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="Enter new password"
+                          className="w-full px-4 py-2.5 pr-11 rounded-2xl border border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0a120e] text-sm text-gray-900 dark:text-white outline-none focus:border-[#01422e]"
+                          required
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword((prev) => !prev)}
+                          aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                          title={showNewPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#01422e] dark:hover:text-emerald-300 cursor-pointer"
+                        >
+                          {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-0.5">
