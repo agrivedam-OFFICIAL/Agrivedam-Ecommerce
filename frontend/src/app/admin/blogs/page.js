@@ -498,6 +498,9 @@ export default function AdminBlogsPage() {
                       <input type="file" accept="image/*,video/*" onChange={handleFileUpload} className="hidden" />
                     </label>
                   </div>
+                  <p className="text-[10.5px] text-amber-800 font-medium">
+                    <strong>Note:</strong> Image: <strong>1200 × 675 px</strong> (16:9, JPG/PNG/WebP, max 5 MB) • Video: <strong>1280 × 720 px</strong> (16:9, MP4/WebM, max 60 MB).
+                  </p>
                 </div>
 
                 <div>

@@ -961,6 +961,9 @@ export default function AdminAboutPage() {
                                 className="hidden"
                               />
                             </label>
+                            <p className="text-[10px] text-amber-800 mt-1 font-medium">
+                              <strong>Note:</strong> 1200×675 (16:9), 1000×750 (4:3), or 1000×1000 px (1:1), JPG/PNG/WebP/AVIF, max 5 MB.
+                            </p>
                           </div>
                         </div>
 
@@ -1185,6 +1188,9 @@ export default function AdminAboutPage() {
                         <Trash2 className="w-4 h-4" />
                       </button>
                     )}
+                    <span className="w-full text-[10.5px] text-amber-800 font-medium text-right">
+                      <strong>Note:</strong> PDF (.pdf) format only, max 25 MB.
+                    </span>
                   </div>
                 </div>
               ) : (
@@ -1271,6 +1277,9 @@ export default function AdminAboutPage() {
                     </button>
                   </div>
                 </div>
+                <p className="text-[10.5px] text-amber-800 font-medium">
+                  <strong>Note:</strong> Recommended Gallery Image Size: <strong>800 × 800 px</strong> (1:1 Square), JPG / PNG / WebP, max 5 MB.
+                </p>
 
                 {/* Live Preview Before Adding */}
                 {newGalleryUrl && (
@@ -1416,6 +1425,9 @@ export default function AdminAboutPage() {
                     />
                   </label>
                 </div>
+                <p className="text-[10.5px] text-amber-800 mt-1 font-medium">
+                  <strong>Note:</strong> Recommended Hero Banner Size: <strong>1920 × 800 px</strong> (Wide Landscape), JPG / PNG / WebP, max 5 MB.
+                </p>
                 
                 {/* Hero Background Output Preview */}
                 {kyfHero.image && (
@@ -1509,6 +1521,9 @@ export default function AdminAboutPage() {
                     />
                   </label>
                 </div>
+                <p className="text-[10.5px] text-amber-800 mt-1 font-medium">
+                  <strong>Note:</strong> Recommended Image Size: <strong>1000 × 750 px</strong> (4:3 Landscape), JPG / PNG / WebP, max 5 MB.
+                </p>
                 
                 {/* Roots Photo Output Preview */}
                 {rootsResp.image && (
@@ -1641,6 +1656,9 @@ export default function AdminAboutPage() {
                     />
                   </label>
                 </div>
+                <p className="text-[10.5px] text-amber-800 mt-1 font-medium">
+                  <strong>Note:</strong> Recommended Image Size: <strong>1000 × 750 px</strong> (4:3 Landscape), JPG / PNG / WebP, max 5 MB.
+                </p>
 
                 {/* Farmer Photo Output Preview */}
                 {farmersStories.image && (
@@ -1786,6 +1804,9 @@ export default function AdminAboutPage() {
                         />
                       </label>
                     </div>
+                    <p className="text-[10px] text-amber-800 font-medium">
+                      <strong>Note:</strong> 1200 × 675 px (16:9), JPG/PNG/WebP, max 5 MB.
+                    </p>
 
                     {/* Card Output Image Preview */}
                     {card.image && (
@@ -1936,6 +1957,9 @@ export default function AdminAboutPage() {
                     </button>
                   </div>
                 </div>
+                <p className="text-[10.5px] text-amber-800 font-medium">
+                  <strong>Note:</strong> Recommended Scan/Image Size: <strong>1000 × 750 px</strong> (4:3) or PDF document, max 5 MB.
+                </p>
 
                 {/* New Certificate Image Preview */}
                 {newCertImage && (
@@ -2092,6 +2116,9 @@ export default function AdminAboutPage() {
                       />
                     </label>
                   </div>
+                  <p className="text-[10.5px] text-amber-800 font-medium">
+                    <strong>Note:</strong> Cover Image: <strong>1200 × 675 px</strong> (16:9), JPG/PNG/WebP, max 5 MB • Video Stream: 1280×720 px (16:9 MP4).
+                  </p>
 
                   {/* Video Poster Live Output Preview */}
                   {farmCloserLook.coverImage && (
@@ -2155,6 +2182,9 @@ export default function AdminAboutPage() {
                           />
                         </label>
                       </div>
+                      <p className="text-[9.5px] text-amber-800 font-medium">
+                        <strong>Note:</strong> 1200 × 750 px (16:10), JPG/PNG/WebP, max 5 MB.
+                      </p>
 
                       {/* Photo Live Output Preview */}
                       {photo.url && (

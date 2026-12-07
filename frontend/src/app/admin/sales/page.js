@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import AdminHeader from '../../../components/AdminHeader';
 import ConfirmModal from '../../../components/ConfirmModal';
+import FeedbackBanner from '../../../components/FeedbackBanner';
 import { api } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
 import * as XLSX from 'xlsx';
@@ -212,10 +213,14 @@ export default function SalesManagementPage() {
       setDeleteConfirm((prev) => ({ ...prev, loading: true }));
       const res = await api.deleteAccountTransaction(deleteConfirm.id);
       if (res && res.success) {
+        setActionMessage({ type: 'success', text: 'Transaction deleted successfully!' });
         fetchReport();
+      } else {
+        setActionMessage({ type: 'error', text: res?.message || 'Failed to delete transaction.' });
       }
     } catch (err) {
       console.error('Error deleting transaction:', err);
+      setActionMessage({ type: 'error', text: err.message || 'Error deleting transaction.' });
     } finally {
       setDeleteConfirm({ isOpen: false, id: null, loading: false });
     }
@@ -615,22 +620,10 @@ export default function SalesManagementPage() {
           </div>
         </div>
 
-        {actionMessage.text && (
-          <div
-            className={`p-4 rounded-2xl flex items-center gap-3 text-xs font-semibold ${
-              actionMessage.type === 'error'
-                ? 'bg-red-50 text-red-700 border border-red-200'
-                : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-            }`}
-          >
-            {actionMessage.type === 'error' ? (
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
-            ) : (
-              <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-            )}
-            <span>{actionMessage.text}</span>
-          </div>
-        )}
+        <FeedbackBanner
+          feedback={actionMessage}
+          onClose={() => setActionMessage({ text: '', type: '' })}
+        />
 
         {/* Date Range & Filter Controls */}
         <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-xs border border-[#dfcbba] space-y-3">

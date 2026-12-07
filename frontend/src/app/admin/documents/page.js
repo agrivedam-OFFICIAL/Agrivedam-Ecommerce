@@ -667,11 +667,16 @@ export default function AdminDocumentsPage() {
               <p className="text-xs text-gray-500">Chunked transfer automatically splits large PDFs up to {quota.maxFileSizeMB} MB with retry protection.</p>
             </div>
             {canAddDocs && (
-              <label className="px-4 py-2.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-agri-gold text-xs font-bold cursor-pointer flex items-center gap-1.5 shadow-xs">
-                <Plus className="w-4 h-4" />
-                <span>Select PDF Files</span>
-                <input type="file" accept=".pdf,application/pdf" multiple onChange={handleSelectFiles} className="hidden" />
-              </label>
+              <div className="flex flex-col items-end gap-1">
+                <label className="px-4 py-2.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-agri-gold text-xs font-bold cursor-pointer flex items-center gap-1.5 shadow-xs">
+                  <Plus className="w-4 h-4" />
+                  <span>Select PDF Files</span>
+                  <input type="file" accept=".pdf,application/pdf" multiple onChange={handleSelectFiles} className="hidden" />
+                </label>
+                <span className="text-[10px] text-amber-800 font-medium">
+                  <strong>Note:</strong> PDF (.pdf) format only, max {quota.maxFileSizeMB} MB per file.
+                </span>
+              </div>
             )}
           </div>
 
@@ -935,6 +940,9 @@ export default function AdminDocumentsPage() {
                 <span>{replacing ? `Uploading ${replaceProgress}%...` : 'Choose Replacement PDF File'}</span>
                 <input type="file" accept=".pdf,application/pdf" disabled={replacing} onChange={(e) => handleReplaceFile(e.target.files?.[0])} className="hidden" />
               </label>
+              <p className="text-[10.5px] text-amber-800 font-medium">
+                <strong>Note:</strong> PDF (.pdf) format only, max {quota.maxFileSizeMB} MB.
+              </p>
             </div>
           </div>
         )}

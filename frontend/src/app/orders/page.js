@@ -527,11 +527,16 @@ function OrdersPageContent() {
                   </p>
                 )}
                 {ret.status === 'evidence_requested' && (
-                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 font-bold cursor-pointer border border-amber-300">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Upload Requested Photo/Video Evidence</span>
-                    <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={(e) => handleExtraReturnEvidence(ret._id, e)} className="hidden" />
-                  </label>
+                  <div className="space-y-1">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 font-bold cursor-pointer border border-amber-300">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Upload Requested Photo/Video Evidence</span>
+                      <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={(e) => handleExtraReturnEvidence(ret._id, e)} className="hidden" />
+                    </label>
+                    <p className="text-[10.5px] text-amber-800 font-medium">
+                      <strong>Note:</strong> Photo: JPG / PNG / WebP (max 5 MB) • Video: MP4 / WebM (max 60 MB).
+                    </p>
+                  </div>
                 )}
               </div>
             ))}

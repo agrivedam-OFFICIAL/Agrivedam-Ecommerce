@@ -250,6 +250,9 @@ export default function CustomerReturnModal({ isOpen, onClose, order, policy, on
                   </div>
                 ))}
               </div>
+              <p className="w-full text-[10.5px] text-amber-800 font-medium">
+                <strong>Note:</strong> Photo: JPG / PNG / WebP (max 5 MB) • Video: MP4 / WebM (720p/1080p, max 60 MB).
+              </p>
             </div>
 
             <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-center gap-2">
