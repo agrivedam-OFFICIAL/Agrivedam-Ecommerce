@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import AdminHeader from '../../../components/AdminHeader';
 import FeedbackBanner from '../../../components/FeedbackBanner';
+import ConfirmModal from '../../../components/ConfirmModal';
 import ReturnDetailModal from '../../../components/admin/returns/ReturnDetailModal';
 import ReturnPolicyModal from '../../../components/admin/returns/ReturnPolicyModal';
 import { exportReturnsWorkbook } from '../../../components/admin/returnsExcelExport';
@@ -24,6 +25,7 @@ import {
   Clock,
   ShieldAlert,
   X,
+  Trash2,
 } from 'lucide-react';
 
 const DATE_PRESETS = [
@@ -41,6 +43,7 @@ function AdminReturnsContent() {
   const initialBucket = searchParams.get('bucket') || 'all';
   const { isHead: isAuthHead, canPerformAction } = useAuth();
   const canAddReturn = isAuthHead || canPerformAction('returns', 'add');
+  const canDeleteReturn = isAuthHead || canPerformAction('returns', 'delete');
   const canExportReturn = isAuthHead || canPerformAction('returns', 'export');
 
   const [data, setData] = useState(null);
@@ -75,6 +78,8 @@ function AdminReturnsContent() {
   const [rtoOrderRef, setRtoOrderRef] = useState('');
   const [rtoReason, setRtoReason] = useState('Undelivered / customer refused delivery');
   const [creatingRto, setCreatingRto] = useState(false);
+  const [deleteReturnTarget, setDeleteReturnTarget] = useState(null);
+  const [deletingReturn, setDeletingReturn] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -150,6 +155,25 @@ function AdminReturnsContent() {
       setFeedback({ text: 'Error logging RTO case.', type: 'error' });
     } finally {
       setCreatingRto(false);
+    }
+  };
+
+  const confirmDeleteReturn = async () => {
+    if (!deleteReturnTarget) return;
+    setDeletingReturn(true);
+    try {
+      const res = await api.deleteReturnRequest(deleteReturnTarget.id);
+      if (res?.success) {
+        setFeedback({ text: `Return case "${deleteReturnTarget.returnNumber}" deleted successfully!`, type: 'success' });
+        setDeleteReturnTarget(null);
+        loadDashboard();
+      } else {
+        setFeedback({ text: res?.message || 'Failed to delete return case.', type: 'error' });
+      }
+    } catch (err) {
+      setFeedback({ text: err?.message || 'Error deleting return case.', type: 'error' });
+    } finally {
+      setDeletingReturn(false);
     }
   };
 
@@ -498,13 +522,25 @@ function AdminReturnsContent() {
                           <div className="text-[10px] text-gray-500">{ret.refund?.status} ({ret.refund?.method})</div>
                         </td>
                         <td className="py-3 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedReturn(ret)}
-                            className="px-3 py-1.5 rounded-xl bg-[#01422e] text-agri-gold text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer hover:bg-[#025a3f]"
-                          >
-                            <Eye className="w-3.5 h-3.5" /> View
-                          </button>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedReturn(ret)}
+                              className="px-3 py-1.5 rounded-xl bg-[#01422e] text-agri-gold text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer hover:bg-[#025a3f]"
+                            >
+                              <Eye className="w-3.5 h-3.5" /> View
+                            </button>
+                            {canDeleteReturn && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteReturnTarget({ id: ret._id || ret.returnNumber, returnNumber: ret.returnNumber })}
+                                className="p-1.5 rounded-xl text-red-500 hover:text-red-700 hover:bg-red-50 border border-transparent hover:border-red-200 transition cursor-pointer"
+                                title="Delete Return Case"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -644,6 +680,17 @@ function AdminReturnsContent() {
           </form>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(deleteReturnTarget)}
+        title="Delete Return / RTO Case"
+        message={`Are you sure you want to delete return case "${deleteReturnTarget?.returnNumber || ''}"?`}
+        confirmText="Delete Case"
+        cancelText="Cancel"
+        loading={deletingReturn}
+        onConfirm={confirmDeleteReturn}
+        onCancel={() => setDeleteReturnTarget(null)}
+      />
     </div>
   );
 }

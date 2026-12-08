@@ -2215,6 +2215,28 @@ const Storage = {
     return localDB.heroSlides.find(s => s.slideNumber === num);
   },
 
+  async deleteHeroSlide(slideNumber) {
+    const num = Number(slideNumber);
+    let deleted = false;
+    if (getIsConnected()) {
+      try {
+        const res = await HeroSlideModel.findOneAndDelete({ slideNumber: num });
+        if (res) deleted = true;
+      } catch (e) {
+        console.warn('Delete hero slide DB error:', e.message);
+      }
+    }
+    if (Array.isArray(localDB.heroSlides)) {
+      const before = localDB.heroSlides.length;
+      localDB.heroSlides = localDB.heroSlides.filter(s => Number(s.slideNumber) !== num);
+      if (localDB.heroSlides.length < before) {
+        saveLocalDB(localDB);
+        deleted = true;
+      }
+    }
+    return deleted;
+  },
+
   // ---- ABOUT PAGE CONTENT ----
   async getAboutContent({ includeDraft = false } = {}) {
     const defaultAboutSections = [
@@ -4179,6 +4201,53 @@ const Storage = {
       );
     }
     return logs.slice(0, safeLimit);
+  },
+
+  async deleteAdminActivityLog(id) {
+    if (!id) return false;
+    let deleted = false;
+    if (getIsConnected()) {
+      try {
+        if (mongoose.isValidObjectId(id)) {
+          const r = await AdminActivityLogModel.findByIdAndDelete(id);
+          if (r) deleted = true;
+        } else {
+          const r = await AdminActivityLogModel.findOneAndDelete({ eventId: id });
+          if (r) deleted = true;
+        }
+      } catch (e) {
+        console.warn('deleteAdminActivityLog DB warning:', e.message);
+      }
+    }
+    if (Array.isArray(localDB.activityLogs)) {
+      const before = localDB.activityLogs.length;
+      localDB.activityLogs = localDB.activityLogs.filter(
+        (l) => String(l._id || '') !== String(id) && String(l.eventId || '') !== String(id)
+      );
+      if (localDB.activityLogs.length < before) {
+        saveLocalDB(localDB);
+        deleted = true;
+      }
+    }
+    return deleted;
+  },
+
+  async deleteAllAdminActivityLogs() {
+    let deletedCount = 0;
+    if (getIsConnected()) {
+      try {
+        const r = await AdminActivityLogModel.deleteMany({});
+        deletedCount = Number(r?.deletedCount) || 0;
+      } catch (e) {
+        console.warn('deleteAllAdminActivityLogs DB warning:', e.message);
+      }
+    }
+    if (Array.isArray(localDB.activityLogs)) {
+      deletedCount = Math.max(deletedCount, localDB.activityLogs.length);
+      localDB.activityLogs = [];
+      saveLocalDB(localDB);
+    }
+    return deletedCount;
   },
 
   async getAlertStates() {

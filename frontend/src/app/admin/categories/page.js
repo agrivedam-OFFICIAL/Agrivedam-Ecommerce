@@ -220,7 +220,7 @@ export default function AdminCategoriesPage() {
         </div>
 
         {/* Categories Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5">
           {loading ? (
             <div className="col-span-full py-12 text-center text-gray-500">Loading categories...</div>
           ) : (
@@ -229,9 +229,9 @@ export default function AdminCategoriesPage() {
               return (
                 <div
                   key={cat._id || cat.id || cat.name}
-                  className="bg-white rounded-3xl border border-agri-cream-dark p-4 shadow-xs flex flex-col hover:border-agri-green/40 transition"
+                  className="bg-white rounded-2xl border border-agri-cream-dark p-3 shadow-xs flex flex-col hover:border-agri-green/40 transition"
                 >
-                  <div className="relative w-full aspect-[3/4] rounded-2xl overflow-hidden bg-stone-100 mb-3 border border-agri-cream-dark">
+                  <div className="relative w-full h-28 sm:h-32 rounded-xl overflow-hidden bg-stone-100 mb-2.5 border border-agri-cream-dark">
                     {cat.image ? (
                       <Image
                         src={cat.image}
@@ -241,19 +241,19 @@ export default function AdminCategoriesPage() {
                       />
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center bg-stone-100 text-stone-400">
-                        <Layers className="w-8 h-8 text-stone-300 mb-1" />
-                        <span className="text-[10px] font-semibold text-stone-400">No Image Uploaded</span>
+                        <Layers className="w-6 h-6 text-stone-300 mb-1" />
+                        <span className="text-[10px] font-semibold text-stone-400">No Image</span>
                       </div>
                     )}
-                    <div className="absolute top-2 right-2 bg-white/90 backdrop-blur-xs px-2 py-0.5 rounded-full text-[10px] font-bold text-agri-green shadow">
+                    <div className="absolute top-1.5 right-1.5 bg-white/90 backdrop-blur-xs px-2 py-0.5 rounded-full text-[9.5px] font-bold text-agri-green shadow">
                       {count} Products
                     </div>
                   </div>
 
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start justify-between gap-1.5">
                     <div className="min-w-0">
-                      <h4 className="font-serif font-bold text-base text-gray-900 truncate">{cat.name}</h4>
-                      <p className="text-xs text-gray-500 mt-0.5 line-clamp-2 leading-relaxed">
+                      <h4 className="font-serif font-bold text-sm text-gray-900 truncate">{cat.name}</h4>
+                      <p className="text-[11px] text-gray-500 mt-0.5 line-clamp-1 leading-snug">
                         {cat.description || 'No description provided.'}
                       </p>
                     </div>

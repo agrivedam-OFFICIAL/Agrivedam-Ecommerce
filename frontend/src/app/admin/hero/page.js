@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import AdminHeader from '../../../components/AdminHeader';
 import FeedbackBanner from '../../../components/FeedbackBanner';
+import ConfirmModal from '../../../components/ConfirmModal';
 import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
 import { api } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
@@ -15,13 +16,15 @@ import {
   AlertCircle,
   Eye,
   Save,
-  ArrowRight
+  ArrowRight,
+  Trash2
 } from 'lucide-react';
 
 export default function AdminHeroPage() {
   const { isHead, canAccessModule, canPerformAction } = useAuth();
   const canViewHero = isHead || canAccessModule('media_farms');
   const canEditHero = isHead || canPerformAction('media_farms', 'edit');
+  const canDeleteHero = isHead || canPerformAction('media_farms', 'delete');
 
   const [activeModeTab, setActiveModeTab] = useState('hero'); // 'hero' | 'section_headings'
   const [slides, setSlides] = useState([]);
@@ -29,6 +32,8 @@ export default function AdminHeroPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [deleteSlideConfirm, setDeleteSlideConfirm] = useState(false);
+  const [deletingSlide, setDeletingSlide] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
 
   useEffect(() => {
@@ -299,6 +304,32 @@ export default function AdminHeroPage() {
       setFeedback({ text: 'Network error saving slide', type: 'error' });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const confirmDeleteSlide = async () => {
+    const currentSlideNumber = selectedSlideIndex + 1;
+    setDeletingSlide(true);
+    try {
+      const res = await api.deleteHeroSlide(currentSlideNumber);
+      if (res?.success) {
+        setFeedback({ text: `Hero Slide #${currentSlideNumber} deleted successfully!`, type: 'success' });
+        setSlides((prev) => prev.filter((s) => Number(s.slideNumber) !== currentSlideNumber));
+        setMediaUrl('');
+        setSubheading('');
+        setHeading('');
+        setDescription('');
+        setButtonText('Shop Natural Products');
+        setButtonLink('/products');
+        setIsActive(false);
+        setDeleteSlideConfirm(false);
+      } else {
+        setFeedback({ text: res?.message || 'Failed to delete hero slide.', type: 'error' });
+      }
+    } catch (err) {
+      setFeedback({ text: 'Error deleting hero slide.', type: 'error' });
+    } finally {
+      setDeletingSlide(false);
     }
   };
 
@@ -581,17 +612,31 @@ export default function AdminHeroPage() {
                 </div>
               </div>
 
-              {/* Submit Button */}
-              {canEditHero && (
-                <div className="pt-4 border-t border-gray-100 flex items-center justify-end">
-                  <button
-                    type="submit"
-                    disabled={saving || uploading}
-                    className="px-7 py-3 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold rounded-2xl shadow-md hover:shadow-lg transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                  >
-                    <Save className="w-4 h-4" />
-                    <span>{saving ? 'Publishing Slide...' : `Save Slide #${selectedSlideIndex + 1}`}</span>
-                  </button>
+              {/* Submit & Delete Buttons */}
+              {(canEditHero || canDeleteHero) && (
+                <div className="pt-4 border-t border-gray-100 flex items-center justify-between gap-3">
+                  {canDeleteHero ? (
+                    <button
+                      type="button"
+                      onClick={() => setDeleteSlideConfirm(true)}
+                      disabled={saving || uploading || deletingSlide}
+                      className="px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold rounded-2xl transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>Delete Slide #{selectedSlideIndex + 1}</span>
+                    </button>
+                  ) : <span />}
+
+                  {canEditHero && (
+                    <button
+                      type="submit"
+                      disabled={saving || uploading}
+                      className="px-7 py-3 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold rounded-2xl shadow-md hover:shadow-lg transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span>{saving ? 'Publishing Slide...' : `Save Slide #${selectedSlideIndex + 1}`}</span>
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -1308,6 +1353,16 @@ export default function AdminHeroPage() {
           </div>
         )}
 
+        <ConfirmModal
+          isOpen={deleteSlideConfirm}
+          title={`Delete Hero Slide #${selectedSlideIndex + 1}`}
+          message={`Are you sure you want to delete Hero Slide #${selectedSlideIndex + 1} from the homepage slider?`}
+          confirmText="Delete Slide"
+          cancelText="Cancel"
+          loading={deletingSlide}
+          onConfirm={confirmDeleteSlide}
+          onCancel={() => setDeleteSlideConfirm(false)}
+        />
       </main>
     </>
   );

@@ -48,4 +48,20 @@ router.put('/:slideNumber', protect, adminOnly, requirePermission('media_farms',
   }
 });
 
+// @route DELETE /api/hero/:slideNumber
+// @desc  Delete / clear a single hero slide by slideNumber (1, 2, 3, or 4)
+router.delete('/:slideNumber', protect, adminOnly, requirePermission('media_farms', 'delete'), async (req, res) => {
+  try {
+    const { slideNumber } = req.params;
+    await Storage.deleteHeroSlide(slideNumber);
+    return res.json({
+      success: true,
+      message: `Slide #${slideNumber} deleted successfully!`
+    });
+  } catch (err) {
+    console.error('Error deleting hero slide:', err);
+    return res.status(500).json({ success: false, message: 'Failed to delete hero slide' });
+  }
+});
+
 module.exports = router;

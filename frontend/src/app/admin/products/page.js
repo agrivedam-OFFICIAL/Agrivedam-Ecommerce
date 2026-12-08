@@ -388,7 +388,7 @@ function ProductsAdminContent() {
 
         {/* SECTION 1: PRODUCT CATALOG (Grid View) */}
         {activeTab === 'catalog' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5">
             {loading ? (
               <div className="col-span-full py-12 text-center text-gray-500 bg-white rounded-3xl border border-agri-cream-dark">
                 Loading products...
@@ -407,11 +407,11 @@ function ProductsAdminContent() {
                 return (
                   <div
                     key={prod._id || prod.id}
-                    className={`bg-white rounded-3xl border p-4 shadow-xs flex flex-col justify-between transition ${isDraft ? 'border-amber-300 bg-amber-50/20' : 'border-agri-cream-dark hover:border-agri-green/40'}`}
+                    className={`bg-white rounded-2xl border p-3 shadow-xs flex flex-col justify-between transition ${isDraft ? 'border-amber-300 bg-amber-50/20' : 'border-agri-cream-dark hover:border-agri-green/40'}`}
                   >
                     <div>
                       {/* Product Image */}
-                      <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-[#ece8e0] mb-3 border border-agri-cream-dark">
+                      <div className="relative w-full h-32 sm:h-36 rounded-xl overflow-hidden bg-[#ece8e0] mb-2.5 border border-agri-cream-dark">
                         <img
                           src={cardImg}
                           alt={prod.primaryImage?.alt || prod.seo?.imageAlt || prod.name}
@@ -480,21 +480,21 @@ function ProductsAdminContent() {
                       </div>
 
                       {/* Product Name with Stock Quantity in parentheses right next to name */}
-                      <h4 className="font-serif font-bold text-base text-gray-900 line-clamp-2 leading-snug">
+                      <h4 className="font-serif font-bold text-sm text-gray-900 line-clamp-2 leading-snug">
                         {prod.name}{' '}
-                        <span className="font-sans font-extrabold text-xs text-[#01422e] bg-[#f5efe6] px-1.5 py-0.5 rounded-md border border-[#dfcbba] whitespace-nowrap inline-block">
+                        <span className="font-sans font-extrabold text-[10px] text-[#01422e] bg-[#f5efe6] px-1.5 py-0.5 rounded-md border border-[#dfcbba] whitespace-nowrap inline-block">
                           ({prod.stock || 0} units)
                         </span>
                       </h4>
                     </div>
 
-                    <div className="pt-3 mt-3 border-t border-gray-100 flex items-center justify-between">
-                      <div className="flex items-baseline gap-2">
-                        <span className="font-bold text-agri-green text-base">
+                    <div className="pt-2.5 mt-2.5 border-t border-gray-100 flex items-center justify-between">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="font-bold text-agri-green text-sm">
                           ₹{prod.price}
                         </span>
                         {prod.originalPrice > prod.price && (
-                          <span className="text-xs font-semibold text-gray-400 line-through">
+                          <span className="text-[11px] font-semibold text-gray-400 line-through">
                             ₹{prod.originalPrice}
                           </span>
                         )}
