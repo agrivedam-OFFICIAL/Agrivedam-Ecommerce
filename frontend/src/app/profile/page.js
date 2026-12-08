@@ -55,7 +55,8 @@ import {
   Truck,
   RotateCcw,
   ArrowDownLeft,
-  ArrowUpRight
+  ArrowUpRight,
+  Tag
 } from 'lucide-react';
 
 const TRACKING_STEPS = [
@@ -86,7 +87,7 @@ function ProfilePageContent() {
     openAuthModal
   } = useAuth();
 
-  const { wishlist, removeFromWishlist, addToCart } = useCart();
+  const { wishlist, removeFromWishlist, addToCart, cart, cartSubtotal, appliedCoupon, applyCoupon } = useCart();
 
   // Active Menu / View Tab
   // 'overview' | 'profile' | 'orders' | 'track' | 'wishlist' | 'wallet' | 'payment-history' | 'addresses' | 'gst' | 'privacy' | 'share' | 'about' | 'support' | 'theme'
@@ -112,6 +113,14 @@ function ProfilePageContent() {
   const [deleteOrderModal, setDeleteOrderModal] = useState({ isOpen: false, order: null });
   const [deletingCustomerOrder, setDeletingCustomerOrder] = useState(false);
   const [orderDeleteFeedback, setOrderDeleteFeedback] = useState({ text: '', type: '' });
+
+  // Active Coupons State (live database fetch + automatic expiry removal)
+  const [availableCoupons, setAvailableCoupons] = useState([]);
+  const [loadingCoupons, setLoadingCoupons] = useState(false);
+  const [copiedCouponCode, setCopiedCouponCode] = useState('');
+  const [applyingCouponCode, setApplyingCouponCode] = useState('');
+  const [couponActionMsg, setCouponActionMsg] = useState({ text: '', type: '' });
+  const [couponNowMs, setCouponNowMs] = useState(() => Date.now());
 
   // Tracking State
   const [trackingQuery, setTrackingQuery] = useState('');
@@ -311,18 +320,150 @@ function ProfilePageContent() {
     }
   };
 
+  // Load customer coupons from MongoDB (only active & non-expired)
+  const loadMyCoupons = async () => {
+    if (!token) return;
+    setLoadingCoupons(true);
+    try {
+      const res = await api.getMyCoupons(user?.email || email || '');
+      if (res && res.success && Array.isArray(res.coupons)) {
+        const now = Date.now();
+        setCouponNowMs(now);
+        setAvailableCoupons(
+          res.coupons.filter((c) => c.isActive !== false && (!c.expiryDate || new Date(c.expiryDate).getTime() > now))
+        );
+      }
+    } catch (e) {
+      console.error('Error fetching user coupons:', e);
+    } finally {
+      setLoadingCoupons(false);
+    }
+  };
+
   useEffect(() => {
     if (token) {
       loadOrders();
       loadPaymentHistory();
+      loadMyCoupons();
     }
-  }, [token]);
+  }, [token, user?.email]);
 
   useEffect(() => {
     if (token && (activeTab === 'orders' || activeTab === 'track')) {
       loadOrders();
     }
+    if (token && activeTab === 'wallet') {
+      loadMyCoupons();
+    }
   }, [activeTab, token]);
+
+  // Real-time coupon expiry tracker: removes expired coupons immediately when expiryDate passes
+  const activeValidCoupons = availableCoupons.filter(
+    (c) => c.isActive !== false && (!c.expiryDate || new Date(c.expiryDate).getTime() > couponNowMs)
+  );
+
+  useEffect(() => {
+    if (!availableCoupons.length) return;
+    const futureExpiries = availableCoupons
+      .map((c) => (c.expiryDate ? new Date(c.expiryDate).getTime() : Infinity))
+      .filter((t) => Number.isFinite(t) && t > couponNowMs);
+
+    if (!futureExpiries.length) return;
+    const soonestMs = Math.min(...futureExpiries) - couponNowMs;
+    // Tick every second when under 2 minutes, every 30s otherwise, or exact expiry timeout
+    const delayMs = soonestMs <= 120000 ? 1000 : Math.min(30000, soonestMs);
+    const timer = setTimeout(() => {
+      setCouponNowMs(Date.now());
+    }, Math.max(500, delayMs));
+    return () => clearTimeout(timer);
+  }, [availableCoupons, couponNowMs]);
+
+  useEffect(() => {
+    if (!couponActionMsg?.text) return;
+    const t = setTimeout(() => setCouponActionMsg({ text: '', type: '' }), 5000);
+    return () => clearTimeout(t);
+  }, [couponActionMsg]);
+
+  const formatCouponExpiry = (expiryDate) => {
+    if (!expiryDate) return 'Limited Time';
+    const d = new Date(expiryDate);
+    if (Number.isNaN(d.getTime())) return 'Limited Time';
+    return d.toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  const formatRemainingValidity = (expiryDate, nowMs) => {
+    if (!expiryDate) return 'Active';
+    const diffMs = new Date(expiryDate).getTime() - nowMs;
+    if (diffMs <= 0) return 'Expired';
+    const totalSeconds = Math.floor(diffMs / 1000);
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const mins = Math.floor((totalSeconds % 3600) / 60);
+    const secs = totalSeconds % 60;
+    if (days > 0) return `${days}d ${hours}h left`;
+    if (hours > 0) return `${hours}h ${mins}m left`;
+    if (mins > 0) return `${mins}m ${secs}s left`;
+    return `${secs}s left`;
+  };
+
+  const handleCopyCouponCode = async (couponCode) => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(couponCode);
+      }
+      setCopiedCouponCode(couponCode);
+      setTimeout(() => setCopiedCouponCode(''), 2000);
+    } catch (e) {
+      setCopiedCouponCode(couponCode);
+      setTimeout(() => setCopiedCouponCode(''), 2000);
+    }
+  };
+
+  const handleApplyCouponFromProfile = async (coupon) => {
+    if (!coupon?.code) return;
+    if (!Array.isArray(cart) || cart.length === 0 || cartSubtotal <= 0) {
+      await handleCopyCouponCode(coupon.code);
+      setCouponActionMsg({
+        text: `Copied "${coupon.code}"! Add items to your cart to apply this discount.`,
+        type: 'success',
+      });
+      return;
+    }
+
+    setApplyingCouponCode(coupon.code);
+    try {
+      const res = await api.applyCoupon({
+        code: coupon.code,
+        subtotal: cartSubtotal,
+        email: user?.email || email || '',
+      });
+      if (res && res.success && res.coupon) {
+        await applyCoupon(res.coupon);
+        setCouponActionMsg({
+          text: `Coupon ${res.coupon.code} applied to cart! ₹${res.coupon.appliedDiscount} will be deducted at checkout.`,
+          type: 'success',
+        });
+      } else {
+        setCouponActionMsg({
+          text: res?.message || 'Unable to apply this coupon.',
+          type: 'error',
+        });
+        if (res?.message?.toLowerCase().includes('expired')) {
+          loadMyCoupons();
+        }
+      }
+    } catch (err) {
+      setCouponActionMsg({ text: 'Failed to apply coupon. Please try again.', type: 'error' });
+    } finally {
+      setApplyingCouponCode('');
+    }
+  };
 
   const handleConfirmDeleteCustomerOrder = async () => {
     const target = deleteOrderModal.order;
@@ -711,7 +852,7 @@ function ProfilePageContent() {
     { id: 'orders', label: 'My Orders', icon: Package, badge: orders.length || null },
     { id: 'track', label: 'Track Order', icon: Clock },
     { id: 'wishlist', label: 'Wishlist', icon: Heart, badge: wishlist.length || null },
-    { id: 'wallet', label: 'Wallet', icon: Wallet, badge: `₹${user?.wallet?.balance || 0}` },
+    { id: 'wallet', label: 'Wallet and Coupons', icon: Wallet, badge: `₹${user?.wallet?.balance || 0}` },
     { id: 'payment-history', label: 'Payment History', icon: Receipt },
     { id: 'addresses', label: 'Saved Addresses', icon: MapPin },
     { id: 'gst', label: 'GST Details (Optional)', icon: Briefcase },
@@ -748,7 +889,7 @@ function ProfilePageContent() {
                 <Wallet className="w-3.5 h-3.5" />
               </span>
               <span className="text-[11px] sm:text-xs font-semibold text-gray-700 dark:text-gray-200 tracking-tight whitespace-nowrap">
-                <span className="hidden sm:inline">Agrivedam </span>Wallet
+                <span className="hidden sm:inline">Wallet &amp; </span>Coupons
               </span>
               <span className="px-2.5 py-0.5 rounded-full bg-[#01422e] dark:bg-emerald-500/20 text-white dark:text-emerald-300 text-[11px] sm:text-xs font-extrabold tabular-nums border border-transparent dark:border-emerald-500/30">
                 ₹{Number(user?.wallet?.balance || 0).toLocaleString('en-IN')}
@@ -875,8 +1016,10 @@ function ProfilePageContent() {
                       className="p-4 bg-[#f8f5f0] dark:bg-[#0c1410] rounded-2xl text-left border border-[#dfcbba]/40 dark:border-emerald-950 hover:border-[#01422e] transition"
                     >
                       <Wallet className="w-5 h-5 text-[#ecac10] mb-1.5" />
-                      <div className="font-bold text-sm text-[#01422e] dark:text-emerald-300">Wallet</div>
-                      <div className="text-[11px] text-[#01422e] dark:text-emerald-400 font-bold">₹{user?.wallet?.balance || 0}</div>
+                      <div className="font-bold text-sm text-[#01422e] dark:text-emerald-300">Wallet and Coupons</div>
+                      <div className="text-[11px] text-[#01422e] dark:text-emerald-400 font-bold">
+                        ₹{user?.wallet?.balance || 0} • {activeValidCoupons.length} {activeValidCoupons.length === 1 ? 'Coupon' : 'Coupons'}
+                      </div>
                     </button>
                   </div>
 
@@ -1048,16 +1191,16 @@ function ProfilePageContent() {
                           Ledger →
                         </span>
                       </div>
-                      <div className="flex items-baseline justify-between">
+                      <div className="flex items-baseline justify-between gap-2">
                         <h3 className="font-serif text-lg font-bold text-[#01422e] dark:text-emerald-300">
-                          Wallet
+                          Wallet and Coupons
                         </h3>
                         <span className="font-extrabold text-base text-[#01422e] dark:text-emerald-400">
                           ₹{user?.wallet?.balance || 0}
                         </span>
                       </div>
                       <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                        Balance & transactions (Store credit)
+                        Balance, transactions &amp; {activeValidCoupons.length} active {activeValidCoupons.length === 1 ? 'coupon' : 'coupons'}
                       </p>
                     </button>
 
@@ -1914,10 +2057,10 @@ function ProfilePageContent() {
                         </div>
                         <div>
                           <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#01422e] dark:text-white leading-tight">
-                            <span className="hidden sm:inline">Agrivedam </span>Wallet
+                            Wallet and Coupons
                           </h2>
                           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                            Store credit balance, instant order refunds &amp; checkout savings
+                            Store credit balance, order refunds &amp; active discount coupons
                           </p>
                         </div>
                       </div>
@@ -2017,6 +2160,160 @@ function ProfilePageContent() {
                           </p>
                         </div>
                       </div>
+                    </div>
+
+                    {/* AVAILABLE DISCOUNT COUPONS (Real-time DB sync & auto-expiry removal) */}
+                    <div className="pt-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                        <div>
+                          <h3 className="font-serif text-lg font-bold text-[#01422e] dark:text-white flex items-center gap-2">
+                            <Tag className="w-4 h-4 text-[#ecac10]" />
+                            <span>Available Discount Coupons</span>
+                          </h3>
+                          <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                            Active coupons generated for you — expired coupons automatically disappear once validity ends
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-[#f7f2ea] dark:bg-[#0c1410] text-[#01422e] dark:text-emerald-300 border border-[#dfcbba] dark:border-emerald-900">
+                            {activeValidCoupons.length} {activeValidCoupons.length === 1 ? 'Active Coupon' : 'Active Coupons'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={loadMyCoupons}
+                            disabled={loadingCoupons}
+                            className="p-2 rounded-xl border border-[#dfcbba] dark:border-emerald-900 bg-[#fcfaf7] dark:bg-[#0c1410] text-[#01422e] dark:text-emerald-300 hover:bg-[#f7f2ea] transition cursor-pointer disabled:opacity-50"
+                            title="Refresh Coupons"
+                          >
+                            <RefreshCw className={`w-3.5 h-3.5 ${loadingCoupons ? 'animate-spin' : ''}`} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {couponActionMsg.text && (
+                        <div
+                          className={`mb-3.5 px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 border ${
+                            couponActionMsg.type === 'success'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                              : 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-900'
+                          }`}
+                        >
+                          {couponActionMsg.type === 'success' ? (
+                            <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-600" />
+                          ) : (
+                            <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-600" />
+                          )}
+                          <span>{couponActionMsg.text}</span>
+                        </div>
+                      )}
+
+                      {loadingCoupons && activeValidCoupons.length === 0 ? (
+                        <div className="py-8 px-4 text-center rounded-2xl border border-[#dfcbba]/60 dark:border-emerald-950 bg-[#fcfaf7] dark:bg-[#0c1410] text-xs font-semibold text-gray-500">
+                          Loading active coupons...
+                        </div>
+                      ) : activeValidCoupons.length === 0 ? (
+                        <div className="py-8 px-4 text-center rounded-2xl border border-dashed border-[#dfcbba] dark:border-emerald-950 bg-[#fcfaf7] dark:bg-[#0c1410]">
+                          <Tag className="w-8 h-8 text-gray-300 dark:text-emerald-900 mx-auto mb-2" />
+                          <p className="text-xs font-bold text-gray-700 dark:text-gray-300">No active coupons available right now</p>
+                          <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                            New festival offers and exclusive discounts from Agrivedam will appear here automatically.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                          {activeValidCoupons.map((c) => {
+                            const isApplied = appliedCoupon?.code === c.code;
+                            const isCopied = copiedCouponCode === c.code;
+                            const minOrder = Number(c.minOrderValue || 0);
+                            const discountBadgeText =
+                              c.discountType === 'percentage'
+                                ? `${c.discountAmount}% OFF`
+                                : `₹${c.discountAmount} OFF`;
+
+                            return (
+                              <div
+                                key={c._id || c.code}
+                                className={`p-4 rounded-2xl border transition flex flex-col justify-between gap-3 ${
+                                  isApplied
+                                    ? 'bg-emerald-50/60 dark:bg-emerald-950/30 border-emerald-400 dark:border-emerald-700'
+                                    : 'bg-[#fcfaf7] dark:bg-[#0c1410] border-[#dfcbba] dark:border-emerald-900 hover:border-[#01422e]'
+                                }`}
+                              >
+                                <div className="space-y-2">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <span className="px-2.5 py-1 rounded-lg bg-[#01422e] text-[#ecac10] text-[11px] font-extrabold tracking-wide shadow-2xs">
+                                      {discountBadgeText}
+                                    </span>
+                                    <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-bold flex items-center gap-1 whitespace-nowrap">
+                                      <Clock className="w-3 h-3" />
+                                      <span>{formatRemainingValidity(c.expiryDate, couponNowMs)}</span>
+                                    </span>
+                                  </div>
+
+                                  <div>
+                                    <h4 className="font-serif font-bold text-sm text-[#01422e] dark:text-white leading-snug">
+                                      {c.title}
+                                    </h4>
+                                    {c.description && (
+                                      <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-0.5 leading-relaxed">
+                                        {c.description}
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-gray-600 dark:text-gray-400 pt-0.5">
+                                    <span className="font-semibold text-gray-700 dark:text-gray-300">
+                                      {minOrder > 0 ? `Min. Order: ₹${minOrder}` : 'No Minimum Order'}
+                                    </span>
+                                    <span>•</span>
+                                    <span>
+                                      Valid till: <strong className="text-gray-800 dark:text-gray-200">{formatCouponExpiry(c.expiryDate)}</strong>
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="pt-2.5 border-t border-dashed border-[#dfcbba] dark:border-emerald-900 flex items-center justify-between gap-2 flex-wrap">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyCouponCode(c.code)}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#121c17] border border-[#dfcbba] dark:border-emerald-800 text-xs font-mono font-extrabold text-[#01422e] dark:text-emerald-300 hover:bg-[#f7f2ea] transition cursor-pointer"
+                                    title="Copy Coupon Code"
+                                  >
+                                    <span>{c.code}</span>
+                                    {isCopied ? (
+                                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                    ) : (
+                                      <Copy className="w-3.5 h-3.5 text-gray-400" />
+                                    )}
+                                  </button>
+
+                                  {isApplied ? (
+                                    <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-[11px] font-bold">
+                                      <CheckCircle2 className="w-3.5 h-3.5" />
+                                      <span>Applied in Cart</span>
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleApplyCouponFromProfile(c)}
+                                      disabled={applyingCouponCode === c.code}
+                                      className="px-3.5 py-1.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-[#ecac10] text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                                    >
+                                      {applyingCouponCode === c.code
+                                        ? 'Applying...'
+                                        : cart.length > 0
+                                          ? 'Apply to Cart'
+                                          : isCopied
+                                            ? 'Copied!'
+                                            : 'Copy Code'}
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
 
                     {/* LEDGER TRANSACTION HISTORY */}

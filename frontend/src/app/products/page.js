@@ -17,7 +17,8 @@ function ProductsCatalogContent() {
   const bestsellerParam = searchParams.get('bestseller') || '';
   const sectionParam = searchParams.get('section') || '';
   const isBestsellerFilter = bestsellerParam === 'true' || bestsellerParam === '1' || sectionParam === 'bestseller';
-  const isNewArrivalFilter = sectionParam === 'new_arrival';
+  const isNewArrivalFilter = sectionParam === 'new_arrival' || sectionParam === 'new';
+  const isFeaturedFilter = sectionParam === 'featured';
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -29,6 +30,7 @@ function ProductsCatalogContent() {
   const [pageHeadings, setPageHeadings] = useState({
     productsPageTag: 'All Natural Certified',
     productsPageTitle: 'Our Pure Ayurvedic Pantry',
+    featuredTitle: 'Featured Products',
     bestSellingTitle: 'Best Selling Products',
     newArrivalsTitle: 'New Arrivals Fresh Harvest'
   });
@@ -69,6 +71,7 @@ function ProductsCatalogContent() {
             ...prev,
             productsPageTag: s.productsPageTag || prev.productsPageTag,
             productsPageTitle: s.productsPageTitle || prev.productsPageTitle,
+            featuredTitle: !s.bestsellersTitle || s.bestsellersTitle === 'Featured Bestsellers' ? prev.featuredTitle : s.bestsellersTitle,
             bestSellingTitle: s.bestSellingTitle || prev.bestSellingTitle,
             newArrivalsTitle: s.newArrivalsTitle || prev.newArrivalsTitle
           }));
@@ -207,11 +210,13 @@ function ProductsCatalogContent() {
         )
       : true;
 
-    const matchesSpecialSection = isBestsellerFilter
-      ? Boolean(p.isBestseller || p.isTopRated || p.salesCount > 0 || p.section === 'bestseller' || p.section === 'both' || (p.badge && p.badge.toUpperCase().includes('BESTSELLER')))
-      : isNewArrivalFilter
-        ? Boolean(p.isNewArrival || p.section === 'new_arrival' || p.section === 'both')
-        : true;
+    const matchesSpecialSection = isFeaturedFilter
+      ? (p.section === 'featured' || p.section === 'both' || ((!p.section || p.section === 'standard') && Boolean(p.featured)))
+      : isBestsellerFilter
+        ? (p.section === 'bestseller' || p.section === 'both' || ((!p.section || p.section === 'standard') && Boolean(p.isBestseller || p.isTopRated || p.salesCount > 0 || (p.badge && p.badge.toUpperCase().includes('BESTSELLER')))))
+        : isNewArrivalFilter
+          ? (p.section === 'new_arrival' || p.section === 'new' || p.section === 'both' || ((!p.section || p.section === 'standard') && Boolean(p.isNewArrival)))
+          : true;
 
     if (!searchTerm || !searchTerm.trim()) return matchesCategory && matchesSubCategory && matchesSpecialSection;
 
@@ -248,7 +253,7 @@ function ProductsCatalogContent() {
             {pageHeadings.productsPageTag || 'All Natural Certified'}
           </span>
           <h1 className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold mt-1 text-white">
-            {selectedCategory || (isBestsellerFilter ? (pageHeadings.bestSellingTitle || 'Best Selling Products') : isNewArrivalFilter ? (pageHeadings.newArrivalsTitle || 'New Arrivals Fresh Harvest') : (pageHeadings.productsPageTitle || 'Our Pure Ayurvedic Pantry'))}
+            {selectedCategory || (isFeaturedFilter ? (pageHeadings.featuredTitle || 'Featured Products') : isBestsellerFilter ? (pageHeadings.bestSellingTitle || 'Best Selling Products') : isNewArrivalFilter ? (pageHeadings.newArrivalsTitle || 'New Arrivals Fresh Harvest') : (pageHeadings.productsPageTitle || 'Our Pure Ayurvedic Pantry'))}
           </h1>
         </div>
       </div>
@@ -337,12 +342,12 @@ function ProductsCatalogContent() {
         {/* Left Side: Category Title / All Products Title with Item Count */}
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-serif font-bold text-sm sm:text-base text-[#01422e]">
-            {selectedCategory || (isBestsellerFilter ? (pageHeadings.bestSellingTitle || 'Best Selling Products') : isNewArrivalFilter ? (pageHeadings.newArrivalsTitle || 'New Arrivals Fresh Harvest') : 'All Products')}
+            {selectedCategory || (isFeaturedFilter ? (pageHeadings.featuredTitle || 'Featured Products') : isBestsellerFilter ? (pageHeadings.bestSellingTitle || 'Best Selling Products') : isNewArrivalFilter ? (pageHeadings.newArrivalsTitle || 'New Arrivals Fresh Harvest') : 'All Products')}
           </span>
           <span className="text-[10px] sm:text-xs text-gray-500 bg-agri-cream/60 px-2 py-0.5 rounded-full font-medium">
             {sorted.length} {sorted.length === 1 ? 'item' : 'items'}
           </span>
-          {(isBestsellerFilter || isNewArrivalFilter) && (
+          {(isFeaturedFilter || isBestsellerFilter || isNewArrivalFilter) && (
             <button
               type="button"
               onClick={handleClearCategory}
@@ -414,7 +419,7 @@ function ProductsCatalogContent() {
                 ? `Fresh pure staples for "${selectedCategory}" are currently being prepared and will be available soon.`
                 : 'Our authentic organic staples and farm-fresh harvest are currently being prepared and will be available here soon.'}
           </p>
-          {(searchTerm || selectedCategory || isBestsellerFilter || isNewArrivalFilter) && (
+          {(searchTerm || selectedCategory || isFeaturedFilter || isBestsellerFilter || isNewArrivalFilter) && (
             <button
               type="button"
               onClick={() => {

@@ -1108,10 +1108,20 @@ const Storage = {
     const unit = data.unit || '1 Unit';
     const origin = data.origin || 'Vedic Organic Certified Farms';
     const ingredients = data.ingredients || '100% Pure, Zero Chemicals, No Preservatives';
-    const section = data.section || (data.isBestseller ? 'bestseller' : data.isNewArrival ? 'new_arrival' : 'standard');
-    const isBestseller = Boolean(data.isBestseller || section === 'bestseller' || section === 'both');
-    const isNewArrival = Boolean(data.isNewArrival || section === 'new_arrival' || section === 'both');
-    const featured = Boolean(data.featured || isBestseller);
+    const section = data.section || (
+      data.isBestseller && data.isNewArrival
+        ? 'both'
+        : data.featured && !data.isBestseller && !data.isNewArrival
+        ? 'featured'
+        : data.isBestseller
+        ? 'bestseller'
+        : data.isNewArrival
+        ? 'new_arrival'
+        : 'standard'
+    );
+    const isBestseller = section === 'bestseller' || section === 'both';
+    const isNewArrival = section === 'new_arrival' || section === 'both';
+    const featured = section === 'featured' || section === 'both';
 
     // Strip any staff-fabricated rating fields
     const sanitizedData = { ...data };
@@ -1265,12 +1275,22 @@ const Storage = {
     if (sanitizedData.stock !== undefined) {
       sanitizedData.inStock = Number(sanitizedData.stock) > 0;
     }
-    if (sanitizedData.section !== undefined || sanitizedData.isBestseller !== undefined || sanitizedData.isNewArrival !== undefined) {
-      const section = sanitizedData.section || (sanitizedData.isBestseller ? 'bestseller' : sanitizedData.isNewArrival ? 'new_arrival' : 'standard');
+    if (sanitizedData.section !== undefined || sanitizedData.isBestseller !== undefined || sanitizedData.isNewArrival !== undefined || sanitizedData.featured !== undefined) {
+      const section = sanitizedData.section || (
+        sanitizedData.isBestseller && sanitizedData.isNewArrival
+          ? 'both'
+          : sanitizedData.featured && !sanitizedData.isBestseller && !sanitizedData.isNewArrival
+          ? 'featured'
+          : sanitizedData.isBestseller
+          ? 'bestseller'
+          : sanitizedData.isNewArrival
+          ? 'new_arrival'
+          : 'standard'
+      );
       sanitizedData.section = section;
-      sanitizedData.isBestseller = Boolean(sanitizedData.isBestseller || section === 'bestseller' || section === 'both');
-      sanitizedData.isNewArrival = Boolean(sanitizedData.isNewArrival || section === 'new_arrival' || section === 'both');
-      if (sanitizedData.isBestseller) sanitizedData.featured = true;
+      sanitizedData.featured = section === 'featured' || section === 'both';
+      sanitizedData.isBestseller = section === 'bestseller' || section === 'both';
+      sanitizedData.isNewArrival = section === 'new_arrival' || section === 'both';
     }
     if (sanitizedData.benefits && typeof sanitizedData.benefits === 'string') {
       sanitizedData.benefits = sanitizedData.benefits.split(',').map((s) => s.trim()).filter(Boolean);
@@ -3038,11 +3058,11 @@ const Storage = {
         for (const key of allowedKeys) {
           if (data[key] !== undefined) {
             if (key === 'freeDeliveryThreshold') {
-              settings[key] = Number(data[key]);
+              settings.set(key, Number(data[key]));
             } else if (key === 'feedbackSectionVisible') {
-              settings[key] = Boolean(data[key]);
+              settings.set(key, Boolean(data[key]));
             } else {
-              settings[key] = data[key];
+              settings.set(key, data[key]);
             }
           }
         }

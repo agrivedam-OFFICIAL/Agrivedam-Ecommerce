@@ -5,6 +5,7 @@ const Storage = require('../services/storage');
 const { protect, adminOnly, headOnly, requirePermission } = require('../middleware/authMiddleware');
 const { hasEffectivePermission } = require('../utils/rbac');
 const { createRazorpayOrder, verifyRazorpaySignature } = require('../services/razorpayService');
+const { validateAndCalculateCoupon, incrementCouponUsage } = require('../utils/couponHelper');
 
 // @route POST /api/orders (Create order)
 router.post('/', protect, async (req, res) => {
@@ -49,13 +50,35 @@ router.post('/', protect, async (req, res) => {
     const toPaise = (v) => Math.max(0, Math.round((Number(v || 0) + Number.EPSILON) * 100));
     const fromPaise = (p) => Math.round(p) / 100;
 
+    const itemSubtotalsPaise = items.map((it) => toPaise(it.price) * Math.max(1, Number(it.quantity) || 1));
+    const serverSubtotalPaise = itemSubtotalsPaise.reduce((acc, p) => acc + p, 0);
+
+    // Server-side DB validation & real-time calculation for couponCode
+    let validatedCoupon = null;
+    let verifiedCouponPaise = 0;
+    const cleanCouponCode = String(couponCode || '').trim().toUpperCase();
+    if (cleanCouponCode) {
+      const couponCheck = await validateAndCalculateCoupon({
+        code: cleanCouponCode,
+        subtotalPaise: serverSubtotalPaise,
+        email: customerDetails?.email || req.user?.email || '',
+      });
+      if (!couponCheck.valid) {
+        return res.status(couponCheck.status || 400).json({
+          success: false,
+          message: couponCheck.message || 'Coupon is invalid or has expired.',
+        });
+      }
+      validatedCoupon = couponCheck;
+      verifiedCouponPaise = couponCheck.discountPaise;
+    }
+
     // If multiple items are in cart, create distinct orders with exact 1-paise integer remainder distribution
     if (items.length > 1) {
       const createdOrders = [];
-      const itemSubtotalsPaise = items.map((it) => toPaise(it.price) * Math.max(1, Number(it.quantity) || 1));
-      const totalCartSubtotalPaise = itemSubtotalsPaise.reduce((acc, p) => acc + p, 0);
+      const totalCartSubtotalPaise = serverSubtotalPaise;
 
-      let remainingCouponPaise = Math.min(totalCartSubtotalPaise, toPaise(discountAmount));
+      let remainingCouponPaise = Math.min(totalCartSubtotalPaise, verifiedCouponPaise);
       let remainingComboPaise = Math.min(
         Math.max(0, totalCartSubtotalPaise - remainingCouponPaise),
         toPaise(comboDiscountAmount)
@@ -106,7 +129,7 @@ router.post('/', protect, async (req, res) => {
           appliedComboOffers: i === 0 && Array.isArray(appliedComboOffers) ? appliedComboOffers : [],
           deliveryCharge: fromPaise(itemDelPaise),
           walletAmountApplied: fromPaise(itemWalletPaise),
-          couponCode: couponCode || '',
+          couponCode: validatedCoupon ? validatedCoupon.coupon.code : '',
           totalAmount: fromPaise(itemTotalPaise),
           paymentMethod: resolvedMethod,
           paymentStatus: paymentStatus || (resolvedMethod === 'COD' ? 'Pending' : 'Completed'),
@@ -119,6 +142,10 @@ router.post('/', protect, async (req, res) => {
         createdOrders.push(singleOrder);
       }
 
+      if (validatedCoupon?.couponDoc?._id) {
+        await incrementCouponUsage(validatedCoupon.couponDoc._id);
+      }
+
       return res.status(201).json({
         success: true,
         message: `${createdOrders.length} item orders placed successfully with unique consignment IDs!`,
@@ -127,10 +154,10 @@ router.post('/', protect, async (req, res) => {
       });
     }
 
-    const singleSubPaise = (subtotal !== undefined && subtotal !== null)
-      ? toPaise(subtotal)
-      : items.reduce((acc, it) => acc + toPaise(it.price) * Math.max(1, Number(it.quantity) || 1), 0);
-    const singleCouponPaise = Math.min(singleSubPaise, toPaise(discountAmount));
+    const singleSubPaise = serverSubtotalPaise > 0
+      ? serverSubtotalPaise
+      : toPaise(subtotal);
+    const singleCouponPaise = Math.min(singleSubPaise, verifiedCouponPaise);
     const singleComboPaise = Math.min(Math.max(0, singleSubPaise - singleCouponPaise), toPaise(comboDiscountAmount));
     const singleDelPaise = toPaise(deliveryCharge);
     const singleGrossPaise = Math.max(0, singleSubPaise - singleCouponPaise - singleComboPaise) + singleDelPaise;
@@ -147,7 +174,7 @@ router.post('/', protect, async (req, res) => {
       appliedComboOffers: Array.isArray(appliedComboOffers) ? appliedComboOffers : [],
       deliveryCharge: fromPaise(singleDelPaise),
       walletAmountApplied: fromPaise(singleWalletPaise),
-      couponCode: couponCode || '',
+      couponCode: validatedCoupon ? validatedCoupon.coupon.code : '',
       totalAmount: fromPaise(computedSingleTotalPaise),
       paymentMethod: resolvedMethod,
       paymentStatus: paymentStatus || (resolvedMethod === 'COD' ? 'Pending' : 'Completed'),
@@ -157,6 +184,9 @@ router.post('/', protect, async (req, res) => {
     };
 
     const newOrder = await Storage.createOrder(orderData);
+    if (validatedCoupon?.couponDoc?._id) {
+      await incrementCouponUsage(validatedCoupon.couponDoc._id);
+    }
     return res.status(201).json({
       success: true,
       message: 'Order placed successfully! Consignment initiated.',

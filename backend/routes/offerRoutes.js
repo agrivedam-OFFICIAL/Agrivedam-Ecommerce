@@ -7,6 +7,7 @@ const { protect, adminOnly, requirePermission } = require('../middleware/authMid
 // @desc  Get special offer banner & review display settings
 router.get('/', async (req, res) => {
   try {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     const settings = await Storage.getOfferSettings();
     return res.json({ success: true, settings: settings || null });
   } catch (err) {

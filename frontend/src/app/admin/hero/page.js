@@ -53,7 +53,7 @@ export default function AdminHeroPage() {
     categoriesSubtitle: 'Explore our range of pure & organic essentials',
 
     bestsellersTag: 'Farm-Fresh Essentials',
-    bestsellersTitle: 'Featured Bestsellers',
+    bestsellersTitle: 'Featured Products',
     bestsellersSubtitle: 'Hand-picked customer favorites, freshly packed and delivered direct from pure Vedic farms',
 
     bestSellingTag: 'Top Rated by Families',
@@ -150,7 +150,7 @@ export default function AdminHeroPage() {
           categoriesTitle: s.categoriesTitle || prev.categoriesTitle,
           categoriesSubtitle: s.categoriesSubtitle || prev.categoriesSubtitle,
           bestsellersTag: s.bestsellersTag || prev.bestsellersTag,
-          bestsellersTitle: s.bestsellersTitle || prev.bestsellersTitle,
+          bestsellersTitle: !s.bestsellersTitle || s.bestsellersTitle === 'Featured Bestsellers' ? prev.bestsellersTitle : s.bestsellersTitle,
           bestsellersSubtitle: s.bestsellersSubtitle || prev.bestsellersSubtitle,
           bestSellingTag: s.bestSellingTag || prev.bestSellingTag,
           bestSellingTitle: s.bestSellingTitle || prev.bestSellingTitle,
@@ -836,12 +836,12 @@ export default function AdminHeroPage() {
               </div>
             </div>
 
-            {/* Section 1: Featured Bestsellers */}
+            {/* Section 1: Featured Products */}
             <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
                 <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
-                  Section 1: Featured Bestsellers
+                  Section 1: Featured Products
                 </h4>
               </div>
 
@@ -863,7 +863,7 @@ export default function AdminHeroPage() {
                     type="text"
                     value={headings.bestsellersTitle}
                     onChange={(e) => setHeadings(prev => ({ ...prev, bestsellersTitle: e.target.value }))}
-                    placeholder="e.g. Featured Bestsellers"
+                    placeholder="e.g. Featured Products"
                     className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
                   />
                 </div>

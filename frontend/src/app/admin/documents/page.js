@@ -129,32 +129,20 @@ export default function AdminDocumentsPage() {
   const [savingCorporateInfo, setSavingCorporateInfo] = useState(false);
   const [corporateEditorOpen, setCorporateEditorOpen] = useState(true);
 
+  const mergeCorporateSettings = (prev, s) => {
+    if (!s) return prev;
+    const next = { ...prev };
+    Object.keys(DEFAULT_CORPORATE_INFO).forEach((k) => {
+      if (s[k] !== undefined && s[k] !== null) next[k] = s[k];
+    });
+    return next;
+  };
+
   const loadCorporateSettings = useCallback(async () => {
     try {
       const offerRes = await api.getOfferSettings();
       if (offerRes && offerRes.success && offerRes.settings) {
-        const s = offerRes.settings;
-        setCorporateInfo((prev) => ({
-          corporateBadge: s.corporateBadge || prev.corporateBadge,
-          corporateTitle: s.corporateTitle || prev.corporateTitle,
-          corporateSubtitle: s.corporateSubtitle || prev.corporateSubtitle,
-          corporateMetric1Title: s.corporateMetric1Title || prev.corporateMetric1Title,
-          corporateMetric1Desc: s.corporateMetric1Desc || prev.corporateMetric1Desc,
-          corporateMetric2Title: s.corporateMetric2Title || prev.corporateMetric2Title,
-          corporateMetric2Desc: s.corporateMetric2Desc || prev.corporateMetric2Desc,
-          corporateMetric3Title: s.corporateMetric3Title || prev.corporateMetric3Title,
-          corporateMetric3Desc: s.corporateMetric3Desc || prev.corporateMetric3Desc,
-          corporateName: s.corporateName || prev.corporateName,
-          corporateAddress: s.corporateAddress || prev.corporateAddress,
-          corporateCin: s.corporateCin || prev.corporateCin,
-          corporateFssai: s.corporateFssai || prev.corporateFssai,
-          corporateGstin: s.corporateGstin || prev.corporateGstin,
-          corporateCategory: s.corporateCategory || prev.corporateCategory,
-          corporateB2bTag: s.corporateB2bTag || prev.corporateB2bTag,
-          corporateB2bTitle: s.corporateB2bTitle || prev.corporateB2bTitle,
-          corporateB2bDesc: s.corporateB2bDesc || prev.corporateB2bDesc,
-          corporateB2bBtnText: s.corporateB2bBtnText || prev.corporateB2bBtnText,
-        }));
+        setCorporateInfo((prev) => mergeCorporateSettings(prev, offerRes.settings));
       }
     } catch (err) {
       console.error('Failed to load corporate info settings:', err);
@@ -167,6 +155,9 @@ export default function AdminDocumentsPage() {
       setSavingCorporateInfo(true);
       const res = await api.updateOfferSettings(corporateInfo);
       if (res && res.success) {
+        if (res.settings) {
+          setCorporateInfo((prev) => mergeCorporateSettings(prev, res.settings));
+        }
         setFeedback({ text: 'Corporate Info page details updated live!', type: 'success' });
       } else {
         setFeedback({ text: res?.message || 'Failed to save Corporate Info settings.', type: 'error' });

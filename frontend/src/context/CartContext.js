@@ -272,9 +272,10 @@ export function CartProvider({ children }) {
     cart.reduce((totalPaise, item) => totalPaise + toPaise(item.price) * (Number(item.quantity) || 1), 0)
   );
 
-  // Live-recalculate applied coupon discount whenever cart subtotal changes (supports percentage & minOrderValue checks)
+  // Live-recalculate applied coupon discount whenever cart subtotal changes (supports percentage, minOrderValue & expiry checks)
   const appliedCouponCode = appliedCoupon?.code || '';
   const appliedCouponDiscount = Number(appliedCoupon?.appliedDiscount || 0);
+  const appliedCouponExpiry = appliedCoupon?.expiryDate || '';
   useEffect(() => {
     if (!appliedCouponCode) return;
     if (!Array.isArray(cart) || cart.length === 0 || cartSubtotal <= 0) {
@@ -282,6 +283,15 @@ export function CartProvider({ children }) {
       if (user) {
         api.updateAppliedCoupon(null).catch(() => {});
       }
+      return;
+    }
+
+    if (appliedCouponExpiry && new Date(appliedCouponExpiry).getTime() <= Date.now()) {
+      setAppliedCouponState(null);
+      if (user) {
+        api.updateAppliedCoupon(null).catch(() => {});
+      }
+      showNotification(`Coupon ${appliedCouponCode} has expired and was removed.`);
       return;
     }
 
@@ -294,7 +304,7 @@ export function CartProvider({ children }) {
       if (cancelled) return;
       if (res && res.success && res.coupon) {
         const nextDisc = Number(res.coupon.appliedDiscount || 0);
-        if (Math.abs(nextDisc - appliedCouponDiscount) > 0.009) {
+        if (Math.abs(nextDisc - appliedCouponDiscount) > 0.009 || (!appliedCouponExpiry && res.coupon.expiryDate)) {
           setAppliedCouponState(res.coupon);
           if (user) {
             api.updateAppliedCoupon(res.coupon).catch(() => {});
@@ -312,7 +322,30 @@ export function CartProvider({ children }) {
     }).catch(() => {});
 
     return () => { cancelled = true; };
-  }, [cartSubtotal, cart.length, appliedCouponCode, appliedCouponDiscount, user]);
+  }, [cartSubtotal, cart.length, appliedCouponCode, appliedCouponDiscount, appliedCouponExpiry, user]);
+
+  // Auto-remove applied coupon the exact moment its expiryDate passes
+  useEffect(() => {
+    if (!appliedCouponCode || !appliedCouponExpiry) return;
+    const msLeft = new Date(appliedCouponExpiry).getTime() - Date.now();
+    if (msLeft <= 0) {
+      setAppliedCouponState(null);
+      if (user) {
+        api.updateAppliedCoupon(null).catch(() => {});
+      }
+      showNotification(`Coupon ${appliedCouponCode} has expired and was removed.`);
+      return;
+    }
+    if (msLeft > 2147483647) return;
+    const timer = setTimeout(() => {
+      setAppliedCouponState(null);
+      if (user) {
+        api.updateAppliedCoupon(null).catch(() => {});
+      }
+      showNotification(`Coupon ${appliedCouponCode} has expired and was removed.`);
+    }, msLeft);
+    return () => clearTimeout(timer);
+  }, [appliedCouponCode, appliedCouponExpiry, user]);
 
   return (
     <CartContext.Provider
