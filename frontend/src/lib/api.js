@@ -284,6 +284,8 @@ export const api = {
     return fetchAPI(`/admin/activity-logs${qs ? `?${qs}` : ''}`);
   },
   attemptModifyActivityLog: (id = '0') => fetchAPI(`/admin/activity-logs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  deleteAdminActivityLog: (id) => fetchAPI(`/admin/activity-logs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  deleteAllAdminActivityLogs: () => fetchAPI('/admin/activity-logs', { method: 'DELETE' }),
 
   // Module 01: Admin Hierarchy, Custom Categories, Permission Matrix & Security Governance
   getAccessMatrixSchema: () => fetchAPI('/admin/access/matrix-schema'),
@@ -315,6 +317,7 @@ export const api = {
   // Hero Slider
   getHeroSlides: () => fetchAPI('/hero'),
   updateHeroSlide: (slideNumber, data) => fetchAPI(`/hero/${slideNumber}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteHeroSlide: (slideNumber) => fetchAPI(`/hero/${slideNumber}`, { method: 'DELETE' }),
 
   // About Content
   getAboutContent: (mode = '') => fetchAPI(`/about${mode ? `?mode=${encodeURIComponent(mode)}` : ''}`),
@@ -445,6 +448,7 @@ export const api = {
   inspectReturn: (id, data) => fetchAPI(`/returns/${encodeURIComponent(id)}/inspection`, { method: 'PUT', body: JSON.stringify(data) }),
   processReturnRefund: (id, data) => fetchAPI(`/returns/${encodeURIComponent(id)}/refund`, { method: 'POST', body: JSON.stringify(data) }),
   createReturnReplacement: (id) => fetchAPI(`/returns/${encodeURIComponent(id)}/replacement`, { method: 'POST' }),
+  deleteReturnRequest: (id) => fetchAPI(`/returns/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // Module 05: Company Documents (Chunked PDF uploads & Public/Private Governance)
   getPublicCompanyDocuments: (params = {}) => {

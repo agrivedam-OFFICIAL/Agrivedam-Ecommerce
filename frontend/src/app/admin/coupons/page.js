@@ -11,6 +11,8 @@ import {
   Tag,
   Plus,
   Trash2,
+  Edit,
+  X,
   CheckCircle2,
   AlertCircle,
   Clock,
@@ -63,6 +65,7 @@ export default function AdminCouponsPage() {
   const [targetType, setTargetType] = useState('all');
   const [assignedUsers, setAssignedUsers] = useState('');
   const [validityDays, setValidityDays] = useState(7);
+  const [editingCouponId, setEditingCouponId] = useState(null);
   const [creating, setCreating] = useState(false);
   const [couponFeedback, setCouponFeedback] = useState({ text: '', type: '' });
 
@@ -159,20 +162,30 @@ export default function AdminCouponsPage() {
         validityDays: Number(validityDays) || 7
       };
 
-      const res = await api.createCoupon(payload);
+      const res = editingCouponId
+        ? await api.updateCoupon(editingCouponId, payload)
+        : await api.createCoupon(payload);
       if (res && res.success) {
-        setCouponFeedback({ text: `Coupon "${payload.code}" created and activated successfully!`, type: 'success' });
+        setCouponFeedback({
+          text: editingCouponId
+            ? `Coupon "${payload.code}" updated successfully!`
+            : `Coupon "${payload.code}" created and activated successfully!`,
+          type: 'success',
+        });
+        setEditingCouponId(null);
         // Reset form
         setCode('');
         setTitle('');
         setDescription('');
+        setDiscountType('flat');
         setDiscountAmount('');
         setMinOrderValue('');
+        setTargetType('all');
         setAssignedUsers('');
         setValidityDays(7);
         loadData();
       } else {
-        setCouponFeedback({ text: res?.message || 'Failed to create coupon', type: 'error' });
+        setCouponFeedback({ text: res?.message || (editingCouponId ? 'Failed to update coupon' : 'Failed to create coupon'), type: 'error' });
       }
     } catch (err) {
       setCouponFeedback({ text: 'Server error creating coupon', type: 'error' });
@@ -181,11 +194,32 @@ export default function AdminCouponsPage() {
     }
   };
 
+  // Start editing a coupon
+  const handleEditCoupon = (coupon) => {
+    setEditingCouponId(coupon._id);
+    setCode(coupon.code || '');
+    setTitle(coupon.title || '');
+    setDescription(coupon.description || '');
+    setDiscountType(coupon.discountType || 'flat');
+    setDiscountAmount(String(coupon.discountAmount ?? ''));
+    setMinOrderValue(String(coupon.minOrderValue ?? ''));
+    setTargetType(coupon.targetType === 'specific' ? 'specific' : 'all');
+    setAssignedUsers(Array.isArray(coupon.assignedUsers) ? coupon.assignedUsers.join(', ') : '');
+    setValidityDays(Number(coupon.validityDays) || 7);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 280, behavior: 'smooth' });
+    }
+  };
+
   // Toggle active status
   const handleToggleActive = async (coupon) => {
     try {
       const res = await api.updateCoupon(coupon._id, { isActive: !coupon.isActive });
       if (res && res.success) {
+        setCouponFeedback({
+          text: `Coupon "${coupon.code}" ${!coupon.isActive ? 'activated' : 'disabled'} successfully!`,
+          type: 'success',
+        });
         loadData();
       }
     } catch (e) {
@@ -211,6 +245,9 @@ export default function AdminCouponsPage() {
       const res = await api.deleteCoupon(deleteConfirm.couponId);
       if (res && res.success) {
         setCoupons((prev) => prev.filter((c) => c._id !== deleteConfirm.couponId));
+        setCouponFeedback({ text: `Coupon "${deleteConfirm.couponCode}" deleted successfully!`, type: 'success' });
+      } else {
+        setCouponFeedback({ text: res?.message || 'Failed to delete coupon.', type: 'error' });
       }
     } catch (e) {
       console.error('Error deleting coupon:', e);
@@ -385,8 +422,8 @@ export default function AdminCouponsPage() {
           </form>
         </div>
 
-        {/* SECTION 2: CREATE NEW COUPON */}
-        {canAddCoupons && (
+        {/* SECTION 2: CREATE / EDIT COUPON */}
+        {(canAddCoupons || (canEditCoupons && editingCouponId)) && (
         <div className="bg-white p-6 sm:p-8 rounded-3xl border border-[#dfcbba] shadow-xs space-y-5 print:hidden">
           <div className="flex items-center gap-3 pb-4 border-b border-gray-100">
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-800">
@@ -394,7 +431,7 @@ export default function AdminCouponsPage() {
             </div>
             <div>
               <h2 className="font-serif font-bold text-base sm:text-lg text-[#01422e]">
-                Generate New Discount Coupon
+                {editingCouponId ? `Edit Discount Coupon (${code})` : 'Generate New Discount Coupon'}
               </h2>
               <p className="text-xs text-gray-500">
                 Create a voucher code with flat ₹ or % discount, validity in days, and optional user assignment.
@@ -561,15 +598,40 @@ export default function AdminCouponsPage() {
               />
             </div>
 
-            <div className="pt-2">
+            <div className="pt-2 flex flex-wrap items-center gap-3">
               <button
                 type="submit"
                 disabled={creating}
                 className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold text-xs rounded-xl shadow-md transition cursor-pointer disabled:opacity-50"
               >
                 <Plus className="w-4 h-4" />
-                <span>{creating ? 'Generating...' : 'Generate & Activate Coupon'}</span>
+                <span>
+                  {creating
+                    ? (editingCouponId ? 'Updating...' : 'Generating...')
+                    : (editingCouponId ? 'Update Coupon' : 'Generate & Activate Coupon')}
+                </span>
               </button>
+              {editingCouponId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingCouponId(null);
+                    setCode('');
+                    setTitle('');
+                    setDescription('');
+                    setDiscountType('flat');
+                    setDiscountAmount('');
+                    setMinOrderValue('');
+                    setTargetType('all');
+                    setAssignedUsers('');
+                    setValidityDays(7);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs rounded-xl transition cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Cancel Edit</span>
+                </button>
+              )}
             </div>
           </form>
         </div>
@@ -731,16 +793,28 @@ export default function AdminCouponsPage() {
                           </button>
                         </td>
                         <td className="py-3 px-4 text-center print:hidden">
-                          {canDeleteCoupons && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteCoupon(coupon._id, coupon.code)}
-                              className="p-1.5 text-gray-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition cursor-pointer"
-                              title="Delete coupon"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
+                          <div className="inline-flex items-center justify-center gap-1">
+                            {canEditCoupons && (
+                              <button
+                                type="button"
+                                onClick={() => handleEditCoupon(coupon)}
+                                className="p-1.5 text-blue-600 hover:text-blue-800 rounded-lg hover:bg-blue-50 transition cursor-pointer"
+                                title="Edit coupon"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </button>
+                            )}
+                            {canDeleteCoupons && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCoupon(coupon._id, coupon.code)}
+                                className="p-1.5 text-gray-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                                title="Delete coupon"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );

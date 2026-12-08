@@ -2006,6 +2006,48 @@ const ReturnService = {
     await this.syncOrderReturnFields(saved);
     return { matched: true, duplicateIgnored: false, returnRequest: saved };
   },
+
+  async deleteReturnRequest(idOrNum, actor = {}) {
+    const doc = await this.findReturnByIdOrNumber(idOrNum);
+    if (!doc) {
+      const err = new Error('Return request not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (getIsConnected()) {
+      try {
+        if (mongoose.isValidObjectId(doc._id)) {
+          await ReturnRequestModel.findByIdAndDelete(doc._id);
+        } else {
+          await ReturnRequestModel.findOneAndDelete({ returnNumber: doc.returnNumber });
+        }
+      } catch (e) {
+        console.warn('ReturnService DB delete warning:', e.message);
+      }
+    }
+
+    const localDB = Storage._getLocalDB();
+    if (Array.isArray(localDB.returnRequests)) {
+      localDB.returnRequests = localDB.returnRequests.filter(
+        (r) => String(r._id) !== String(doc._id) && String(r.returnNumber) !== String(doc.returnNumber)
+      );
+      Storage._saveLocalDB();
+    }
+
+    await Storage.logAdminActivity({
+      actionType: 'RETURN_CASE_DELETED',
+      actorId: String(actor._id || actor.id || ''),
+      actorName: actor.name || 'Admin',
+      actorRole: actor.role || 'admin',
+      entityType: 'ReturnRequest',
+      entityId: String(doc._id || ''),
+      entityRef: doc.returnNumber || String(idOrNum),
+      summary: `Deleted ${doc.caseType === 'rto' ? 'RTO' : 'Return'} case ${doc.returnNumber || idOrNum}`,
+    }).catch(() => {});
+
+    return true;
+  },
 };
 
 module.exports = ReturnService;

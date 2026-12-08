@@ -185,11 +185,39 @@ async function rejectAuditTamper(req, res) {
     message: 'Access Denied: Activity logs are strictly append-only and cannot be edited or erased.',
   });
 }
+// @route DELETE /api/admin/activity-logs (Delete all activity logs)
+router.delete('/activity-logs', protect, adminOnly, requirePermission('settings', 'delete'), async (req, res) => {
+  try {
+    const deletedCount = await Storage.deleteAllAdminActivityLogs();
+    return res.json({
+      success: true,
+      deletedCount,
+      message: 'All activity logs deleted successfully!',
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route DELETE /api/admin/activity-logs/:id (Delete single activity log)
+router.delete('/activity-logs/:id', protect, adminOnly, requirePermission('settings', 'delete'), async (req, res) => {
+  try {
+    const ok = await Storage.deleteAdminActivityLog(req.params.id);
+    if (!ok) {
+      return res.status(404).json({ success: false, message: 'Activity log not found.' });
+    }
+    return res.json({
+      success: true,
+      message: 'Activity log deleted successfully!',
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 router.put('/activity-logs', protect, adminOnly, rejectAuditTamper);
 router.put('/activity-logs/:id', protect, adminOnly, rejectAuditTamper);
 router.patch('/activity-logs/:id', protect, adminOnly, rejectAuditTamper);
-router.delete('/activity-logs', protect, adminOnly, rejectAuditTamper);
-router.delete('/activity-logs/:id', protect, adminOnly, rejectAuditTamper);
 
 // @route GET /api/admin/delivery-settings
 router.get('/delivery-settings', async (req, res) => {

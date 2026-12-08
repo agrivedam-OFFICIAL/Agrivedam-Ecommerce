@@ -182,4 +182,14 @@ router.post('/:id/replacement', protect, adminOnly, requirePermission('returns',
   }
 });
 
+// @route DELETE /api/returns/:id (Admin deletes a return/RTO case)
+router.delete('/:id', protect, adminOnly, requirePermission('returns', 'delete'), async (req, res) => {
+  try {
+    await ReturnService.deleteReturnRequest(req.params.id, req.user);
+    return res.json({ success: true, message: 'Return case deleted successfully!' });
+  } catch (error) {
+    return handleErr(res, error);
+  }
+});
+
 module.exports = router;

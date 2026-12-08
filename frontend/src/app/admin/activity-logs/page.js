@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import AdminHeader from '../../../components/AdminHeader';
+import FeedbackBanner from '../../../components/FeedbackBanner';
+import ConfirmModal from '../../../components/ConfirmModal';
 import { api } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
 import {
@@ -14,6 +16,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   XCircle,
+  Trash2,
 } from 'lucide-react';
 
 const OUTCOME_BADGES = {
@@ -65,10 +68,14 @@ function getActionHeadline(log) {
 }
 
 export default function AdminActivityLogsPage() {
-  const { isHead } = useAuth();
+  const { isHead, canPerformAction } = useAuth();
+  const canDeleteLogs = isHead || canPerformAction('settings', 'delete');
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [scope, setScope] = useState('all');
+  const [feedback, setFeedback] = useState({ text: '', type: '' });
+  const [deleteTarget, setDeleteTarget] = useState(null); // { mode: 'single' | 'all', id?, label }
+  const [deleting, setDeleting] = useState(false);
 
   const [actionType, setActionType] = useState('all');
   const [moduleFilter, setModuleFilter] = useState('all');
@@ -115,38 +122,77 @@ export default function AdminActivityLogsPage() {
     }).catch(() => {});
   }, [isHead]);
 
+  const confirmDeleteLogs = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res =
+        deleteTarget.mode === 'all'
+          ? await api.deleteAllAdminActivityLogs()
+          : await api.deleteAdminActivityLog(deleteTarget.id);
+      if (res?.success) {
+        setFeedback({
+          text: deleteTarget.mode === 'all' ? 'All activity logs deleted successfully!' : 'Activity log deleted successfully!',
+          type: 'success',
+        });
+        setDeleteTarget(null);
+        await loadLogs();
+      } else {
+        setFeedback({ text: res?.message || 'Failed to delete activity log(s).', type: 'error' });
+      }
+    } catch (err) {
+      setFeedback({ text: err?.message || 'Error deleting activity log(s).', type: 'error' });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <>
       <AdminHeader
         title="Activity & Security Audit Logs"
         subtitle={
           isHead
-            ? 'Tamper-resistant append-only trail of every Head & Manager action, permission change & denied attempt'
-            : 'Read-only record of your own administrative activity'
+            ? 'Trail of every Head & Manager action, permission change & denied attempt'
+            : 'Record of your own administrative activity'
         }
       />
 
       <main className="p-4 sm:p-6 lg:p-8 space-y-5">
-        {/* Tamper-Resistant Notice Banner */}
+        <FeedbackBanner feedback={feedback} onClose={() => setFeedback({ text: '', type: '' })} />
+
+        {/* Audit Notice Banner */}
         <div className="bg-[#01422e] text-white rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-start gap-3 text-xs">
             <Lock className="w-5 h-5 text-agri-gold shrink-0 mt-0.5" />
             <div>
               <p className="font-bold text-white">
-                Append-Only &amp; Tamper-Resistant Audit Ledger ({scope === 'all' ? 'All Staff Scope' : 'Own Activity Only'})
+                Security &amp; Activity Audit Ledger ({scope === 'all' ? 'All Staff Scope' : 'Own Activity Only'})
               </p>
               <p className="text-white/80 text-[11px] mt-0.5">
-                Audit records include event IDs, before/after state snapshots, and outcomes. Editing or erasing history is permanently disabled; passwords and OTPs are never logged.
+                Audit records include event IDs, before/after state snapshots, and outcomes; passwords and OTPs are never logged.
               </p>
             </div>
           </div>
-          <button
-            onClick={loadLogs}
-            className="px-3.5 py-2 rounded-xl bg-agri-gold text-[#01422e] text-xs font-extrabold flex items-center gap-1.5 self-start sm:self-center cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
+          <div className="flex items-center gap-2 self-start sm:self-center">
+            {canDeleteLogs && logs.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setDeleteTarget({ mode: 'all', label: `all ${logs.length} activity logs` })}
+                className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition shadow-xs"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete All Logs</span>
+              </button>
+            )}
+            <button
+              onClick={loadLogs}
+              className="px-3.5 py-2 rounded-xl bg-agri-gold text-[#01422e] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
 
         {/* Rich Multi-Facet Filter Bar (Date range, Actor, Module, Action, Outcome, Search) */}
@@ -263,6 +309,22 @@ export default function AdminActivityLogsPage() {
                         {log.eventId && <span className="text-[10px] bg-stone-100 px-1.5 py-0.5 rounded text-stone-600">{log.eventId}</span>}
                         <Clock className="w-3 h-3" />
                         <span>{log.createdAt ? new Date(log.createdAt).toLocaleString('en-IN') : ''}</span>
+                        {canDeleteLogs && (log._id || log.eventId) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleteTarget({
+                                mode: 'single',
+                                id: log._id || log.eventId,
+                                label: getActionHeadline(log) || log.eventId || 'this log',
+                              })
+                            }
+                            className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition cursor-pointer ml-1"
+                            title="Delete Log"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -301,6 +363,21 @@ export default function AdminActivityLogsPage() {
             </div>
           )}
         </div>
+
+        <ConfirmModal
+          isOpen={Boolean(deleteTarget)}
+          title={deleteTarget?.mode === 'all' ? 'Delete All Activity Logs' : 'Delete Activity Log'}
+          message={
+            deleteTarget?.mode === 'all'
+              ? 'Are you sure you want to permanently delete all activity logs from the database?'
+              : `Are you sure you want to delete activity log "${deleteTarget?.label || ''}"?`
+          }
+          confirmText={deleteTarget?.mode === 'all' ? 'Delete All Logs' : 'Delete Log'}
+          cancelText="Cancel"
+          loading={deleting}
+          onConfirm={confirmDeleteLogs}
+          onCancel={() => setDeleteTarget(null)}
+        />
       </main>
     </>
   );
