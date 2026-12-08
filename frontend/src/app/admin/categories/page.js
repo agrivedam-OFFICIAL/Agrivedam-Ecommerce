@@ -467,6 +467,9 @@ export default function AdminCategoriesPage() {
                       Uploading category photo to server...
                     </p>
                   )}
+                  <p className="text-[10.5px] text-amber-800 mt-1.5 font-medium">
+                    <strong>Note:</strong> Recommended Image Size: <strong>800 × 800 px</strong> (1:1 Square) or <strong>900 × 1200 px</strong> (3:4), JPG / PNG / WebP, max 5 MB.
+                  </p>
                 </div>
 
                 <div className="pt-1">

@@ -88,6 +88,8 @@ export default function AccessControlPage() {
   const [activeTab, setActiveTab] = useState('directory');
   const [loading, setLoading] = useState(true);
   const [showManagerPassword, setShowManagerPassword] = useState(false);
+  const [showHeadCurrentPassword, setShowHeadCurrentPassword] = useState(false);
+  const [showNewHeadPassword, setShowNewHeadPassword] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
 
   useEffect(() => {
@@ -1300,13 +1302,24 @@ export default function AccessControlPage() {
               <div>
                 <label className="block font-bold text-stone-700 mb-1">Your Current Head Password (Re-auth) *</label>
                 <div className="flex gap-2">
-                  <input
-                    type="password"
-                    value={headForm.currentPassword}
-                    onChange={(e) => setHeadForm((p) => ({ ...p, currentPassword: e.target.value }))}
-                    className="flex-1 px-3 py-2 rounded-xl border border-[#dfcbba]"
-                    required
-                  />
+                  <div className="relative flex-1">
+                    <input
+                      type={showHeadCurrentPassword ? 'text' : 'password'}
+                      value={headForm.currentPassword}
+                      onChange={(e) => setHeadForm((p) => ({ ...p, currentPassword: e.target.value }))}
+                      className="w-full px-3 py-2 pr-9 rounded-xl border border-[#dfcbba]"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowHeadCurrentPassword((prev) => !prev)}
+                      aria-label={showHeadCurrentPassword ? 'Hide password' : 'Show password'}
+                      title={showHeadCurrentPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 cursor-pointer"
+                    >
+                      {showHeadCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                   <button
                     type="button"
                     onClick={handleRequestHeadOtp}
@@ -1373,14 +1386,25 @@ export default function AccessControlPage() {
                 {!headForm.sendInvite && (
                   <>
                     <label className="block font-bold text-stone-700 mb-1">New Head Password *</label>
-                    <input
-                      type="password"
-                      value={headForm.password}
-                      onChange={(e) => setHeadForm((p) => ({ ...p, password: e.target.value }))}
-                      minLength={6}
-                      className="w-full px-3 py-2 rounded-xl border border-[#dfcbba]"
-                      required={!headForm.sendInvite}
-                    />
+                    <div className="relative">
+                      <input
+                        type={showNewHeadPassword ? 'text' : 'password'}
+                        value={headForm.password}
+                        onChange={(e) => setHeadForm((p) => ({ ...p, password: e.target.value }))}
+                        minLength={6}
+                        className="w-full px-3 py-2 pr-9 rounded-xl border border-[#dfcbba]"
+                        required={!headForm.sendInvite}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewHeadPassword((prev) => !prev)}
+                        aria-label={showNewHeadPassword ? 'Hide password' : 'Show password'}
+                        title={showNewHeadPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 cursor-pointer"
+                      >
+                        {showNewHeadPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </>
                 )}
               </div>

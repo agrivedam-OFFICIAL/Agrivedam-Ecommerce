@@ -1457,6 +1457,9 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
                         className="hidden"
                       />
                     </label>
+                    <span className="text-[10px] text-amber-800 dark:text-amber-300 font-medium">
+                      <strong>Note:</strong> Photo: JPG/PNG/WebP (max 5 MB) • Video: MP4/WebM (max 60 MB).
+                    </span>
                     {reviewForm.media.map((m, i) => (
                       <div key={i} className="relative w-12 h-12 rounded-lg overflow-hidden border border-gray-300">
                         {m.type === 'video' ? (

@@ -451,6 +451,13 @@ export default function AdminHeroPage() {
                   </label>
                 </div>
 
+                <p className="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200/80 rounded-lg px-3 py-1.5 font-medium">
+                  <strong>Note:</strong>{' '}
+                  {mediaType === 'video'
+                    ? 'Recommended Video Size: 1920 × 600 px or 1280 × 720 px (Landscape 16:9), MP4 / WebM format, max 60 MB (10–20 sec recommended).'
+                    : 'Recommended Image Size: 1920 × 600 px (Wide Landscape Banner), JPG / PNG / WebP format, max 5 MB.'}
+                </p>
+
                 <div className="pt-1">
                   <label className="block font-semibold text-gray-500 text-[11px] mb-1">
                     Or Direct Media URL / Path

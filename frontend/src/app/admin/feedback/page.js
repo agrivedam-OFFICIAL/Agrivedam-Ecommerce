@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
+import FeedbackBanner from '../../../components/FeedbackBanner';
 import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
 import {
   MessageSquare,
@@ -418,22 +419,10 @@ export default function AdminFeedbackPage() {
         </button>
       </div>
 
-      {statusMsg.text && (
-        <div
-          className={`p-3.5 rounded-xl flex items-center gap-2 text-xs font-semibold ${
-            statusMsg.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-              : 'bg-red-50 text-red-700 border border-red-200'
-          }`}
-        >
-          {statusMsg.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-          ) : (
-            <AlertCircle className="w-4 h-4 flex-shrink-0" />
-          )}
-          <span>{statusMsg.text}</span>
-        </div>
-      )}
+      <FeedbackBanner
+        feedback={statusMsg}
+        onClose={() => setStatusMsg({ text: '', type: '' })}
+      />
 
       {/* SECTION 1: CUSTOMER VIDEO REVIEWS (HOME PAGE REELS) */}
       <div className="bg-white p-6 sm:p-8 rounded-3xl border border-[#dfcbba] shadow-xs space-y-5">
@@ -1157,6 +1146,9 @@ export default function AdminFeedbackPage() {
                     />
                   </label>
                 </div>
+                <p className="text-[11px] text-amber-800 font-medium">
+                  <strong>Note:</strong> Recommended Video Size: <strong>720 × 1120 px</strong> or <strong>1080 × 1920 px</strong> (9:14 / 9:16 Vertical Reel), MP4 / WebM / MOV, 15–60 sec, max 60 MB.
+                </p>
 
                 {videoForm.videoUrl && (
                   <div className="relative aspect-video max-h-36 rounded-xl overflow-hidden bg-black/10 border border-gray-200 mt-2">

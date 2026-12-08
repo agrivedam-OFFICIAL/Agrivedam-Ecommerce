@@ -573,15 +573,20 @@ export default function ReturnDetailModal({
                 <textarea rows={2} value={findings} onChange={(e) => setFindings(e.target.value)} disabled={!canInspect} placeholder="Document seal check, weight/batch match, condition..." className="w-full p-3 rounded-xl border border-gray-300" />
               </div>
 
-              <div className="flex items-center gap-3 flex-wrap">
-                <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#f5efe6] border border-[#dfcbba] font-bold text-[#01422e] cursor-pointer">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>{uploadingPhoto ? 'Uploading...' : 'Add Inspection Photo'}</span>
-                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleUploadInspectionPhoto} disabled={uploadingPhoto || !canInspect} className="hidden" />
-                </label>
-                {inspectionPhotos.map((u, i) => (
-                  <img key={i} src={u} alt="Inspection" className="w-12 h-12 rounded-lg object-cover border border-gray-300" />
-                ))}
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#f5efe6] border border-[#dfcbba] font-bold text-[#01422e] cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{uploadingPhoto ? 'Uploading...' : 'Add Inspection Photo'}</span>
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleUploadInspectionPhoto} disabled={uploadingPhoto || !canInspect} className="hidden" />
+                  </label>
+                  {inspectionPhotos.map((u, i) => (
+                    <img key={i} src={u} alt="Inspection" className="w-12 h-12 rounded-lg object-cover border border-gray-300" />
+                  ))}
+                </div>
+                <p className="text-[10.5px] text-amber-800 font-medium">
+                  <strong>Note:</strong> Recommended Inspection Photo Size: <strong>1000 × 1000 px</strong> or <strong>1200 × 900 px</strong>, JPG / PNG / WebP, max 5 MB.
+                </p>
               </div>
 
               <div className="flex flex-wrap gap-2">

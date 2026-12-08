@@ -794,15 +794,26 @@ export default function AdminLayout({ children }) {
                 </div>
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">New Password</label>
-                  <input
-                    type="password"
-                    value={managerResetNewPassword}
-                    onChange={(e) => setManagerResetNewPassword(e.target.value)}
-                    placeholder="Minimum 6 characters"
-                    minLength={6}
-                    className="w-full px-3 py-2.5 rounded-xl border border-gray-300"
-                    required
-                  />
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={managerResetNewPassword}
+                      onChange={(e) => setManagerResetNewPassword(e.target.value)}
+                      placeholder="Minimum 6 characters"
+                      minLength={6}
+                      className="w-full px-3 py-2.5 pr-10 rounded-xl border border-gray-300"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      title={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
                 <button
                   type="submit"
@@ -866,15 +877,26 @@ export default function AdminLayout({ children }) {
                 </div>
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">Set Private Password</label>
-                  <input
-                    type="password"
-                    value={inviteNewPassword}
-                    onChange={(e) => setInviteNewPassword(e.target.value)}
-                    placeholder="Minimum 6 characters"
-                    minLength={6}
-                    className="w-full px-3 py-2.5 rounded-xl border border-gray-300"
-                    required
-                  />
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={inviteNewPassword}
+                      onChange={(e) => setInviteNewPassword(e.target.value)}
+                      placeholder="Minimum 6 characters"
+                      minLength={6}
+                      className="w-full px-3 py-2.5 pr-10 rounded-xl border border-gray-300"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      title={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
                 <button
                   type="submit"

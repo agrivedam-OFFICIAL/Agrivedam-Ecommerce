@@ -533,6 +533,10 @@ export default function ProductMediaTab({
           </label>
         </div>
 
+        <p className="text-[10.5px] text-amber-800 font-medium">
+          <strong>Note:</strong> Video: <strong>1080×1080</strong> or <strong>1280×720 px</strong> (MP4/WebM, max 60 sec / 25 MB) • Video Thumbnail Image: <strong>1200×1200 px</strong> (1:1) or <strong>1280×720 px</strong> (16:9), JPG/PNG/WebP/AVIF, max 5 MB.
+        </p>
+
         {videoMode === 'url' && (
           <div className="space-y-1.5">
             <input
