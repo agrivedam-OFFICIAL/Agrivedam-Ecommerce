@@ -360,6 +360,53 @@ function CheckoutContent() {
     }
   };
 
+  // Live recalculation & automatic expiry removal for Buy Now checkout coupons
+  const buyNowCouponCode = buyNowCoupon?.code || '';
+  const buyNowCouponDiscount = Number(buyNowCoupon?.appliedDiscount || 0);
+  const buyNowCouponExpiry = buyNowCoupon?.expiryDate || '';
+  useEffect(() => {
+    if (!isBuyNowMode || !buyNowCouponCode) return;
+    if (buyNowCouponExpiry && new Date(buyNowCouponExpiry).getTime() <= Date.now()) {
+      setBuyNowCoupon(null);
+      setCheckoutCouponError(`Coupon ${buyNowCouponCode} has expired and was removed.`);
+      return;
+    }
+    let cancelled = false;
+    api.applyCoupon({
+      code: buyNowCouponCode,
+      subtotal: checkoutSubtotal,
+      email: user?.email || ''
+    }).then((res) => {
+      if (cancelled) return;
+      if (res && res.success && res.coupon) {
+        const nextDisc = Number(res.coupon.appliedDiscount || 0);
+        if (Math.abs(nextDisc - buyNowCouponDiscount) > 0.009 || (!buyNowCouponExpiry && res.coupon.expiryDate)) {
+          setBuyNowCoupon(res.coupon);
+        }
+      } else {
+        setBuyNowCoupon(null);
+        setCheckoutCouponError(res?.message || `Coupon ${buyNowCouponCode} removed.`);
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [isBuyNowMode, buyNowCouponCode, buyNowCouponDiscount, buyNowCouponExpiry, checkoutSubtotal, user?.email]);
+
+  useEffect(() => {
+    if (!isBuyNowMode || !buyNowCouponCode || !buyNowCouponExpiry) return;
+    const msLeft = new Date(buyNowCouponExpiry).getTime() - Date.now();
+    if (msLeft <= 0) {
+      setBuyNowCoupon(null);
+      setCheckoutCouponError(`Coupon ${buyNowCouponCode} has expired and was removed.`);
+      return;
+    }
+    if (msLeft > 2147483647) return;
+    const timer = setTimeout(() => {
+      setBuyNowCoupon(null);
+      setCheckoutCouponError(`Coupon ${buyNowCouponCode} has expired and was removed.`);
+    }, msLeft);
+    return () => clearTimeout(timer);
+  }, [isBuyNowMode, buyNowCouponCode, buyNowCouponExpiry]);
+
   if (!buyNowHydrated && !orderSuccess) {
     return (
       <>
@@ -482,6 +529,36 @@ function CheckoutContent() {
     setLoading(true);
 
     try {
+      // Live server re-verification of applied coupon before payment/order creation
+      if (activeCoupon?.code) {
+        const couponCheck = await api.applyCoupon({
+          code: activeCoupon.code,
+          subtotal: checkoutSubtotal,
+          email: user?.email || ''
+        });
+        if (!couponCheck || !couponCheck.success || !couponCheck.coupon) {
+          if (isBuyNowMode) {
+            setBuyNowCoupon(null);
+          } else if (removeCoupon) {
+            await removeCoupon();
+          }
+          setError(couponCheck?.message || `Coupon ${activeCoupon.code} has expired or is no longer valid.`);
+          setCheckoutCouponError(couponCheck?.message || 'Coupon expired or invalid.');
+          setLoading(false);
+          return;
+        }
+        if (Math.abs(Number(couponCheck.coupon.appliedDiscount || 0) - Number(activeCoupon.appliedDiscount || 0)) > 0.009) {
+          if (isBuyNowMode) {
+            setBuyNowCoupon(couponCheck.coupon);
+          } else {
+            await applyCoupon(couponCheck.coupon);
+          }
+          setError('Coupon discount recalculated based on latest cart total. Please review Grand Total and submit again.');
+          setLoading(false);
+          return;
+        }
+      }
+
       // If user placed order with a new address and requested save, persist it to user addresses in DB
       if (selectedAddressId === 'new' && saveToProfile) {
         const newAddressObj = {
@@ -1350,7 +1427,7 @@ function CheckoutContent() {
                         </button>
                       </div>
                     ) : (
-                      <form onSubmit={handleApplyCheckoutCoupon} className="flex items-center gap-2 w-full">
+                      <div className="flex items-center gap-2 w-full">
                         <input
                           type="text"
                           value={checkoutCouponCode}
@@ -1358,17 +1435,24 @@ function CheckoutContent() {
                             setCheckoutCouponCode(e.target.value.toUpperCase());
                             setCheckoutCouponError('');
                           }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleApplyCheckoutCoupon(e);
+                            }
+                          }}
                           placeholder="Enter coupon code"
                           className="min-w-0 flex-1 w-full text-xs px-3 py-2 bg-[#fcfbf9] dark:bg-[#121c17] border border-[#dfcbba] dark:border-emerald-900 rounded-xl uppercase font-semibold focus:outline-none focus:ring-1 focus:ring-agri-gold"
                         />
                         <button
-                          type="submit"
+                          type="button"
+                          onClick={handleApplyCheckoutCoupon}
                           disabled={checkoutCouponLoading || !checkoutCouponCode.trim()}
                           className="shrink-0 px-3.5 py-2 bg-yellow-400 hover:bg-yellow-500 text-black text-xs font-bold rounded-xl disabled:opacity-50 transition cursor-pointer shadow-2xs"
                         >
                           {checkoutCouponLoading ? '...' : 'Apply'}
                         </button>
-                      </form>
+                      </div>
                     )}
                     {checkoutCouponError && (
                       <p className="text-[11px] text-red-600 font-medium">{checkoutCouponError}</p>

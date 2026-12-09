@@ -373,12 +373,12 @@ export const api = {
   updateDeliverySettings: (data) => fetchAPI('/admin/delivery-settings', { method: 'PUT', body: JSON.stringify(data) }),
 
   // Special Offers & Top Strip
-  getOfferSettings: () => fetchAPI('/offers'),
+  getOfferSettings: () => fetchAPI('/offers', { cache: 'no-store' }),
   updateOfferSettings: (data) => fetchAPI('/offers', { method: 'PUT', body: JSON.stringify(data) }),
 
   // Discount Coupons
   getCoupons: () => fetchAPI('/coupons'),
-  getMyCoupons: (email) => fetchAPI(`/coupons/my-coupons${email ? `?email=${encodeURIComponent(email)}` : ''}`),
+  getMyCoupons: (email) => fetchAPI(`/coupons/my-coupons${email ? `?email=${encodeURIComponent(email)}` : ''}`, { cache: 'no-store' }),
   applyCoupon: (data) => fetchAPI('/coupons/apply', { method: 'POST', body: JSON.stringify(data) }),
   createCoupon: (data) => fetchAPI('/coupons', { method: 'POST', body: JSON.stringify(data) }),
   updateCoupon: (id, data) => fetchAPI(`/coupons/${id}`, { method: 'PUT', body: JSON.stringify(data) }),

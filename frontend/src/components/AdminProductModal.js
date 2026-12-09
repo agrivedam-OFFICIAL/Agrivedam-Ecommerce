@@ -415,6 +415,8 @@ export default function AdminProductModal({
       const currentSec = product.section || (
         product.isBestseller && product.isNewArrival
           ? 'both'
+          : product.featured && !product.isBestseller && !product.isNewArrival
+          ? 'featured'
           : product.isBestseller
           ? 'bestseller'
           : product.isNewArrival
@@ -422,7 +424,7 @@ export default function AdminProductModal({
           : 'standard'
       );
       setSection(currentSec);
-      setFeatured(Boolean(product.featured || currentSec === 'bestseller' || currentSec === 'both'));
+      setFeatured(currentSec === 'featured' || currentSec === 'both');
       setBadge(product.badge || '');
       setBenefits(Array.isArray(product.benefits) ? product.benefits.join(', ') : (product.benefits || ''));
       setOrigin(product.origin || 'Certified Vedic Gaushala & Organic Farms');
@@ -529,7 +531,7 @@ export default function AdminProductModal({
       setShippingCharge('0');
 
       setSection('bestseller');
-      setFeatured(true);
+      setFeatured(false);
       setBadge('');
       setBenefits('A2 Beta-Casein, 100% Bilona Churned, No Preservatives, Lab Tested');
       setOrigin('Certified Traditional Gaushala & Organic Farms');
@@ -569,7 +571,7 @@ export default function AdminProductModal({
 
   const handleSectionSelect = (secKey) => {
     setSection(secKey);
-    setFeatured(secKey === 'bestseller' || secKey === 'both');
+    setFeatured(secKey === 'featured' || secKey === 'both');
   };
 
   const handleAddVariant = (presetWeight = '', presetUnit = 'Gram (g)') => {
@@ -698,7 +700,7 @@ export default function AdminProductModal({
     const orig = parseFloat(originalPrice) || 0;
     const isBestseller = section === 'bestseller' || section === 'both';
     const isNewArrival = section === 'new_arrival' || section === 'both';
-    const isFeaturedFinal = Boolean(featured || isBestseller);
+    const isFeaturedFinal = section === 'featured' || section === 'both';
 
     // Format variants with 1-paise accuracy (reset stale discountPercent if MRP <= selling price)
     const formattedVariants = variants.map((v, i) => {
@@ -1773,11 +1775,12 @@ export default function AdminProductModal({
                 <label className="block text-xs font-bold text-gray-800 mb-2">
                   Website Placement Section
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[
-                    { key: 'bestseller', label: 'Featured Bestseller', icon: '🏆' },
+                    { key: 'featured', label: 'Featured Products', icon: '⭐' },
+                    { key: 'bestseller', label: 'Best Selling Products', icon: '🏆' },
                     { key: 'new_arrival', label: 'New Harvest Arrival', icon: '🌾' },
-                    { key: 'both', label: 'Both Showcase Sections', icon: '⚡' }
+                    { key: 'both', label: 'All Showcase Sections', icon: '⚡' }
                   ].map((sec) => (
                     <button
                       key={sec.key}

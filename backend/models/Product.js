@@ -77,7 +77,7 @@ const productSchema = new mongoose.Schema({
   },
   section: {
     type: String,
-    enum: ['standard', 'bestseller', 'new_arrival', 'both'],
+    enum: ['standard', 'featured', 'bestseller', 'new_arrival', 'both'],
     default: 'standard',
   },
   isBestseller: {

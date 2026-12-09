@@ -29,8 +29,11 @@ import {
   TrendingUp,
   Tag,
   Package,
-  RefreshCw
+  RefreshCw,
+  ChevronDown
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import { computeProductPricing, formatRupee } from '../../../lib/pricing';
 
 function ProductsAdminContent() {
   const searchParams = useSearchParams();
@@ -55,6 +58,112 @@ function ProductsAdminContent() {
   const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
+  const [selectedVariantMap, setSelectedVariantMap] = useState({});
+
+  const formatCompactPackLabel = (rawLabel) => {
+    return String(rawLabel || '')
+      .replace(/kilograms?\s*\(\s*kg\s*\)/gi, 'kg')
+      .replace(/\bkilograms?\b/gi, 'kg')
+      .replace(/millilit(?:er|re)s?\s*\(\s*ml\s*\)/gi, 'ml')
+      .replace(/\bmillilit(?:er|re)s?\b/gi, 'ml')
+      .replace(/grams?\s*\(\s*g\s*\)/gi, 'gm')
+      .replace(/\bgrams?\b/gi, 'gm')
+      .replace(/lit(?:er|re)s?\s*\(\s*l\s*\)/gi, 'L')
+      .replace(/\blit(?:er|re)s?\b/gi, 'L')
+      .replace(/(\d+)\s*kg\b/gi, '$1 kg')
+      .replace(/(\d+)\s*ml\b/gi, '$1 ml')
+      .replace(/(\d+)\s*g\b/gi, '$1 gm')
+      .replace(/(\d+)\s*gm\b/gi, '$1 gm')
+      .replace(/\s+/g, ' ')
+      .trim();
+  };
+
+  const getProductVariantsList = (p) => (Array.isArray(p?.variants) ? p.variants.filter(Boolean) : []);
+
+  const getDefaultVariantIdx = (p) => {
+    const variantsList = getProductVariantsList(p);
+    if (!variantsList.length) return 0;
+    const found = variantsList.findIndex((v) => v?.isDefault);
+    return found >= 0 ? found : 0;
+  };
+
+  const getSelectedVariantIdx = (p) => {
+    const variantsList = getProductVariantsList(p);
+    if (!variantsList.length) return 0;
+    const pid = p?._id;
+    const stored = pid && Object.prototype.hasOwnProperty.call(selectedVariantMap, pid)
+      ? selectedVariantMap[pid]
+      : getDefaultVariantIdx(p);
+    return stored >= 0 && stored < variantsList.length ? stored : 0;
+  };
+
+  const handleVariantChange = (productId, nextIdx) => {
+    if (!productId) return;
+    setSelectedVariantMap((prev) => ({ ...prev, [productId]: Number(nextIdx) }));
+  };
+
+  const getProductMetrics = (p) => {
+    const variantsList = getProductVariantsList(p);
+    const hasVariants = variantsList.length > 0;
+    const selectedIdx = getSelectedVariantIdx(p);
+    const activeVariant = hasVariants ? (variantsList[selectedIdx] || variantsList[0]) : null;
+    const fallbackLabel = formatCompactPackLabel(
+      p?.unit || (p?.netQuantity ? `${p.netQuantity} ${p.quantityUnit || ''}` : '')
+    );
+    const activeVariantLabel = activeVariant
+      ? formatCompactPackLabel(
+          activeVariant.label ||
+          `${activeVariant.weight || ''} ${activeVariant.unit || ''}`.trim() ||
+          fallbackLabel
+        )
+      : fallbackLabel;
+
+    const rawPrice = activeVariant?.price ?? p?.price;
+    const rawOriginal = activeVariant?.originalPrice ?? p?.originalPrice;
+    const rawDiscount = activeVariant?.discountPercent ?? p?.discountPercent;
+    const pricing = computeProductPricing({
+      price: rawPrice,
+      originalPrice: rawOriginal,
+      discountPercent: rawDiscount,
+    });
+
+    const dropdownVariants = hasVariants
+      ? variantsList
+      : (activeVariantLabel
+          ? [{ label: activeVariantLabel, price: pricing.currentPrice, originalPrice: pricing.origPrice, discountPercent: pricing.discountPct, sku: p?.sku || '' }]
+          : []);
+
+    const stockNum = Number(p?.stock) || 0;
+    const costNum = Number(p?.costPrice) || 0;
+    const sellNum = pricing.currentPrice;
+    const origNum = pricing.origPrice;
+    const marginPerUnit = Math.round((sellNum - costNum) * 100) / 100;
+    const itemCostVal = Math.round(stockNum * costNum * 100) / 100;
+    const itemRetailVal = Math.round(stockNum * sellNum * 100) / 100;
+    const itemProfit = Math.round((itemRetailVal - itemCostVal) * 100) / 100;
+    const activeSku = activeVariant?.sku || p?.sku || '';
+
+    return {
+      variantsList,
+      hasVariants,
+      dropdownVariants,
+      selectedIdx,
+      activeVariant,
+      activeVariantLabel,
+      activeSku,
+      pricing,
+      sellNum,
+      origNum,
+      discountPct: pricing.discountPct,
+      hasDiscount: pricing.hasDiscount,
+      stockNum,
+      costNum,
+      marginPerUnit,
+      itemCostVal,
+      itemRetailVal,
+      itemProfit,
+    };
+  };
 
   useEffect(() => {
     if (!feedback?.text) return;
@@ -136,70 +245,345 @@ function ProductsAdminContent() {
     return matchesSearch && matchesDiscount && matchesStatus;
   }).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
-  // Stock Calculation Metrics
+  // Stock Calculation Metrics (synced dynamically with selected weight/price variants)
   const totalStockUnits = products.reduce((acc, p) => acc + (Number(p.stock) || 0), 0);
-  const totalCostValue = Math.round(products.reduce((acc, p) => acc + ((Number(p.stock) || 0) * (Number(p.costPrice) || 0)), 0) * 100) / 100;
-  const totalRetailValue = Math.round(products.reduce((acc, p) => acc + ((Number(p.stock) || 0) * (Number(p.price) || 0)), 0) * 100) / 100;
+  const totalCostValue = Math.round(products.reduce((acc, p) => acc + getProductMetrics(p).itemCostVal, 0) * 100) / 100;
+  const totalRetailValue = Math.round(products.reduce((acc, p) => acc + getProductMetrics(p).itemRetailVal, 0) * 100) / 100;
   const totalEstProfit = Math.round((totalRetailValue - totalCostValue) * 100) / 100;
   const outOfStockCount = products.filter(p => Number(p.stock) <= 0 || p.inStock === false || p.stockStatus === 'Out of Stock').length;
-  const onSaleCount = products.filter(p => (Number(p.discountPercent) > 0) || (Number(p.originalPrice) > Number(p.price)) || Boolean(p.isSale) || (p.badge && (p.badge.toUpperCase().includes('SALE') || p.badge.toUpperCase().includes('OFF')))).length;
+  const onSaleCount = products.filter((p) => {
+    const m = getProductMetrics(p);
+    return (
+      m.discountPct > 0 ||
+      m.hasDiscount ||
+      Boolean(p.isSale) ||
+      (p.badge && (p.badge.toUpperCase().includes('SALE') || p.badge.toUpperCase().includes('OFF')))
+    );
+  }).length;
 
-  const handleDownloadCSV = () => {
+  const formatExcelCell = (val) => {
+    if (val === null || val === undefined) return '';
+    if (typeof val === 'boolean') return val ? 'Yes' : 'No';
+    if (val instanceof Date) return val.toLocaleString('en-IN');
+    if (Array.isArray(val)) {
+      return val
+        .map((item) => {
+          if (item && typeof item === 'object') {
+            return item.url || item.label || item.name || JSON.stringify(item);
+          }
+          return String(item ?? '');
+        })
+        .filter(Boolean)
+        .join(' | ');
+    }
+    if (typeof val === 'object') return JSON.stringify(val);
+    return val;
+  };
+
+  const formatDateValue = (d) => {
+    if (!d) return '';
+    const parsed = new Date(d);
+    return Number.isNaN(parsed.getTime()) ? String(d) : parsed.toLocaleDateString('en-IN');
+  };
+
+  const handleDownloadExcel = () => {
     if (!filtered.length) {
-      alert('No product data to export.');
+      setFeedback({ text: 'No product data to export.', type: 'error' });
       return;
     }
 
-    const headers = [
-      'Product Name',
-      'SKU',
-      'Category',
-      'Cost Price (Purchase Rate)',
-      'Selling Price (Sale Rate)',
-      'MRP Price',
-      'Discount %',
-      'Available Stock',
-      'Stock Status',
-      'Total Stock Cost Value',
-      'Total Stock Retail Value',
-      'Est. Total Profit'
-    ];
-    const rows = filtered.map((p) => {
-      const stockNum = Number(p.stock) || 0;
-      const costNum = Number(p.costPrice) || 0;
-      const sellNum = Number(p.price) || 0;
-      const costVal = stockNum * costNum;
-      const retailVal = stockNum * sellNum;
-      const profitVal = retailVal - costVal;
-      const statusStr = stockNum <= 0 || p.inStock === false || p.stockStatus === 'Out of Stock' ? 'Out of Stock' : 'In Stock';
+    const mappedScalarKeys = new Set([
+      '_id', 'id', '__v', 'name', 'slug', 'previousSlugs', 'sku', 'barcode', 'batchNumber',
+      'status', 'publishedAt', 'createdAt', 'updatedAt', 'brand', 'category', 'subCategory',
+      'tags', 'badge', 'section', 'isBestseller', 'isNewArrival', 'isSale', 'featured',
+      'unit', 'netQuantity', 'quantityUnit', 'costPrice', 'price', 'originalPrice', 'mrp',
+      'discountPercent', 'taxPercent', 'hsnCode', 'isCodAvailable', 'stock', 'minStockAlert',
+      'stockStatus', 'inStock', 'variants', 'productType', 'productForm', 'packagingType',
+      'countryOfOrigin', 'manufacturerName', 'fssaiLicense', 'shelfLife', 'storageInstructions',
+      'manufacturingDate', 'expiryDate', 'bestBefore', 'productWeight', 'packageLength',
+      'packageWidth', 'packageHeight', 'shippingClass', 'freeShipping', 'shippingCharge',
+      'shortDescription', 'description', 'ingredients', 'benefits', 'usage', 'howToUse',
+      'primaryImage', 'hoverImage', 'galleryImages', 'images', 'image', 'productVideo',
+      'seo', 'rating', 'numReviews', 'writtenReviewCount', 'ratingDistribution', 'lastModifiedBy'
+    ]);
 
-      return [
-        `"${(p.name || '').replace(/"/g, '""')}"`,
-        `"${(p.sku || '').replace(/"/g, '""')}"`,
-        `"${(p.category || '').replace(/"/g, '""')}"`,
-        `"${costNum}"`,
-        `"${sellNum}"`,
-        `"${p.originalPrice || p.mrp || sellNum}"`,
-        `"${p.discountPercent || 0}"`,
-        `"${stockNum}"`,
-        `"${statusStr}"`,
-        `"${costVal}"`,
-        `"${retailVal}"`,
-        `"${profitVal}"`
-      ];
+    const extraKeys = [];
+    filtered.forEach((p) => {
+      Object.keys(p || {}).forEach((k) => {
+        if (!mappedScalarKeys.has(k) && !extraKeys.includes(k)) {
+          extraKeys.push(k);
+        }
+      });
     });
 
-    const reportTitle = activeTab === 'stock_calc'
-      ? `"AGRIVEDAM - STOCK CALCULATION & VALUATION REPORT (Exported on ${new Date().toLocaleDateString('en-IN')})"`
-      : `"AGRIVEDAM - PRODUCT CATALOG & PRICING REPORT (Exported on ${new Date().toLocaleDateString('en-IN')})"`;
-    const csvContent = 'data:text/csv;charset=utf-8,' + [reportTitle, '', headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `agrivedam_${activeTab === 'stock_calc' ? 'stock_calc' : 'products'}_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // Sheet 1: Complete Product Catalog (all fields + active variant pricing/valuation)
+    const catalogRows = filtered.map((p, idx) => {
+      const m = getProductMetrics(p);
+      const marginPct = m.sellNum > 0 ? Math.round((m.marginPerUnit / m.sellNum) * 10000) / 100 : 0;
+      const statusStr = m.stockNum <= 0 || p.inStock === false || p.stockStatus === 'Out of Stock'
+        ? 'Out of Stock'
+        : m.stockNum <= (Number(p.minStockAlert ?? 10))
+          ? 'Low Stock'
+          : 'In Stock';
+
+      const allVariantsSummary = m.variantsList.length
+        ? m.variantsList
+            .map((v, vIdx) => {
+              const vLbl = formatCompactPackLabel(v.label || `${v.weight || ''} ${v.unit || ''}`.trim() || `Variant ${vIdx + 1}`);
+              const vp = computeProductPricing({ price: v.price ?? p.price, originalPrice: v.originalPrice ?? p.originalPrice, discountPercent: v.discountPercent ?? p.discountPercent });
+              return `${vLbl}: ₹${formatRupee(vp.currentPrice)} (MRP ₹${formatRupee(vp.origPrice)}, ${vp.discountPct}% OFF${v.sku ? `, SKU: ${v.sku}` : ''}${v.isDefault ? ', Default' : ''})`;
+            })
+            .join(' | ')
+        : (m.activeVariantLabel ? `${m.activeVariantLabel}: ₹${formatRupee(m.sellNum)}` : 'Base Unit Only');
+
+      const row = {
+        '#': idx + 1,
+        'Product ID': p._id || p.id || '',
+        'Product Name': p.name || '',
+        'Slug': p.slug || '',
+        'Previous Slugs': formatExcelCell(p.previousSlugs),
+        'SKU': p.sku || '',
+        'Selected Variant SKU': m.activeSku || '',
+        'Barcode': p.barcode || '',
+        'Batch Number': p.batchNumber || '',
+        'Publish Status': p.status === 'draft' ? 'Draft' : 'Published',
+        'Published At': formatDateValue(p.publishedAt),
+        'Created At': formatDateValue(p.createdAt),
+        'Updated At': formatDateValue(p.updatedAt),
+        'Brand': p.brand || '',
+        'Category': p.category || '',
+        'Sub Category': p.subCategory || '',
+        'Tags': formatExcelCell(p.tags),
+        'Badge': p.badge || '',
+        'Display Section': p.section || '',
+        'Is Bestseller': p.isBestseller ? 'Yes' : 'No',
+        'Is New Arrival': p.isNewArrival ? 'Yes' : 'No',
+        'Featured': p.featured ? 'Yes' : 'No',
+        'On Sale Flag': m.discountPct > 0 || m.hasDiscount || p.isSale ? 'Yes' : 'No',
+        'Selected Pack / Weight': m.activeVariantLabel || '',
+        'Base Unit': p.unit || '',
+        'Net Quantity': p.netQuantity ?? '',
+        'Quantity Unit': p.quantityUnit || '',
+        'Purchase Rate / Cost Price (₹)': m.costNum,
+        'Selected Selling Price (₹)': m.sellNum,
+        'Selected MRP / Original Price (₹)': m.origNum,
+        'Selected Discount (%)': m.discountPct,
+        'Selected Margin / Unit (₹)': m.marginPerUnit,
+        'Selected Profit Margin (%)': marginPct,
+        'Base Product Price (₹)': Number(p.price) || 0,
+        'Base Product MRP (₹)': Number(p.originalPrice || p.mrp || p.price) || 0,
+        'Base Discount (%)': Number(p.discountPercent) || 0,
+        'GST / Tax (%)': Number(p.taxPercent) || 0,
+        'HSN Code': p.hsnCode || '',
+        'COD Available': p.isCodAvailable === false ? 'No' : 'Yes',
+        'Available Stock (Units)': m.stockNum,
+        'Min Stock Alert': Number(p.minStockAlert ?? 10),
+        'Stock Status': statusStr,
+        'In Stock Flag': m.stockNum > 0 && p.inStock !== false ? 'Yes' : 'No',
+        'Total Stock Cost Value (₹)': m.itemCostVal,
+        'Total Stock Retail Value (₹)': m.itemRetailVal,
+        'Estimated Profit (₹)': m.itemProfit,
+        'Total Pack Variants': m.variantsList.length,
+        'All Pack Variants Summary': allVariantsSummary,
+        'Product Type': p.productType || '',
+        'Product Form': p.productForm || '',
+        'Packaging Type': p.packagingType || '',
+        'Country of Origin': p.countryOfOrigin || '',
+        'Manufacturer Name': p.manufacturerName || '',
+        'FSSAI License': p.fssaiLicense || '',
+        'Shelf Life': p.shelfLife || '',
+        'Storage Instructions': p.storageInstructions || '',
+        'Manufacturing Date': formatDateValue(p.manufacturingDate),
+        'Expiry Date': formatDateValue(p.expiryDate),
+        'Best Before': p.bestBefore || '',
+        'Shipping Product Weight': p.productWeight ?? '',
+        'Package Length': p.packageLength ?? '',
+        'Package Width': p.packageWidth ?? '',
+        'Package Height': p.packageHeight ?? '',
+        'Shipping Class': p.shippingClass || '',
+        'Free Shipping': p.freeShipping ? 'Yes' : 'No',
+        'Shipping Charge (₹)': Number(p.shippingCharge) || 0,
+        'Short Description': p.shortDescription || '',
+        'Full Description': p.description || '',
+        'Ingredients': formatExcelCell(p.ingredients),
+        'Benefits': formatExcelCell(p.benefits),
+        'Usage / How To Use': formatExcelCell(p.usage || p.howToUse),
+        'Primary Image URL': p.primaryImage?.url || p.images?.[0] || p.image || '',
+        'Primary Image Alt': p.primaryImage?.alt || p.seo?.imageAlt || '',
+        'Primary Image Fit Mode': p.primaryImage?.fitMode || '',
+        'Hover Image URL': p.hoverImage?.url || '',
+        'Gallery Image URLs': formatExcelCell(p.galleryImages),
+        'Legacy Images URLs': formatExcelCell(p.images),
+        'Video Source Type': p.productVideo?.sourceType || 'none',
+        'Product Video URL': p.productVideo?.url || p.productVideo?.embedUrl || '',
+        'SEO Title': p.seo?.title || '',
+        'SEO Meta Description': p.seo?.metaDescription || '',
+        'SEO Canonical URL': p.seo?.canonicalUrl || '',
+        'SEO Social Title': p.seo?.socialTitle || '',
+        'SEO Social Description': p.seo?.socialDescription || '',
+        'SEO Social Image': p.seo?.socialImage || '',
+        'Average Rating': Number(p.rating) || 0,
+        'Total Reviews': Number(p.numReviews) || 0,
+        'Written Review Count': Number(p.writtenReviewCount) || 0,
+        'Last Modified By': p.lastModifiedBy?.name
+          ? `${p.lastModifiedBy.name}${p.lastModifiedBy.role ? ` (${p.lastModifiedBy.role})` : ''}`
+          : '',
+      };
+
+      extraKeys.forEach((k) => {
+        row[k] = formatExcelCell(p[k]);
+      });
+
+      return row;
+    });
+
+    // Sheet 2: Detailed Pack / Weight Variants Breakdown
+    const variantRows = [];
+    filtered.forEach((p) => {
+      const m = getProductMetrics(p);
+      const stockNum = m.stockNum;
+      const costNum = m.costNum;
+
+      if (m.variantsList.length > 0) {
+        m.variantsList.forEach((v, vIdx) => {
+          const vLabel = formatCompactPackLabel(v.label || `${v.weight || ''} ${v.unit || ''}`.trim() || p.unit);
+          const vp = computeProductPricing({
+            price: v.price ?? p.price,
+            originalPrice: v.originalPrice ?? p.originalPrice,
+            discountPercent: v.discountPercent ?? p.discountPercent,
+          });
+          const margin = Math.round((vp.currentPrice - costNum) * 100) / 100;
+          const costVal = Math.round(stockNum * costNum * 100) / 100;
+          const retailVal = Math.round(stockNum * vp.currentPrice * 100) / 100;
+          const profitVal = Math.round((retailVal - costVal) * 100) / 100;
+
+          variantRows.push({
+            'Product ID': p._id || p.id || '',
+            'Product Name': p.name || '',
+            'Category': p.category || '',
+            'Variant #': vIdx + 1,
+            'Pack / Weight Label': vLabel,
+            'Raw Weight': v.weight ?? '',
+            'Raw Unit': v.unit || '',
+            'Is Default Variant': v.isDefault ? 'Yes' : 'No',
+            'Currently Selected in Admin': vIdx === m.selectedIdx ? 'Yes' : 'No',
+            'Variant SKU': v.sku || p.sku || '',
+            'Purchase Cost Rate (₹)': costNum,
+            'Selling Price (₹)': vp.currentPrice,
+            'Original MRP (₹)': vp.origPrice,
+            'Discount (%)': vp.discountPct,
+            'Margin / Unit (₹)': margin,
+            'Product Stock (Units)': stockNum,
+            'Cost Valuation at Stock (₹)': costVal,
+            'Retail Valuation at Stock (₹)': retailVal,
+            'Est. Profit at Stock (₹)': profitVal,
+          });
+        });
+      } else {
+        variantRows.push({
+          'Product ID': p._id || p.id || '',
+          'Product Name': p.name || '',
+          'Category': p.category || '',
+          'Variant #': 1,
+          'Pack / Weight Label': m.activeVariantLabel || 'Base Unit',
+          'Raw Weight': p.netQuantity ?? '',
+          'Raw Unit': p.quantityUnit || p.unit || '',
+          'Is Default Variant': 'Yes',
+          'Currently Selected in Admin': 'Yes',
+          'Variant SKU': m.activeSku || '',
+          'Purchase Cost Rate (₹)': costNum,
+          'Selling Price (₹)': m.sellNum,
+          'Original MRP (₹)': m.origNum,
+          'Discount (%)': m.discountPct,
+          'Margin / Unit (₹)': m.marginPerUnit,
+          'Product Stock (Units)': stockNum,
+          'Cost Valuation at Stock (₹)': m.itemCostVal,
+          'Retail Valuation at Stock (₹)': m.itemRetailVal,
+          'Est. Profit at Stock (₹)': m.itemProfit,
+        });
+      }
+    });
+
+    // Sheet 3: Stock Calculation & Valuation Summary (Filtered)
+    const filteredStockUnits = filtered.reduce((acc, p) => acc + getProductMetrics(p).stockNum, 0);
+    const filteredCostVal = Math.round(filtered.reduce((acc, p) => acc + getProductMetrics(p).itemCostVal, 0) * 100) / 100;
+    const filteredRetailVal = Math.round(filtered.reduce((acc, p) => acc + getProductMetrics(p).itemRetailVal, 0) * 100) / 100;
+    const filteredProfitVal = Math.round((filteredRetailVal - filteredCostVal) * 100) / 100;
+
+    const stockSummaryRows = filtered.map((p, idx) => {
+      const m = getProductMetrics(p);
+      const statusStr = m.stockNum <= 0 || p.inStock === false || p.stockStatus === 'Out of Stock'
+        ? 'Out of Stock'
+        : m.stockNum <= (Number(p.minStockAlert ?? 10))
+          ? 'Low Stock'
+          : 'In Stock';
+
+      return {
+        '#': idx + 1,
+        'Product Name': p.name || '',
+        'SKU': m.activeSku || '',
+        'Category': p.category || '',
+        'Selected Pack / Weight': m.activeVariantLabel || '-',
+        'Purchase Rate / Cost (₹)': m.costNum,
+        'Selling Rate / Price (₹)': m.sellNum,
+        'Original MRP (₹)': m.origNum,
+        'Discount (%)': m.discountPct,
+        'Margin / Unit (₹)': m.marginPerUnit,
+        'Available Stock (Units)': m.stockNum,
+        'Stock Status': statusStr,
+        'Total Cost Value (₹)': m.itemCostVal,
+        'Total Retail Value (₹)': m.itemRetailVal,
+        'Est. Profit (₹)': m.itemProfit,
+      };
+    });
+
+    stockSummaryRows.push({
+      '#': 'TOTAL',
+      'Product Name': `All Filtered Products (${filtered.length})`,
+      'SKU': '-',
+      'Category': '-',
+      'Selected Pack / Weight': '-',
+      'Purchase Rate / Cost (₹)': '-',
+      'Selling Rate / Price (₹)': '-',
+      'Original MRP (₹)': '-',
+      'Discount (%)': '-',
+      'Margin / Unit (₹)': '-',
+      'Available Stock (Units)': filteredStockUnits,
+      'Stock Status': '-',
+      'Total Cost Value (₹)': filteredCostVal,
+      'Total Retail Value (₹)': filteredRetailVal,
+      'Est. Profit (₹)': filteredProfitVal,
+    });
+
+    const autoFitColumns = (rows) => {
+      if (!rows.length) return [];
+      const keys = Object.keys(rows[0]);
+      return keys.map((key) => {
+        let maxLen = key.length;
+        rows.forEach((r) => {
+          const cellLen = String(r[key] ?? '').length;
+          if (cellLen > maxLen) maxLen = cellLen;
+        });
+        return { wch: Math.min(Math.max(maxLen + 3, 12), 48) };
+      });
+    };
+
+    const wb = XLSX.utils.book_new();
+    const wsCatalog = XLSX.utils.json_to_sheet(catalogRows);
+    wsCatalog['!cols'] = autoFitColumns(catalogRows);
+    XLSX.utils.book_append_sheet(wb, wsCatalog, 'Products Complete Data');
+
+    const wsVariants = XLSX.utils.json_to_sheet(variantRows);
+    wsVariants['!cols'] = autoFitColumns(variantRows);
+    XLSX.utils.book_append_sheet(wb, wsVariants, 'Pack Variants Pricing');
+
+    const wsStock = XLSX.utils.json_to_sheet(stockSummaryRows);
+    wsStock['!cols'] = autoFitColumns(stockSummaryRows);
+    XLSX.utils.book_append_sheet(wb, wsStock, 'Stock Calculation');
+
+    const fileName = `agrivedam_${activeTab === 'stock_calc' ? 'stock_calculation' : 'products_complete'}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    XLSX.writeFile(wb, fileName);
+    setFeedback({ text: `Excel exported (${filtered.length} products, all fields & pack variants)!`, type: 'success' });
   };
 
   const handlePrint = () => {
@@ -261,7 +645,7 @@ function ProductsAdminContent() {
               Total Cost Investment
             </span>
             <span className="text-xl sm:text-2xl font-serif font-bold text-amber-900">
-              ₹{totalCostValue.toLocaleString('en-IN')}
+              ₹{formatRupee(totalCostValue)}
             </span>
             <span className="text-[11px] text-gray-500 block mt-1">Based on purchase rate</span>
           </div>
@@ -271,10 +655,10 @@ function ProductsAdminContent() {
               Total Retail Valuation
             </span>
             <span className="text-xl sm:text-2xl font-serif font-bold text-emerald-800">
-              ₹{totalRetailValue.toLocaleString('en-IN')}
+              ₹{formatRupee(totalRetailValue)}
             </span>
             <span className="text-[11px] text-emerald-700 block mt-1 font-semibold">
-              Est. Profit: ₹{totalEstProfit.toLocaleString('en-IN')}
+              Est. Profit: ₹{formatRupee(totalEstProfit)}
             </span>
           </div>
         </div>
@@ -356,12 +740,12 @@ function ProductsAdminContent() {
           <div className="flex items-center gap-2 sm:gap-3 flex-wrap sm:flex-nowrap justify-between sm:justify-end">
             {canExportProducts && (
               <button
-                onClick={handleDownloadCSV}
+                onClick={handleDownloadExcel}
                 className="p-2 sm:px-3 sm:py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                title="Download CSV"
+                title="Download Complete Excel (.xlsx)"
               >
                 <Download className="w-3.5 h-3.5 text-emerald-700" />
-                <span className="hidden sm:inline">Download CSV</span>
+                <span className="hidden sm:inline">Download Excel</span>
               </button>
             )}
 
@@ -399,7 +783,8 @@ function ProductsAdminContent() {
               </div>
             ) : (
               filtered.map((prod) => {
-                const isOutOfStock = Number(prod.stock) <= 0 || prod.inStock === false || prod.stockStatus === 'Out of Stock';
+                const m = getProductMetrics(prod);
+                const isOutOfStock = m.stockNum <= 0 || prod.inStock === false || prod.stockStatus === 'Out of Stock';
                 const isDraft = prod.status === 'draft';
                 const minAlert = Number(prod.minStockAlert ?? 10);
                 const cardImg = prod.primaryImage?.url || prod.images?.[0] || prod.image || '/logo.png';
@@ -430,9 +815,9 @@ function ProductsAdminContent() {
                               Draft
                             </span>
                           )}
-                          {prod.discountPercent > 0 && (
+                          {m.discountPct > 0 && (
                             <span className="bg-emerald-600 text-white px-2 py-0.5 rounded-full text-[10px] font-bold shadow">
-                              {prod.discountPercent}% OFF
+                              {m.discountPct}% OFF
                             </span>
                           )}
                           {prod.badge && (
@@ -452,29 +837,34 @@ function ProductsAdminContent() {
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                             isOutOfStock
                               ? 'bg-red-50 text-red-700 border-red-200'
-                              : Number(prod.stock) <= minAlert
+                              : m.stockNum <= minAlert
                                 ? 'bg-amber-50 text-amber-800 border-amber-300'
                                 : 'bg-emerald-50 text-emerald-800 border-emerald-200'
                           }`}
                         >
                           {isOutOfStock ? 'Out of Stock' : 'In Stock'}
                         </span>
-                        {prod.unit && (
-                          <span className="text-[10px] text-gray-500 font-medium">{prod.unit}</span>
+                        {m.activeVariantLabel && (
+                          <span className="text-[10px] text-gray-500 font-medium">{m.activeVariantLabel}</span>
                         )}
-                        {(prod.section === 'bestseller' || prod.isBestseller) && prod.section !== 'both' && (
-                          <span className="text-[9px] bg-amber-100 text-amber-900 border border-amber-300 font-bold px-1.5 py-0.5 rounded">
-                            🏆 Bestseller
+                        {(prod.section === 'featured' || ((!prod.section || prod.section === 'standard') && prod.featured)) && prod.section !== 'both' && (
+                          <span className="text-[9px] bg-sky-100 text-sky-900 border border-sky-300 font-bold px-1.5 py-0.5 rounded">
+                            ⭐ Featured
                           </span>
                         )}
-                        {(prod.section === 'new_arrival' || prod.isNewArrival) && prod.section !== 'both' && (
+                        {(prod.section === 'bestseller' || ((!prod.section || prod.section === 'standard') && prod.isBestseller)) && prod.section !== 'both' && (
+                          <span className="text-[9px] bg-amber-100 text-amber-900 border border-amber-300 font-bold px-1.5 py-0.5 rounded">
+                            🏆 Best Selling
+                          </span>
+                        )}
+                        {(prod.section === 'new_arrival' || ((!prod.section || prod.section === 'standard') && prod.isNewArrival)) && prod.section !== 'both' && (
                           <span className="text-[9px] bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold px-1.5 py-0.5 rounded">
                             🌾 New Arrival
                           </span>
                         )}
                         {prod.section === 'both' && (
                           <span className="text-[9px] bg-purple-100 text-purple-900 border border-purple-300 font-bold px-1.5 py-0.5 rounded">
-                            ⚡ Both Sections
+                            ⚡ All Sections
                           </span>
                         )}
                       </div>
@@ -486,16 +876,45 @@ function ProductsAdminContent() {
                           ({prod.stock || 0} units)
                         </span>
                       </h4>
+
+                      {/* Weight & Price Variant Dropdown (matching customer ProductCard) */}
+                      {m.dropdownVariants.length > 0 && (
+                        <div className="mt-2 relative" onClick={(e) => e.stopPropagation()}>
+                          <select
+                            aria-label={`Select pack weight for ${prod.name}`}
+                            value={m.selectedIdx}
+                            onChange={(e) => handleVariantChange(prod._id || prod.id, Number(e.target.value))}
+                            className="w-full appearance-none rounded-lg border border-[#2d5a43]/50 bg-[#fcfbf9] px-2.5 py-1.5 pr-7 text-[11px] font-bold text-[#01422e] focus:border-[#01422e] focus:outline-none focus:ring-1 focus:ring-[#01422e] cursor-pointer"
+                          >
+                            {m.dropdownVariants.map((v, vIdx) => {
+                              const vLabel = formatCompactPackLabel(
+                                v.label || `${v.weight || ''} ${v.unit || ''}`.trim() || prod.unit
+                              );
+                              const vPricing = computeProductPricing({
+                                price: v.price ?? prod.price,
+                                originalPrice: v.originalPrice ?? prod.originalPrice,
+                                discountPercent: v.discountPercent ?? prod.discountPercent,
+                              });
+                              return (
+                                <option key={v._id || vIdx} value={vIdx}>
+                                  {vLabel ? `${vLabel} — ₹${formatRupee(vPricing.currentPrice)}` : `₹${formatRupee(vPricing.currentPrice)}`}
+                                </option>
+                              );
+                            })}
+                          </select>
+                          <ChevronDown className="w-3.5 h-3.5 text-[#01422e] pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+                        </div>
+                      )}
                     </div>
 
                     <div className="pt-2.5 mt-2.5 border-t border-gray-100 flex items-center justify-between">
                       <div className="flex items-baseline gap-1.5">
                         <span className="font-bold text-agri-green text-sm">
-                          ₹{prod.price}
+                          ₹{formatRupee(m.sellNum)}
                         </span>
-                        {prod.originalPrice > prod.price && (
+                        {m.origNum > m.sellNum && (
                           <span className="text-[11px] font-semibold text-gray-400 line-through">
-                            ₹{prod.originalPrice}
+                            ₹{formatRupee(m.origNum)}
                           </span>
                         )}
                       </div>
@@ -570,7 +989,7 @@ function ProductsAdminContent() {
                   Total Cost Investment
                 </span>
                 <span className="text-xl sm:text-2xl font-sans font-bold tabular-nums text-amber-900">
-                  ₹{totalCostValue.toLocaleString('en-IN')}
+                  ₹{formatRupee(totalCostValue)}
                 </span>
                 <span className="text-[11px] text-gray-500 block mt-1">Based on purchase rate</span>
               </div>
@@ -580,10 +999,10 @@ function ProductsAdminContent() {
                   Total Retail Valuation
                 </span>
                 <span className="text-xl sm:text-2xl font-sans font-bold tabular-nums text-emerald-800">
-                  ₹{totalRetailValue.toLocaleString('en-IN')}
+                  ₹{formatRupee(totalRetailValue)}
                 </span>
                 <span className="text-[11px] text-emerald-700 block mt-1 font-semibold">
-                  Est. Profit: ₹{totalEstProfit.toLocaleString('en-IN')}
+                  Est. Profit: ₹{formatRupee(totalEstProfit)}
                 </span>
               </div>
             </div>
@@ -598,12 +1017,13 @@ function ProductsAdminContent() {
 
               {/* Table Container: Auto scroll after ~10 rows (580px) with sticky header */}
               <div className="overflow-x-auto max-h-[580px] overflow-y-auto scrollbar-thin print:max-h-none print:overflow-visible">
-                <table className="w-full text-left text-xs min-w-[900px] whitespace-nowrap border-collapse">
+                <table className="w-full text-left text-xs min-w-[1020px] whitespace-nowrap border-collapse">
                   <thead className="sticky top-0 z-10 bg-[#f5efe6] text-gray-700 border-b border-[#dfcbba] shadow-2xs">
                     <tr>
                       <th className="py-3 px-3 font-bold w-10 text-center">#</th>
                       <th className="py-3 px-4 font-bold">Product Name</th>
                       <th className="py-3 px-4 font-bold">Category</th>
+                      <th className="py-3 px-4 font-bold">Pack / Weight</th>
                       <th className="py-3 px-4 font-bold text-right">Purchase Rate (Cost)</th>
                       <th className="py-3 px-4 font-bold text-right">Selling Rate (Price)</th>
                       <th className="py-3 px-4 font-bold text-right">Margin / Unit</th>
@@ -618,26 +1038,20 @@ function ProductsAdminContent() {
                   <tbody className="divide-y divide-gray-100">
                     {loading ? (
                       <tr>
-                        <td colSpan="12" className="py-12 text-center text-gray-500">
+                        <td colSpan="13" className="py-12 text-center text-gray-500">
                           Calculating stock and valuation data...
                         </td>
                       </tr>
                     ) : filtered.length === 0 ? (
                       <tr>
-                        <td colSpan="12" className="py-12 text-center text-gray-500">
+                        <td colSpan="13" className="py-12 text-center text-gray-500">
                           No products found matching your filter.
                         </td>
                       </tr>
                     ) : (
                       filtered.map((p, idx) => {
-                        const stockNum = Number(p.stock) || 0;
-                        const costNum = Number(p.costPrice) || 0;
-                        const sellNum = Number(p.price) || 0;
-                        const marginPerUnit = sellNum - costNum;
-                        const itemCostVal = stockNum * costNum;
-                        const itemRetailVal = stockNum * sellNum;
-                        const itemProfit = itemRetailVal - itemCostVal;
-                        const isOutOfStock = stockNum <= 0 || p.inStock === false || p.stockStatus === 'Out of Stock';
+                        const m = getProductMetrics(p);
+                        const isOutOfStock = m.stockNum <= 0 || p.inStock === false || p.stockStatus === 'Out of Stock';
                         const minAlert = Number(p.minStockAlert ?? 10);
 
                         return (
@@ -650,7 +1064,7 @@ function ProductsAdminContent() {
                               <div className="flex items-center gap-3">
                                 <div className="relative w-9 h-9 rounded-lg overflow-hidden bg-[#f5efe6] border border-gray-200 flex-shrink-0">
                                   <img
-                                    src={p.images?.[0] || p.image || '/logo.png'}
+                                    src={p.primaryImage?.url || p.images?.[0] || p.image || '/logo.png'}
                                     alt={p.name}
                                     className="object-cover w-full h-full"
                                   />
@@ -659,9 +1073,9 @@ function ProductsAdminContent() {
                                   <span className="font-bold text-gray-900 block max-w-[200px] truncate">
                                     {p.name}
                                   </span>
-                                  {p.sku && (
+                                  {m.activeSku && (
                                     <span className="text-[10px] font-mono text-gray-400 block">
-                                      SKU: {p.sku}
+                                      SKU: {m.activeSku}
                                     </span>
                                   )}
                                 </div>
@@ -674,26 +1088,58 @@ function ProductsAdminContent() {
                               </span>
                             </td>
 
+                            <td className="py-3 px-4">
+                              {m.dropdownVariants.length > 0 ? (
+                                <div className="relative min-w-[140px]">
+                                  <select
+                                    aria-label={`Select pack weight for ${p.name} in stock calculation`}
+                                    value={m.selectedIdx}
+                                    onChange={(e) => handleVariantChange(p._id || p.id, Number(e.target.value))}
+                                    className="w-full appearance-none rounded-lg border border-[#2d5a43]/50 bg-[#fcfbf9] px-2.5 py-1 pr-6 text-[11px] font-bold text-[#01422e] focus:border-[#01422e] focus:outline-none focus:ring-1 focus:ring-[#01422e] cursor-pointer"
+                                  >
+                                    {m.dropdownVariants.map((v, vIdx) => {
+                                      const vLabel = formatCompactPackLabel(
+                                        v.label || `${v.weight || ''} ${v.unit || ''}`.trim() || p.unit
+                                      );
+                                      const vPricing = computeProductPricing({
+                                        price: v.price ?? p.price,
+                                        originalPrice: v.originalPrice ?? p.originalPrice,
+                                        discountPercent: v.discountPercent ?? p.discountPercent,
+                                      });
+                                      return (
+                                        <option key={v._id || vIdx} value={vIdx}>
+                                          {vLabel ? `${vLabel} — ₹${formatRupee(vPricing.currentPrice)}` : `₹${formatRupee(vPricing.currentPrice)}`}
+                                        </option>
+                                      );
+                                    })}
+                                  </select>
+                                  <ChevronDown className="w-3 h-3 text-[#01422e] pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+                                </div>
+                              ) : (
+                                <span className="text-gray-400">-</span>
+                              )}
+                            </td>
+
                             <td className="py-3 px-4 text-right font-mono font-semibold text-gray-800">
-                              ₹{costNum}
+                              ₹{formatRupee(m.costNum)}
                             </td>
 
                             <td className="py-3 px-4 text-right font-mono font-bold text-[#01422e]">
-                              ₹{sellNum}
-                              {p.originalPrice > p.price && (
+                              ₹{formatRupee(m.sellNum)}
+                              {m.origNum > m.sellNum && (
                                 <span className="text-[10px] text-gray-400 line-through block font-normal">
-                                  ₹{p.originalPrice}
+                                  ₹{formatRupee(m.origNum)}
                                 </span>
                               )}
                             </td>
 
-                            <td className="py-3 px-4 text-right font-mono font-semibold text-emerald-700">
-                              +₹{marginPerUnit}
+                            <td className={`py-3 px-4 text-right font-mono font-semibold ${m.marginPerUnit >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                              {m.marginPerUnit >= 0 ? `+₹${formatRupee(m.marginPerUnit)}` : `-₹${formatRupee(Math.abs(m.marginPerUnit))}`}
                             </td>
 
                             <td className="py-3 px-4 text-center">
                               <span className="font-mono font-bold text-xs text-gray-900 bg-gray-100 px-2 py-0.5 rounded-md">
-                                {stockNum} units
+                                {m.stockNum} units
                               </span>
                             </td>
 
@@ -702,25 +1148,25 @@ function ProductsAdminContent() {
                                 className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                                   isOutOfStock
                                     ? 'bg-red-50 text-red-700 border-red-200'
-                                    : stockNum <= minAlert
+                                    : m.stockNum <= minAlert
                                       ? 'bg-amber-50 text-amber-800 border-amber-300'
                                       : 'bg-emerald-50 text-emerald-800 border-emerald-200'
                                 }`}
                               >
-                                {isOutOfStock ? 'Out of Stock' : stockNum <= minAlert ? 'Low Stock' : 'In Stock'}
+                                {isOutOfStock ? 'Out of Stock' : m.stockNum <= minAlert ? 'Low Stock' : 'In Stock'}
                               </span>
                             </td>
 
                             <td className="py-3 px-4 text-right font-mono text-gray-700 font-semibold">
-                              ₹{itemCostVal.toLocaleString('en-IN')}
+                              ₹{formatRupee(m.itemCostVal)}
                             </td>
 
                             <td className="py-3 px-4 text-right font-mono text-[#01422e] font-bold">
-                              ₹{itemRetailVal.toLocaleString('en-IN')}
+                              ₹{formatRupee(m.itemRetailVal)}
                             </td>
 
-                            <td className="py-3 px-4 text-right font-mono font-bold text-emerald-800">
-                              ₹{itemProfit.toLocaleString('en-IN')}
+                            <td className={`py-3 px-4 text-right font-mono font-bold ${m.itemProfit >= 0 ? 'text-emerald-800' : 'text-red-700'}`}>
+                              ₹{formatRupee(m.itemProfit)}
                             </td>
 
                             <td className="py-3 px-3 text-center print:hidden">
@@ -741,7 +1187,7 @@ function ProductsAdminContent() {
                   </tbody>
                   <tfoot className="bg-[#f5efe6] font-bold text-gray-800 border-t-2 border-[#dfcbba]">
                     <tr>
-                      <td colSpan="3" className="py-3 px-4 text-left">
+                      <td colSpan="4" className="py-3 px-4 text-left">
                         Total ({filtered.length} products)
                       </td>
                       <td className="py-3 px-4 text-right font-mono">
@@ -754,19 +1200,19 @@ function ProductsAdminContent() {
                         -
                       </td>
                       <td className="py-3 px-4 text-center font-mono text-xs">
-                        {filtered.reduce((acc, p) => acc + (Number(p.stock) || 0), 0)} units
+                        {filtered.reduce((acc, p) => acc + getProductMetrics(p).stockNum, 0)} units
                       </td>
                       <td className="py-3 px-4 text-center">
                         -
                       </td>
                       <td className="py-3 px-4 text-right font-mono text-amber-900">
-                        ₹{filtered.reduce((acc, p) => acc + ((Number(p.stock) || 0) * (Number(p.costPrice) || 0)), 0).toLocaleString('en-IN')}
+                        ₹{formatRupee(Math.round(filtered.reduce((acc, p) => acc + getProductMetrics(p).itemCostVal, 0) * 100) / 100)}
                       </td>
                       <td className="py-3 px-4 text-right font-mono text-[#01422e]">
-                        ₹{filtered.reduce((acc, p) => acc + ((Number(p.stock) || 0) * (Number(p.price) || 0)), 0).toLocaleString('en-IN')}
+                        ₹{formatRupee(Math.round(filtered.reduce((acc, p) => acc + getProductMetrics(p).itemRetailVal, 0) * 100) / 100)}
                       </td>
                       <td className="py-3 px-4 text-right font-mono text-emerald-800">
-                        ₹{filtered.reduce((acc, p) => acc + (((Number(p.price) || 0) - (Number(p.costPrice) || 0)) * (Number(p.stock) || 0)), 0).toLocaleString('en-IN')}
+                        ₹{formatRupee(Math.round(filtered.reduce((acc, p) => acc + getProductMetrics(p).itemProfit, 0) * 100) / 100)}
                       </td>
                       <td className="py-3 px-3 print:hidden"></td>
                     </tr>

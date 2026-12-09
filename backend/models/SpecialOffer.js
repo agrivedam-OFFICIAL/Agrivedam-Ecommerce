@@ -36,7 +36,7 @@ const SpecialOfferSchema = new mongoose.Schema({
   categoriesSubtitle: { type: String, default: 'Explore our range of pure & organic essentials' },
 
   bestsellersTag: { type: String, default: 'Farm-Fresh Essentials' },
-  bestsellersTitle: { type: String, default: 'Featured Bestsellers' },
+  bestsellersTitle: { type: String, default: 'Featured Products' },
   bestsellersSubtitle: { type: String, default: 'Hand-picked customer favorites, freshly packed and delivered direct from pure Vedic farms' },
 
   bestSellingTag: { type: String, default: 'Top Rated by Families' },
@@ -121,6 +121,27 @@ const SpecialOfferSchema = new mongoose.Schema({
       }
     ]
   },
+
+  // Corporate Info Page Content & Compliance Details (Editable by Admin)
+  corporateBadge: { type: String, default: 'Corporate Governance & Enterprise' },
+  corporateTitle: { type: String, default: 'Corporate Information' },
+  corporateSubtitle: { type: String, default: 'Agrivedam Foods Private Limited is committed to restoring pure, unadulterated Vedic nourishment across Indian households and institutions through direct farmer partnerships and pristine traditional processing.' },
+  corporateMetric1Title: { type: String, default: '100% Native' },
+  corporateMetric1Desc: { type: String, default: 'Pure Indian Gir Cow Breeds & Traditional Churning Units' },
+  corporateMetric2Title: { type: String, default: 'NABL Tested' },
+  corporateMetric2Desc: { type: String, default: 'Zero Pesticides, Preservatives or Synthetic Adulterants' },
+  corporateMetric3Title: { type: String, default: '25,000+' },
+  corporateMetric3Desc: { type: String, default: 'Families Nourished Across Pan-India Tier 1 & 2 Cities' },
+  corporateName: { type: String, default: 'AGRIVEDAM FOODS PRIVATE LIMITED' },
+  corporateAddress: { type: String, default: 'Agrivedam Natural Organic Farmhouse, Near Vedic Gram, Jaipur, Rajasthan - 302001, India' },
+  corporateCin: { type: String, default: 'U01111RJ2024PTC091244' },
+  corporateFssai: { type: String, default: '12224026000318 (Central & State Certified)' },
+  corporateGstin: { type: String, default: '08AABCA1234F1Z8' },
+  corporateCategory: { type: String, default: 'Agri-tech & Traditional Ayurvedic Nutrition' },
+  corporateB2bTag: { type: String, default: 'Bulk & Corporate Gifting' },
+  corporateB2bTitle: { type: String, default: 'Partner With Agrivedam for Enterprise Wellness' },
+  corporateB2bDesc: { type: String, default: 'We supply authentic Bilona Ghee, cold-pressed oils, and festive gift hampers for corporate gifting, Ayurvedic clinics, and organic retail partners.' },
+  corporateB2bBtnText: { type: String, default: 'Contact B2B Team' },
 
   isActive: {
     type: Boolean,

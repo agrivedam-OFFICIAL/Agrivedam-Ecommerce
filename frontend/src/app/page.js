@@ -107,7 +107,7 @@ export default function HomePage() {
     categoriesTitle: 'Shop by Category',
     categoriesSubtitle: 'Explore our range of pure & organic essentials',
     bestsellersTag: 'Farm-Fresh Essentials',
-    bestsellersTitle: 'Featured Bestsellers',
+    bestsellersTitle: 'Featured Products',
     bestsellersSubtitle: 'Hand-picked customer favorites, freshly packed and delivered direct from pure Vedic farms',
     bestSellingTag: 'Top Rated by Families',
     bestSellingTitle: 'Best Selling Products',
@@ -181,7 +181,7 @@ export default function HomePage() {
             categoriesTitle: s.categoriesTitle || prev.categoriesTitle,
             categoriesSubtitle: s.categoriesSubtitle || prev.categoriesSubtitle,
             bestsellersTag: s.bestsellersTag || prev.bestsellersTag,
-            bestsellersTitle: s.bestsellersTitle || prev.bestsellersTitle,
+            bestsellersTitle: !s.bestsellersTitle || s.bestsellersTitle === 'Featured Bestsellers' ? prev.bestsellersTitle : s.bestsellersTitle,
             bestsellersSubtitle: s.bestsellersSubtitle || prev.bestsellersSubtitle,
             bestSellingTag: s.bestSellingTag || prev.bestSellingTag,
             bestSellingTitle: s.bestSellingTitle || prev.bestSellingTitle,
@@ -269,41 +269,35 @@ export default function HomePage() {
     });
   }, [allProducts, selectedCategoryIcon]);
 
-  // Section 4: Featured / Best Seller products (5 cards on desktop)
+  // Section 4: Featured Products (strictly matches selected Website Placement Section)
   const featuredBestsellers = useMemo(() => {
-    const list = allProducts.filter(p => p.featured || p.isBestseller || p.section === 'bestseller' || p.section === 'both');
-    const sorted = [...(list.length > 0 ? list : allProducts)].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-    return sorted.slice(0, 5);
+    const list = allProducts.filter((p) => {
+      if (p.section === 'featured' || p.section === 'both') return true;
+      if (p.section === 'bestseller' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'standard') return false;
+      return Boolean(p.featured);
+    });
+    return [...list].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).slice(0, 5);
   }, [allProducts]);
 
-  // Dedicated New Arrivals products (shown across mobile, tablet, laptop & desktop)
+  // Dedicated New Arrivals products (strictly matches selected Website Placement Section)
   const newArrivalProducts = useMemo(() => {
     const sorted = [...allProducts].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-    const taggedNew = sorted.filter(
-      (p) =>
-        p.isNewArrival ||
-        p.section === 'new' ||
-        p.section === 'new_arrival' ||
-        (p.badge && String(p.badge).toUpperCase().includes('NEW'))
-    );
-    const seen = new Set();
-    const merged = [];
-    for (const item of [...taggedNew, ...sorted]) {
-      const id = String(item._id || item.id || '');
-      if (id && !seen.has(id)) {
-        seen.add(id);
-        merged.push(item);
-      }
-      if (merged.length >= 5) break;
-    }
-    return merged;
+    const taggedNew = sorted.filter((p) => {
+      if (p.section === 'new_arrival' || p.section === 'new' || p.section === 'both') return true;
+      if (p.section === 'featured' || p.section === 'bestseller' || p.section === 'standard') return false;
+      return Boolean(p.isNewArrival);
+    });
+    return taggedNew.slice(0, 5);
   }, [allProducts]);
 
-  // Section 6: Best Selling Products (Screen-responsive count after USP bar)
+  // Section 6: Best Selling Products (strictly matches selected Website Placement Section)
   const bestSellingProducts = useMemo(() => {
-    const list = allProducts.filter(p => p.isBestseller || p.isTopRated || p.salesCount > 0 || p.section === 'bestseller' || p.section === 'both' || (p.badge && p.badge.toUpperCase().includes('BESTSELLER')));
-    const sorted = [...(list.length > 0 ? list : allProducts.slice().reverse())];
-    return sorted.slice(0, 5);
+    const list = allProducts.filter((p) => {
+      if (p.section === 'bestseller' || p.section === 'both') return true;
+      if (p.section === 'featured' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'standard') return false;
+      return Boolean(p.isBestseller || p.isTopRated || p.salesCount > 0 || (p.badge && p.badge.toUpperCase().includes('BESTSELLER')));
+    });
+    return [...list].slice(0, 5);
   }, [allProducts]);
 
   // Curated Showcase ("Only For You") - Uses Admin configured items, or curated top products as fallback
@@ -663,7 +657,7 @@ export default function HomePage() {
                     </h2>
                   </div>
                   <Link
-                    href="/products"
+                    href="/products?section=new_arrival"
                     className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
                   >
                     <span>View All</span>
@@ -694,7 +688,7 @@ export default function HomePage() {
               {/* View All Button beneath New Arrival row (Desktop / Tablet; Mobile uses top View All pill) */}
               <div className="hidden sm:block mt-7 sm:mt-8 text-center">
                 <Link
-                  href="/products"
+                  href="/products?section=new_arrival"
                   className="relative inline-flex items-center justify-center gap-2.5 w-full max-w-[300px] sm:w-[300px] px-5 py-3.5 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold whitespace-nowrap overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
                 >
                   <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-500 ease-out group-hover:w-full" />
@@ -753,7 +747,8 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ================= 4. FEATURED / BEST SELLER PRODUCTS (5 CARDS ON DESKTOP) ================= */}
+        {/* ================= 4. FEATURED PRODUCTS (ONLY PRODUCTS PLACED IN FEATURED / ALL SECTIONS) ================= */}
+        {featuredBestsellers.length > 0 && (
         <section className="py-8 sm:py-12 bg-white border-t border-agri-cream-dark">
           <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
             <div className="mb-5 sm:mb-8 text-left">
@@ -764,12 +759,12 @@ export default function HomePage() {
                 <div className="flex items-center gap-2">
                   <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
                   <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e] whitespace-nowrap">
-                    <span className="sm:hidden">Best Seller</span>
-                    <span className="hidden sm:inline">{sectionHeadings.bestsellersTitle || 'Featured Bestsellers'}</span>
+                    <span className="sm:hidden">Featured</span>
+                    <span className="hidden sm:inline">{sectionHeadings.bestsellersTitle || 'Featured Products'}</span>
                   </h2>
                 </div>
                 <Link
-                  href="/products"
+                  href="/products?section=featured"
                   className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
                 >
                   <span>View All Products</span>
@@ -794,18 +789,19 @@ export default function HomePage() {
 
             <div className="hidden sm:block mt-8 sm:mt-10 text-center">
               <Link
-                href="/products"
+                href="/products?section=featured"
                 className="relative inline-flex items-center justify-center gap-2.5 w-full max-w-[300px] sm:w-[300px] px-5 py-3.5 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold whitespace-nowrap overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
               >
                 <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-500 ease-out group-hover:w-full" />
                 <span className="relative z-10 transition-colors duration-500 group-hover:text-white">
-                  Browse All Featured Staples
+                  Browse All Featured Products
                 </span>
                 <ChevronRight className="relative z-10 w-4 h-4 transition-transform duration-500 group-hover:translate-x-1 group-hover:text-white" />
               </Link>
             </div>
           </div>
         </section>
+        )}
 
         {/* ================= 5. USP / TRUST BAR (Desktop/Tablet below Featured; Mobile above directly under Hero) ================= */}
         <section className="hidden sm:block border-y border-[#dfcbba] py-6 sm:py-8 bg-[#ece3d4]/70">
@@ -856,7 +852,8 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ================= 6. BEST SELLING PRODUCTS (SEPARATE SECTION IMMEDIATELY AFTER TRUST BAR) ================= */}
+        {/* ================= 6. BEST SELLING PRODUCTS (ONLY PRODUCTS PLACED IN BEST SELLING / ALL SECTIONS) ================= */}
+        {bestSellingProducts.length > 0 && (
         <section className="py-8 sm:py-12 bg-[#fdfbf9] border-b border-agri-cream-dark">
           <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
             <div className="mb-5 sm:mb-8 text-left">
@@ -909,6 +906,7 @@ export default function HomePage() {
             </div>
           </div>
         </section>
+        )}
 
         {/* ================= 7. VIDEO REVIEWS / CUSTOMER STORIES (10-VIDEO SIDE SCROLL CAROUSEL, ADMIN CONTROLLED) ================= */}
         {feedbackVisible && (() => {

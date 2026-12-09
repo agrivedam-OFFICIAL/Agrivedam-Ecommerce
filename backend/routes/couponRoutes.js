@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const Coupon = require('../models/Coupon');
 const { protect, adminOnly, requirePermission } = require('../middleware/authMiddleware');
+const { validateAndCalculateCoupon } = require('../utils/couponHelper');
 
 // @route GET /api/coupons
 // @desc  Get all coupons (Admin)
@@ -16,23 +17,24 @@ router.get('/', protect, adminOnly, requirePermission('content', 'view'), async 
 });
 
 // @route GET /api/coupons/my-coupons
-// @desc  Get coupons available for a user
+// @desc  Get active, non-expired coupons available for a user
 router.get('/my-coupons', async (req, res) => {
   try {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     const email = (req.query.email || '').trim().toLowerCase();
     const now = new Date();
 
     const query = {
       isActive: true,
-      expiryDate: { $gte: now },
+      expiryDate: { $gt: now },
       $or: [
         { targetType: 'all' },
-        ...(email ? [{ assignedUsers: email }] : [])
+        ...(email ? [{ targetType: 'specific', assignedUsers: email }] : [])
       ]
     };
 
-    const coupons = await Coupon.find(query).sort({ discountAmount: -1 });
-    return res.json({ success: true, coupons });
+    const coupons = await Coupon.find(query).sort({ expiryDate: 1, discountAmount: -1 });
+    return res.json({ success: true, coupons, serverTime: now.toISOString() });
   } catch (err) {
     console.error('Error fetching my coupons:', err);
     return res.status(500).json({ success: false, message: 'Server error fetching user coupons' });
@@ -44,62 +46,15 @@ router.get('/my-coupons', async (req, res) => {
 router.post('/apply', async (req, res) => {
   try {
     const { code, subtotal, email } = req.body;
-    if (!code) {
-      return res.status(400).json({ success: false, message: 'Coupon code is required' });
+    const result = await validateAndCalculateCoupon({ code, subtotal, email });
+    if (!result.valid) {
+      return res.status(result.status || 400).json({ success: false, message: result.message });
     }
-
-    const cleanCode = code.trim().toUpperCase();
-    const coupon = await Coupon.findOne({ code: cleanCode, isActive: true });
-
-    if (!coupon) {
-      return res.status(404).json({ success: false, message: 'Invalid or expired coupon code' });
-    }
-
-    const now = new Date();
-    if (new Date(coupon.expiryDate) < now) {
-      return res.status(400).json({ success: false, message: 'This coupon has expired' });
-    }
-
-    const orderSubtotal = Number(subtotal) || 0;
-    if (orderSubtotal < (coupon.minOrderValue || 0)) {
-      return res.status(400).json({
-        success: false,
-        message: `Minimum order value of ₹${coupon.minOrderValue} required for this coupon`
-      });
-    }
-
-    if (coupon.targetType === 'specific') {
-      const userEmail = (email || '').trim().toLowerCase();
-      if (!userEmail || !coupon.assignedUsers.includes(userEmail)) {
-        return res.status(403).json({
-          success: false,
-          message: 'This exclusive coupon is not assigned to your account'
-        });
-      }
-    }
-
-    const subtotalPaise = Math.max(0, Math.round((Number(orderSubtotal) + Number.EPSILON) * 100));
-    let discountPaise = 0;
-    if (coupon.discountType === 'percentage') {
-      discountPaise = Math.round((subtotalPaise * Number(coupon.discountAmount || 0)) / 100);
-    } else {
-      discountPaise = Math.round((Number(coupon.discountAmount || 0) + Number.EPSILON) * 100);
-    }
-    // Cannot discount more than subtotal
-    discountPaise = Math.max(0, Math.min(discountPaise, subtotalPaise));
-    const discount = discountPaise / 100;
 
     return res.json({
       success: true,
-      coupon: {
-        code: coupon.code,
-        title: coupon.title,
-        discountType: coupon.discountType,
-        discountAmount: coupon.discountAmount,
-        minOrderValue: Number(coupon.minOrderValue || 0),
-        appliedDiscount: discount
-      },
-      message: `Coupon ${coupon.code} applied! ₹${discount} savings.`
+      coupon: result.coupon,
+      message: `Coupon ${result.coupon.code} applied! ₹${result.coupon.appliedDiscount} savings.`
     });
   } catch (err) {
     console.error('Error applying coupon:', err);
