@@ -43,10 +43,15 @@ export default function HomePage() {
   const [feedbackVisible, setFeedbackVisible] = useState(true);
   const [categories, setCategories] = useState([]);
   const [allProducts, setAllProducts] = useState([]);
+  const [homeFarmOverview, setHomeFarmOverview] = useState(null);
   const [adminOnlyForYou, setAdminOnlyForYou] = useState([]);
   const [popularIndex, setPopularIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [selectedCategoryIcon, setSelectedCategoryIcon] = useState('All Products');
+  const [allCategoryMeta, setAllCategoryMeta] = useState({
+    title: 'All Products',
+    image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=400&q=85'
+  });
   const categoryScrollRef = useRef(null);
   const videoScrollRef = useRef(null);
 
@@ -69,9 +74,9 @@ export default function HomePage() {
     const allCat = {
       _id: 'all_products',
       id: 'All Products',
-      name: 'All Products',
-      label: 'All Products',
-      image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=400&q=85',
+      name: allCategoryMeta.title || 'All Products',
+      label: allCategoryMeta.title || 'All Products',
+      image: allCategoryMeta.image || 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=400&q=85',
       bg: 'border-emerald-300'
     };
 
@@ -89,7 +94,7 @@ export default function HomePage() {
     }
 
     return [allCat];
-  }, [categories]);
+  }, [categories, allCategoryMeta]);
 
   const discountedProducts = useMemo(() => {
     return allProducts
@@ -155,23 +160,39 @@ export default function HomePage() {
 
     async function loadData() {
       try {
-        const [catRes, prodRes, ofyRes, offerRes] = await Promise.all([
+        const [catRes, prodRes, ofyRes, offerRes, aboutRes] = await Promise.all([
           api.getCategories(),
           api.getProducts(),
           api.getOnlyForYou().catch(() => ({ items: [] })),
           api.getOfferSettings().catch(() => ({ settings: null })),
+          api.getAboutContent().catch(() => ({ content: null })),
         ]);
 
         if (catRes.success && Array.isArray(catRes.categories)) setCategories(catRes.categories);
+        if (catRes.success && catRes.allCategoryCard) {
+          setAllCategoryMeta(prev => ({
+            title: (catRes.allCategoryCard.title || '').trim() || prev.title,
+            image: (catRes.allCategoryCard.image || '').trim() || prev.image
+          }));
+        }
         if (prodRes.success && Array.isArray(prodRes.products)) {
           setAllProducts(prodRes.products.filter((p) => p.status !== 'draft'));
         }
         if (ofyRes && ofyRes.success && Array.isArray(ofyRes.items) && ofyRes.items.length > 0) {
           setAdminOnlyForYou(ofyRes.items.filter(i => i.isActive !== false));
         }
+        if (aboutRes && aboutRes.success && aboutRes.content?.homeFarmOverview) {
+          setHomeFarmOverview(aboutRes.content.homeFarmOverview);
+        }
 
         if (offerRes && offerRes.success && offerRes.settings) {
           const s = offerRes.settings;
+          if (s.allCategoryTitle || s.allCategoryImage) {
+            setAllCategoryMeta(prev => ({
+              title: (s.allCategoryTitle || '').trim() || prev.title,
+              image: (s.allCategoryImage || '').trim() || prev.image
+            }));
+          }
           setSectionHeadings(prev => ({
             ...prev,
             homeIntroTag: s.homeIntroTag || prev.homeIntroTag,
@@ -227,11 +248,17 @@ export default function HomePage() {
   }, []);
 
   // Filter products for the interactive single-row showcase directly beneath Shop by Category
+  const isAllCategorySelected = useMemo(() => {
+    const cat = (selectedCategoryIcon || '').toLowerCase().trim();
+    const customAllTitle = (allCategoryMeta.title || 'All Products').toLowerCase().trim();
+    return !cat || cat === 'all products' || cat === customAllTitle;
+  }, [selectedCategoryIcon, allCategoryMeta.title]);
+
   const categoryGridProducts = useMemo(() => {
     if (!allProducts.length) return [];
 
     const cat = (selectedCategoryIcon || '').toLowerCase().trim();
-    if (!cat || cat === 'all products') {
+    if (isAllCategorySelected) {
       return allProducts;
     }
 
@@ -267,7 +294,7 @@ export default function HomePage() {
       // Dynamic category matching (handles exact & substring match across category/subCategory/name)
       return pCat === cat || pCat.includes(cat) || cat.includes(pCat) || pSub.includes(cat) || pName.includes(cat);
     });
-  }, [allProducts, selectedCategoryIcon]);
+  }, [allProducts, selectedCategoryIcon, isAllCategorySelected]);
 
   // Section 4: Featured Products (strictly matches selected Website Placement Section)
   const featuredBestsellers = useMemo(() => {
@@ -506,7 +533,7 @@ export default function HomePage() {
             <div className="relative group/scroller">
               <div
                 ref={categoryScrollRef}
-                className="flex items-start gap-3.5 lg:gap-4 overflow-x-auto scrollbar-none py-2 px-1 scroll-smooth"
+                className="flex items-start gap-3.5 lg:gap-4 overflow-x-auto scrollbar-none py-2 px-1 scroll-smooth lg:pl-36 xl:pl-48 2xl:pl-56"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
                 {displayCategories.map((cat) => {
@@ -579,11 +606,11 @@ export default function HomePage() {
                 <div className="flex items-center gap-2">
                   <span className="w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
                   <h2 className="font-serif text-lg font-bold text-[#01422e] tracking-tight whitespace-nowrap">
-                    {selectedCategoryIcon === 'All Products' ? 'All Products' : selectedCategoryIcon}
+                    {isAllCategorySelected ? (allCategoryMeta.title || 'All Products') : selectedCategoryIcon}
                   </h2>
                 </div>
                 <Link
-                  href={selectedCategoryIcon === 'All Products' ? '/products' : `/products?category=${encodeURIComponent(selectedCategoryIcon)}`}
+                  href={isAllCategorySelected ? '/products' : `/products?category=${encodeURIComponent(selectedCategoryIcon)}`}
                   className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
                 >
                   <span>View All</span>
@@ -591,7 +618,7 @@ export default function HomePage() {
                 </Link>
               </div>
               <p className="text-[11px] text-gray-600 pl-3.5 mt-1">
-                {selectedCategoryIcon === 'All Products'
+                {isAllCategorySelected
                   ? 'Explore pure organic essentials across all farm categories.'
                   : `Showing pure organic essentials in ${selectedCategoryIcon}.`}
               </p>
@@ -626,12 +653,12 @@ export default function HomePage() {
             {/* View All Button beneath single row (Desktop / Tablet only; Mobile uses compact View All pill at top) */}
             <div className="hidden sm:block mt-7 sm:mt-8 text-center">
               <Link
-                href={selectedCategoryIcon === 'All Products' ? '/products' : `/products?category=${encodeURIComponent(selectedCategoryIcon)}`}
+                href={isAllCategorySelected ? '/products' : `/products?category=${encodeURIComponent(selectedCategoryIcon)}`}
                 className="relative inline-flex items-center justify-center gap-2.5 w-full max-w-[300px] sm:w-[300px] px-5 py-3.5 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold whitespace-nowrap overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
               >
                 <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-500 ease-out group-hover:w-full" />
                 <span className="relative z-10 transition-colors duration-500 group-hover:text-white">
-                  {selectedCategoryIcon === 'All Products' ? 'View All Products' : `View All ${selectedCategoryIcon}`}
+                  {isAllCategorySelected ? `View ${allCategoryMeta.title || 'All Products'}` : `View All ${selectedCategoryIcon}`}
                 </span>
                 <ChevronRight className="relative z-10 w-4 h-4 transition-transform duration-500 group-hover:translate-x-1 group-hover:text-white" />
               </Link>
@@ -1480,28 +1507,28 @@ export default function HomePage() {
                 <div className="lg:col-span-7 p-8 sm:p-12 lg:p-16 space-y-5">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-agri-gold uppercase tracking-widest bg-white/10 px-4 py-1.5 rounded-full border border-agri-gold/30">
                     <Leaf className="w-3.5 h-3.5 text-agri-gold" />
-                    <span>{sectionHeadings.knowYourFarmsTag || 'Pure Soil & Native Wisdom'}</span>
+                    <span>{homeFarmOverview?.tag || sectionHeadings.knowYourFarmsTag || 'Pure Soil & Native Wisdom'}</span>
                   </span>
                   <h2 className="font-serif text-3xl sm:text-5xl font-bold leading-tight">
-                    {sectionHeadings.knowYourFarmsTitle || 'Know Your Farms & Vedic Roots'}
+                    {homeFarmOverview?.title || sectionHeadings.knowYourFarmsTitle || 'Know Your Farms & Vedic Roots'}
                   </h2>
                   <p className="text-xs sm:text-sm text-gray-200 leading-relaxed max-w-xl">
-                    {sectionHeadings.knowYourFarmsSubtitle || 'Step inside our Gaushalas and traditional milling grounds. See how we care for indigenous Gir cows, harvest stone-ground wheat, and preserve the pristine integrity of every staple before it reaches your family kitchen.'}
+                    {homeFarmOverview?.subtitle || sectionHeadings.knowYourFarmsSubtitle || 'Step inside our Gaushalas and traditional milling grounds. See how we care for indigenous Gir cows, harvest stone-ground wheat, and preserve the pristine integrity of every staple before it reaches your family kitchen.'}
                   </p>
 
                   <div className="pt-2 flex flex-wrap gap-4">
                     <Link
-                      href="/farm-life"
+                      href={homeFarmOverview?.primaryBtnLink || '/farm-life'}
                       className="px-8 py-3.5 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] text-xs sm:text-sm font-bold rounded-xl transition flex items-center gap-2 cursor-pointer shadow-md"
                     >
-                      <span>Explore Farm Life & Process</span>
+                      <span>{homeFarmOverview?.primaryBtnText || 'Explore Farm Life & Process'}</span>
                       <ArrowRight className="w-4 h-4" />
                     </Link>
                     <Link
-                      href="/about"
+                      href={homeFarmOverview?.secondaryBtnLink || '/about'}
                       className="px-6 py-3.5 bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-bold rounded-xl border border-white/20 transition flex items-center gap-2"
                     >
-                      <span>Our Story</span>
+                      <span>{homeFarmOverview?.secondaryBtnText || 'Our Story'}</span>
                     </Link>
                   </div>
                 </div>
@@ -1509,11 +1536,11 @@ export default function HomePage() {
                 {/* Right Visual Image (Hidden on mobile as requested, shown on lg screens) */}
                 <div className="hidden lg:block lg:col-span-5 relative lg:h-full min-h-[300px] bg-black/20">
                   <Image
-                    src="/logo.png"
-                    alt="Agrivedam Sacred Farm Life"
+                    src={homeFarmOverview?.imageUrl || '/logo.png'}
+                    alt={homeFarmOverview?.title || 'Agrivedam Sacred Farm Life'}
                     fill
                     sizes="(max-width: 1024px) 100vw, 40vw"
-                    className="object-contain p-8 opacity-85"
+                    className={!homeFarmOverview?.imageUrl || homeFarmOverview.imageUrl === '/logo.png' ? 'object-contain p-8 opacity-85' : 'object-cover'}
                   />
                 </div>
 

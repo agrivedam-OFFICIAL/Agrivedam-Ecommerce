@@ -6,8 +6,37 @@ const { protect, adminOnly, requirePermission } = require('../middleware/authMid
 // @route GET /api/categories
 router.get('/', async (req, res) => {
   try {
-    const categories = await Storage.getCategories();
-    return res.json({ success: true, count: categories.length, categories });
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const [categories, allCategoryCard] = await Promise.all([
+      Storage.getCategories(),
+      Storage.getAllCategoryCard(),
+    ]);
+    return res.json({ success: true, count: categories.length, categories, allCategoryCard });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route GET /api/categories/all-card
+router.get('/all-card', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const allCategoryCard = await Storage.getAllCategoryCard();
+    return res.json({ success: true, allCategoryCard });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// @route PUT /api/categories/all-card (Admin only)
+router.put('/all-card', protect, adminOnly, requirePermission('products', 'edit'), async (req, res) => {
+  try {
+    const allCategoryCard = await Storage.updateAllCategoryCard(req.body || {});
+    return res.json({
+      success: true,
+      message: 'All Products card updated successfully',
+      allCategoryCard
+    });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }

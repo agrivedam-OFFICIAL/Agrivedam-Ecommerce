@@ -338,6 +338,18 @@ export default function AdminAboutPage() {
     buttonUrl: '/products'
   });
 
+  // Tab 3: Farm Overview (Home Page — "Pure Soil & Native Wisdom" section)
+  const [homeFarmOverview, setHomeFarmOverview] = useState({
+    tag: 'Pure Soil & Native Wisdom',
+    title: 'Know Your Farms & Vedic Roots',
+    subtitle: 'Step inside our Gaushalas and traditional milling grounds. See how we care for indigenous Gir cows, harvest stone-ground wheat, and preserve the pristine integrity of every staple before it reaches your family kitchen.',
+    primaryBtnText: 'Explore Farm Life & Process',
+    primaryBtnLink: '/farm-life',
+    secondaryBtnText: 'Our Story',
+    secondaryBtnLink: '/about',
+    imageUrl: '/logo.png'
+  });
+
   const loadContent = async () => {
     try {
       setLoading(true);
@@ -378,6 +390,7 @@ export default function AdminAboutPage() {
         if (Array.isArray(c.qualityTransparency) && c.qualityTransparency.length > 0) setQualityTransparency(c.qualityTransparency);
         if (c.farmCloserLook) setFarmCloserLook(prev => ({ ...prev, ...c.farmCloserLook }));
         if (c.farmConversion) setFarmConversion(prev => ({ ...prev, ...c.farmConversion }));
+        if (c.homeFarmOverview) setHomeFarmOverview(prev => ({ ...prev, ...c.homeFarmOverview }));
       }
     } catch (err) {
       console.error('Error loading about content:', err);
@@ -632,7 +645,8 @@ export default function AdminAboutPage() {
         productJourneys: productJourneys,
         qualityTransparency: qualityTransparency,
         farmCloserLook: farmCloserLook,
-        farmConversion: farmConversion
+        farmConversion: farmConversion,
+        homeFarmOverview: homeFarmOverview
       };
 
       const res = await api.updateAboutContent(payload);
@@ -726,8 +740,21 @@ export default function AdminAboutPage() {
               <span>Page 2: Know Your Farms (/know-your-farms)</span>
             </button>
 
+            <button
+              type="button"
+              onClick={() => setActiveTab('home_farm_overview')}
+              className={`px-5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
+                activeTab === 'home_farm_overview'
+                  ? 'bg-[#01422e] text-white shadow-md'
+                  : 'bg-[#f5efe6] text-gray-700 hover:bg-[#eedccd]'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-agri-gold" />
+              <span>Farm Overview (Home Page)</span>
+            </button>
+
             <a
-              href={activeTab === 'about_us' ? '/about' : '/know-your-farms'}
+              href={activeTab === 'about_us' ? '/about' : activeTab === 'know_your_farms' ? '/know-your-farms' : '/'}
               target="_blank"
               rel="noopener noreferrer"
               className="text-[11px] font-bold text-[#01422e] hover:underline flex items-center gap-1 px-3 py-2"
@@ -2250,6 +2277,166 @@ export default function AdminAboutPage() {
               </div>
             </div>
 
+          </div>
+        )}
+
+        {/* =========================================================
+            TAB 3: FARM OVERVIEW (HOME PAGE SECTION)
+            ========================================================= */}
+        {activeTab === 'home_farm_overview' && (
+          <div className="space-y-6 animate-fade-in">
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-start gap-3">
+              <Sparkles className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+              <div className="text-xs text-emerald-900 leading-relaxed">
+                <span className="font-bold">Farm Overview (Home Page):</span> Edit the &ldquo;Pure Soil &amp; Native Wisdom / Know Your Farms &amp; Vedic Roots&rdquo; banner section shown directly on the Website Home Page, including its badge, heading, story paragraph, buttons, and right-side visual image. Click <strong>Publish</strong> above to push changes live.
+              </div>
+            </div>
+
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-5">
+              <div className="pb-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-serif font-bold text-base text-[#01422e]">
+                    Home Page — Farm Overview Content &amp; Image
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Controls the green heritage farm card on the Home Page (`/`).
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Badge / Tag Line</label>
+                  <input
+                    type="text"
+                    value={homeFarmOverview.tag || ''}
+                    onChange={(e) => setHomeFarmOverview((p) => ({ ...p, tag: e.target.value }))}
+                    placeholder="Pure Soil & Native Wisdom"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Main Section Heading</label>
+                  <input
+                    type="text"
+                    value={homeFarmOverview.title || ''}
+                    onChange={(e) => setHomeFarmOverview((p) => ({ ...p, title: e.target.value }))}
+                    placeholder="Know Your Farms & Vedic Roots"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Overview Description / Story</label>
+                <textarea
+                  rows="3"
+                  value={homeFarmOverview.subtitle || ''}
+                  onChange={(e) => setHomeFarmOverview((p) => ({ ...p, subtitle: e.target.value }))}
+                  placeholder="Step inside our Gaushalas and traditional milling grounds..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs leading-relaxed"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Primary Button Text</label>
+                  <input
+                    type="text"
+                    value={homeFarmOverview.primaryBtnText || ''}
+                    onChange={(e) => setHomeFarmOverview((p) => ({ ...p, primaryBtnText: e.target.value }))}
+                    placeholder="Explore Farm Life & Process"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Primary Button Link</label>
+                  <input
+                    type="text"
+                    value={homeFarmOverview.primaryBtnLink || ''}
+                    onChange={(e) => setHomeFarmOverview((p) => ({ ...p, primaryBtnLink: e.target.value }))}
+                    placeholder="/farm-life"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Secondary Button Text</label>
+                  <input
+                    type="text"
+                    value={homeFarmOverview.secondaryBtnText || ''}
+                    onChange={(e) => setHomeFarmOverview((p) => ({ ...p, secondaryBtnText: e.target.value }))}
+                    placeholder="Our Story"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Secondary Button Link</label>
+                  <input
+                    type="text"
+                    value={homeFarmOverview.secondaryBtnLink || ''}
+                    onChange={(e) => setHomeFarmOverview((p) => ({ ...p, secondaryBtnLink: e.target.value }))}
+                    placeholder="/about"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-gray-100 space-y-2.5">
+                <label className="block text-xs font-bold text-gray-700">Section Right-Side Image (URL or Upload)</label>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    value={homeFarmOverview.imageUrl || ''}
+                    onChange={(e) => setHomeFarmOverview((p) => ({ ...p, imageUrl: e.target.value }))}
+                    placeholder="/logo.png or https://..."
+                    className="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                  />
+                  <label className="px-4 py-2 bg-[#01422e] hover:bg-[#025a3f] text-agri-gold rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Upload Image</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleUploadGeneric(e.target.files?.[0], (url) => setHomeFarmOverview((p) => ({ ...p, imageUrl: url })))}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setHomeFarmOverview((p) => ({ ...p, imageUrl: '/logo.png' }))}
+                    className="px-3 py-2 bg-stone-100 hover:bg-stone-200 text-gray-700 rounded-xl text-xs font-semibold cursor-pointer transition"
+                  >
+                    Reset Default
+                  </button>
+                </div>
+                <p className="text-[10.5px] text-amber-800 font-medium">
+                  <strong>Note:</strong> Recommended Farm Overview Image Size: <strong>900 × 700 px</strong> (4:3 Landscape), JPG / PNG / WebP, max 5 MB.
+                </p>
+
+                {homeFarmOverview.imageUrl && (
+                  <div className="mt-2 bg-gradient-to-br from-[#01422e] to-[#032d20] rounded-2xl p-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-center text-white border border-[#dfcbba]">
+                    <div className="md:col-span-7 space-y-2">
+                      <span className="inline-block text-[10px] font-bold text-agri-gold uppercase tracking-widest bg-white/10 px-3 py-1 rounded-full">
+                        {homeFarmOverview.tag || 'Pure Soil & Native Wisdom'}
+                      </span>
+                      <h4 className="font-serif text-lg sm:text-xl font-bold leading-snug">
+                        {homeFarmOverview.title || 'Know Your Farms & Vedic Roots'}
+                      </h4>
+                      <p className="text-[11px] text-gray-200 leading-relaxed line-clamp-3">
+                        {homeFarmOverview.subtitle}
+                      </p>
+                    </div>
+                    <div className="md:col-span-5 relative h-40 rounded-xl overflow-hidden bg-black/25 border border-white/15">
+                      <img
+                        src={homeFarmOverview.imageUrl}
+                        alt={homeFarmOverview.title || 'Farm Overview Preview'}
+                        className={`w-full h-full ${homeFarmOverview.imageUrl === '/logo.png' ? 'object-contain p-4' : 'object-cover'}`}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
 

@@ -89,6 +89,55 @@ router.post('/admin/create', protect, adminOnly, requirePermission('returns', 'a
   }
 });
 
+// ---- REFUND SUPPORT CHAT ROUTES (Registered before /:id) ----
+router.get('/chat/my', protect, async (req, res) => {
+  try {
+    const data = await ReturnService.getCustomerRefundChatOverview(req.user);
+    return res.json({ success: true, ...data });
+  } catch (error) {
+    return handleErr(res, error);
+  }
+});
+
+router.post('/chat/:orderId/message', protect, async (req, res) => {
+  try {
+    const chat = await ReturnService.postCustomerRefundChatMessage(req.params.orderId, req.body || {}, req.user);
+    return res.json({ success: true, chat });
+  } catch (error) {
+    return handleErr(res, error);
+  }
+});
+
+router.get('/chat/admin', protect, adminOnly, requirePermission('returns', 'view'), async (req, res) => {
+  try {
+    const chats = await ReturnService.getAdminRefundChats(req.user);
+    return res.json({ success: true, count: chats.length, chats });
+  } catch (error) {
+    return handleErr(res, error);
+  }
+});
+
+router.post('/chat/admin/:orderId/message', protect, adminOnly, requirePermission('returns', 'edit'), async (req, res) => {
+  try {
+    const chat = await ReturnService.postAdminRefundChatMessage(req.params.orderId, req.body || {}, req.user);
+    return res.json({ success: true, chat });
+  } catch (error) {
+    return handleErr(res, error);
+  }
+});
+
+router.post('/chat/admin/:orderId/decision', protect, adminOnly, requirePermission('returns', 'approve'), async (req, res) => {
+  try {
+    const result = await ReturnService.decideAdminRefundChat(req.params.orderId, req.body || {}, req.user);
+    const msg = result.action === 'close'
+      ? 'Refund case closed & chat deleted permanently.'
+      : `Refund request ${result.action === 'approve' ? 'Approved' : 'Rejected'} successfully!`;
+    return res.json({ success: true, message: msg, ...result });
+  } catch (error) {
+    return handleErr(res, error);
+  }
+});
+
 // @route GET /api/returns/:id (Customer owner or authorized staff)
 router.get('/:id', protect, async (req, res) => {
   try {

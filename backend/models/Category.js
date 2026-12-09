@@ -38,6 +38,10 @@ const categorySchema = new mongoose.Schema({
     type: Number,
     default: 0,
   },
+  isAllCard: {
+    type: Boolean,
+    default: false,
+  },
   createdAt: {
     type: Date,
     default: Date.now,

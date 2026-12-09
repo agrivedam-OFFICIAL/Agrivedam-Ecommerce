@@ -644,7 +644,10 @@ function AdminReturnsContent() {
         returnRequest={selectedReturn}
         managers={data?.filterOptions?.managers || []}
         permissions={data?.permissions || {}}
-        onUpdated={() => loadDashboard()}
+        onUpdated={(updatedDoc) => {
+          if (updatedDoc) setSelectedReturn(updatedDoc);
+          loadDashboard();
+        }}
       />
 
       {/* Head Policy & Duty Permissions Modal */}

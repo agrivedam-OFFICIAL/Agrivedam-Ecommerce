@@ -30,7 +30,8 @@ import {
   BarChart3,
   BookOpen,
   RotateCcw,
-  HelpCircle
+  HelpCircle,
+  Mail
 } from 'lucide-react';
 
 export default function AdminSidebar() {
@@ -166,6 +167,13 @@ export default function AdminSidebar() {
       icon: Users,
       moduleKey: 'customers',
       desc: 'Users info & orders data'
+    },
+    {
+      title: 'Subscribed Users',
+      url: '/admin/subscribers',
+      icon: Mail,
+      moduleKey: 'customers',
+      desc: 'Newsletter emails & subscribers'
     },
     {
       title: 'Access Control & Staff',

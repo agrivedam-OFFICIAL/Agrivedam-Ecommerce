@@ -991,5 +991,19 @@
       ],
       "createdAt": "2026-12-03T16:12:28.745Z"
     }
+  ],
+  "accountTransactions": [
+    {
+      "_id": "tx_1796842186001c31c",
+      "title": "Return Refund CN-2026-0001 (CXL-AGRI-3697461439)",
+      "type": "expense",
+      "category": "Miscellaneous",
+      "amount": 1,
+      "date": "2026-12-09T18:49:46.001Z",
+      "paymentMode": "UPI",
+      "notes": "Linked Return: CXL-AGRI-3697461439 | Order #AGRI-3697461439 | Tax Share: ₹0",
+      "referenceNo": "CN-2026-0001",
+      "createdBy": "Rahul"
+    }
   ]
 }

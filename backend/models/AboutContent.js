@@ -88,6 +88,18 @@ const aboutContentSchema = new mongoose.Schema({
   promiseImage: {
     type: String,
     default: 'https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=800&q=80'
+  },
+
+  // Home Page: Pure Soil & Native Wisdom / Know Your Farms Overview
+  homeFarmOverview: {
+    tag: { type: String, default: 'Pure Soil & Native Wisdom' },
+    title: { type: String, default: 'Know Your Farms & Vedic Roots' },
+    subtitle: { type: String, default: 'Step inside our Gaushalas and traditional milling grounds. See how we care for indigenous Gir cows, harvest stone-ground wheat, and preserve the pristine integrity of every staple before it reaches your family kitchen.' },
+    primaryBtnText: { type: String, default: 'Explore Farm Life & Process' },
+    primaryBtnLink: { type: String, default: '/farm-life' },
+    secondaryBtnText: { type: String, default: 'Our Story' },
+    secondaryBtnLink: { type: String, default: '/about' },
+    imageUrl: { type: String, default: '/logo.png' }
   }
 }, {
   timestamps: true,

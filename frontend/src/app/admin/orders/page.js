@@ -27,7 +27,8 @@ import {
   Printer,
   FileText,
   Trash2,
-  Filter
+  Filter,
+  RefreshCw
 } from 'lucide-react';
 
 const TRACKING_STATUS_OPTIONS = [
@@ -77,6 +78,11 @@ function OrdersAdminContent() {
   const [orderIdLookup, setOrderIdLookup] = useState('');
   const [awbLookup, setAwbLookup] = useState('');
   const [statusFilter, setStatusFilter] = useState(initialStatus);
+  const [range, setRange] = useState('all'); // 'all' | 'daily' | 'monthly' | 'yearly' | 'custom'
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [appliedStartDate, setAppliedStartDate] = useState('');
+  const [appliedEndDate, setAppliedEndDate] = useState('');
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [updating, setUpdating] = useState(false);
@@ -344,6 +350,63 @@ function OrdersAdminContent() {
     }
   };
 
+  const getISTParts = (dateInput = new Date()) => {
+    const d = new Date(dateInput);
+    const ist = new Date(d.getTime() + 330 * 60 * 1000);
+    return { year: ist.getUTCFullYear(), month: ist.getUTCMonth(), day: ist.getUTCDate() };
+  };
+
+  const istStartOfDay = (year, month, day) => new Date(Date.UTC(year, month, day, 0, 0, 0, 0) - 330 * 60 * 1000);
+  const istEndOfDay = (year, month, day) => new Date(Date.UTC(year, month, day, 23, 59, 59, 999) - 330 * 60 * 1000);
+
+  const resolveOrderRangeWindow = (activeRange, sDate, eDate) => {
+    if (!activeRange || activeRange === 'all') return null;
+    const nowParts = getISTParts(new Date());
+    const end = istEndOfDay(nowParts.year, nowParts.month, nowParts.day);
+    let start;
+    if (activeRange === 'daily') {
+      start = istStartOfDay(nowParts.year, nowParts.month, nowParts.day - 6);
+    } else if (activeRange === 'monthly') {
+      start = istStartOfDay(nowParts.year, nowParts.month - 5, 1);
+    } else if (activeRange === 'yearly') {
+      start = istStartOfDay(nowParts.year - 2, 0, 1);
+    } else if (activeRange === 'custom') {
+      const sMatch = String(sDate || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const eMatch = String(eDate || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!sMatch && !eMatch) return null;
+      const customStart = sMatch
+        ? istStartOfDay(Number(sMatch[1]), Number(sMatch[2]) - 1, Number(sMatch[3])).getTime()
+        : 0;
+      const customEnd = eMatch
+        ? istEndOfDay(Number(eMatch[1]), Number(eMatch[2]) - 1, Number(eMatch[3])).getTime()
+        : Number.MAX_SAFE_INTEGER;
+      return { startMs: customStart, endMs: customEnd };
+    } else {
+      return null;
+    }
+    return { startMs: start.getTime(), endMs: end.getTime() };
+  };
+
+  const handleApplyCustomDates = (e) => {
+    e.preventDefault();
+    if (range === 'custom') {
+      setAppliedStartDate(startDate);
+      setAppliedEndDate(endDate);
+      loadOrders();
+    }
+  };
+
+  const handleClearCustomDates = () => {
+    setStartDate('');
+    setEndDate('');
+    setAppliedStartDate('');
+    setAppliedEndDate('');
+    setRange('all');
+    loadOrders();
+  };
+
+  const activeRangeWindow = resolveOrderRangeWindow(range, appliedStartDate, appliedEndDate);
+
   const filteredOrders = orders.filter((o) => {
     const q = search.toLowerCase();
     const matchesSearch = !q || (
@@ -366,7 +429,12 @@ function OrdersAdminContent() {
       ))
     );
     const matchesStatus = statusFilter === 'all' || (o.currentStatus || o.status || 'Order Placed') === statusFilter;
-    return matchesSearch && matchesOrderBox && matchesAwbBox && matchesStatus;
+    let matchesDate = true;
+    if (activeRangeWindow) {
+      const createdMs = new Date(o.createdAt || 0).getTime();
+      matchesDate = !Number.isNaN(createdMs) && createdMs >= activeRangeWindow.startMs && createdMs <= activeRangeWindow.endMs;
+    }
+    return matchesSearch && matchesOrderBox && matchesAwbBox && matchesStatus && matchesDate;
   });
 
   const handleDownloadExcel = () => {
@@ -552,6 +620,102 @@ function OrdersAdminContent() {
           </div>
         </div>
 
+        {/* Date Range & Filter Controls (Matching Sales & Accounts) */}
+        <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-xs border border-[#dfcbba] space-y-3 print:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { id: 'all', label: 'All Orders' },
+                { id: 'daily', label: 'Daily (Last 7 Days)' },
+                { id: 'monthly', label: 'Monthly (Yearly Trend)' },
+                { id: 'yearly', label: 'Yearly (All-Time)' },
+                { id: 'custom', label: 'Custom Date Range' }
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setRange(tab.id);
+                    if (tab.id !== 'custom') loadOrders();
+                  }}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    range === tab.id
+                      ? 'bg-[#01422e] text-[#dfcbba] shadow-2xs'
+                      : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-gray-500">Status:</span>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="px-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-xl font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#01422e]/20 cursor-pointer"
+              >
+                <option value="all">All Orders ({orders.length})</option>
+                {TRACKING_STATUS_OPTIONS.map((st) => (
+                  <option key={st} value={st}>{st}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={loadOrders}
+                disabled={loading}
+                title="Refresh Data"
+                className="p-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl transition cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+          </div>
+
+          {range === 'custom' && (
+            <form
+              onSubmit={handleApplyCustomDates}
+              className="pt-3 border-t border-gray-100 flex flex-wrap items-center gap-3"
+            >
+              <div className="flex items-center gap-2 text-xs font-semibold text-gray-600">
+                <Calendar className="w-4 h-4 text-[#01422e]" />
+                Custom Range:
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="px-3 py-1 text-xs bg-gray-50 border border-gray-200 rounded-xl text-gray-800"
+                />
+                <span className="text-gray-400 text-xs">to</span>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="px-3 py-1 text-xs bg-gray-50 border border-gray-200 rounded-xl text-gray-800"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-4 py-1.5 bg-[#01422e] text-[#dfcbba] text-xs font-bold rounded-xl hover:bg-[#025a3f] transition cursor-pointer"
+              >
+                Apply Filter
+              </button>
+              <button
+                type="button"
+                onClick={handleClearCustomDates}
+                title="Clear filter & close Custom Date Range"
+                aria-label="Clear filter and close Custom Date Range"
+                className="p-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl transition cursor-pointer flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </form>
+          )}
+        </div>
+
         {/* Filter bar */}
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-agri-cream-dark shadow-xs print:hidden">
           <div className="relative flex-1 max-w-md">
@@ -617,8 +781,8 @@ function OrdersAdminContent() {
             <span className="font-mono text-xs text-agri-gold">⟷</span>
           </div>
 
-          {/* Table Container: Auto vertical scroll after ~10 rows (580px) with sticky header */}
-          <div className="overflow-x-auto max-h-[580px] overflow-y-auto scrollbar-thin">
+          {/* Table Container: Auto vertical scroll after ~5 rows with sticky header */}
+          <div className="overflow-x-auto max-h-[415px] overflow-y-auto scrollbar-thin">
             <table className="w-full text-left text-xs min-w-[1250px] border-collapse">
               <thead className="sticky top-0 z-10 bg-[#f5efe6] text-gray-700 border-b border-agri-cream-dark shadow-2xs">
                 <tr>

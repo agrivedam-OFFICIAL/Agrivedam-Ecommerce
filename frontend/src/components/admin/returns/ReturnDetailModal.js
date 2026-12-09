@@ -19,6 +19,9 @@ import {
   ArrowUpRight,
   Ban,
   RotateCcw,
+  MessageSquare,
+  Send,
+  Trash2,
 } from 'lucide-react';
 
 export default function ReturnDetailModal({
@@ -75,6 +78,47 @@ export default function ReturnDetailModal({
   const [payoutDetails, setPayoutDetails] = useState('');
   const [failureReason, setFailureReason] = useState('');
 
+  // Per-Order Refund Support Chat controls (inside Review & Decision tab)
+  const [chatOpen, setChatOpen] = useState(false);
+  const [orderChat, setOrderChat] = useState(null);
+  const [loadingChat, setLoadingChat] = useState(false);
+  const [chatReplyText, setChatReplyText] = useState('');
+  const [chatReplyMedia, setChatReplyMedia] = useState({ url: '', type: '' });
+  const [uploadingChatMedia, setUploadingChatMedia] = useState(false);
+  const [sendingChatReply, setSendingChatReply] = useState(false);
+  const [closingChat, setClosingChat] = useState(false);
+  const [confirmCloseChat, setConfirmCloseChat] = useState(false);
+
+  const loadOrderChat = async () => {
+    if (!returnRequest?.orderId && !returnRequest?.orderNumber) return;
+    setLoadingChat(true);
+    try {
+      const res = await api.getAdminRefundChats();
+      if (res?.success && Array.isArray(res.chats)) {
+        const oid = String(returnRequest.orderId || '');
+        const onum = String(returnRequest.orderNumber || '').replace(/^#/, '');
+        const match = res.chats.find(
+          (c) => (oid && String(c.orderId) === oid) || (onum && String(c.orderNumber || '').replace(/^#/, '') === onum)
+        ) || null;
+        setOrderChat(match);
+      }
+    } catch {
+      setErrorMsg('Failed to refresh order refund chat.');
+    } finally {
+      setLoadingChat(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen || !returnRequest?._id) return;
+    setActiveTab('decision');
+    setChatOpen(false);
+    setConfirmCloseChat(false);
+    setChatReplyText('');
+    setChatReplyMedia({ url: '', type: '' });
+    loadOrderChat();
+  }, [isOpen, returnRequest?._id]);
+
   useEffect(() => {
     if (!isOpen || !returnRequest) return;
     setErrorMsg('');
@@ -99,11 +143,11 @@ export default function ReturnDetailModal({
       : (returnRequest.paymentMethod === 'Online' ? 'original_payment' : 'cod_payout');
     setRefundMethod(m === 'replacement' ? (returnRequest.paymentMethod === 'Online' ? 'original_payment' : 'cod_payout') : m);
     setRefundAmount(String(returnRequest.refund?.approvedAmount ?? returnRequest.refund?.calculatedAmount ?? 0));
-    setGatewayRefundId(returnRequest.refund?.gatewayRefundId || '');
+    const rawGwRef = String(returnRequest.refund?.gatewayRefundId || '');
+    setGatewayRefundId(/^cxl_req_/i.test(rawGwRef) ? '' : rawGwRef);
     setPayoutMethod(returnRequest.refund?.payoutMethod || 'upi');
     setPayoutDetails('');
     setFailureReason('');
-    setActiveTab('decision');
   }, [isOpen, returnRequest]);
 
   if (!isOpen || !returnRequest) return null;
@@ -151,6 +195,81 @@ export default function ReturnDetailModal({
       setErrorMsg('Failed to upload inspection photo.');
     } finally {
       setUploadingPhoto(false);
+    }
+  };
+
+  const handleUploadOrderChatMedia = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingChatMedia(true);
+    setErrorMsg('');
+    try {
+      const res = await api.uploadFile(file, { purpose: 'refund_chat_media' });
+      if (res?.success && res.url) {
+        const isVid = file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name);
+        setChatReplyMedia({ url: res.url, type: isVid ? 'video' : 'image' });
+      } else {
+        setErrorMsg(res?.message || 'Chat attachment upload failed.');
+      }
+    } catch {
+      setErrorMsg('Failed to upload chat photo.');
+    } finally {
+      setUploadingChatMedia(false);
+    }
+  };
+
+  const handleSendOrderChatReply = async (e) => {
+    e.preventDefault();
+    if (!returnRequest?.orderId && !returnRequest?.orderNumber) return;
+    if (!chatReplyText.trim() && !chatReplyMedia.url) return;
+    setSendingChatReply(true);
+    setErrorMsg('');
+    try {
+      const targetOrderRef = returnRequest.orderId || returnRequest.orderNumber;
+      const res = await api.sendAdminRefundChatMessage(targetOrderRef, {
+        text: chatReplyText.trim(),
+        mediaUrl: chatReplyMedia.url,
+        mediaType: chatReplyMedia.type,
+      });
+      if (res?.success) {
+        setChatReplyText('');
+        setChatReplyMedia({ url: '', type: '' });
+        await loadOrderChat();
+        setSuccessMsg('Reply sent to customer.');
+      } else {
+        setErrorMsg(res?.message || 'Failed to send reply (ensure customer initiated chat or restart backend).');
+      }
+    } catch {
+      setErrorMsg('Server error sending reply.');
+    } finally {
+      setSendingChatReply(false);
+    }
+  };
+
+  const handleCloseAndDeleteOrderChat = async () => {
+    if (!returnRequest?.orderId && !returnRequest?.orderNumber) return;
+    setClosingChat(true);
+    setErrorMsg('');
+    try {
+      const targetOrderRef = returnRequest.orderId || returnRequest.orderNumber;
+      const res = await api.decideAdminRefundChat(targetOrderRef, {
+        action: 'close',
+        reason: decisionReason.trim() || 'Case closed & chat deleted by Admin',
+      });
+      if (res?.success) {
+        setOrderChat(null);
+        setConfirmCloseChat(false);
+        setChatOpen(false);
+        setSuccessMsg('Case closed & refund chat deleted permanently.');
+        if (onUpdated) onUpdated();
+      } else {
+        setErrorMsg(res?.message || 'Failed to close case and delete chat.');
+      }
+    } catch {
+      setErrorMsg('Error closing case & deleting chat.');
+    } finally {
+      setClosingChat(false);
     }
   };
 
@@ -420,7 +539,169 @@ export default function ReturnDetailModal({
                     <RotateCcw className="w-3.5 h-3.5" /> Reopen (Head Override)
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !chatOpen;
+                    setChatOpen(next);
+                    if (next) loadOrderChat();
+                  }}
+                  className={`px-4 py-2 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer border transition ${
+                    chatOpen
+                      ? 'bg-[#01422e] text-agri-gold border-[#01422e]'
+                      : 'bg-amber-50 hover:bg-amber-100 text-[#01422e] border-agri-gold'
+                  }`}
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  <span>Refund Support Chat ({orderChat?.messages?.length || 0})</span>
+                </button>
               </div>
+
+              {chatOpen && (
+                <div className="mt-3 p-4 rounded-2xl bg-[#fcfbf9] border border-[#dfcbba] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#dfcbba]/60">
+                    <div>
+                      <h4 className="font-serif font-bold text-sm text-[#01422e] flex items-center gap-1.5">
+                        <MessageSquare className="w-4 h-4 text-agri-gold-dark" />
+                        <span>Refund Support Chat — Order #{returnRequest.orderNumber}</span>
+                      </h4>
+                      <p className="text-[11px] text-gray-500">
+                        Separate chat thread for {returnRequest.customerName} ({returnRequest.returnNumber})
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={loadOrderChat}
+                        disabled={loadingChat}
+                        title="Refresh Chat Messages"
+                        className="px-3 py-1.5 rounded-xl bg-white hover:bg-gray-50 text-[#01422e] border border-[#dfcbba] font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${loadingChat ? 'animate-spin' : ''}`} />
+                        <span>Refresh</span>
+                      </button>
+                      {orderChat && !confirmCloseChat && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmCloseChat(true)}
+                          className="px-3 py-1.5 rounded-xl bg-gray-800 hover:bg-black text-white font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Close Case &amp; Delete Chat</span>
+                        </button>
+                      )}
+                      {confirmCloseChat && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={closingChat}
+                            onClick={handleCloseAndDeleteOrderChat}
+                            className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            {closingChat ? 'Deleting...' : 'Confirm Delete Chat'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmCloseChat(false)}
+                            className="px-2.5 py-1.5 rounded-xl bg-gray-200 text-gray-700 font-bold cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Messages Feed */}
+                  <div className="space-y-2.5 max-h-[260px] overflow-y-auto p-2 bg-white rounded-xl border border-gray-100">
+                    {loadingChat && !orderChat ? (
+                      <p className="text-center text-gray-400 py-6">Loading chat messages...</p>
+                    ) : !orderChat || (orderChat.messages || []).length === 0 ? (
+                      <p className="text-center text-gray-400 py-6">
+                        No refund chat messages from customer for Order #{returnRequest.orderNumber} yet.
+                      </p>
+                    ) : (
+                      orderChat.messages.map((m, idx) => {
+                        const isAdmin = m.senderRole === 'admin';
+                        const isSystem = m.senderRole === 'system';
+                        if (isSystem) {
+                          return (
+                            <div key={m._id || idx} className="text-center py-0.5">
+                              <span className="inline-block px-3 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-900">
+                                {m.text}
+                              </span>
+                            </div>
+                          );
+                        }
+                        return (
+                          <div key={m._id || idx} className={`flex ${isAdmin ? 'justify-end' : 'justify-start'}`}>
+                            <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 space-y-1 shadow-2xs ${
+                              isAdmin
+                                ? 'bg-[#01422e] text-white rounded-br-sm'
+                                : 'bg-[#f5efe6] border border-[#dfcbba] text-gray-900 rounded-bl-sm'
+                            }`}>
+                              <div className={`text-[10px] font-bold ${isAdmin ? 'text-agri-gold' : 'text-[#01422e]'}`}>
+                                {m.senderName || (isAdmin ? 'Agrivedam Admin' : returnRequest.customerName)} ({m.senderRole})
+                              </div>
+                              {m.mediaUrl && (
+                                <a href={m.mediaUrl} target="_blank" rel="noreferrer" className="block rounded-lg overflow-hidden border border-black/10 max-w-[220px]">
+                                  {m.mediaType === 'video' ? (
+                                    <video src={m.mediaUrl} controls className="w-full max-h-44 object-cover" />
+                                  ) : (
+                                    <img src={m.mediaUrl} alt="Customer product evidence" className="w-full max-h-44 object-cover" />
+                                  )}
+                                </a>
+                              )}
+                              {m.text && <p className="leading-relaxed whitespace-pre-wrap">{m.text}</p>}
+                              <div className={`text-[9px] text-right ${isAdmin ? 'text-white/60' : 'text-gray-400'}`}>
+                                {m.createdAt ? new Date(m.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {/* Admin Reply Form */}
+                  {orderChat && (
+                    <form onSubmit={handleSendOrderChatReply} className="space-y-2">
+                      {chatReplyMedia.url && (
+                        <div className="flex items-center gap-2 p-2 rounded-xl bg-white border border-[#dfcbba]">
+                          <img src={chatReplyMedia.url} alt="Reply attachment" className="w-9 h-9 rounded-lg object-cover border border-gray-300" />
+                          <span className="text-[11px] font-semibold text-[#01422e] flex-1">Attachment ready</span>
+                          <button type="button" onClick={() => setChatReplyMedia({ url: '', type: '' })} className="p-1 text-red-600 cursor-pointer">
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+                      <div className="flex items-center gap-2">
+                        <label className={`p-2 rounded-xl bg-[#f5efe6] hover:bg-[#ece3d4] text-[#01422e] border border-[#dfcbba] cursor-pointer transition flex items-center gap-1 font-bold shrink-0 ${uploadingChatMedia ? 'opacity-50 pointer-events-none' : ''}`}>
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>{uploadingChatMedia ? 'Uploading...' : 'Photo'}</span>
+                          <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={handleUploadOrderChatMedia} className="hidden" />
+                        </label>
+                        <input
+                          type="text"
+                          value={chatReplyText}
+                          onChange={(e) => setChatReplyText(e.target.value)}
+                          disabled={sendingChatReply}
+                          placeholder={`Reply to ${returnRequest.customerName}...`}
+                          className="flex-1 px-3 py-2 rounded-xl border border-[#dfcbba] bg-white focus:outline-none focus:ring-1 focus:ring-[#01422e]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={sendingChatReply || uploadingChatMedia}
+                          className="px-4 py-2 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-agri-gold font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span>{sendingChatReply ? 'Sending...' : 'Send'}</span>
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -645,23 +926,44 @@ export default function ReturnDetailModal({
                       <input type="number" min="0" step="0.01" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} disabled={!canRefund} className="w-full px-3 py-2 rounded-xl border border-gray-300" />
                     </div>
                     <div>
-                      <label className="block font-bold text-gray-700 mb-1">Gateway Refund Ref (optional)</label>
-                      <input type="text" value={gatewayRefundId} onChange={(e) => setGatewayRefundId(e.target.value)} disabled={!canRefund} placeholder="Auto from Razorpay or ref..." className="w-full px-3 py-2 rounded-xl border border-gray-300 font-mono" />
+                      <label className="block font-bold text-gray-700 mb-1">Gateway Refund Ref (leave blank for Razorpay Auto)</label>
+                      <input type="text" value={gatewayRefundId} onChange={(e) => setGatewayRefundId(e.target.value)} disabled={!canRefund} placeholder="Leave blank for auto Razorpay refund" className="w-full px-3 py-2 rounded-xl border border-gray-300 font-mono" />
                     </div>
                   </div>
 
+                  {refundMethod === 'original_payment' && (
+                    <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] leading-relaxed">
+                      <strong>Automatic Razorpay Refund:</strong> Because the customer paid online{returnRequest.razorpayPaymentId ? ` (${returnRequest.razorpayPaymentId})` : ''}, leaving <strong>Gateway Refund Ref</strong> blank and clicking <strong>Settle Refund</strong> automatically sends money back via Razorpay to the exact UPI / Card / Bank / Wallet the customer used — <strong>you do NOT need to enter any UPI ID</strong>.
+                    </div>
+                  )}
+
                   {refundMethod === 'cod_payout' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-gray-50 border border-gray-200">
-                      <div>
-                        <label className="block font-bold text-gray-700 mb-1">Verified Payout Channel</label>
-                        <select value={payoutMethod} onChange={(e) => setPayoutMethod(e.target.value)} disabled={!canRefund} className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white">
-                          <option value="upi">UPI ID (Verified)</option>
-                          <option value="bank_transfer">Bank Account / NEFT (Masked)</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block font-bold text-gray-700 mb-1">Payout Destination (stored masked)</label>
-                        <input type="text" value={payoutDetails} onChange={(e) => setPayoutDetails(e.target.value)} disabled={!canRefund} placeholder="e.g. customer@upi or A/C ending 1234" className="w-full px-3 py-2 rounded-xl border border-gray-300" />
+                    <div className="space-y-2 p-3 rounded-2xl bg-gray-50 border border-gray-200">
+                      <p className="text-[11px] text-amber-800 font-medium">
+                        <strong>COD Order Note:</strong> For Cash on Delivery orders, Razorpay does not hold online payment — enter the customer&apos;s UPI ID / Bank ref after transferring manually (saved masked).
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block font-bold text-gray-700 mb-1">Verified Payout Channel</label>
+                          <select value={payoutMethod} onChange={(e) => setPayoutMethod(e.target.value)} disabled={!canRefund} className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white">
+                            <option value="upi">UPI ID (Verified)</option>
+                            <option value="bank_transfer">Bank Account / NEFT (Masked)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block font-bold text-gray-700 mb-1">Payout Destination (stored masked)</label>
+                          <input
+                            type="text"
+                            value={payoutDetails}
+                            onChange={(e) => setPayoutDetails(e.target.value)}
+                            disabled={!canRefund}
+                            placeholder="Enter UPI ID / Bank A/C ONLY for COD orders (Online & Wallet refund automatically)"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-300"
+                          />
+                          <p className="text-[10.5px] text-amber-800 mt-1 font-medium">
+                            <strong>Only in case:</strong> Fill this field <strong>only when refunding a COD order manually</strong> via UPI/Bank. For <strong>Online (Razorpay)</strong> and <strong>Wallet</strong> orders, refund goes back automatically — leave this empty.
+                          </p>
+                        </div>
                       </div>
                     </div>
                   )}

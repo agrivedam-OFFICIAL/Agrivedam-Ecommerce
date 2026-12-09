@@ -28,6 +28,7 @@ const CompanyDocumentModel = require('../models/CompanyDocument');
 const RoleCategoryModel = require('../models/RoleCategory');
 const SecuritySettingsModel = require('../models/SecuritySettings');
 const HeadNotificationModel = require('../models/HeadNotification');
+const SubscriberModel = require('../models/Subscriber');
 const { generateDashboardOverview } = require('./dashboardAnalytics');
 const {
   sendHeadNotificationEmail,
@@ -721,14 +722,123 @@ const Storage = {
 
   // ---- CATEGORIES ----
   async getCategories() {
+    const filterVisible = (list) =>
+      list.filter((c) => c.slug !== '__all_products__' && c.isAllCard !== true);
+
     if (getIsConnected()) {
       try {
-        return await CategoryModel.find().sort({ createdAt: -1 });
+        return await CategoryModel.find({
+          slug: { $ne: '__all_products__' },
+          isAllCard: { $ne: true },
+        }).sort({ createdAt: -1 });
       } catch (e) {
         console.warn('Fallback to local for getCategories');
       }
     }
-    return [...localDB.categories].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    return filterVisible([...localDB.categories]).sort(
+      (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+    );
+  },
+
+  async getAllCategoryCard() {
+    const DEFAULT_ALL_CARD = {
+      title: 'All Products',
+      image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=400&q=85',
+    };
+
+    if (getIsConnected()) {
+      try {
+        const cardDoc = await CategoryModel.findOne({
+          $or: [{ slug: '__all_products__' }, { isAllCard: true }],
+        });
+        if (cardDoc) {
+          return {
+            title: (cardDoc.name || '').trim() || DEFAULT_ALL_CARD.title,
+            image: (cardDoc.image || '').trim() || DEFAULT_ALL_CARD.image,
+            updatedAt: cardDoc.updatedAt || cardDoc.createdAt || null,
+          };
+        }
+        const offerDoc = await SpecialOfferModel.findOne();
+        if (offerDoc && (offerDoc.allCategoryTitle || offerDoc.allCategoryImage)) {
+          return {
+            title: (offerDoc.allCategoryTitle || '').trim() || DEFAULT_ALL_CARD.title,
+            image: (offerDoc.allCategoryImage || '').trim() || DEFAULT_ALL_CARD.image,
+            updatedAt: offerDoc.updatedAt || null,
+          };
+        }
+        return DEFAULT_ALL_CARD;
+      } catch (e) {
+        console.warn('Fallback to local for getAllCategoryCard:', e.message);
+      }
+    }
+
+    if (localDB.allCategoryCard && (localDB.allCategoryCard.title || localDB.allCategoryCard.image)) {
+      return {
+        title: (localDB.allCategoryCard.title || '').trim() || DEFAULT_ALL_CARD.title,
+        image: (localDB.allCategoryCard.image || '').trim() || DEFAULT_ALL_CARD.image,
+        updatedAt: localDB.allCategoryCard.updatedAt || null,
+      };
+    }
+    if (localDB.offerSettings && (localDB.offerSettings.allCategoryTitle || localDB.offerSettings.allCategoryImage)) {
+      return {
+        title: (localDB.offerSettings.allCategoryTitle || '').trim() || DEFAULT_ALL_CARD.title,
+        image: (localDB.offerSettings.allCategoryImage || '').trim() || DEFAULT_ALL_CARD.image,
+      };
+    }
+    return DEFAULT_ALL_CARD;
+  },
+
+  async updateAllCategoryCard(data = {}) {
+    const DEFAULT_ALL_CARD = {
+      title: 'All Products',
+      image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=400&q=85',
+    };
+    const title = String(data.title || data.name || '').trim() || DEFAULT_ALL_CARD.title;
+    const image = String(data.image || '').trim() || DEFAULT_ALL_CARD.image;
+
+    if (getIsConnected()) {
+      try {
+        const updatedDoc = await CategoryModel.findOneAndUpdate(
+          { $or: [{ slug: '__all_products__' }, { isAllCard: true }] },
+          {
+            $set: {
+              name: title,
+              slug: '__all_products__',
+              image,
+              isAllCard: true,
+              isActive: false,
+              order: -1,
+            },
+          },
+          { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
+
+        await SpecialOfferModel.findOneAndUpdate(
+          {},
+          { $set: { allCategoryTitle: title, allCategoryImage: image } },
+          { upsert: true, setDefaultsOnInsert: true }
+        ).catch(() => {});
+
+        return {
+          title: updatedDoc.name || title,
+          image: updatedDoc.image || image,
+          updatedAt: updatedDoc.updatedAt || new Date().toISOString(),
+        };
+      } catch (e) {
+        console.warn('Fallback to local for updateAllCategoryCard:', e.message);
+      }
+    }
+
+    localDB.allCategoryCard = {
+      title,
+      image,
+      updatedAt: new Date().toISOString(),
+    };
+    if (!localDB.offerSettings) localDB.offerSettings = {};
+    localDB.offerSettings.allCategoryTitle = title;
+    localDB.offerSettings.allCategoryImage = image;
+    saveLocalDB(localDB);
+    return localDB.allCategoryCard;
   },
 
   async getCategoryById(id) {
@@ -2600,6 +2710,16 @@ const Storage = {
         buttonText: 'Explore Our Products',
         buttonUrl: '/products'
       },
+      homeFarmOverview: {
+        tag: 'Pure Soil & Native Wisdom',
+        title: 'Know Your Farms & Vedic Roots',
+        subtitle: 'Step inside our Gaushalas and traditional milling grounds. See how we care for indigenous Gir cows, harvest stone-ground wheat, and preserve the pristine integrity of every staple before it reaches your family kitchen.',
+        primaryBtnText: 'Explore Farm Life & Process',
+        primaryBtnLink: '/farm-life',
+        secondaryBtnText: 'Our Story',
+        secondaryBtnLink: '/about',
+        imageUrl: '/logo.png',
+      },
       aboutSections: defaultAboutSections,
       aboutStatus: 'published',
       aboutDraft: null,
@@ -3034,6 +3154,7 @@ const Storage = {
       'customerReviewsTag', 'customerReviewsTitle', 'customerReviewsSubtitle',
       'productsPageTag', 'productsPageTitle',
       'categoriesPageTag', 'categoriesPageTitle',
+      'allCategoryTitle', 'allCategoryImage',
       'footerBgImage', 'footerDescription', 'footerCopyright',
       'footerAddress', 'footerPhoneText', 'footerEmail',
       'socialFacebookUrl', 'socialInstagramUrl', 'socialWhatsappUrl',
@@ -7240,6 +7361,84 @@ const Storage = {
       totalComboDiscount: fromPaise(bestTotalSavingsPaise),
       appliedCombos: bestApplied,
     };
+  },
+
+  // ---- SUBSCRIBED USERS (NEWSLETTER) ----
+  async subscribeEmail({ email, source = 'footer_newsletter' }) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanSource = String(source || 'footer_newsletter').trim() || 'footer_newsletter';
+
+    if (getIsConnected()) {
+      try {
+        const existing = await SubscriberModel.findOne({ email: cleanEmail });
+        if (existing) {
+          if (existing.status !== 'active') {
+            existing.status = 'active';
+            await existing.save();
+          }
+          return { subscriber: existing, alreadySubscribed: true };
+        }
+        const created = await SubscriberModel.create({
+          email: cleanEmail,
+          source: cleanSource,
+          status: 'active',
+        });
+        return { subscriber: created, alreadySubscribed: false };
+      } catch (e) {
+        if (e.code === 11000) {
+          const existing = await SubscriberModel.findOne({ email: cleanEmail });
+          return { subscriber: existing, alreadySubscribed: true };
+        }
+        console.warn('Fallback to local for subscribeEmail:', e.message);
+      }
+    }
+
+    if (!Array.isArray(localDB.subscribers)) {
+      localDB.subscribers = [];
+    }
+    const existingLocal = localDB.subscribers.find((s) => String(s.email).toLowerCase() === cleanEmail);
+    if (existingLocal) {
+      return { subscriber: existingLocal, alreadySubscribed: true };
+    }
+    const newSub = {
+      _id: 'sub_' + Date.now() + Math.random().toString(36).substring(2, 6),
+      email: cleanEmail,
+      source: cleanSource,
+      status: 'active',
+      createdAt: new Date().toISOString(),
+    };
+    localDB.subscribers.unshift(newSub);
+    saveLocalDB(localDB);
+    return { subscriber: newSub, alreadySubscribed: false };
+  },
+
+  async getSubscribers() {
+    if (getIsConnected()) {
+      try {
+        return await SubscriberModel.find().sort({ createdAt: -1 });
+      } catch (e) {
+        console.warn('Fallback to local for getSubscribers:', e.message);
+      }
+    }
+    const list = Array.isArray(localDB.subscribers) ? [...localDB.subscribers] : [];
+    return list.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  },
+
+  async deleteSubscriber(id) {
+    if (getIsConnected()) {
+      try {
+        const deleted = await SubscriberModel.findByIdAndDelete(id);
+        if (deleted) return true;
+      } catch (e) {}
+    }
+    if (!Array.isArray(localDB.subscribers)) return false;
+    const initialLen = localDB.subscribers.length;
+    localDB.subscribers = localDB.subscribers.filter((s) => String(s._id || s.id) !== String(id));
+    if (localDB.subscribers.length < initialLen) {
+      saveLocalDB(localDB);
+      return true;
+    }
+    return false;
   },
 
   _getLocalDB() {

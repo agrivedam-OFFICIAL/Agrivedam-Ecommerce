@@ -91,7 +91,6 @@ export default function HeroSlider() {
       {/* Background Media Slides with Smooth Fade */}
       {slides.map((slide, idx) => {
         const isActive = idx === currentIndex;
-        const hasTextContent = Boolean(slide.heading || slide.subheading || slide.description);
 
         return (
           <div
@@ -115,14 +114,6 @@ export default function HeroSlider() {
                 alt={slide.heading || 'Hero Slide'}
                 className="w-full h-full object-cover object-center block"
               />
-            )}
-
-            {/* Regal Dark Gradient Overlay for Maximum Text Readability (Only when slide has text) */}
-            {hasTextContent && (
-              <>
-                <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/50 to-transparent pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10 pointer-events-none" />
-              </>
             )}
           </div>
         );
@@ -161,9 +152,9 @@ export default function HeroSlider() {
               <div className="pt-1 sm:pt-2">
                 <Link
                   href={currentSlide.buttonLink || '/products'}
-                  className="relative overflow-hidden inline-flex items-center gap-2 px-4 sm:px-8 py-2 sm:py-3.5 bg-agri-gold md:bg-amber-50 active:bg-agri-gold border-2 border-agri-gold text-[#01422e] font-bold text-[11px] sm:text-sm rounded-xl md:rounded-none shadow-xl transition-colors duration-300 cursor-pointer group"
+                  className="relative overflow-hidden inline-flex items-center gap-2 px-4 sm:px-8 py-2 sm:py-3.5 bg-agri-gold hover:bg-[#fffdf7] active:bg-[#fffdf7] border-2 border-agri-gold text-[#01422e] font-bold text-[11px] sm:text-sm rounded-xl md:rounded-none shadow-xl transition-colors duration-300 cursor-pointer group"
                 >
-                  <span className="hidden md:block absolute inset-0 w-0 bg-agri-gold transition-all duration-300 ease-out group-hover:w-full" />
+                  <span className="hidden md:block absolute inset-0 w-0 bg-[#fffdf7] transition-all duration-300 ease-out group-hover:w-full" />
                   <span className="relative z-10 font-bold text-[#01422e] transition-colors">{currentSlide.buttonText}</span>
                   <ArrowRight className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#01422e] group-hover:translate-x-1 transition-transform" />
                 </Link>

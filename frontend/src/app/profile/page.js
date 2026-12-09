@@ -7,6 +7,7 @@ import Image from 'next/image';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import ConfirmModal from '../../components/ConfirmModal';
+import CustomerReturnModal from '../../components/CustomerReturnModal';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { api } from '../../lib/api';
@@ -56,7 +57,8 @@ import {
   RotateCcw,
   ArrowDownLeft,
   ArrowUpRight,
-  Tag
+  Tag,
+  Upload
 } from 'lucide-react';
 
 const TRACKING_STEPS = [
@@ -104,8 +106,12 @@ function ProfilePageContent() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileFeedback, setProfileFeedback] = useState({ text: '', type: '' });
 
-  // Orders State
+  // Orders & Returns State
   const [orders, setOrders] = useState([]);
+  const [myReturns, setMyReturns] = useState([]);
+  const [returnPolicy, setReturnPolicy] = useState(null);
+  const [returnOrderModal, setReturnOrderModal] = useState(null);
+  const [uploadingReturnEvidenceId, setUploadingReturnEvidenceId] = useState('');
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [selectedOrderForInvoice, setSelectedOrderForInvoice] = useState(null);
   const [cancelModal, setCancelModal] = useState({ isOpen: false, order: null, reason: '', refundMethod: 'wallet' });
@@ -288,19 +294,58 @@ function ProfilePageContent() {
     }
   }, [user]);
 
-  // Load orders
+  // Load orders & linked returns/refund requests
   const loadOrders = async () => {
     if (!token) return;
     setLoadingOrders(true);
     try {
-      const res = await api.getOrders();
+      const [res, retRes, polRes] = await Promise.all([
+        api.getOrders(),
+        api.getMyReturns().catch(() => ({ success: false, returns: [] })),
+        api.getReturnPolicy().catch(() => ({ success: false, policy: null })),
+      ]);
       if (res && res.success && Array.isArray(res.orders)) {
         setOrders(res.orders);
+      }
+      if (retRes?.success && Array.isArray(retRes.returns)) {
+        setMyReturns(retRes.returns);
+      }
+      if (polRes?.success && polRes.policy) {
+        setReturnPolicy(polRes.policy);
       }
     } catch (e) {
       console.error('Error fetching orders:', e);
     } finally {
       setLoadingOrders(false);
+    }
+  };
+
+  const handleUploadProfileReturnEvidence = async (retId, e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !retId) return;
+    setUploadingReturnEvidenceId(String(retId));
+    setOrderDeleteFeedback({ text: '', type: '' });
+    try {
+      const up = await api.uploadFile(file, { purpose: 'return_evidence' });
+      if (up?.success && up.url) {
+        const isVid = file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name);
+        const addRes = await api.addReturnEvidence(retId, {
+          evidence: [{ type: isVid ? 'video' : 'image', url: up.url }]
+        });
+        if (addRes?.success) {
+          setOrderDeleteFeedback({ text: 'Product photo/video uploaded to your return/refund request!', type: 'success' });
+          loadOrders();
+        } else {
+          setOrderDeleteFeedback({ text: addRes?.message || 'Failed to attach uploaded photo to return request.', type: 'error' });
+        }
+      } else {
+        setOrderDeleteFeedback({ text: up?.message || 'Photo upload failed. Please try again.', type: 'error' });
+      }
+    } catch (err) {
+      setOrderDeleteFeedback({ text: 'Network error uploading photo.', type: 'error' });
+    } finally {
+      setUploadingReturnEvidenceId('');
     }
   };
 
@@ -1544,8 +1589,16 @@ function ProfilePageContent() {
                                 {ord.currentStatus || 'Order Placed'}
                               </span>
                               {ord.refundStatus && ord.refundStatus !== 'None' && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
-                                  Refund: {ord.refundStatus}
+                                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                  ord.refundStatus === 'Refunded'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : ord.refundStatus === 'Approved'
+                                    ? 'bg-amber-100 text-amber-900'
+                                    : ord.refundStatus === 'Rejected'
+                                    ? 'bg-red-100 text-red-800'
+                                    : 'bg-blue-100 text-blue-800'
+                                }`}>
+                                  {`Refund: ${ord.refundStatus}`}
                                 </span>
                               )}
                               <button
@@ -1663,7 +1716,59 @@ function ProfilePageContent() {
                                 Cancel & Refund
                               </button>
                             )}
+
+                            {/* Delivered Order: Request Return / Replacement (Locked once Approved/Refunded/Rejected) */}
+                            {ord.currentStatus === 'Delivered' && !ord.isReplacement && !['Approved', 'Refunded', 'Rejected'].includes(ord.refundStatus) && !['Approved', 'Completed', 'Rejected'].includes(ord.returnStatus) && (
+                              <button
+                                type="button"
+                                onClick={() => setReturnOrderModal(ord)}
+                                className="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ml-auto"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                Return / Replace Item
+                              </button>
+                            )}
                           </div>
+
+                          {/* Linked Return/Refund Summary */}
+                          {(() => {
+                            const linkedRet = myReturns.find(
+                              (r) =>
+                                (ord._id && String(r.orderId) === String(ord._id)) ||
+                                (ord.orderNumber && String(r.orderNumber).replace(/^#/, '') === String(ord.orderNumber).replace(/^#/, ''))
+                            );
+                            if (!linkedRet) return null;
+                            return (
+                              <div className="pt-3 border-t border-dashed border-gray-200 dark:border-emerald-950 space-y-2 text-xs">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-mono font-bold text-[#01422e] dark:text-emerald-300">{linkedRet.returnNumber}</span>
+                                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold uppercase">
+                                      {linkedRet.status}
+                                    </span>
+                                    {linkedRet.creditNote?.number && (
+                                      <span className="font-mono text-[11px] text-emerald-700 font-bold">
+                                        Credit Note: {linkedRet.creditNote.number}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                {Array.isArray(linkedRet.evidence) && linkedRet.evidence.length > 0 && (
+                                  <div className="flex items-center gap-2 flex-wrap pt-1">
+                                    {linkedRet.evidence.map((ev, eIdx) => (
+                                      <a key={eIdx} href={ev.url} target="_blank" rel="noreferrer" className="w-11 h-11 rounded-lg overflow-hidden border border-[#dfcbba] block">
+                                        {ev.type === 'video' ? (
+                                          <video src={ev.url} className="w-full h-full object-cover" />
+                                        ) : (
+                                          <img src={ev.url} alt="Uploaded product evidence" className="w-full h-full object-cover" />
+                                        )}
+                                      </a>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
                       ))}
                     </div>
@@ -3373,6 +3478,18 @@ function ProfilePageContent() {
           </div>
         </div>
       )}
+
+      {/* CUSTOMER RETURN / REPLACEMENT MODAL (With Photo/Video Evidence Upload) */}
+      <CustomerReturnModal
+        isOpen={Boolean(returnOrderModal)}
+        onClose={() => setReturnOrderModal(null)}
+        order={returnOrderModal}
+        policy={returnPolicy}
+        onSuccess={() => {
+          loadOrders();
+          loadPaymentHistory();
+        }}
+      />
 
       {/* DELETE ORDER CONFIRMATION MODAL */}
       <ConfirmModal

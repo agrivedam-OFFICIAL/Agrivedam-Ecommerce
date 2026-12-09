@@ -661,13 +661,14 @@ body {
 .font-agrivedam-logo {
   font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif !important;
   letter-spacing: 0.045em !important;
-  font-weight: 700 !important;
+  font-weight: 800 !important;
+  -webkit-text-stroke: 0.45px currentColor;
 }
 
 .font-agrivedam-tagline {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif !important;
   letter-spacing: 0.22em !important;
-  font-weight: 700 !important;
+  font-weight: 800 !important;
 }
 
 /* Keep Admin Dashboard strictly in clean system UI font and normal lining numerals */

@@ -24,6 +24,39 @@ export default function Footer() {
     instagramUrl: 'https://www.instagram.com/agrivedam_organic?rpxt=MWVqcXVxZzFjbzI1cw==',
     whatsappUrl: 'https://wa.me/919610058300'
   });
+  const [subscribeEmail, setSubscribeEmail] = useState('');
+  const [subscribing, setSubscribing] = useState(false);
+  const [subscribeFeedback, setSubscribeFeedback] = useState({ text: '', type: '' });
+
+  const handleSubscribe = async (e) => {
+    e.preventDefault();
+    const clean = subscribeEmail.trim();
+    if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      setSubscribeFeedback({ text: 'Please enter a valid email address.', type: 'error' });
+      return;
+    }
+    setSubscribing(true);
+    setSubscribeFeedback({ text: '', type: '' });
+    try {
+      const res = await api.subscribeNewsletter(clean);
+      if (res && res.success) {
+        setSubscribeFeedback({
+          text: 'Subscribed Agrivedam',
+          type: 'success'
+        });
+        setSubscribeEmail('');
+      } else {
+        setSubscribeFeedback({
+          text: res?.message || 'Unable to subscribe right now. Please try again.',
+          type: 'error'
+        });
+      }
+    } catch (err) {
+      setSubscribeFeedback({ text: 'Network error. Please try again.', type: 'error' });
+    } finally {
+      setSubscribing(false);
+    }
+  };
 
   useEffect(() => {
     api.getOfferSettings().then((res) => {
@@ -66,21 +99,21 @@ export default function Footer() {
           {/* Brand Info & Approved Description */}
           <div className="lg:col-span-2 space-y-4">
             <div className="inline-flex flex-col items-center text-center">
-              <div className="relative w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center flex-shrink-0">
+              <div className="relative w-7 h-7 sm:w-8 sm:h-8 lg:w-11 lg:h-11 xl:w-12 xl:h-12 flex items-center justify-center flex-shrink-0">
                 <Image
                   src="/logo.png"
                   alt="Agrivedam Logo"
-                  width={32}
-                  height={32}
+                  fill
+                  sizes="(max-width: 1023px) 32px, 48px"
                   className="object-contain"
                 />
               </div>
-              <h3 className="font-agrivedam-logo font-bold text-xl sm:text-2xl text-[#113c1a] leading-none mt-1">
+              <h3 className="font-agrivedam-logo font-extrabold text-xl sm:text-2xl text-[#113c1a] leading-none mt-1">
                 AGRIVEDAM
               </h3>
               <p
                 style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
-                className="font-agrivedam-tagline text-[8.5px] sm:text-[9.5px] text-agri-gold-dark uppercase tracking-widest font-bold mt-1 leading-none"
+                className="font-agrivedam-tagline text-[8.5px] sm:text-[9.5px] text-agri-gold-dark uppercase tracking-widest font-extrabold mt-1 leading-none"
               >
                 FOR BETTER TOMORROW
               </p>
@@ -237,19 +270,28 @@ export default function Footer() {
             <p className="text-xs text-gray-600 mb-3.5 leading-relaxed">
               Subscribe to receive seasonal harvest updates, traditional recipes, and exclusive purity discount coupons.
             </p>
-            <div className="space-y-2">
+            <form onSubmit={handleSubscribe} className="space-y-2">
               <input
                 type="email"
+                required
+                value={subscribeEmail}
+                onChange={(e) => setSubscribeEmail(e.target.value)}
                 placeholder="Enter your email address"
                 className="w-full px-3.5 py-2 text-xs bg-white text-gray-800 placeholder-gray-400 rounded-xl border border-[#dfcbba] focus:outline-none focus:ring-1 focus:ring-agri-gold"
               />
               <button
-                type="button"
-                className="footer-join-btn w-full py-2.5 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] dark:!text-black font-bold text-xs rounded-none transition shadow-xs cursor-pointer"
+                type="submit"
+                disabled={subscribing}
+                className="footer-join-btn w-full py-2.5 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] dark:!text-black font-bold text-xs rounded-none transition shadow-xs cursor-pointer disabled:opacity-60"
               >
-                Join Agrivedam Family
+                {subscribing ? 'Subscribing...' : 'Join Agrivedam Family'}
               </button>
-            </div>
+              {subscribeFeedback.text && (
+                <p className={`text-[11px] font-semibold leading-snug ${subscribeFeedback.type === 'error' ? 'text-red-600' : 'text-emerald-700'}`}>
+                  {subscribeFeedback.text}
+                </p>
+              )}
+            </form>
           </div>
 
         </div>
