@@ -4,6 +4,7 @@ import { CartProvider } from '../context/CartContext';
 import AuthModal from '../components/AuthModal';
 import ToastNotification from '../components/ToastNotification';
 import MobileBottomNav from '../components/MobileBottomNav';
+import WhatsAppFloatingButton from '../components/WhatsAppFloatingButton';
 
 export const metadata = {
   title: 'AGRIVEDAM | Pure Desi Ghee, Chakki Fresh Aata & Organic Masale',
@@ -48,6 +49,7 @@ export default function RootLayout({ children }) {
           <CartProvider>
             {children}
             <MobileBottomNav />
+            <WhatsAppFloatingButton />
             <AuthModal />
             <ToastNotification />
           </CartProvider>

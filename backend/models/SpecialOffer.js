@@ -82,6 +82,10 @@ const SpecialOfferSchema = new mongoose.Schema({
   categoriesPageTag: { type: String, default: 'Organic Heritage Categories' },
   categoriesPageTitle: { type: String, default: 'All Product Categories' },
 
+  // Shop By Category "All Products" Card (Editable from Admin Category Division)
+  allCategoryTitle: { type: String, default: 'All Products' },
+  allCategoryImage: { type: String, default: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=400&q=85' },
+
   footerBgImage: { type: String, default: '' },
   footerDescription: { type: String, default: 'Rooted in timeless Vedic traditions, Agrivedam brings pure, unprocessed, and ethically sourced organic staples directly from our gaushalas and natural farms to your family table.' },
   footerCopyright: { type: String, default: '© 2027 Agrivedam. All rights reserved. Pure Organic Living.' },

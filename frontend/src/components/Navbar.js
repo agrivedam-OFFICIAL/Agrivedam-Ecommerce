@@ -356,12 +356,12 @@ export default function Navbar() {
                 priority
               />
             </div>
-            <span className="font-agrivedam-logo font-bold text-[19px] text-[#113c1a] leading-none mt-0.5">
+            <span className="font-agrivedam-logo font-extrabold text-[19px] text-[#113c1a] leading-none mt-0.5">
               AGRIVEDAM
             </span>
             <span
               style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
-              className="font-agrivedam-tagline text-[7px] tracking-[0.18em] text-agri-gold-dark font-bold uppercase mt-0.5 leading-none"
+              className="font-agrivedam-tagline text-[7px] tracking-[0.18em] text-agri-gold-dark font-extrabold uppercase mt-0.5 leading-none"
             >
               FOR BETTER TOMORROW
             </span>
@@ -399,24 +399,24 @@ export default function Navbar() {
           </div>
 
           {/* Brand Logo & Name (Logo beside brand name on tablet, laptop & all desktop/full screens) */}
-          <Link href="/" className="flex items-center gap-2.5 text-left flex-shrink-0 justify-self-center lg:justify-self-auto group">
-            <div className="relative w-8 h-8 lg:w-9 lg:h-9 xl:w-10 xl:h-10 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+          <Link href="/" className="flex items-center gap-2.5 lg:gap-3 text-left flex-shrink-0 justify-self-center lg:justify-self-auto group">
+            <div className="relative w-8 h-8 lg:w-12 lg:h-12 xl:w-14 xl:h-14 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
               <Image
                 src="/logo.png"
                 alt="Agrivedam Logo"
                 fill
-                sizes="(max-width: 1024px) 32px, 40px"
+                sizes="(max-width: 1023px) 32px, 56px"
                 className="object-contain"
                 priority
               />
             </div>
             <div className="flex flex-col items-start justify-center">
-              <span className="font-agrivedam-logo font-bold text-lg sm:text-xl lg:text-[21px] xl:text-[26px] text-[#113c1a] leading-none">
+              <span className="font-agrivedam-logo font-extrabold text-lg sm:text-xl lg:text-[22px] xl:text-[26px] text-[#113c1a] leading-none">
                 AGRIVEDAM
               </span>
               <span
                 style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
-                className="font-agrivedam-tagline text-[7px] sm:text-[8px] md:text-[8.5px] tracking-wider sm:tracking-widest text-agri-gold-dark font-bold uppercase mt-1 leading-none"
+                className="font-agrivedam-tagline text-[7px] sm:text-[8px] md:text-[8.5px] tracking-wider sm:tracking-widest text-agri-gold-dark font-extrabold uppercase mt-1 leading-none"
               >
                 FOR BETTER TOMORROW
               </span>

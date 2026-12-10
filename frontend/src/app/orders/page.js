@@ -7,6 +7,7 @@ import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import InvoiceModal from '../../components/InvoiceModal';
 import CustomerReturnModal from '../../components/CustomerReturnModal';
+import CustomerRefundChatModal from '../../components/CustomerRefundChatModal';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
 import {
@@ -37,6 +38,8 @@ function OrdersPageContent() {
   const [returnPolicy, setReturnPolicy] = useState(null);
   const [returnOrder, setReturnOrder] = useState(null);
   const [loadingOrders, setLoadingOrders] = useState(true);
+  const [uploadingEvidenceId, setUploadingEvidenceId] = useState('');
+  const [refundChatModal, setRefundChatModal] = useState({ isOpen: false, orderId: '' });
   const [invoiceOrder, setInvoiceOrder] = useState(null);
   const [deleteTargetOrder, setDeleteTargetOrder] = useState(null);
   const [deletingOrder, setDeletingOrder] = useState(false);
@@ -147,14 +150,26 @@ function OrdersPageContent() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setUploadingEvidenceId(String(retId));
     try {
       const up = await api.uploadFile(file, { purpose: 'return_evidence' });
       if (up?.success && up.url) {
         const isVid = file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name);
-        await api.addReturnEvidence(retId, { evidence: [{ type: isVid ? 'video' : 'image', url: up.url }] });
-        refreshOrdersAndReturns();
+        const res = await api.addReturnEvidence(retId, { evidence: [{ type: isVid ? 'video' : 'image', url: up.url }] });
+        if (res?.success) {
+          setOrderNotice({ text: 'Product photo/video uploaded to your return request!', type: 'success' });
+          refreshOrdersAndReturns();
+        } else {
+          setOrderNotice({ text: res?.message || 'Unable to attach evidence to return request.', type: 'error' });
+        }
+      } else {
+        setOrderNotice({ text: up?.message || 'Photo/video upload failed.', type: 'error' });
       }
-    } catch {}
+    } catch {
+      setOrderNotice({ text: 'Network error uploading product evidence.', type: 'error' });
+    } finally {
+      setUploadingEvidenceId('');
+    }
   };
 
   const handleConfirmDeleteOrder = async () => {
@@ -201,7 +216,18 @@ function OrdersPageContent() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          {user && (
+            <button
+              type="button"
+              onClick={() => setRefundChatModal({ isOpen: true, orderId: '' })}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-50 hover:bg-amber-100 text-[#01422e] border border-agri-gold text-xs font-bold rounded-full shadow-2xs transition cursor-pointer"
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-agri-gold-dark" />
+              <span>Chat for Refund</span>
+            </button>
+          )}
+
           <Link
             href="/track"
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#f5efe6] hover:bg-[#ece3d4] text-[#01422e] border border-[#dfcbba] text-xs font-bold rounded-full shadow-2xs transition"
@@ -301,10 +327,25 @@ function OrdersPageContent() {
                         <span className="font-mono font-bold text-[#01422e] text-sm">
                           {cleanOrderNumber}
                         </span>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap justify-end">
                           <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
                             {order.currentStatus || 'Processing'}
                           </span>
+                          {order.refundStatus && order.refundStatus !== 'None' && (
+                            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                              order.refundStatus === 'Refunded'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : order.refundStatus === 'Approved'
+                                ? 'bg-amber-100 text-amber-900'
+                                : order.refundStatus === 'Rejected'
+                                ? 'bg-red-100 text-red-800'
+                                : 'bg-blue-100 text-blue-800'
+                            }`}>
+                              {order.refundStatus === 'Approved'
+                                ? 'Refund: Approved'
+                                : `Refund: ${order.refundStatus}`}
+                            </span>
+                          )}
                           <button
                             type="button"
                             onClick={() => setDeleteTargetOrder(order)}
@@ -458,16 +499,55 @@ function OrdersPageContent() {
                       </Link>
                     </div>
 
-                    {order.currentStatus === 'Delivered' && !order.isReplacement && (
-                      <button
-                        type="button"
-                        onClick={() => setReturnOrder(order)}
-                        className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Return / Replace Item</span>
-                      </button>
-                    )}
+                    {(() => {
+                      const linkedRet = myReturns.find(
+                        (r) =>
+                          (order._id && String(r.orderId) === String(order._id)) ||
+                          (cleanOrderNumber && String(r.orderNumber || '').replace(/^#/, '') === cleanOrderNumber)
+                      );
+                      const isLocked =
+                        ['Approved', 'Refunded', 'Rejected'].includes(order.refundStatus) ||
+                        ['Approved', 'Completed', 'Rejected'].includes(order.returnStatus) ||
+                        ['approved', 'pickup_waived', 'pickup_scheduled', 'in_transit_return', 'received', 'inspection_pending', 'resolved', 'replacement_pending', 'completed', 'closed', 'rejected'].includes(linkedRet?.status);
+
+                      return (
+                        <div className="space-y-2">
+                          {!isLocked && order.currentStatus === 'Delivered' && !order.isReplacement && (
+                            <button
+                              type="button"
+                              onClick={() => setReturnOrder(order)}
+                              className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>Return / Replace Item</span>
+                            </button>
+                          )}
+
+                          {!isLocked && (order.currentStatus === 'Cancelled' || order.refundStatus === 'Requested' || Boolean(linkedRet)) ? (
+                            <button
+                              type="button"
+                              onClick={() => setRefundChatModal({ isOpen: true, orderId })}
+                              className="w-full py-2 px-3 bg-white hover:bg-amber-50 text-[#01422e] border border-agri-gold text-[11px] font-bold rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5 text-agri-gold-dark" />
+                              <span>Chat for Refund</span>
+                            </button>
+                          ) : isLocked ? (
+                            <div className={`w-full py-1.5 px-3 rounded-xl border text-center text-[10.5px] font-bold ${
+                              order.refundStatus === 'Rejected' || linkedRet?.status === 'rejected'
+                                ? 'bg-red-50 border-red-200 text-red-700'
+                                : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                            }`}>
+                              {order.refundStatus === 'Refunded' || linkedRet?.refund?.status === 'processed'
+                                ? 'Refund Completed (Refunded)'
+                                : order.refundStatus === 'Rejected' || linkedRet?.status === 'rejected'
+                                ? 'Refund Rejected — Request Closed'
+                                : 'Refund Approved — Request Locked'}
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
               );
@@ -496,13 +576,33 @@ function OrdersPageContent() {
                     <span className="font-mono font-bold text-[#01422e] text-sm">{ret.returnNumber}</span>
                     <span className="text-gray-500 ml-2">Order #{ret.orderNumber}</span>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px] uppercase">{ret.status}</span>
-                    {ret.refund?.status && ret.refund.status !== 'not_applicable' && (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-bold text-[10px] uppercase">
-                        Refund: {ret.refund.status}
-                      </span>
-                    )}
+                    {ret.refund?.status && ret.refund.status !== 'not_applicable' && (() => {
+                      const approvedStages = ['approved', 'pickup_waived', 'pickup_scheduled', 'in_transit_return', 'received', 'inspection_pending', 'resolved', 'replacement_pending', 'reopened'];
+                      const isProcessed = ret.refund.status === 'processed';
+                      const isApprovedPending = ret.refund.status === 'pending' && approvedStages.includes(ret.status);
+                      const isRejected = ret.status === 'rejected' || ret.refund.status === 'waived';
+                      const label = isProcessed
+                        ? 'Refund: Refunded'
+                        : isApprovedPending
+                        ? 'Refund: Approved'
+                        : isRejected
+                        ? 'Refund: Rejected'
+                        : 'Refund: Requested';
+                      const cls = isProcessed
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : isApprovedPending
+                        ? 'bg-amber-100 text-amber-900'
+                        : isRejected
+                        ? 'bg-red-100 text-red-800'
+                        : 'bg-blue-100 text-blue-800';
+                      return (
+                        <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] uppercase ${cls}`}>
+                          {label}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
                 <div className="text-gray-700">
@@ -526,16 +626,13 @@ function OrdersPageContent() {
                     <strong>Update Note:</strong> {ret.decision.reason}
                   </p>
                 )}
-                {ret.status === 'evidence_requested' && (
-                  <div className="space-y-1">
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 font-bold cursor-pointer border border-amber-300">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>Upload Requested Photo/Video Evidence</span>
-                      <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={(e) => handleExtraReturnEvidence(ret._id, e)} className="hidden" />
-                    </label>
-                    <p className="text-[10.5px] text-amber-800 font-medium">
-                      <strong>Note:</strong> Photo: JPG / PNG / WebP (max 5 MB) • Video: MP4 / WebM (max 60 MB).
-                    </p>
+                {Array.isArray(ret.evidence) && ret.evidence.length > 0 && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {ret.evidence.map((ev, eIdx) => (
+                      <a key={eIdx} href={ev.url} target="_blank" rel="noreferrer" className="w-11 h-11 rounded-lg overflow-hidden border border-[#dfcbba] block">
+                        {ev.type === 'video' ? <video src={ev.url} className="w-full h-full object-cover" /> : <img src={ev.url} alt="Uploaded Evidence" className="w-full h-full object-cover" />}
+                      </a>
+                    ))}
                   </div>
                 )}
               </div>
@@ -687,6 +784,16 @@ function OrdersPageContent() {
         order={returnOrder}
         policy={returnPolicy}
         onSuccess={() => refreshOrdersAndReturns()}
+      />
+
+      {/* ================= CHAT FOR REFUND MODAL (Multi-Order Dropdown + Photo Sharing) ================= */}
+      <CustomerRefundChatModal
+        isOpen={refundChatModal.isOpen}
+        onClose={() => setRefundChatModal({ isOpen: false, orderId: '' })}
+        initialOrderId={refundChatModal.orderId}
+        fallbackOrders={orders}
+        fallbackReturns={myReturns}
+        onUpdated={() => refreshOrdersAndReturns()}
       />
 
       {/* ================= DELETE ORDER CONFIRMATION MODAL ================= */}

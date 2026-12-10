@@ -38,6 +38,15 @@ export default function AdminCategoriesPage() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
 
+  // Editable "All Products" Card State (persisted via Offer Settings)
+  const DEFAULT_ALL_CAT_TITLE = 'All Products';
+  const DEFAULT_ALL_CAT_IMAGE = 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=400&q=85';
+  const [allCatModalOpen, setAllCatModalOpen] = useState(false);
+  const [allCatTitle, setAllCatTitle] = useState(DEFAULT_ALL_CAT_TITLE);
+  const [allCatImage, setAllCatImage] = useState(DEFAULT_ALL_CAT_IMAGE);
+  const [savingAllCat, setSavingAllCat] = useState(false);
+  const [uploadingAllCatImage, setUploadingAllCatImage] = useState(false);
+
   useEffect(() => {
     if (!feedback?.text) return;
     const t = setTimeout(() => setFeedback({ text: '', type: '' }), 5000);
@@ -56,12 +65,20 @@ export default function AdminCategoriesPage() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [catRes, prodRes] = await Promise.all([
+      const [catRes, prodRes, offerRes] = await Promise.all([
         api.getCategories(),
         api.getProducts(),
+        api.getOfferSettings(),
       ]);
       if (catRes.success) setCategories((catRes.categories || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
       if (prodRes.success) setProducts((prodRes.products || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
+      if (catRes?.success && catRes?.allCategoryCard) {
+        setAllCatTitle(catRes.allCategoryCard.title || DEFAULT_ALL_CAT_TITLE);
+        setAllCatImage(catRes.allCategoryCard.image || DEFAULT_ALL_CAT_IMAGE);
+      } else if (offerRes?.success && offerRes?.settings) {
+        setAllCatTitle(offerRes.settings.allCategoryTitle || DEFAULT_ALL_CAT_TITLE);
+        setAllCatImage(offerRes.settings.allCategoryImage || DEFAULT_ALL_CAT_IMAGE);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -186,6 +203,56 @@ export default function AdminCategoriesPage() {
     }
   };
 
+  const handleAllCatImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAllCatImage(true);
+    setFeedback({ text: '', type: '' });
+    try {
+      const res = await api.uploadFile(file);
+      if (res.success && res.url) {
+        setAllCatImage(res.url);
+        setFeedback({ text: 'All Products category image uploaded successfully!', type: 'success' });
+      } else {
+        setFeedback({ text: res.message || 'Image upload failed', type: 'error' });
+      }
+    } catch (err) {
+      setFeedback({ text: 'Error uploading image', type: 'error' });
+    } finally {
+      setUploadingAllCatImage(false);
+    }
+  };
+
+  const handleSaveAllCat = async (e) => {
+    e.preventDefault();
+    setSavingAllCat(true);
+    setFeedback({ text: '', type: '' });
+    try {
+      const cleanTitle = (allCatTitle || '').trim() || DEFAULT_ALL_CAT_TITLE;
+      const cleanImage = (allCatImage || '').trim() || DEFAULT_ALL_CAT_IMAGE;
+      const res = await api.updateAllCategoryCard({
+        title: cleanTitle,
+        image: cleanImage,
+      });
+      if (res.success) {
+        setAllCatTitle(res.allCategoryCard?.title || cleanTitle);
+        setAllCatImage(res.allCategoryCard?.image || cleanImage);
+        setFeedback({ text: 'All Products category card saved to database successfully!', type: 'success' });
+        setAllCatModalOpen(false);
+        loadData();
+      } else {
+        const msg = res.message === 'Category not found'
+          ? 'Backend server restart required once so the new /api/categories/all-card route becomes active.'
+          : (res.message || 'Failed to save All Products card');
+        setFeedback({ text: msg, type: 'error' });
+      }
+    } catch (err) {
+      setFeedback({ text: 'Network request failed while saving All Products card', type: 'error' });
+    } finally {
+      setSavingAllCat(false);
+    }
+  };
+
   if (!canViewCat) {
     return <ModuleAccessDenied moduleTitle="Category Division Manager" />;
   }
@@ -208,15 +275,28 @@ export default function AdminCategoriesPage() {
             <p className="text-xs text-gray-500">Categories dictate the main navigation and filtering for customers</p>
           </div>
 
-          {canAddCat && (
-            <button
-              onClick={openAddModal}
-              className="px-4 py-2 bg-agri-green hover:bg-agri-green-light text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer"
-            >
-              <Plus className="w-4 h-4 text-agri-gold" />
-              <span>Create New Category</span>
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {(canEditCat || canAddCat) && (
+              <button
+                type="button"
+                onClick={() => setAllCatModalOpen(true)}
+                className="px-4 py-2 bg-[#f5efe6] hover:bg-[#ece3d4] text-[#01422e] border border-[#dfcbba] text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer"
+              >
+                <Edit className="w-3.5 h-3.5 text-agri-gold-dark" />
+                <span>Edit &quot;{allCatTitle || 'All Products'}&quot; Card</span>
+              </button>
+            )}
+
+            {canAddCat && (
+              <button
+                onClick={openAddModal}
+                className="px-4 py-2 bg-agri-green hover:bg-agri-green-light text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4 text-agri-gold" />
+                <span>Create New Category</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Categories Grid */}
@@ -504,6 +584,97 @@ export default function AdminCategoriesPage() {
             </div>
           </div>
         )}
+        {/* Edit "All Products" Default Category Card Modal */}
+        {allCatModalOpen && (
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-agri-cream-dark">
+              <div className="flex items-center justify-between border-b border-gray-100 pb-3 mb-4">
+                <div>
+                  <h3 className="font-serif font-bold text-lg text-agri-green">Edit &quot;All Products&quot; Category Card</h3>
+                  <p className="text-[11px] text-gray-500">Customize the first &quot;All Products&quot; tile shown in Shop by Category</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAllCatModalOpen(false)}
+                  className="p-1 text-gray-400 hover:text-gray-700 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveAllCat} className="space-y-4 text-xs">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Display Label / Title</label>
+                  <input
+                    type="text"
+                    required
+                    value={allCatTitle}
+                    onChange={(e) => setAllCatTitle(e.target.value)}
+                    placeholder="e.g. All Products"
+                    className="w-full px-3.5 py-2.5 bg-agri-cream/20 border border-agri-cream-dark rounded-xl focus:outline-none focus:ring-1 focus:ring-agri-green"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Category Thumbnail Image</label>
+                  {allCatImage && (
+                    <div className="relative w-24 h-24 rounded-2xl overflow-hidden border border-[#dfcbba] bg-stone-100 mb-2.5 shadow-xs">
+                      <img src={allCatImage} alt={allCatTitle || 'All Products'} className="w-full h-full object-cover" />
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={allCatImage}
+                      onChange={(e) => setAllCatImage(e.target.value)}
+                      placeholder="https://..."
+                      className="flex-1 px-3.5 py-2.5 bg-agri-cream/20 border border-agri-cream-dark rounded-xl focus:outline-none focus:ring-1 focus:ring-agri-green"
+                    />
+                    <label className={`px-4 py-2.5 bg-agri-gold/20 hover:bg-agri-gold/30 text-agri-green border border-agri-gold rounded-xl font-bold flex items-center gap-1.5 cursor-pointer transition shrink-0 ${uploadingAllCatImage ? 'opacity-50 pointer-events-none' : ''}`}>
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{uploadingAllCatImage ? 'Uploading...' : 'Upload'}</span>
+                      <input type="file" accept="image/*" onChange={handleAllCatImageUpload} className="hidden" />
+                    </label>
+                  </div>
+                  <p className="text-[10.5px] text-amber-800 mt-1.5 font-medium">
+                    <strong>Note:</strong> Recommended Image Size: <strong>800 × 800 px</strong> (1:1 Square) or <strong>400 × 400 px</strong>, JPG / PNG / WebP, max 5 MB.
+                  </p>
+                </div>
+
+                <div className="pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAllCatTitle(DEFAULT_ALL_CAT_TITLE);
+                      setAllCatImage(DEFAULT_ALL_CAT_IMAGE);
+                    }}
+                    className="px-3 py-2 text-[11px] font-semibold text-gray-500 hover:text-gray-800 cursor-pointer"
+                  >
+                    Reset to Default
+                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAllCatModalOpen(false)}
+                      className="px-4 py-2 rounded-xl text-gray-600 font-semibold cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingAllCat}
+                      className="px-5 py-2 bg-agri-green text-white font-bold rounded-xl shadow cursor-pointer disabled:opacity-50"
+                    >
+                      {savingAllCat ? 'Saving...' : 'Save Card'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
         {/* Theme-Styled Delete Confirmation Modal */}
         <ConfirmModal
           isOpen={!!deleteTarget}

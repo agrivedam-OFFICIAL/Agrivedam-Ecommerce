@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const { getIsConnected } = require('../config/db');
 const ReturnRequestModel = require('../models/ReturnRequest');
 const ReturnPolicyModel = require('../models/ReturnPolicy');
+const RefundChatModel = require('../models/RefundChat');
 const OrderModel = require('../models/Order');
 const ProductModel = require('../models/Product');
 const AccountTransactionModel = require('../models/AccountTransaction');
@@ -541,6 +542,25 @@ const ReturnService = {
       }
     }
 
+    if (!isAdminInitiated) {
+      if (['Approved', 'Refunded', 'Rejected'].includes(order.refundStatus) || ['Approved', 'Completed', 'Rejected'].includes(order.returnStatus)) {
+        const err = new Error(`Refund/return request for Order #${String(order.orderNumber || '').replace(/^#/, '')} is already ${order.refundStatus || order.returnStatus}. You cannot submit another request.`);
+        err.statusCode = 409;
+        throw err;
+      }
+      const existingAll = await this.getAllReturnDocs();
+      const lockedRet = existingAll.find(
+        (r) =>
+          (String(r.orderId) === String(order._id) || String(r.orderNumber || '').replace(/^#/, '') === String(order.orderNumber || '').replace(/^#/, '')) &&
+          ['approved', 'pickup_waived', 'pickup_scheduled', 'in_transit_return', 'received', 'inspection_pending', 'resolved', 'replacement_pending', 'completed', 'closed', 'rejected'].includes(r.status)
+      );
+      if (lockedRet) {
+        const err = new Error(`Return case ${lockedRet.returnNumber} is already ${lockedRet.status}. You cannot submit another request for this order.`);
+        err.statusCode = 409;
+        throw err;
+      }
+    }
+
     const reasonCategory = VALID_REASON_CATEGORIES.has(payload.reasonCategory) ? payload.reasonCategory : 'other';
     const preferredResolution = ['refund', 'replacement', 'wallet_credit'].includes(payload.preferredResolution)
       ? payload.preferredResolution
@@ -851,7 +871,7 @@ const ReturnService = {
       customerPhone: order.customerDetails?.phone || '',
       paymentMethod: order.paymentMethod || 'COD',
       orderPaymentStatus: order.paymentStatus || 'Pending',
-      razorpayPaymentId: order.paymentDetails?.razorpayPaymentId || '',
+      razorpayPaymentId: order.razorpayPaymentId || order.paymentDetails?.razorpayPaymentId || '',
       orderTotalAmount: totalOrderRefund,
       items,
       reasonCategory: 'other',
@@ -871,7 +891,7 @@ const ReturnService = {
         status: alreadyRefunded ? 'processed' : alreadyRejected ? 'waived' : 'pending',
         calculatedAmount: totalOrderRefund,
         approvedAmount: alreadyRejected ? 0 : (Number(order.refundAmount) || totalOrderRefund),
-        gatewayRefundId: order.refundReference || '',
+        gatewayRefundId: alreadyRefunded ? (order.refundReference || '') : '',
         settledAt: order.refundedAt || null,
       },
       history: [{
@@ -903,9 +923,23 @@ const ReturnService = {
 
   async syncOrderReturnFields(retDoc) {
     try {
+      const approvedLifecycleStatuses = new Set([
+        'approved',
+        'pickup_waived',
+        'pickup_scheduled',
+        'in_transit_return',
+        'received',
+        'inspection_pending',
+        'resolved',
+        'replacement_pending',
+        'reopened',
+      ]);
+      const isPendingButApproved =
+        retDoc.refund?.status === 'pending' && approvedLifecycleStatuses.has(retDoc.status);
+
       const refundMap = {
         not_applicable: 'None',
-        pending: 'Requested',
+        pending: isPendingButApproved ? 'Approved' : 'Requested',
         initiated: 'Approved',
         processed: 'Refunded',
         failed: 'Requested',
@@ -1342,6 +1376,11 @@ const ReturnService = {
     const saved = await this.saveReturnDoc(doc);
     await this.syncOrderReturnFields(saved);
 
+    if (['approve', 'reject'].includes(action)) {
+      const chatStatus = action === 'approve' ? 'approved' : 'rejected';
+      await this.syncRefundChatStatusForOrder(saved.orderId, chatStatus, reason || eventTitle).catch(() => {});
+    }
+
     await Storage.logAdminActivity({
       actionType: 'RETURN_DECISION',
       actorId: String(actor._id || ''),
@@ -1690,10 +1729,16 @@ const ReturnService = {
       doc.status = 'completed';
       doc.closedAt = new Date().toISOString();
     } else if (method === 'original_payment') {
-      let gatewayId = String(payload.gatewayRefundId || '').trim();
-      if (!gatewayId && doc.razorpayPaymentId && process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
+      const rawGatewayId = String(payload.gatewayRefundId || '').trim();
+      let gatewayId = /^cxl_req_/i.test(rawGatewayId) ? '' : rawGatewayId;
+      const effectiveRazorpayPaymentId = String(doc.razorpayPaymentId || order?.razorpayPaymentId || '').trim();
+      if (effectiveRazorpayPaymentId && !doc.razorpayPaymentId) {
+        doc.razorpayPaymentId = effectiveRazorpayPaymentId;
+      }
+
+      if (!gatewayId && effectiveRazorpayPaymentId && process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
         const gwRes = await refundRazorpayPayment({
-          paymentId: doc.razorpayPaymentId,
+          paymentId: effectiveRazorpayPaymentId,
           amountPaise: toPaise(amount),
           notes: { returnNumber: doc.returnNumber, orderNumber: doc.orderNumber },
         });
@@ -1715,10 +1760,17 @@ const ReturnService = {
             timestamp: new Date().toISOString(),
           });
           await this.saveReturnDoc(doc);
+          await this.syncOrderReturnFields(doc);
           return this.sanitizeReturnForViewer(doc, dutyCtx);
         }
         gatewayId = gwRes.body.refundId;
       } else if (!gatewayId) {
+        const isOnlinePaidOrder = String(doc.paymentMethod || '').toUpperCase() === 'ONLINE' && (Number(order?.totalAmount ?? doc.orderTotalAmount ?? 0) > 0);
+        if (isOnlinePaidOrder && !effectiveRazorpayPaymentId) {
+          const err = new Error('Original Razorpay Payment ID was not recorded on this order. Please enter a manual Gateway Refund Ref or switch to Verified Payout / Wallet Credit.');
+          err.statusCode = 400;
+          throw err;
+        }
         gatewayId = `rfnd_${doc.returnNumber}_${Date.now().toString().slice(-6)}`;
       }
       doc.refund.status = payload.awaitWebhook ? 'initiated' : 'processed';
@@ -2047,6 +2099,448 @@ const ReturnService = {
     }).catch(() => {});
 
     return true;
+  },
+
+  // ==========================================================
+  // REFUND SUPPORT CHAT SYSTEM (Multi-Order Dropdown + Photo Sharing)
+  // ==========================================================
+  _isOrderLockedForRefund(order, linkedRet = null, existingChat = null) {
+    const lockedOrderRefund = ['Approved', 'Refunded', 'Rejected'].includes(order?.refundStatus);
+    const lockedOrderReturn = ['Approved', 'Completed', 'Rejected'].includes(order?.returnStatus);
+    const lockedRetStatus = [
+      'approved', 'pickup_waived', 'pickup_scheduled', 'in_transit_return',
+      'received', 'inspection_pending', 'resolved', 'replacement_pending',
+      'completed', 'closed', 'rejected',
+    ].includes(linkedRet?.status);
+    const lockedChatStatus = ['approved', 'rejected', 'closed'].includes(existingChat?.status);
+
+    if (order?.refundStatus === 'Refunded' || linkedRet?.refund?.status === 'processed') {
+      return { locked: true, state: 'refunded', reason: 'Refund already settled (Refunded).' };
+    }
+    if (lockedOrderRefund && order?.refundStatus === 'Rejected' || lockedOrderReturn && order?.returnStatus === 'Rejected' || linkedRet?.status === 'rejected' || existingChat?.status === 'rejected') {
+      return { locked: true, state: 'rejected', reason: 'Refund request was Rejected. You cannot request again for this order.' };
+    }
+    if (lockedOrderRefund || lockedOrderReturn || lockedRetStatus || existingChat?.status === 'approved') {
+      return { locked: true, state: 'approved', reason: 'Refund request is Approved. You cannot submit another request for this order.' };
+    }
+    if (lockedChatStatus) {
+      return { locked: true, state: 'closed', reason: 'Case was closed by Admin.' };
+    }
+    return { locked: false, state: order?.refundStatus === 'Requested' ? 'requested' : 'open', reason: '' };
+  },
+
+  async _getAllRefundChatsRaw() {
+    if (getIsConnected()) {
+      try {
+        const docs = await RefundChatModel.find().sort({ lastMessageAt: -1 }).lean();
+        return docs;
+      } catch (e) {
+        console.warn('Fallback to localDB for _getAllRefundChatsRaw:', e.message);
+      }
+    }
+    const localDB = Storage._getLocalDB();
+    const list = Array.isArray(localDB.refundChats) ? [...localDB.refundChats] : [];
+    return list.sort((a, b) => new Date(b.lastMessageAt || 0) - new Date(a.lastMessageAt || 0));
+  },
+
+  async _saveRefundChatDoc(doc) {
+    const payload = { ...doc, lastMessageAt: doc.lastMessageAt || new Date().toISOString() };
+    if (getIsConnected()) {
+      try {
+        const updated = await RefundChatModel.findOneAndUpdate(
+          { orderId: String(payload.orderId) },
+          { $set: payload },
+          { upsert: true, new: true, setDefaultsOnInsert: true }
+        ).lean();
+        return updated;
+      } catch (e) {
+        console.warn('Fallback to localDB for _saveRefundChatDoc:', e.message);
+      }
+    }
+    const localDB = Storage._getLocalDB();
+    if (!Array.isArray(localDB.refundChats)) localDB.refundChats = [];
+    const idx = localDB.refundChats.findIndex((c) => String(c.orderId) === String(payload.orderId));
+    if (idx !== -1) {
+      localDB.refundChats[idx] = { ...localDB.refundChats[idx], ...payload };
+    } else {
+      localDB.refundChats.unshift({ _id: 'rchat_' + Date.now(), ...payload });
+    }
+    Storage._saveLocalDB();
+    return localDB.refundChats.find((c) => String(c.orderId) === String(payload.orderId));
+  },
+
+  async syncRefundChatStatusForOrder(orderId, chatStatus, note = '') {
+    if (!orderId) return null;
+    const msgEntry = {
+      senderRole: 'system',
+      senderName: 'Agrivedam Support',
+      text: note || (chatStatus === 'approved' ? 'Refund request Approved by Admin.' : 'Refund request Rejected by Admin.'),
+      mediaUrl: '',
+      mediaType: '',
+      createdAt: new Date().toISOString(),
+    };
+    if (getIsConnected()) {
+      try {
+        const updated = await RefundChatModel.findOneAndUpdate(
+          { orderId: String(orderId) },
+          {
+            $set: { status: chatStatus, decisionNote: note || '', lastMessageAt: new Date() },
+            $push: { messages: msgEntry },
+          },
+          { new: true }
+        ).lean();
+        if (updated) return updated;
+      } catch (e) {}
+    }
+    const localDB = Storage._getLocalDB();
+    if (Array.isArray(localDB.refundChats)) {
+      const idx = localDB.refundChats.findIndex((c) => String(c.orderId) === String(orderId));
+      if (idx !== -1) {
+        localDB.refundChats[idx].status = chatStatus;
+        localDB.refundChats[idx].decisionNote = note || '';
+        localDB.refundChats[idx].lastMessageAt = new Date().toISOString();
+        localDB.refundChats[idx].messages = [...(localDB.refundChats[idx].messages || []), msgEntry];
+        Storage._saveLocalDB();
+        return localDB.refundChats[idx];
+      }
+    }
+    return null;
+  },
+
+  async getCustomerRefundChatOverview(user) {
+    const orders = await Storage.getOrders({
+      userId: user?._id,
+      userEmail: user?.email,
+      userPhone: user?.phone,
+    });
+    const returns = await this.getCustomerReturns(user);
+    const chatsRaw = await this._getAllRefundChatsRaw();
+    const uid = String(user?._id || '');
+    const email = String(user?.email || '').toLowerCase();
+
+    const myChats = chatsRaw.filter(
+      (c) => (uid && String(c.userId) === uid) || (email && String(c.customerEmail || '').toLowerCase() === email)
+    );
+
+    const eligibleOrders = (orders || []).filter((o) => !o.customerHidden && !o.isReplacement);
+
+    const items = eligibleOrders
+      .map((ord) => {
+        const oid = String(ord._id || ord.id || '');
+        const onum = String(ord.orderNumber || '').replace(/^#/, '');
+        const linkedRet = (returns || []).find(
+          (r) => String(r.orderId) === oid || String(r.orderNumber || '').replace(/^#/, '') === onum
+        ) || null;
+        const existingChat = myChats.find(
+          (c) => String(c.orderId) === oid || String(c.orderNumber || '').replace(/^#/, '') === onum
+        ) || null;
+
+        const hasCancelOrRefundRequest =
+          ord.currentStatus === 'Cancelled' ||
+          ['Requested', 'Approved', 'Refunded', 'Rejected'].includes(ord.refundStatus) ||
+          ['Requested', 'Approved', 'Completed', 'Rejected'].includes(ord.returnStatus) ||
+          Boolean(linkedRet) ||
+          Boolean(existingChat);
+
+        if (!hasCancelOrRefundRequest) return null;
+
+        const lockInfo = this._isOrderLockedForRefund(ord, linkedRet, existingChat);
+        const productSummary = (ord.items || [])
+          .map((it) => `${it.name}${it.unit ? ` (${it.unit})` : ''}`)
+          .join(', ');
+
+        return {
+          orderId: oid,
+          orderNumber: onum,
+          productSummary: productSummary || 'Order Item',
+          totalAmount: Number(ord.totalAmount || 0),
+          paymentMethod: ord.paymentMethod || 'COD',
+          currentStatus: ord.currentStatus || 'Order Placed',
+          refundStatus: ord.refundStatus || 'None',
+          returnStatus: ord.returnStatus || 'None',
+          returnNumber: linkedRet?.returnNumber || '',
+          chatStatus: existingChat?.status || (lockInfo.locked ? lockInfo.state : 'none'),
+          locked: lockInfo.locked,
+          lockReason: lockInfo.reason,
+          messages: Array.isArray(existingChat?.messages) ? existingChat.messages : [],
+          lastMessageAt: existingChat?.lastMessageAt || ord.createdAt,
+        };
+      })
+      .filter(Boolean);
+
+    return { orders: items };
+  },
+
+  async postCustomerRefundChatMessage(orderIdOrNum, payload = {}, user) {
+    const cleanRef = String(orderIdOrNum || '').replace(/^#/, '').trim();
+    const orders = await Storage.getOrders({
+      userId: user?._id,
+      userEmail: user?.email,
+      userPhone: user?.phone,
+    });
+    const order = (orders || []).find(
+      (o) => String(o._id || o.id) === cleanRef || String(o.orderNumber || '').replace(/^#/, '') === cleanRef
+    );
+    if (!order) {
+      const err = new Error('Order not found in your account.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const oid = String(order._id || order.id);
+    const onum = String(order.orderNumber || '').replace(/^#/, '');
+    const returns = await this.getCustomerReturns(user);
+    const linkedRet = (returns || []).find(
+      (r) => String(r.orderId) === oid || String(r.orderNumber || '').replace(/^#/, '') === onum
+    ) || null;
+    const chats = await this._getAllRefundChatsRaw();
+    const existingChat = chats.find((c) => String(c.orderId) === oid) || null;
+
+    const lockInfo = this._isOrderLockedForRefund(order, linkedRet, existingChat);
+    if (lockInfo.locked) {
+      const err = new Error(lockInfo.reason || 'Refund request for this order is locked.');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    const text = String(payload.text || '').trim();
+    const mediaUrl = String(payload.mediaUrl || '').trim();
+    const mediaType = mediaUrl ? (payload.mediaType === 'video' || /\.(mp4|webm|mov)$/i.test(mediaUrl) ? 'video' : 'image') : '';
+    if (!text && !mediaUrl) {
+      const err = new Error('Please type a message or attach a product photo.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const msgObj = {
+      senderRole: 'customer',
+      senderName: user?.name || order.customerDetails?.name || 'Customer',
+      text,
+      mediaUrl,
+      mediaType,
+      createdAt: new Date().toISOString(),
+    };
+
+    const productSummary = (order.items || [])
+      .map((it) => `${it.name}${it.unit ? ` (${it.unit})` : ''}`)
+      .join(', ');
+
+    const nextDoc = {
+      orderId: oid,
+      orderNumber: onum,
+      returnId: linkedRet ? String(linkedRet._id || linkedRet.returnNumber) : (existingChat?.returnId || ''),
+      userId: String(order.user || user?._id || ''),
+      customerName: order.customerDetails?.name || user?.name || 'Customer',
+      customerEmail: order.customerDetails?.email || user?.email || '',
+      customerPhone: order.customerDetails?.phone || user?.phone || '',
+      productSummary: productSummary || 'Order Item',
+      status: 'open',
+      messages: [...(existingChat?.messages || []), msgObj],
+      lastMessageAt: new Date().toISOString(),
+    };
+
+    const savedChat = await this._saveRefundChatDoc(nextDoc);
+
+    // Ensure Order reflects Refund: Requested when customer initiates refund chat
+    if (!order.refundStatus || order.refundStatus === 'None') {
+      if (getIsConnected()) {
+        await OrderModel.findByIdAndUpdate(oid, {
+          $set: { refundStatus: 'Requested', refundRequestedAt: order.refundRequestedAt || new Date(), refundAmount: order.totalAmount || 0 },
+        }).catch(() => {});
+      }
+      const localDB = Storage._getLocalDB();
+      const oIdx = (localDB.orders || []).findIndex((o) => String(o._id) === oid);
+      if (oIdx !== -1) {
+        localDB.orders[oIdx].refundStatus = 'Requested';
+        localDB.orders[oIdx].refundRequestedAt = localDB.orders[oIdx].refundRequestedAt || new Date().toISOString();
+        Storage._saveLocalDB();
+      }
+    }
+
+    // If an open ReturnRequest exists, also attach uploaded photo/video to its evidence
+    if (linkedRet && mediaUrl) {
+      linkedRet.evidence = [...(linkedRet.evidence || []), {
+        type: mediaType || 'image',
+        url: mediaUrl,
+        uploadedAt: new Date().toISOString(),
+        uploadedBy: msgObj.senderName,
+      }].slice(0, 10);
+      await this.saveReturnDoc(linkedRet).catch(() => {});
+    }
+
+    return savedChat;
+  },
+
+  async getAdminRefundChats(adminUser) {
+    await this.assertDuty(adminUser, 'view');
+    const [chats, orders, returns] = await Promise.all([
+      this._getAllRefundChatsRaw(),
+      Storage.getOrders(),
+      this.getAllReturnDocs(),
+    ]);
+
+    return (chats || []).map((c) => {
+      const ord = (orders || []).find((o) => String(o._id) === String(c.orderId) || String(o.orderNumber || '').replace(/^#/, '') === String(c.orderNumber || '').replace(/^#/, '')) || null;
+      const ret = (returns || []).find((r) => String(r.orderId) === String(c.orderId)) || null;
+      return {
+        ...c,
+        totalAmount: ord ? Number(ord.totalAmount || 0) : (ret?.orderTotalAmount || 0),
+        paymentMethod: ord?.paymentMethod || ret?.paymentMethod || 'COD',
+        orderCurrentStatus: ord?.currentStatus || '',
+        orderRefundStatus: ord?.refundStatus || 'Requested',
+        returnNumber: ret?.returnNumber || '',
+        returnId: ret ? String(ret._id) : (c.returnId || ''),
+        returnStatus: ret?.status || '',
+      };
+    });
+  },
+
+  async postAdminRefundChatMessage(orderIdOrNum, payload = {}, adminUser) {
+    await this.assertDuty(adminUser, 'review');
+    const cleanRef = String(orderIdOrNum || '').replace(/^#/, '').trim();
+    const chats = await this._getAllRefundChatsRaw();
+    const chat = chats.find((c) => String(c.orderId) === cleanRef || String(c.orderNumber || '').replace(/^#/, '') === cleanRef);
+    if (!chat) {
+      const err = new Error('Refund chat thread not found (it may have been closed & deleted).');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const text = String(payload.text || '').trim();
+    const mediaUrl = String(payload.mediaUrl || '').trim();
+    const mediaType = mediaUrl ? (payload.mediaType === 'video' || /\.(mp4|webm|mov)$/i.test(mediaUrl) ? 'video' : 'image') : '';
+    if (!text && !mediaUrl) {
+      const err = new Error('Reply text or media attachment is required.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const msgObj = {
+      senderRole: 'admin',
+      senderName: adminUser?.name || 'Agrivedam Admin',
+      text,
+      mediaUrl,
+      mediaType,
+      createdAt: new Date().toISOString(),
+    };
+
+    const nextDoc = {
+      ...chat,
+      messages: [...(chat.messages || []), msgObj],
+      lastMessageAt: new Date().toISOString(),
+    };
+    return await this._saveRefundChatDoc(nextDoc);
+  },
+
+  async decideAdminRefundChat(orderIdOrNum, payload = {}, adminUser) {
+    await this.assertDuty(adminUser, 'review');
+    const action = String(payload.action || '').trim().toLowerCase();
+    const reason = String(payload.reason || '').trim();
+    if (!['approve', 'reject', 'close'].includes(action)) {
+      const err = new Error('Invalid refund chat action. Expected approve, reject, or close.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const cleanRef = String(orderIdOrNum || '').replace(/^#/, '').trim();
+    const [chats, orders, returns] = await Promise.all([
+      this._getAllRefundChatsRaw(),
+      Storage.getOrders(),
+      this.getAllReturnDocs(),
+    ]);
+    const chat = chats.find((c) => String(c.orderId) === cleanRef || String(c.orderNumber || '').replace(/^#/, '') === cleanRef);
+    const ord = (orders || []).find(
+      (o) => String(o._id) === (chat?.orderId || cleanRef) || String(o.orderNumber || '').replace(/^#/, '') === (chat?.orderNumber || cleanRef)
+    );
+    const oid = String(ord?._id || chat?.orderId || cleanRef);
+    const linkedRet = (returns || []).find((r) => String(r.orderId) === oid);
+
+    if (action === 'approve') {
+      if (linkedRet) {
+        await this.decideReturn(linkedRet._id, { action: 'approve', reason: reason || 'Approved by Admin in Refund Chat' }, adminUser);
+      } else if (ord) {
+        if (getIsConnected()) {
+          await OrderModel.findByIdAndUpdate(oid, {
+            $set: { refundStatus: 'Approved', returnStatus: 'Approved' },
+          }).catch(() => {});
+        }
+        const localDB = Storage._getLocalDB();
+        const oIdx = (localDB.orders || []).findIndex((o) => String(o._id) === oid);
+        if (oIdx !== -1) {
+          localDB.orders[oIdx].refundStatus = 'Approved';
+          localDB.orders[oIdx].returnStatus = 'Approved';
+          Storage._saveLocalDB();
+        }
+      }
+      const updatedChat = await this.syncRefundChatStatusForOrder(oid, 'approved', reason || 'Refund request Approved by Admin.');
+      return { action: 'approve', deleted: false, chat: updatedChat };
+    }
+
+    if (action === 'reject') {
+      const rejReason = reason || 'Rejected by Admin after reviewing refund chat & evidence.';
+      if (linkedRet) {
+        await this.decideReturn(linkedRet._id, { action: 'reject', reason: rejReason }, adminUser);
+      } else if (ord) {
+        if (getIsConnected()) {
+          await OrderModel.findByIdAndUpdate(oid, {
+            $set: { refundStatus: 'Rejected', returnStatus: 'Rejected' },
+          }).catch(() => {});
+        }
+        const localDB = Storage._getLocalDB();
+        const oIdx = (localDB.orders || []).findIndex((o) => String(o._id) === oid);
+        if (oIdx !== -1) {
+          localDB.orders[oIdx].refundStatus = 'Rejected';
+          localDB.orders[oIdx].returnStatus = 'Rejected';
+          Storage._saveLocalDB();
+        }
+      }
+      const updatedChat = await this.syncRefundChatStatusForOrder(oid, 'rejected', rejReason);
+      return { action: 'reject', deleted: false, chat: updatedChat };
+    }
+
+    // action === 'close': cancel/finalize open request if still pending AND delete chat permanently from DB
+    const closeReason = reason || 'Refund case closed & chat deleted by Admin.';
+    if (linkedRet && !['approved', 'rejected', 'completed', 'closed', 'pickup_waived', 'pickup_scheduled', 'in_transit_return', 'received', 'inspection_pending', 'resolved'].includes(linkedRet.status)) {
+      await this.decideReturn(linkedRet._id, { action: 'reject', reason: closeReason }, adminUser).catch(() => {});
+    } else if (ord && (!ord.refundStatus || ord.refundStatus === 'Requested' || ord.refundStatus === 'None')) {
+      const targetRefundStatus = ord.refundStatus === 'Requested' ? 'Rejected' : ord.refundStatus;
+      if (ord.refundStatus === 'Requested') {
+        if (getIsConnected()) {
+          await OrderModel.findByIdAndUpdate(oid, {
+            $set: { refundStatus: 'Rejected', returnStatus: 'Rejected' },
+          }).catch(() => {});
+        }
+        const localDB = Storage._getLocalDB();
+        const oIdx = (localDB.orders || []).findIndex((o) => String(o._id) === oid);
+        if (oIdx !== -1) {
+          localDB.orders[oIdx].refundStatus = targetRefundStatus;
+          localDB.orders[oIdx].returnStatus = 'Rejected';
+          Storage._saveLocalDB();
+        }
+      }
+    }
+
+    if (getIsConnected()) {
+      await RefundChatModel.deleteOne({ orderId: oid }).catch(() => {});
+    }
+    const localDB = Storage._getLocalDB();
+    if (Array.isArray(localDB.refundChats)) {
+      localDB.refundChats = localDB.refundChats.filter((c) => String(c.orderId) !== oid);
+      Storage._saveLocalDB();
+    }
+
+    await Storage.logAdminActivity({
+      actionType: 'REFUND_CHAT_CLOSED_DELETED',
+      actorId: String(adminUser?._id || ''),
+      actorName: adminUser?.name || 'Admin',
+      actorRole: adminUser?.role || 'admin',
+      entityType: 'RefundChat',
+      entityId: oid,
+      entityRef: chat?.orderNumber || cleanRef,
+      summary: `Closed & deleted refund chat for Order #${chat?.orderNumber || cleanRef}`,
+    }).catch(() => {});
+
+    return { action: 'close', deleted: true, orderId: oid };
   },
 };
 

@@ -12,6 +12,7 @@ export async function fetchAPI(endpoint, options = {}) {
       endpoint.startsWith('/admin') ||
       endpoint.startsWith('/sales') ||
       endpoint.startsWith('/combo-offers/admin') ||
+      (endpoint.startsWith('/subscribers') && options.method !== 'POST') ||
       endpoint.startsWith('/auth/manager-reset-request') ||
       (endpoint.startsWith('/auth/users') && !endpoint.includes('/me')) ||
       (options.method && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(options.method.toUpperCase()) &&
@@ -28,7 +29,7 @@ export async function fetchAPI(endpoint, options = {}) {
          (endpoint.startsWith('/feedback') && !endpoint.startsWith('/feedback/my') && !(options.method.toUpperCase() === 'POST' && endpoint === '/feedback')) ||
          endpoint.startsWith('/blogs') ||
          (endpoint.startsWith('/documents') && !endpoint.startsWith('/documents/public')) ||
-         (endpoint.startsWith('/returns') && (endpoint.includes('/decision') || endpoint.includes('/pickup') || endpoint.includes('/inspection') || endpoint.includes('/refund') || endpoint.includes('/replacement') || endpoint.includes('/policy') || endpoint.includes('/admin')))))
+         (endpoint.startsWith('/returns') && (endpoint.includes('/chat/admin') || endpoint.includes('/decision') || endpoint.includes('/pickup') || endpoint.includes('/inspection') || endpoint.includes('/refund') || endpoint.includes('/replacement') || endpoint.includes('/policy') || endpoint.includes('/admin')))))
     ) {
       // In Admin dashboard or admin mutation endpoints, strictly use the admin token
       token = getCookie('agrivedam_admin_token') || (() => {
@@ -215,7 +216,8 @@ export const api = {
   deleteProduct: (id) => fetchAPI(`/products/${id}`, { method: 'DELETE' }),
 
   // Categories
-  getCategories: () => fetchAPI('/categories'),
+  getCategories: () => fetchAPI('/categories', { cache: 'no-store' }),
+  updateAllCategoryCard: (data) => fetchAPI('/categories/all-card', { method: 'PUT', body: JSON.stringify(data) }),
   createCategory: (data) => fetchAPI('/categories', { method: 'POST', body: JSON.stringify(data) }),
   updateCategory: (id, data) => fetchAPI(`/categories/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteCategory: (id) => fetchAPI(`/categories/${id}`, { method: 'DELETE' }),
@@ -227,7 +229,7 @@ export const api = {
   deleteNavbarSection: (id) => fetchAPI(`/navbar/${id}`, { method: 'DELETE' }),
 
   // Orders & Tracking + Razorpay Standard Checkout
-  getOrders: () => fetchAPI('/orders'),
+  getOrders: () => fetchAPI('/orders', { cache: 'no-store' }),
   trackOrder: (orderNumber, params = {}) => {
     const q = new URLSearchParams();
     Object.entries(params || {}).forEach(([k, v]) => {
@@ -430,17 +432,17 @@ export const api = {
   // Module 04: Returns & Refund Management
   getReturnPolicy: () => fetchAPI('/returns/policy'),
   updateReturnPolicy: (data) => fetchAPI('/returns/policy', { method: 'PUT', body: JSON.stringify(data) }),
-  getMyReturns: () => fetchAPI('/returns/my'),
+  getMyReturns: () => fetchAPI('/returns/my', { cache: 'no-store' }),
   submitReturnRequest: (data) => fetchAPI('/returns', { method: 'POST', body: JSON.stringify(data) }),
   addReturnEvidence: (id, data) => fetchAPI(`/returns/${encodeURIComponent(id)}/evidence`, { method: 'POST', body: JSON.stringify(data) }),
-  getReturnById: (id) => fetchAPI(`/returns/${encodeURIComponent(id)}`),
+  getReturnById: (id) => fetchAPI(`/returns/${encodeURIComponent(id)}`, { cache: 'no-store' }),
   getAdminReturnsDashboard: (params = {}) => {
     const q = new URLSearchParams();
     Object.entries(params || {}).forEach(([k, v]) => {
       if (v !== undefined && v !== null && v !== '') q.append(k, String(v));
     });
     const qs = q.toString();
-    return fetchAPI(`/returns/admin${qs ? `?${qs}` : ''}`);
+    return fetchAPI(`/returns/admin${qs ? `?${qs}` : ''}`, { cache: 'no-store' });
   },
   createAdminReturnCase: (data) => fetchAPI('/returns/admin/create', { method: 'POST', body: JSON.stringify(data) }),
   decideReturn: (id, data) => fetchAPI(`/returns/${encodeURIComponent(id)}/decision`, { method: 'PUT', body: JSON.stringify(data) }),
@@ -449,6 +451,11 @@ export const api = {
   processReturnRefund: (id, data) => fetchAPI(`/returns/${encodeURIComponent(id)}/refund`, { method: 'POST', body: JSON.stringify(data) }),
   createReturnReplacement: (id) => fetchAPI(`/returns/${encodeURIComponent(id)}/replacement`, { method: 'POST' }),
   deleteReturnRequest: (id) => fetchAPI(`/returns/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getMyRefundChats: () => fetchAPI('/returns/chat/my', { cache: 'no-store' }),
+  sendMyRefundChatMessage: (orderId, data) => fetchAPI(`/returns/chat/${encodeURIComponent(orderId)}/message`, { method: 'POST', body: JSON.stringify(data) }),
+  getAdminRefundChats: () => fetchAPI('/returns/chat/admin', { cache: 'no-store' }),
+  sendAdminRefundChatMessage: (orderId, data) => fetchAPI(`/returns/chat/admin/${encodeURIComponent(orderId)}/message`, { method: 'POST', body: JSON.stringify(data) }),
+  decideAdminRefundChat: (orderId, data) => fetchAPI(`/returns/chat/admin/${encodeURIComponent(orderId)}/decision`, { method: 'POST', body: JSON.stringify(data) }),
 
   // Module 05: Company Documents (Chunked PDF uploads & Public/Private Governance)
   getPublicCompanyDocuments: (params = {}) => {
@@ -521,4 +528,7 @@ export const api = {
     }
     return completeRes;
   },
+  subscribeNewsletter: (email) => fetchAPI('/subscribers', { method: 'POST', body: JSON.stringify({ email, source: 'footer_newsletter' }) }),
+  getSubscribers: () => fetchAPI('/subscribers', { cache: 'no-store' }),
+  deleteSubscriber: (id) => fetchAPI(`/subscribers/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
