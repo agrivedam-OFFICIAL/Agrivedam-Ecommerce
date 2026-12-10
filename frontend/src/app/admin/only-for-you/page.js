@@ -476,7 +476,7 @@ export default function AdminOnlyForYouPage() {
                 </label>
               </div>
               <p className="text-[10.5px] text-amber-800 mt-1.5 font-medium">
-                <strong>Note:</strong> Recommended Image Size: <strong>1000 × 1000 px</strong> (1:1 Square) or <strong>1000 × 750 px</strong> (4:3), JPG / PNG / WebP, max 5 MB.
+                <strong>Note:</strong> Recommended Image Size: <strong>1000 × 1000 px</strong> (1:1 Square — auto-adjusts to 4:3 on Mobile &amp; 1:1 on Tablet/Desktop; keep subject center-safe), JPG / PNG / WebP, max 5 MB.
               </p>
             </div>
 

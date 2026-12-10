@@ -1,11 +1,19 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 
 export default function WhatsAppFloatingButton() {
   const pathname = usePathname();
-  if (pathname?.startsWith('/admin')) return null;
+  const [refundChatModalOpen, setRefundChatModalOpen] = useState(false);
+
+  useEffect(() => {
+    const handleToggle = (e) => setRefundChatModalOpen(Boolean(e?.detail?.open));
+    window.addEventListener('agrivedam:refund-chat-modal', handleToggle);
+    return () => window.removeEventListener('agrivedam:refund-chat-modal', handleToggle);
+  }, []);
+
+  if (pathname?.startsWith('/admin') || pathname?.startsWith('/refund-chat') || refundChatModalOpen) return null;
 
   const whatsappUrl =
     'https://wa.me/919610058300?text=Hello%20Agrivedam%2C%20I%20would%20like%20to%20know%20more%20about%20your%20products.';

@@ -114,7 +114,7 @@ export default function CategoriesPage() {
                 <Link
                   key={cat._id || cat.id || cat.name}
                   href={'/products?category=' + encodeURIComponent(cat.name)}
-                  className="group relative bg-[#ece8e0] rounded-2xl sm:rounded-3xl overflow-hidden border border-[#dfcbba]/70 hover:border-agri-gold/70 shadow-xs hover:shadow-xl transition-all duration-300 block aspect-[3/4]"
+                  className="group relative bg-[#ece8e0] rounded-2xl sm:rounded-3xl overflow-hidden border border-[#dfcbba]/70 hover:border-agri-gold/70 shadow-xs hover:shadow-xl transition-all duration-300 block aspect-square"
                 >
                   <Image
                     src={cat.image || '/logo.png'}

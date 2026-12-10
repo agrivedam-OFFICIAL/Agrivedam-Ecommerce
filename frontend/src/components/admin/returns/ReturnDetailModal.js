@@ -866,7 +866,7 @@ export default function ReturnDetailModal({
                   ))}
                 </div>
                 <p className="text-[10.5px] text-amber-800 font-medium">
-                  <strong>Note:</strong> Recommended Inspection Photo Size: <strong>1000 × 1000 px</strong> or <strong>1200 × 900 px</strong>, JPG / PNG / WebP, max 5 MB.
+                  <strong>Note:</strong> Recommended Inspection Photo Size: <strong>1000 × 1000 px (1:1 Square)</strong> or <strong>1200 × 900 px (4:3)</strong> — auto-fits Mobile &amp; Desktop views, JPG / PNG / WebP, max 5 MB.
                 </p>
               </div>
 

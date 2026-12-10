@@ -243,7 +243,7 @@ export default function ProductMediaTab({
           </div>
 
           <div className="text-[10px] bg-white px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 font-medium">
-            Guide: <strong>1200×1200 px (1:1)</strong> • Min 400×400 px • Max <strong>5 MB</strong> • JPG, PNG, WebP, AVIF
+            Guide: <strong>1200×1200 px (1:1 Square)</strong> • Auto-fits Mobile/Tablet/Desktop cards &amp; PDP zoom • Min 400×400 px • Max <strong>5 MB</strong>
           </div>
 
           {hasPrimary ? (
@@ -320,7 +320,7 @@ export default function ProductMediaTab({
           </div>
 
           <div className="text-[10px] bg-white px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 font-medium">
-            Guide: <strong>1200×1200 px (1:1)</strong> • Max <strong>5 MB</strong> • If empty, primary image stays visible
+            Guide: <strong>1200×1200 px (1:1 Square)</strong> • Auto-fits all screen sizes • Max <strong>5 MB</strong> • Empty = keeps Primary
           </div>
 
           {hasHover ? (
@@ -402,7 +402,7 @@ export default function ProductMediaTab({
         </div>
 
         <div className="text-[10px] bg-white px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 font-medium">
-          Guide: <strong>1200×1200 px (1:1 Square)</strong> • Up to <strong>8 images</strong> • Max <strong>5 MB</strong> each • JPG, PNG, WebP, AVIF
+          Guide: <strong>1200×1200 px (1:1 Square)</strong> • Auto-fits Mobile/Tablet/Desktop PDP gallery • Up to <strong>8 images</strong> • Max <strong>5 MB</strong>
         </div>
 
         {galleryImages.length === 0 ? (
@@ -505,7 +505,7 @@ export default function ProductMediaTab({
         </div>
 
         <div className="text-[10px] bg-white px-2.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 font-medium">
-          Specs: Formats <strong>MP4 / WebM</strong> or approved embed (YouTube / Vimeo) • Recommended <strong>1080×1080 or 1280×720 px</strong> • Max Duration <strong>60 sec</strong> • Max Size <strong>25 MB</strong>
+          Specs: Formats <strong>MP4 / WebM</strong> or approved embed (YouTube / Vimeo) • Recommended <strong>1080×1080 px (1:1) or 1280×720 px (16:9)</strong> — auto-scales on Mobile &amp; Desktop • Max <strong>60 sec</strong> • Max <strong>25 MB</strong>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

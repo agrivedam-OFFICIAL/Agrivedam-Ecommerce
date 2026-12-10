@@ -87,7 +87,6 @@ export default function HeroSlider() {
 
   return (
     <section className="relative w-full h-[230px] sm:h-[340px] md:h-[400px] lg:h-[440px] xl:h-[480px] overflow-hidden bg-black select-none">
-      
       {/* Background Media Slides with Smooth Fade */}
       {slides.map((slide, idx) => {
         const isActive = idx === currentIndex;
@@ -123,7 +122,6 @@ export default function HeroSlider() {
       {(currentSlide.heading || currentSlide.subheading || currentSlide.description) && (
         <div className="relative z-20 h-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 flex items-center">
           <div className="max-w-2xl text-white space-y-1.5 sm:space-y-5 animate-fade-in">
-            
             {/* Subheading Tag */}
             {currentSlide.subheading && (
               <div>
@@ -160,7 +158,6 @@ export default function HeroSlider() {
                 </Link>
               </div>
             )}
-
           </div>
         </div>
       )}
@@ -206,7 +203,6 @@ export default function HeroSlider() {
           ))}
         </div>
       )}
-
     </section>
   );
 }

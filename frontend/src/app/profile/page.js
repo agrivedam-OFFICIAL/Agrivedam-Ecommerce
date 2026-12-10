@@ -8,6 +8,7 @@ import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import ConfirmModal from '../../components/ConfirmModal';
 import CustomerReturnModal from '../../components/CustomerReturnModal';
+import CustomerRefundChatModal from '../../components/CustomerRefundChatModal';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { api } from '../../lib/api';
@@ -58,7 +59,8 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Tag,
-  Upload
+  Upload,
+  MessageSquare
 } from 'lucide-react';
 
 const TRACKING_STEPS = [
@@ -111,6 +113,7 @@ function ProfilePageContent() {
   const [myReturns, setMyReturns] = useState([]);
   const [returnPolicy, setReturnPolicy] = useState(null);
   const [returnOrderModal, setReturnOrderModal] = useState(null);
+  const [refundChatModal, setRefundChatModal] = useState({ isOpen: false, orderId: '' });
   const [uploadingReturnEvidenceId, setUploadingReturnEvidenceId] = useState('');
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [selectedOrderForInvoice, setSelectedOrderForInvoice] = useState(null);
@@ -1520,7 +1523,7 @@ function ProfilePageContent() {
               {/* --------------------------------------------------------- */}
               {activeTab === 'orders' && (
                 <div className="bg-white dark:bg-[#121c17] rounded-3xl p-6 sm:p-8 shadow-sm border border-[#eedccd] dark:border-emerald-950">
-                  <div className="flex items-center justify-between pb-4 mb-6 border-b border-gray-100 dark:border-emerald-950">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-6 border-b border-gray-100 dark:border-emerald-950">
                     <div>
                       <h2 className="font-serif text-2xl font-bold text-[#01422e] dark:text-emerald-300">
                         My Orders
@@ -1529,9 +1532,25 @@ function ProfilePageContent() {
                         Track deliveries, download tax invoices, reorder & refunds
                       </p>
                     </div>
-                    <span className="text-xs font-bold text-gray-500">
-                      {orders.length} Total Consignments
-                    </span>
+                    <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto sm:justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                            router.push('/refund-chat?from=profile');
+                          } else {
+                            setRefundChatModal({ isOpen: true, orderId: '' });
+                          }
+                        }}
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 bg-amber-50 hover:bg-amber-100 text-[#01422e] border border-agri-gold text-xs font-bold rounded-full shadow-2xs transition cursor-pointer"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5 text-agri-gold-dark" />
+                        <span>Chat for Refund</span>
+                      </button>
+                      <span className="text-xs font-bold text-gray-500">
+                        {orders.length} Total Consignments
+                      </span>
+                    </div>
                   </div>
 
                   {orderDeleteFeedback?.text && (
@@ -1728,6 +1747,55 @@ function ProfilePageContent() {
                                 Return / Replace Item
                               </button>
                             )}
+
+                            {/* Chat for Refund (All Screens: Mobile, Tablet, Laptop, Desktop) */}
+                            {(() => {
+                              const linkedRet = myReturns.find(
+                                (r) =>
+                                  (ord._id && String(r.orderId) === String(ord._id)) ||
+                                  (ord.orderNumber && String(r.orderNumber || '').replace(/^#/, '') === String(ord.orderNumber).replace(/^#/, ''))
+                              );
+                              const isRefundLocked =
+                                ['Approved', 'Refunded', 'Rejected'].includes(ord.refundStatus) ||
+                                ['Approved', 'Completed', 'Rejected'].includes(ord.returnStatus) ||
+                                ['approved', 'pickup_waived', 'pickup_scheduled', 'in_transit_return', 'received', 'inspection_pending', 'resolved', 'replacement_pending', 'completed', 'closed', 'rejected'].includes(linkedRet?.status);
+
+                              if (!isRefundLocked && (ord.currentStatus === 'Cancelled' || ord.refundStatus === 'Requested' || Boolean(linkedRet))) {
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const oid = String(ord._id || ord.id || '');
+                                      if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                                        router.push(`/refund-chat?orderId=${encodeURIComponent(oid)}&from=profile`);
+                                      } else {
+                                        setRefundChatModal({ isOpen: true, orderId: oid });
+                                      }
+                                    }}
+                                    className="px-3.5 py-2 bg-white hover:bg-amber-50 text-[#01422e] border border-agri-gold rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                                  >
+                                    <MessageSquare className="w-3.5 h-3.5 text-agri-gold-dark" />
+                                    Chat for Refund
+                                  </button>
+                                );
+                              }
+                              if (isRefundLocked) {
+                                return (
+                                  <span className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold ${
+                                    ord.refundStatus === 'Rejected' || linkedRet?.status === 'rejected'
+                                      ? 'bg-red-50 border-red-200 text-red-700'
+                                      : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                  }`}>
+                                    {ord.refundStatus === 'Refunded' || linkedRet?.refund?.status === 'processed'
+                                      ? 'Refund Completed (Refunded)'
+                                      : ord.refundStatus === 'Rejected' || linkedRet?.status === 'rejected'
+                                      ? 'Refund Rejected — Closed'
+                                      : 'Refund Approved — Locked'}
+                                  </span>
+                                );
+                              }
+                              return null;
+                            })()}
                           </div>
 
                           {/* Linked Return/Refund Summary */}
@@ -3486,6 +3554,19 @@ function ProfilePageContent() {
         order={returnOrderModal}
         policy={returnPolicy}
         onSuccess={() => {
+          loadOrders();
+          loadPaymentHistory();
+        }}
+      />
+
+      {/* CHAT FOR REFUND MODAL (All Screens + Photo Sharing) */}
+      <CustomerRefundChatModal
+        isOpen={refundChatModal.isOpen}
+        onClose={() => setRefundChatModal({ isOpen: false, orderId: '' })}
+        initialOrderId={refundChatModal.orderId}
+        fallbackOrders={orders}
+        fallbackReturns={myReturns}
+        onUpdated={() => {
           loadOrders();
           loadPaymentHistory();
         }}

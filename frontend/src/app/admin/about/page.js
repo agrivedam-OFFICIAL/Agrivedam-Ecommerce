@@ -49,7 +49,7 @@ const DEFAULT_ABOUT_SECTIONS = [
     imageUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80',
     imageAlt: 'Agrivedam pure organic farm harvest banner',
     cropConfig: { aspect: '16:9', objectPosition: 'center', zoom: 1 },
-    recommendedSpec: 'Recommended: 1600 × 650 px (16:9 wide), JPG/PNG/WebP, max 5 MB',
+    recommendedSpec: 'Recommended: 1600 × 700 px (16:7 Wide Landscape — scales proportionally across Mobile, Tablet & Desktop), JPG/PNG/WebP, max 5 MB',
     buttonLabel: 'Explore Pure Staples',
     buttonLink: '/products',
   },
@@ -65,7 +65,7 @@ const DEFAULT_ABOUT_SECTIONS = [
     imageUrl: '',
     imageAlt: '',
     cropConfig: { aspect: '4:3', objectPosition: 'center', zoom: 1 },
-    recommendedSpec: 'Optional visual: 1000 × 750 px (4:3), JPG/PNG/WebP, max 5 MB',
+    recommendedSpec: 'Optional visual: 1000 × 750 px (4:3) or 1000 × 1000 px (1:1) — keep subject centered for Mobile & Desktop, JPG/PNG/WebP, max 5 MB',
     buttonLabel: 'Explore Know Your Farms',
     buttonLink: '/know-your-farms',
   },
@@ -81,7 +81,7 @@ const DEFAULT_ABOUT_SECTIONS = [
     imageUrl: 'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=1000&q=80',
     imageAlt: 'Organic farm stewards harvesting natural heritage crops',
     cropConfig: { aspect: '4:3', objectPosition: 'center', zoom: 1 },
-    recommendedSpec: 'Recommended: 1000 × 750 px (4:3 landscape), JPG/PNG/WebP, max 5 MB',
+    recommendedSpec: 'Recommended: 1000 × 750 px (4:3 Landscape — auto-adjusts across Mobile & Desktop), JPG/PNG/WebP, max 5 MB',
     buttonLabel: '',
     buttonLink: '',
   },
@@ -97,7 +97,7 @@ const DEFAULT_ABOUT_SECTIONS = [
     imageUrl: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=1200&q=80',
     imageAlt: 'Traditional cold-milled grains and Vedic farm processing',
     cropConfig: { aspect: '16:9', objectPosition: 'center', zoom: 1 },
-    recommendedSpec: 'Recommended: 1200 × 675 px (16:9), JPG/PNG/WebP, max 5 MB',
+    recommendedSpec: 'Recommended: 1280 × 720 px (16:9 Landscape — responsive across Mobile & Desktop), JPG/PNG/WebP, max 5 MB',
     buttonLabel: 'Watch Farm Life Process',
     buttonLink: '/farm-life',
   },
@@ -113,7 +113,7 @@ const DEFAULT_ABOUT_SECTIONS = [
     imageUrl: 'https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=1000&q=80',
     imageAlt: 'NABL laboratory testing and certified quality inspection',
     cropConfig: { aspect: '4:3', objectPosition: 'center', zoom: 1 },
-    recommendedSpec: 'Recommended: 1000 × 750 px (4:3), JPG/PNG/WebP, max 5 MB',
+    recommendedSpec: 'Recommended: 1000 × 750 px (4:3 — keep subject centered for Mobile & Desktop), JPG/PNG/WebP, max 5 MB',
     buttonLabel: 'Corporate Disclosures',
     buttonLink: '/corporate',
   },
@@ -953,7 +953,7 @@ export default function AdminAboutPage() {
                             <span>Image &amp; Crop Settings</span>
                           </span>
                           <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-                            {sec.recommendedSpec || 'Recommended: 1200 × 675 px (JPG/PNG/WebP, max 5 MB)'}
+                            {sec.recommendedSpec || 'Recommended: 1280 × 720 px (16:9 — auto-scales on Mobile & Desktop), JPG/PNG/WebP, max 5 MB'}
                           </span>
                         </div>
 
@@ -1305,7 +1305,7 @@ export default function AdminAboutPage() {
                   </div>
                 </div>
                 <p className="text-[10.5px] text-amber-800 font-medium">
-                  <strong>Note:</strong> Recommended Gallery Image Size: <strong>800 × 800 px</strong> (1:1 Square), JPG / PNG / WebP, max 5 MB.
+                  <strong>Note:</strong> Recommended Gallery Image Size: <strong>800 × 800 px</strong> (1:1 Square — uniform auto-fit grid on Mobile, Tablet &amp; Desktop), JPG / PNG / WebP, max 5 MB.
                 </p>
 
                 {/* Live Preview Before Adding */}
@@ -1453,7 +1453,7 @@ export default function AdminAboutPage() {
                   </label>
                 </div>
                 <p className="text-[10.5px] text-amber-800 mt-1 font-medium">
-                  <strong>Note:</strong> Recommended Hero Banner Size: <strong>1920 × 800 px</strong> (Wide Landscape), JPG / PNG / WebP, max 5 MB.
+                  <strong>Note:</strong> Recommended Hero Banner Size: <strong>1600 × 900 px</strong> (16:9 Wide Landscape — ambient farm background scales cleanly on Mobile &amp; Desktop; keep main subject centered), JPG / PNG / WebP, max 5 MB.
                 </p>
                 
                 {/* Hero Background Output Preview */}
@@ -1549,7 +1549,7 @@ export default function AdminAboutPage() {
                   </label>
                 </div>
                 <p className="text-[10.5px] text-amber-800 mt-1 font-medium">
-                  <strong>Note:</strong> Recommended Image Size: <strong>1000 × 750 px</strong> (4:3 Landscape), JPG / PNG / WebP, max 5 MB.
+                  <strong>Note:</strong> Recommended Image Size: <strong>1000 × 750 px</strong> (4:3 Landscape — auto-adjusts cleanly across Mobile &amp; Desktop; keep subject center-safe), JPG / PNG / WebP, max 5 MB.
                 </p>
                 
                 {/* Roots Photo Output Preview */}
@@ -1684,7 +1684,7 @@ export default function AdminAboutPage() {
                   </label>
                 </div>
                 <p className="text-[10.5px] text-amber-800 mt-1 font-medium">
-                  <strong>Note:</strong> Recommended Image Size: <strong>1000 × 750 px</strong> (4:3 Landscape), JPG / PNG / WebP, max 5 MB.
+                  <strong>Note:</strong> Recommended Image Size: <strong>1000 × 750 px</strong> (4:3 Landscape — auto-adjusts cleanly across Mobile &amp; Desktop; keep subject center-safe), JPG / PNG / WebP, max 5 MB.
                 </p>
 
                 {/* Farmer Photo Output Preview */}
@@ -1985,7 +1985,7 @@ export default function AdminAboutPage() {
                   </div>
                 </div>
                 <p className="text-[10.5px] text-amber-800 font-medium">
-                  <strong>Note:</strong> Recommended Scan/Image Size: <strong>1000 × 750 px</strong> (4:3) or PDF document, max 5 MB.
+                  <strong>Note:</strong> Recommended Scan/Image Size: <strong>1000 × 750 px</strong> (4:3 Landscape — auto-fits Mobile &amp; Desktop) or PDF document, max 5 MB.
                 </p>
 
                 {/* New Certificate Image Preview */}
@@ -2410,7 +2410,7 @@ export default function AdminAboutPage() {
                   </button>
                 </div>
                 <p className="text-[10.5px] text-amber-800 font-medium">
-                  <strong>Note:</strong> Recommended Farm Overview Image Size: <strong>900 × 700 px</strong> (4:3 Landscape), JPG / PNG / WebP, max 5 MB.
+                  <strong>Note:</strong> Recommended Farm Overview Image Size: <strong>1000 × 750 px</strong> (4:3 Landscape — auto-adjusts on Mobile stacked &amp; Desktop split views; keep subject centered), JPG / PNG / WebP, max 5 MB.
                 </p>
 
                 {homeFarmOverview.imageUrl && (
