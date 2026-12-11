@@ -218,7 +218,7 @@ export default function AboutPage() {
                       className="rounded-3xl overflow-hidden bg-white dark:bg-[#121c17] border border-[#dfcbba] dark:border-emerald-950 shadow-xs"
                     >
                       {sec.imageUrl && (
-                        <div className="relative w-full aspect-[16/7] min-h-[220px] max-h-[440px] overflow-hidden bg-stone-900">
+                        <div className="relative w-full aspect-[16/7] sm:min-h-[260px] max-h-[440px] overflow-hidden bg-stone-900">
                           <img
                             src={sec.imageUrl}
                             alt={sec.imageAlt || sec.heading || 'Agrivedam About Banner'}

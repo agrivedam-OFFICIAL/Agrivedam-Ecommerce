@@ -485,8 +485,8 @@ export default function AdminHeroPage() {
                 <p className="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200/80 rounded-lg px-3 py-1.5 font-medium">
                   <strong>Note:</strong>{' '}
                   {mediaType === 'video'
-                    ? 'Recommended Video Size: 1920 × 600 px or 1280 × 720 px (Landscape 16:9), MP4 / WebM format, max 60 MB (10–20 sec recommended).'
-                    : 'Recommended Image Size: 1920 × 600 px (Wide Landscape Banner), JPG / PNG / WebP format, max 5 MB.'}
+                    ? 'Recommended Video Size: 1920 × 640 px (3:1 Wide) or 1280 × 720 px (16:9 Landscape) — auto-fits Mobile uncropped & Laptop/Desktop full-width, MP4 / WebM format, max 60 MB (10–20 sec).'
+                    : 'Recommended Image Size: 1920 × 640 px (3:1 Wide Landscape — auto-fits Mobile uncropped & Tablet/Laptop/Desktop full-width; keep main visuals center/right-safe), JPG / PNG / WebP, max 5 MB.'}
                 </p>
 
                 <div className="pt-1">

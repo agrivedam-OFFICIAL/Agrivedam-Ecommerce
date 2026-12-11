@@ -486,7 +486,7 @@ export default function AdminBlogsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold text-[#01422e] flex items-center gap-1.5"><ImageIcon className="w-4 h-4 text-agri-gold-dark" /> Cover Media *</span>
                     <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-                      Recommended: 1200 × 675 px (16:9), max 5 MB image
+                      Recommended: 1280 × 720 px (16:9 Landscape — auto-fits Mobile & Desktop)
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
@@ -499,7 +499,7 @@ export default function AdminBlogsPage() {
                     </label>
                   </div>
                   <p className="text-[10.5px] text-amber-800 font-medium">
-                    <strong>Note:</strong> Image: <strong>1200 × 675 px</strong> (16:9, JPG/PNG/WebP, max 5 MB) • Video: <strong>1280 × 720 px</strong> (16:9, MP4/WebM, max 60 MB).
+                    <strong>Note:</strong> Image: <strong>1280 × 720 px</strong> (16:9 — auto-scales on Mobile, Tablet &amp; Desktop, JPG/PNG/WebP, max 5 MB) • Video: <strong>1280 × 720 px</strong> (16:9, MP4/WebM, max 60 MB).
                   </p>
                 </div>
 

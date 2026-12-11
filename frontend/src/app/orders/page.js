@@ -216,12 +216,18 @@ function OrdersPageContent() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <div className="w-full md:w-auto flex flex-wrap items-center gap-2.5 sm:gap-3">
           {user && (
             <button
               type="button"
-              onClick={() => setRefundChatModal({ isOpen: true, orderId: '' })}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-50 hover:bg-amber-100 text-[#01422e] border border-agri-gold text-xs font-bold rounded-full shadow-2xs transition cursor-pointer"
+              onClick={() => {
+                if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                  router.push('/refund-chat?from=orders');
+                } else {
+                  setRefundChatModal({ isOpen: true, orderId: '' });
+                }
+              }}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-50 hover:bg-amber-100 text-[#01422e] border border-agri-gold text-xs font-bold rounded-full shadow-2xs transition cursor-pointer"
             >
               <MessageSquare className="w-3.5 h-3.5 text-agri-gold-dark" />
               <span>Chat for Refund</span>
@@ -526,7 +532,13 @@ function OrdersPageContent() {
                           {!isLocked && (order.currentStatus === 'Cancelled' || order.refundStatus === 'Requested' || Boolean(linkedRet)) ? (
                             <button
                               type="button"
-                              onClick={() => setRefundChatModal({ isOpen: true, orderId })}
+                              onClick={() => {
+                                if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                                  router.push(`/refund-chat?orderId=${encodeURIComponent(orderId)}&from=orders`);
+                                } else {
+                                  setRefundChatModal({ isOpen: true, orderId });
+                                }
+                              }}
                               className="w-full py-2 px-3 bg-white hover:bg-amber-50 text-[#01422e] border border-agri-gold text-[11px] font-bold rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
                             >
                               <MessageSquare className="w-3.5 h-3.5 text-agri-gold-dark" />

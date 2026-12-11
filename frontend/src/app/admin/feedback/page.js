@@ -1147,7 +1147,7 @@ export default function AdminFeedbackPage() {
                   </label>
                 </div>
                 <p className="text-[11px] text-amber-800 font-medium">
-                  <strong>Note:</strong> Recommended Video Size: <strong>720 × 1120 px</strong> or <strong>1080 × 1920 px</strong> (9:14 / 9:16 Vertical Reel), MP4 / WebM / MOV, 15–60 sec, max 60 MB.
+                  <strong>Note:</strong> Recommended Video Size: <strong>720 × 1120 px</strong> or <strong>1080 × 1920 px</strong> (Vertical Reel 9:14 / 9:16 — auto-fits Mobile &amp; Desktop cards; keep face/product centered), MP4 / WebM / MOV, 15–60 sec, max 60 MB.
                 </p>
 
                 {videoForm.videoUrl && (

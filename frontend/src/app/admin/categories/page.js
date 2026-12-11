@@ -548,7 +548,7 @@ export default function AdminCategoriesPage() {
                     </p>
                   )}
                   <p className="text-[10.5px] text-amber-800 mt-1.5 font-medium">
-                    <strong>Note:</strong> Recommended Image Size: <strong>800 × 800 px</strong> (1:1 Square) or <strong>900 × 1200 px</strong> (3:4), JPG / PNG / WebP, max 5 MB.
+                    <strong>Note:</strong> Recommended Image Size: <strong>800 × 800 px</strong> (1:1 Square — auto-fits Mobile, Tablet &amp; Desktop Shop by Category tiles &amp; Categories grid cleanly), JPG / PNG / WebP, max 5 MB.
                   </p>
                 </div>
 
@@ -638,7 +638,7 @@ export default function AdminCategoriesPage() {
                     </label>
                   </div>
                   <p className="text-[10.5px] text-amber-800 mt-1.5 font-medium">
-                    <strong>Note:</strong> Recommended Image Size: <strong>800 × 800 px</strong> (1:1 Square) or <strong>400 × 400 px</strong>, JPG / PNG / WebP, max 5 MB.
+                    <strong>Note:</strong> Recommended Image Size: <strong>800 × 800 px</strong> (1:1 Square — auto-fits all screen sizes cleanly), JPG / PNG / WebP, max 5 MB.
                   </p>
                 </div>
 

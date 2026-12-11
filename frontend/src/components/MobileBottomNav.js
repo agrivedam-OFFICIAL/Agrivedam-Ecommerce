@@ -29,8 +29,8 @@ export default function MobileBottomNav() {
     setAccountMenuOpen(false);
   }, [pathname]);
 
-  // Do not show on Admin dashboard
-  if (pathname.startsWith('/admin')) {
+  // Do not show on Admin dashboard or dedicated Chat for Refund page
+  if (pathname.startsWith('/admin') || pathname.startsWith('/refund-chat')) {
     return null;
   }
 
