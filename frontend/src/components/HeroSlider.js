@@ -86,19 +86,17 @@ export default function HeroSlider() {
   }
 
   return (
-    <section className="relative w-full sm:h-[340px] md:h-[400px] lg:h-[440px] xl:h-[480px] overflow-hidden bg-black select-none">
-      {/* Background Media Slides (Uncropped full width on mobile; full-bleed fixed heights on tablet/laptop/desktop) */}
+    <section className="relative w-full h-[230px] sm:h-[340px] md:h-[400px] lg:h-[440px] xl:h-[480px] overflow-hidden bg-black select-none">
+      {/* Background Media Slides with Smooth Fade */}
       {slides.map((slide, idx) => {
         const isActive = idx === currentIndex;
 
         return (
           <div
             key={slide._id || slide.slideNumber || idx}
-            className={`${
-              isActive
-                ? 'relative w-full z-10 opacity-100'
-                : 'hidden sm:block z-0 opacity-0 pointer-events-none'
-            } sm:absolute sm:inset-0 sm:w-full sm:h-full transition-opacity duration-1000 ease-in-out`}
+            className={`absolute inset-0 w-full h-full transition-opacity duration-1000 ease-in-out ${
+              isActive ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
+            }`}
           >
             {slide.mediaType === 'video' ? (
               <video
@@ -107,27 +105,27 @@ export default function HeroSlider() {
                 loop
                 muted
                 playsInline
-                className="w-full h-auto max-h-[240px] sm:max-h-none sm:h-full object-contain sm:object-cover object-center block"
+                className="w-full h-full object-cover object-center block"
               />
             ) : (
               <img
                 src={slide.mediaUrl}
                 alt={slide.heading || 'Hero Slide'}
-                className="w-full h-auto max-h-[240px] sm:max-h-none sm:h-full object-contain sm:object-cover object-center block"
+                className="w-full h-full object-cover object-center block"
               />
             )}
           </div>
         );
       })}
 
-      {/* Slide Text Content Container Directly Over Hero Media */}
-      {(currentSlide.heading || currentSlide.subheading || currentSlide.description || currentSlide.buttonText) && (
-        <div className="absolute inset-0 z-20 h-full max-w-[1600px] mx-auto pl-9 pr-3 sm:px-6 lg:px-8 xl:px-12 flex items-center pointer-events-none">
-          <div className="max-w-[58%] sm:max-w-2xl text-white space-y-1 sm:space-y-5 animate-fade-in pointer-events-auto">
+      {/* Slide Text Content Container (Expanded max-w-[1600px]) */}
+      {(currentSlide.heading || currentSlide.subheading || currentSlide.description) && (
+        <div className="relative z-20 h-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 flex items-center">
+          <div className="max-w-2xl text-white space-y-1.5 sm:space-y-5 animate-fade-in">
             {/* Subheading Tag */}
             {currentSlide.subheading && (
               <div>
-                <span className="inline-block px-2 sm:px-3.5 py-0.5 sm:py-1 rounded-full text-[7.5px] sm:text-xs font-bold tracking-wider sm:tracking-widest uppercase bg-agri-gold text-[#01422e] shadow-md">
+                <span className="inline-block px-2.5 sm:px-3.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-xs font-bold tracking-widest uppercase bg-agri-gold text-[#01422e] shadow-md">
                   {currentSlide.subheading}
                 </span>
               </div>
@@ -135,28 +133,28 @@ export default function HeroSlider() {
 
             {/* Clean Main Heading */}
             {currentSlide.heading && (
-              <h1 className="font-serif text-[13px] xs:text-sm sm:text-5xl lg:text-6xl font-bold leading-[1.15] sm:leading-tight tracking-tight text-white drop-shadow-md">
+              <h1 className="font-serif text-xl sm:text-5xl lg:text-6xl font-bold leading-tight tracking-tight text-white drop-shadow-md">
                 {currentSlide.heading}
               </h1>
             )}
 
             {/* Clean Description */}
             {currentSlide.description && (
-              <p className="text-[8.5px] sm:text-base lg:text-lg text-white/95 leading-tight sm:leading-relaxed max-w-xl drop-shadow-sm font-light line-clamp-2 sm:line-clamp-none">
+              <p className="text-[11px] sm:text-base lg:text-lg text-white/90 leading-snug sm:leading-relaxed max-w-xl drop-shadow-sm font-light line-clamp-2 sm:line-clamp-none">
                 {currentSlide.description}
               </p>
             )}
 
             {/* Call to Action Button */}
             {currentSlide.buttonText && (
-              <div className="pt-0.5 sm:pt-2">
+              <div className="pt-1 sm:pt-2">
                 <Link
                   href={currentSlide.buttonLink || '/products'}
-                  className="relative overflow-hidden inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-8 py-1 sm:py-3.5 bg-agri-gold hover:bg-[#fffdf7] active:bg-[#fffdf7] border border-agri-gold sm:border-2 text-[#01422e] font-bold text-[9px] sm:text-sm rounded-lg md:rounded-none shadow-xl transition-colors duration-300 cursor-pointer group"
+                  className="relative overflow-hidden inline-flex items-center gap-2 px-4 sm:px-8 py-2 sm:py-3.5 bg-agri-gold hover:bg-[#fffdf7] active:bg-[#fffdf7] border-2 border-agri-gold text-[#01422e] font-bold text-[11px] sm:text-sm rounded-xl md:rounded-none shadow-xl transition-colors duration-300 cursor-pointer group"
                 >
                   <span className="hidden md:block absolute inset-0 w-0 bg-[#fffdf7] transition-all duration-300 ease-out group-hover:w-full" />
                   <span className="relative z-10 font-bold text-[#01422e] transition-colors">{currentSlide.buttonText}</span>
-                  <ArrowRight className="relative z-10 w-3 h-3 sm:w-4 sm:h-4 text-[#01422e] group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#01422e] group-hover:translate-x-1 transition-transform" />
                 </Link>
               </div>
             )}
@@ -169,25 +167,25 @@ export default function HeroSlider() {
         <>
           <button
             onClick={handlePrev}
-            className="absolute left-1.5 sm:left-6 top-1/2 -translate-y-1/2 z-30 w-6 h-6 sm:w-12 sm:h-12 rounded-full bg-black/40 hover:bg-agri-gold text-white hover:text-[#01422e] border border-white/20 hover:border-agri-gold backdrop-blur-xs flex items-center justify-center transition-all cursor-pointer shadow-lg"
+            className="absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-12 sm:h-12 rounded-full bg-black/40 hover:bg-agri-gold text-white hover:text-[#01422e] border border-white/20 hover:border-agri-gold backdrop-blur-xs flex items-center justify-center transition-all cursor-pointer shadow-lg"
             aria-label="Previous slide"
           >
-            <ChevronLeft className="w-3.5 h-3.5 sm:w-6 sm:h-6" />
+            <ChevronLeft className="w-4 h-4 sm:w-6 sm:h-6" />
           </button>
 
           <button
             onClick={handleNext}
-            className="absolute right-1.5 sm:right-6 top-1/2 -translate-y-1/2 z-30 w-6 h-6 sm:w-12 sm:h-12 rounded-full bg-black/40 hover:bg-agri-gold text-white hover:text-[#01422e] border border-white/20 hover:border-agri-gold backdrop-blur-xs flex items-center justify-center transition-all cursor-pointer shadow-lg"
+            className="absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-12 sm:h-12 rounded-full bg-black/40 hover:bg-agri-gold text-white hover:text-[#01422e] border border-white/20 hover:border-agri-gold backdrop-blur-xs flex items-center justify-center transition-all cursor-pointer shadow-lg"
             aria-label="Next slide"
           >
-            <ChevronRight className="w-3.5 h-3.5 sm:w-6 sm:h-6" />
+            <ChevronRight className="w-4 h-4 sm:w-6 sm:h-6" />
           </button>
         </>
       )}
 
       {/* Bottom Dots Indicator */}
       {slides.length > 1 && (
-        <div className="absolute bottom-1.5 sm:bottom-8 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 sm:gap-2.5 bg-black/40 px-2 sm:px-3.5 py-0.5 sm:py-1.5 rounded-full border border-white/10 backdrop-blur-xs">
+        <div className="absolute bottom-2.5 sm:bottom-8 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 sm:gap-2.5 bg-black/40 px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-full border border-white/10 backdrop-blur-xs">
           {slides.map((_, idx) => (
             <button
               key={idx}
@@ -197,8 +195,8 @@ export default function HeroSlider() {
               }}
               className={`transition-all duration-300 rounded-full ${
                 idx === currentIndex
-                  ? 'w-4 sm:w-7 h-1.5 sm:h-2 bg-agri-gold'
-                  : 'w-1.5 sm:w-2 h-1.5 sm:h-2 bg-white/50 hover:bg-white'
+                  ? 'w-7 h-2 bg-agri-gold'
+                  : 'w-2 h-2 bg-white/50 hover:bg-white'
               }`}
               aria-label={`Go to slide ${idx + 1}`}
             />
