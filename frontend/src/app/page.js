@@ -131,6 +131,9 @@ export default function HomePage() {
     newArrivalsTag: 'Fresh Harvest Batch',
     newArrivalsTitle: 'New Arrival',
     newArrivalsSubtitle: 'Newly added organic essentials from our trusted farms.',
+    highDemandTag: 'Most Requested Batch',
+    highDemandTitle: 'High Demand Products',
+    highDemandSubtitle: 'Fast-moving organic staples loved and frequently restocked for Indian kitchens.',
     comboOffersTag: 'Seasonal Savings & Bundles',
     comboOffersTitle: 'Discounts & Vedic Combo Offers',
     comboOffersSubtitle: 'Handcrafted pure farm hampers, value family packs, and limited-harvest pantry discounts.',
@@ -221,6 +224,9 @@ export default function HomePage() {
             newArrivalsTag: s.newArrivalsTag || prev.newArrivalsTag,
             newArrivalsTitle: s.newArrivalsTitle || prev.newArrivalsTitle,
             newArrivalsSubtitle: s.newArrivalsSubtitle || prev.newArrivalsSubtitle,
+            highDemandTag: s.highDemandTag || prev.highDemandTag,
+            highDemandTitle: s.highDemandTitle || prev.highDemandTitle,
+            highDemandSubtitle: s.highDemandSubtitle || prev.highDemandSubtitle,
             comboOffersTag: s.comboOffersTag || prev.comboOffersTag,
             comboOffersTitle: s.comboOffersTitle || prev.comboOffersTitle,
             comboOffersSubtitle: s.comboOffersSubtitle || prev.comboOffersSubtitle,
@@ -300,7 +306,7 @@ export default function HomePage() {
   const featuredBestsellers = useMemo(() => {
     const list = allProducts.filter((p) => {
       if (p.section === 'featured' || p.section === 'both') return true;
-      if (p.section === 'bestseller' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'standard') return false;
+      if (p.section === 'bestseller' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'high_demand' || p.section === 'standard') return false;
       return Boolean(p.featured);
     });
     return [...list].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).slice(0, 5);
@@ -311,17 +317,28 @@ export default function HomePage() {
     const sorted = [...allProducts].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     const taggedNew = sorted.filter((p) => {
       if (p.section === 'new_arrival' || p.section === 'new' || p.section === 'both') return true;
-      if (p.section === 'featured' || p.section === 'bestseller' || p.section === 'standard') return false;
+      if (p.section === 'featured' || p.section === 'bestseller' || p.section === 'high_demand' || p.section === 'standard') return false;
       return Boolean(p.isNewArrival);
     });
     return taggedNew.slice(0, 5);
+  }, [allProducts]);
+
+  // Dedicated High Demand Products (directly below New Arrival, strictly matches Website Placement Section)
+  const highDemandProducts = useMemo(() => {
+    const sorted = [...allProducts].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    const taggedHighDemand = sorted.filter((p) => {
+      if (p.section === 'high_demand' || p.section === 'both') return true;
+      if (p.section === 'featured' || p.section === 'bestseller' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'standard') return false;
+      return Boolean(p.isHighDemand);
+    });
+    return taggedHighDemand.slice(0, 5);
   }, [allProducts]);
 
   // Section 6: Best Selling Products (strictly matches selected Website Placement Section)
   const bestSellingProducts = useMemo(() => {
     const list = allProducts.filter((p) => {
       if (p.section === 'bestseller' || p.section === 'both') return true;
-      if (p.section === 'featured' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'standard') return false;
+      if (p.section === 'featured' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'high_demand' || p.section === 'standard') return false;
       return Boolean(p.isBestseller || p.isTopRated || p.salesCount > 0 || (p.badge && p.badge.toUpperCase().includes('BESTSELLER')));
     });
     return [...list].slice(0, 5);
@@ -716,6 +733,67 @@ export default function HomePage() {
               <div className="hidden sm:block mt-7 sm:mt-8 text-center">
                 <Link
                   href="/products?section=new_arrival"
+                  className="relative inline-flex items-center justify-center gap-2.5 w-full max-w-[300px] sm:w-[300px] px-5 py-3.5 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold whitespace-nowrap overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
+                >
+                  <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-500 ease-out group-hover:w-full" />
+                  <span className="relative z-10 transition-colors duration-500 group-hover:text-white">
+                    View All Products
+                  </span>
+                  <ChevronRight className="relative z-10 w-4 h-4 transition-transform duration-500 group-hover:translate-x-1 group-hover:text-white" />
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ================= HIGH DEMAND PRODUCTS SECTION (Directly below New Arrival, Admin Controlled) ================= */}
+        {highDemandProducts.length > 0 && (
+          <section className="py-7 sm:py-12 bg-white border-t border-agri-cream-dark">
+            <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
+              <div className="mb-5 sm:mb-8 text-left">
+                <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30">
+                  {sectionHeadings.highDemandTag || 'Most Requested Batch'}
+                </span>
+                <div className="flex items-center justify-between gap-2 mt-2 sm:mt-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
+                    <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e]">
+                      {sectionHeadings.highDemandTitle || 'High Demand Products'}
+                    </h2>
+                  </div>
+                  <Link
+                    href="/products?section=high_demand"
+                    className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
+                  >
+                    <span>View All</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+                <p className="text-[11px] sm:text-sm text-gray-600 mt-1 pl-3.5 sm:pl-0">
+                  {sectionHeadings.highDemandSubtitle || 'Fast-moving organic staples loved and frequently restocked for Indian kitchens.'}
+                </p>
+              </div>
+
+              <div
+                className="flex items-stretch sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3.5 overflow-x-auto sm:overflow-visible scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 sm:pb-0"
+                style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+              >
+                {highDemandProducts.map((product, idx) => (
+                  <div
+                    key={`high-dem-${product._id || product.id}`}
+                    className={`w-[48.5%] sm:w-auto flex-shrink-0 snap-start ${
+                      idx === 4 ? 'flex sm:hidden lg:flex' : idx === 3 ? 'flex sm:hidden md:flex' : 'flex'
+                    }`}
+                  >
+                    <ProductCard product={product} />
+                  </div>
+                ))}
+              </div>
+
+              {/* View All Button beneath High Demand row (Desktop / Tablet; Mobile uses top View All pill) */}
+              <div className="hidden sm:block mt-7 sm:mt-8 text-center">
+                <Link
+                  href="/products?section=high_demand"
                   className="relative inline-flex items-center justify-center gap-2.5 w-full max-w-[300px] sm:w-[300px] px-5 py-3.5 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold whitespace-nowrap overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
                 >
                   <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-500 ease-out group-hover:w-full" />

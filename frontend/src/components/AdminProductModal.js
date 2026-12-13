@@ -126,6 +126,12 @@ export default function AdminProductModal({
 
   const [activeTab, setActiveTab] = useState('basic');
   const [liveCategories, setLiveCategories] = useState(categories || []);
+  const [sectionLabels, setSectionLabels] = useState({
+    featured: 'Featured Products',
+    bestSelling: 'Best Selling Products',
+    newArrivals: 'New Arrival',
+    highDemand: 'High Demand Products',
+  });
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -253,20 +259,32 @@ export default function AdminProductModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    async function loadFreshCategories() {
+    async function loadFreshCategoriesAndHeadings() {
       try {
-        const res = await api.getCategories();
+        const [res, offerRes] = await Promise.all([
+          api.getCategories(),
+          api.getOfferSettings().catch(() => ({ settings: null })),
+        ]);
         if (res.success && Array.isArray(res.categories)) {
           setLiveCategories(res.categories);
           if (!isEditing && res.categories.length > 0 && !category) {
             setCategory(res.categories[0].name);
           }
         }
+        if (offerRes?.success && offerRes.settings) {
+          const s = offerRes.settings;
+          setSectionLabels({
+            featured: !s.bestsellersTitle || s.bestsellersTitle === 'Featured Bestsellers' ? 'Featured Products' : s.bestsellersTitle,
+            bestSelling: s.bestSellingTitle || 'Best Selling Products',
+            newArrivals: !s.newArrivalsTitle || s.newArrivalsTitle === 'New Arrivals Fresh Harvest' ? 'New Arrival' : s.newArrivalsTitle,
+            highDemand: s.highDemandTitle || 'High Demand Products',
+          });
+        }
       } catch (err) {
-        console.error('Error fetching categories in modal:', err);
+        console.error('Error fetching categories/headings in modal:', err);
       }
     }
-    loadFreshCategories();
+    loadFreshCategoriesAndHeadings();
   }, [isOpen, isEditing]);
 
   useEffect(() => {
@@ -413,14 +431,16 @@ export default function AdminProductModal({
       setShippingCharge(product.shippingCharge !== undefined ? String(product.shippingCharge) : '0');
 
       const currentSec = product.section || (
-        product.isBestseller && product.isNewArrival
+        product.isBestseller && product.isNewArrival && product.isHighDemand
           ? 'both'
-          : product.featured && !product.isBestseller && !product.isNewArrival
+          : product.featured && !product.isBestseller && !product.isNewArrival && !product.isHighDemand
           ? 'featured'
           : product.isBestseller
           ? 'bestseller'
           : product.isNewArrival
           ? 'new_arrival'
+          : product.isHighDemand
+          ? 'high_demand'
           : 'standard'
       );
       setSection(currentSec);
@@ -700,6 +720,7 @@ export default function AdminProductModal({
     const orig = parseFloat(originalPrice) || 0;
     const isBestseller = section === 'bestseller' || section === 'both';
     const isNewArrival = section === 'new_arrival' || section === 'both';
+    const isHighDemand = section === 'high_demand' || section === 'both';
     const isFeaturedFinal = section === 'featured' || section === 'both';
 
     // Format variants with 1-paise accuracy (reset stale discountPercent if MRP <= selling price)
@@ -808,6 +829,7 @@ export default function AdminProductModal({
       section,
       isBestseller,
       isNewArrival,
+      isHighDemand,
       featured: isFeaturedFinal,
       badge: badge.trim(),
       benefits: benefits.split(',').map((s) => s.trim()).filter(Boolean),
@@ -1775,11 +1797,12 @@ export default function AdminProductModal({
                 <label className="block text-xs font-bold text-gray-800 mb-2">
                   Website Placement Section
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                   {[
-                    { key: 'featured', label: 'Featured Products', icon: '⭐' },
-                    { key: 'bestseller', label: 'Best Selling Products', icon: '🏆' },
-                    { key: 'new_arrival', label: 'New Harvest Arrival', icon: '🌾' },
+                    { key: 'featured', label: sectionLabels.featured || 'Featured Products', icon: '⭐' },
+                    { key: 'bestseller', label: sectionLabels.bestSelling || 'Best Selling Products', icon: '🏆' },
+                    { key: 'new_arrival', label: sectionLabels.newArrivals || 'New Arrival', icon: '🌾' },
+                    { key: 'high_demand', label: sectionLabels.highDemand || 'High Demand Products', icon: '🔥' },
                     { key: 'both', label: 'All Showcase Sections', icon: '⚡' }
                   ].map((sec) => (
                     <button

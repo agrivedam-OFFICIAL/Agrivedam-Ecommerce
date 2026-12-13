@@ -59,6 +59,12 @@ function ProductsAdminContent() {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
   const [selectedVariantMap, setSelectedVariantMap] = useState({});
+  const [sectionLabels, setSectionLabels] = useState({
+    featured: 'Featured Products',
+    bestSelling: 'Best Selling',
+    newArrivals: 'New Arrival',
+    highDemand: 'High Demand Products',
+  });
 
   const formatCompactPackLabel = (rawLabel) => {
     return String(rawLabel || '')
@@ -174,12 +180,22 @@ function ProductsAdminContent() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [prodRes, catRes] = await Promise.all([
+      const [prodRes, catRes, offerRes] = await Promise.all([
         api.getProducts('?includeDrafts=true'),
         api.getCategories(),
+        api.getOfferSettings().catch(() => ({ settings: null })),
       ]);
       if (prodRes.success) setProducts((prodRes.products || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
       if (catRes.success) setCategories((catRes.categories || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
+      if (offerRes?.success && offerRes.settings) {
+        const s = offerRes.settings;
+        setSectionLabels({
+          featured: !s.bestsellersTitle || s.bestsellersTitle === 'Featured Bestsellers' ? 'Featured Products' : s.bestsellersTitle,
+          bestSelling: s.bestSellingTitle || 'Best Selling',
+          newArrivals: !s.newArrivalsTitle || s.newArrivalsTitle === 'New Arrivals Fresh Harvest' ? 'New Arrival' : s.newArrivalsTitle,
+          highDemand: s.highDemandTitle || 'High Demand Products',
+        });
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -358,6 +374,7 @@ function ProductsAdminContent() {
         'Display Section': p.section || '',
         'Is Bestseller': p.isBestseller ? 'Yes' : 'No',
         'Is New Arrival': p.isNewArrival ? 'Yes' : 'No',
+        'Is High Demand': p.isHighDemand ? 'Yes' : 'No',
         'Featured': p.featured ? 'Yes' : 'No',
         'On Sale Flag': m.discountPct > 0 || m.hasDiscount || p.isSale ? 'Yes' : 'No',
         'Selected Pack / Weight': m.activeVariantLabel || '',
@@ -849,17 +866,22 @@ function ProductsAdminContent() {
                         )}
                         {(prod.section === 'featured' || ((!prod.section || prod.section === 'standard') && prod.featured)) && prod.section !== 'both' && (
                           <span className="text-[9px] bg-sky-100 text-sky-900 border border-sky-300 font-bold px-1.5 py-0.5 rounded">
-                            ⭐ Featured
+                            ⭐ {sectionLabels.featured}
                           </span>
                         )}
                         {(prod.section === 'bestseller' || ((!prod.section || prod.section === 'standard') && prod.isBestseller)) && prod.section !== 'both' && (
                           <span className="text-[9px] bg-amber-100 text-amber-900 border border-amber-300 font-bold px-1.5 py-0.5 rounded">
-                            🏆 Best Selling
+                            🏆 {sectionLabels.bestSelling}
                           </span>
                         )}
                         {(prod.section === 'new_arrival' || ((!prod.section || prod.section === 'standard') && prod.isNewArrival)) && prod.section !== 'both' && (
                           <span className="text-[9px] bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold px-1.5 py-0.5 rounded">
-                            🌾 New Arrival
+                            🌾 {sectionLabels.newArrivals}
+                          </span>
+                        )}
+                        {(prod.section === 'high_demand' || ((!prod.section || prod.section === 'standard') && prod.isHighDemand)) && prod.section !== 'both' && (
+                          <span className="text-[9px] bg-orange-100 text-orange-900 border border-orange-300 font-bold px-1.5 py-0.5 rounded">
+                            🔥 {sectionLabels.highDemand}
                           </span>
                         )}
                         {prod.section === 'both' && (

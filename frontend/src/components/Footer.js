@@ -12,11 +12,21 @@ const WhatsAppIcon = ({ className = "w-4 h-4" }) => (
   </svg>
 );
 
+const resolveAutoCopyright = (rawText) => {
+  const yr = String(new Date().getFullYear());
+  const cleaned = (rawText || '').trim();
+  if (!cleaned) return `© ${yr} Agrivedam. All rights reserved. Pure Organic Living.`;
+  return cleaned
+    .replace(/\{\{\s*year\s*\}\}|\{\s*year\s*\}/gi, yr)
+    .replace(/(©\s*)(?:20\d{2}|\d{4})/g, `$1${yr}`)
+    .replace(/(Copyright\s*(?:©\s*)?)(?:20\d{2}|\d{4})/gi, `$1${yr}`);
+};
+
 export default function Footer() {
   const [footerSettings, setFooterSettings] = useState({
     bgImage: '',
     description: 'Rooted in timeless Vedic traditions, Agrivedam brings pure, unprocessed, and ethically sourced organic staples directly from our gaushalas and natural farms to your family table.',
-    copyright: '© 2027 Agrivedam. All rights reserved. Pure Organic Living.',
+    copyright: resolveAutoCopyright(''),
     address: 'Agrivedam Natural Organic Farmhouse, Jaipur, Rajasthan - 302001',
     phoneText: '+91 9610058300 / WhatsApp Support',
     email: 'care.agrivedam@gmail.com',
@@ -62,10 +72,7 @@ export default function Footer() {
     api.getOfferSettings().then((res) => {
       if (res && res.success && res.settings) {
         const s = res.settings;
-        const resolvedCopyright =
-          !s.footerCopyright || s.footerCopyright === '© 2026 Agrivedam. All rights reserved. Pure Organic Living.'
-            ? '© 2027 Agrivedam. All rights reserved. Pure Organic Living.'
-            : s.footerCopyright;
+        const resolvedCopyright = resolveAutoCopyright(s.footerCopyright);
         setFooterSettings(prev => ({
           ...prev,
           bgImage: s.footerBgImage || prev.bgImage,
@@ -296,9 +303,14 @@ export default function Footer() {
 
         </div>
 
-        {/* Bottom copyright */}
+        {/* Bottom copyright (Clickable -> opens Copyright Details page) */}
         <div className="border-t border-[#dfcbba] mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between text-[11px] text-gray-600 gap-3 font-medium">
-          <p>{footerSettings.copyright}</p>
+          <Link
+            href="/copyright"
+            className="hover:text-[#01422e] hover:underline underline-offset-2 transition cursor-pointer text-center sm:text-left"
+          >
+            {footerSettings.copyright}
+          </Link>
           <p className="text-[11px] text-gray-600">
             Designed &amp; Developed by{' '}
             <a
