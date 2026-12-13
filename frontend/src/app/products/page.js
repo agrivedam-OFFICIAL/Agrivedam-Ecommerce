@@ -18,6 +18,7 @@ function ProductsCatalogContent() {
   const sectionParam = searchParams.get('section') || '';
   const isBestsellerFilter = bestsellerParam === 'true' || bestsellerParam === '1' || sectionParam === 'bestseller';
   const isNewArrivalFilter = sectionParam === 'new_arrival' || sectionParam === 'new';
+  const isHighDemandFilter = sectionParam === 'high_demand';
   const isFeaturedFilter = sectionParam === 'featured';
 
   const [products, setProducts] = useState([]);
@@ -32,7 +33,8 @@ function ProductsCatalogContent() {
     productsPageTitle: 'Our Pure Ayurvedic Pantry',
     featuredTitle: 'Featured Products',
     bestSellingTitle: 'Best Selling Products',
-    newArrivalsTitle: 'New Arrivals Fresh Harvest'
+    newArrivalsTitle: 'New Arrivals Fresh Harvest',
+    highDemandTitle: 'High Demand Products'
   });
 
   // Sync state if URL changes
@@ -73,7 +75,8 @@ function ProductsCatalogContent() {
             productsPageTitle: s.productsPageTitle || prev.productsPageTitle,
             featuredTitle: !s.bestsellersTitle || s.bestsellersTitle === 'Featured Bestsellers' ? prev.featuredTitle : s.bestsellersTitle,
             bestSellingTitle: s.bestSellingTitle || prev.bestSellingTitle,
-            newArrivalsTitle: s.newArrivalsTitle || prev.newArrivalsTitle
+            newArrivalsTitle: s.newArrivalsTitle || prev.newArrivalsTitle,
+            highDemandTitle: s.highDemandTitle || prev.highDemandTitle
           }));
         }
       } catch (err) {
@@ -216,7 +219,9 @@ function ProductsCatalogContent() {
         ? (p.section === 'bestseller' || p.section === 'both' || ((!p.section || p.section === 'standard') && Boolean(p.isBestseller || p.isTopRated || p.salesCount > 0 || (p.badge && p.badge.toUpperCase().includes('BESTSELLER')))))
         : isNewArrivalFilter
           ? (p.section === 'new_arrival' || p.section === 'new' || p.section === 'both' || ((!p.section || p.section === 'standard') && Boolean(p.isNewArrival)))
-          : true;
+          : isHighDemandFilter
+            ? (p.section === 'high_demand' || p.section === 'both' || ((!p.section || p.section === 'standard') && Boolean(p.isHighDemand)))
+            : true;
 
     if (!searchTerm || !searchTerm.trim()) return matchesCategory && matchesSubCategory && matchesSpecialSection;
 
@@ -253,7 +258,7 @@ function ProductsCatalogContent() {
             {pageHeadings.productsPageTag || 'All Natural Certified'}
           </span>
           <h1 className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold mt-1 text-white">
-            {selectedCategory || (isFeaturedFilter ? (pageHeadings.featuredTitle || 'Featured Products') : isBestsellerFilter ? (pageHeadings.bestSellingTitle || 'Best Selling Products') : isNewArrivalFilter ? (pageHeadings.newArrivalsTitle || 'New Arrivals Fresh Harvest') : (pageHeadings.productsPageTitle || 'Our Pure Ayurvedic Pantry'))}
+            {selectedCategory || (isFeaturedFilter ? (pageHeadings.featuredTitle || 'Featured Products') : isBestsellerFilter ? (pageHeadings.bestSellingTitle || 'Best Selling Products') : isNewArrivalFilter ? (pageHeadings.newArrivalsTitle || 'New Arrivals Fresh Harvest') : isHighDemandFilter ? (pageHeadings.highDemandTitle || 'High Demand Products') : (pageHeadings.productsPageTitle || 'Our Pure Ayurvedic Pantry'))}
           </h1>
         </div>
       </div>

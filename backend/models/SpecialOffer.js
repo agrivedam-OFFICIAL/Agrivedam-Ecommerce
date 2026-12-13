@@ -61,6 +61,10 @@ const SpecialOfferSchema = new mongoose.Schema({
   newArrivalsTitle: { type: String, default: 'New Arrivals Fresh Harvest' },
   newArrivalsSubtitle: { type: String, default: 'Newly added organic essentials from our trusted farms.' },
 
+  highDemandTag: { type: String, default: 'Most Requested Batch' },
+  highDemandTitle: { type: String, default: 'High Demand Products' },
+  highDemandSubtitle: { type: String, default: 'Fast-moving organic staples loved and frequently restocked for Indian kitchens.' },
+
   comboOffersTag: { type: String, default: 'Seasonal Savings & Bundles' },
   comboOffersTitle: { type: String, default: 'Discounts & Vedic Combo Offers' },
   comboOffersSubtitle: { type: String, default: 'Handcrafted pure farm hampers, value family packs, and limited-harvest pantry discounts.' },
@@ -88,7 +92,33 @@ const SpecialOfferSchema = new mongoose.Schema({
 
   footerBgImage: { type: String, default: '' },
   footerDescription: { type: String, default: 'Rooted in timeless Vedic traditions, Agrivedam brings pure, unprocessed, and ethically sourced organic staples directly from our gaushalas and natural farms to your family table.' },
-  footerCopyright: { type: String, default: '© 2027 Agrivedam. All rights reserved. Pure Organic Living.' },
+  footerCopyright: { type: String, default: '© {{year}} Agrivedam. All rights reserved. Pure Organic Living.' },
+
+  // Copyright Details Page Content (Editable by Admin, Auto-Updating Year)
+  copyrightBadge: { type: String, default: 'Intellectual Property & Brand Rights' },
+  copyrightPageTitle: { type: String, default: 'Copyright & Intellectual Property Notice' },
+  copyrightPageSubtitle: { type: String, default: 'Official ownership, trademark, content protection, and brand rights notice for Agrivedam Foods Private Limited.' },
+  copyrightOwnerName: { type: String, default: 'AGRIVEDAM FOODS PRIVATE LIMITED' },
+  copyrightPageContent: {
+    type: String,
+    default: `© {{year}} Agrivedam Foods Private Limited. All Rights Reserved.
+
+1. Ownership of Content & Digital Assets
+All content published on Agrivedam (https://agrivedam.com), including but not limited to text, product photography, brand stories, graphic designs, icons, packaging artwork, videos, audio clips, source code, and UI layouts, is the exclusive intellectual property of Agrivedam Foods Private Limited and is protected under the Indian Copyright Act, 1957 and international copyright treaties.
+
+2. Trademarks & Brand Identity
+The name "AGRIVEDAM", our leaf logo emblem, tagline "FOR BETTER TOMORROW", product titles, and Vedic visual identity are proprietary trademarks of Agrivedam Foods Private Limited. Unauthorized reproduction, imitation, or misleading commercial use is strictly prohibited.
+
+3. Permitted Personal Use vs. Restrictions
+You may view, download, or print extracts from this website strictly for personal, non-commercial shopping and informational purposes. You may not copy, republish, mirror, scrape, redistribute, modify, or commercially exploit any product images, batch certificates, descriptions, or branding without prior written consent.
+
+4. Third-Party Credits & Compliance
+Certified lab test reports, statutory registration numbers, and partner references remain the property of their respective issuing authorities and Agrivedam Foods Private Limited.
+
+5. Copyright Inquiries & Infringement Reporting
+For permissions, licensing requests, or intellectual property concerns, please contact our compliance desk at care.agrivedam@gmail.com.`
+  },
+  copyrightFooterNote: { type: String, default: 'Protected Digital Property & Registered Brand Assets' },
 
   // Footer Contact & Social Links (Editable by Admin)
   footerAddress: { type: String, default: 'Agrivedam Natural Organic Farmhouse, Jaipur, Rajasthan - 302001' },

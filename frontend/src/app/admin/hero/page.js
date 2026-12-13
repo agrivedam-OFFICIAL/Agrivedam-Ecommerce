@@ -77,6 +77,10 @@ export default function AdminHeroPage() {
     newArrivalsTitle: 'New Arrivals Fresh Harvest',
     newArrivalsSubtitle: 'Newly added organic essentials from our trusted farms.',
 
+    highDemandTag: 'Most Requested Batch',
+    highDemandTitle: 'High Demand Products',
+    highDemandSubtitle: 'Fast-moving organic staples loved and frequently restocked for Indian kitchens.',
+
     comboOffersTag: 'Seasonal Savings & Bundles',
     comboOffersTitle: 'Discounts & Vedic Combo Offers',
     comboOffersSubtitle: 'Handcrafted pure farm hampers, value family packs, and limited-harvest pantry discounts.',
@@ -169,6 +173,9 @@ export default function AdminHeroPage() {
           newArrivalsTag: s.newArrivalsTag || prev.newArrivalsTag,
           newArrivalsTitle: s.newArrivalsTitle || prev.newArrivalsTitle,
           newArrivalsSubtitle: s.newArrivalsSubtitle || prev.newArrivalsSubtitle,
+          highDemandTag: s.highDemandTag || prev.highDemandTag,
+          highDemandTitle: s.highDemandTitle || prev.highDemandTitle,
+          highDemandSubtitle: s.highDemandSubtitle || prev.highDemandSubtitle,
           comboOffersTag: s.comboOffersTag || prev.comboOffersTag,
           comboOffersTitle: s.comboOffersTitle || prev.comboOffersTitle,
           comboOffersSubtitle: s.comboOffersSubtitle || prev.comboOffersSubtitle,
@@ -751,7 +758,7 @@ export default function AdminHeroPage() {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
                 <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
-                  Homepage Introduction (Immediately Below Hero)
+                  Section: {headings.homeIntroTitle || 'Explore the Goodness of Agrivedam'} (Below Hero)
                 </h4>
               </div>
 
@@ -796,7 +803,7 @@ export default function AdminHeroPage() {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
                 <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
-                  Top Categories Section
+                  Section: {headings.categoriesTitle || 'Shop by Category'}
                 </h4>
               </div>
 
@@ -841,7 +848,7 @@ export default function AdminHeroPage() {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
                 <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
-                  Section 1: Featured Products
+                  Section 1: {headings.bestsellersTitle || 'Featured Products'}
                 </h4>
               </div>
 
@@ -886,7 +893,7 @@ export default function AdminHeroPage() {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-600" />
                 <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
-                  Section: Best Selling Products (After USP Bar)
+                  Section: {headings.bestSellingTitle || 'Best Selling Products'} (After USP Bar)
                 </h4>
               </div>
 
@@ -1015,7 +1022,7 @@ export default function AdminHeroPage() {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                 <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
-                  Section 2: Customer Video Reviews Showcase
+                  Section 2: {headings.videoReviewsTitle || 'Loved by Families Across India'} (Video Reviews)
                 </h4>
               </div>
 
@@ -1060,7 +1067,7 @@ export default function AdminHeroPage() {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
                 <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
-                  Section 3: New Harvest &amp; New Arrivals
+                  Section 3: {!headings.newArrivalsTitle || headings.newArrivalsTitle === 'New Arrivals Fresh Harvest' ? 'New Arrival' : headings.newArrivalsTitle}
                 </h4>
               </div>
 
@@ -1100,12 +1107,57 @@ export default function AdminHeroPage() {
               </div>
             </div>
 
+            {/* Section: High Demand Products (Below New Arrival) */}
+            <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-orange-500" />
+                <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
+                  Section: {headings.highDemandTitle || 'High Demand Products'} (Below {!headings.newArrivalsTitle || headings.newArrivalsTitle === 'New Arrivals Fresh Harvest' ? 'New Arrival' : headings.newArrivalsTitle})
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tag / Badge Line</label>
+                  <input
+                    type="text"
+                    value={headings.highDemandTag}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, highDemandTag: e.target.value }))}
+                    placeholder="e.g. Most Requested Batch"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Main Section Title</label>
+                  <input
+                    type="text"
+                    value={headings.highDemandTitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, highDemandTitle: e.target.value }))}
+                    placeholder="e.g. High Demand Products"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Subtitle / Description Line</label>
+                <input
+                  type="text"
+                  value={headings.highDemandSubtitle}
+                  onChange={(e) => setHeadings(prev => ({ ...prev, highDemandSubtitle: e.target.value }))}
+                  placeholder="e.g. Fast-moving organic staples loved and frequently restocked for Indian kitchens."
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+            </div>
+
             {/* Section: Discounts & Vedic Combo Offers */}
             <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-fuchsia-500" />
                 <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
-                  Section: Discounts &amp; Vedic Combo Offers
+                  Section: {headings.comboOffersTitle || 'Discounts & Vedic Combo Offers'}
                 </h4>
               </div>
 
@@ -1150,7 +1202,7 @@ export default function AdminHeroPage() {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-purple-500" />
                 <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
-                  Section 4: Curated Showcase (&quot;Only For You&quot;)
+                  Section 4: {headings.onlyForYouTitle || 'Only For You'}
                 </h4>
               </div>
 
@@ -1195,7 +1247,7 @@ export default function AdminHeroPage() {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-green-700" />
                 <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
-                  Section: Know Your Farms &amp; Vedic Roots (Homepage)
+                  Section: {headings.knowYourFarmsTitle || 'Know Your Farms & Vedic Roots'} (Homepage)
                 </h4>
               </div>
 
@@ -1240,7 +1292,7 @@ export default function AdminHeroPage() {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-600" />
                 <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
-                  Section 5: Customer Feedback &amp; Blessings
+                  Section 5: {headings.customerReviewsTitle || 'What Families Say About Agrivedam'} (Reviews)
                 </h4>
               </div>
 

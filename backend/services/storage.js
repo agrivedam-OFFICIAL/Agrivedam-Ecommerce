@@ -1219,18 +1219,21 @@ const Storage = {
     const origin = data.origin || 'Vedic Organic Certified Farms';
     const ingredients = data.ingredients || '100% Pure, Zero Chemicals, No Preservatives';
     const section = data.section || (
-      data.isBestseller && data.isNewArrival
+      data.isBestseller && data.isNewArrival && data.isHighDemand
         ? 'both'
-        : data.featured && !data.isBestseller && !data.isNewArrival
+        : data.featured && !data.isBestseller && !data.isNewArrival && !data.isHighDemand
         ? 'featured'
         : data.isBestseller
         ? 'bestseller'
         : data.isNewArrival
         ? 'new_arrival'
+        : data.isHighDemand
+        ? 'high_demand'
         : 'standard'
     );
     const isBestseller = section === 'bestseller' || section === 'both';
     const isNewArrival = section === 'new_arrival' || section === 'both';
+    const isHighDemand = section === 'high_demand' || section === 'both';
     const featured = section === 'featured' || section === 'both';
 
     // Strip any staff-fabricated rating fields
@@ -1267,6 +1270,7 @@ const Storage = {
       section,
       isBestseller,
       isNewArrival,
+      isHighDemand,
       featured,
       rating: 0,
       numReviews: 0,
@@ -1385,22 +1389,25 @@ const Storage = {
     if (sanitizedData.stock !== undefined) {
       sanitizedData.inStock = Number(sanitizedData.stock) > 0;
     }
-    if (sanitizedData.section !== undefined || sanitizedData.isBestseller !== undefined || sanitizedData.isNewArrival !== undefined || sanitizedData.featured !== undefined) {
+    if (sanitizedData.section !== undefined || sanitizedData.isBestseller !== undefined || sanitizedData.isNewArrival !== undefined || sanitizedData.isHighDemand !== undefined || sanitizedData.featured !== undefined) {
       const section = sanitizedData.section || (
-        sanitizedData.isBestseller && sanitizedData.isNewArrival
+        sanitizedData.isBestseller && sanitizedData.isNewArrival && sanitizedData.isHighDemand
           ? 'both'
-          : sanitizedData.featured && !sanitizedData.isBestseller && !sanitizedData.isNewArrival
+          : sanitizedData.featured && !sanitizedData.isBestseller && !sanitizedData.isNewArrival && !sanitizedData.isHighDemand
           ? 'featured'
           : sanitizedData.isBestseller
           ? 'bestseller'
           : sanitizedData.isNewArrival
           ? 'new_arrival'
+          : sanitizedData.isHighDemand
+          ? 'high_demand'
           : 'standard'
       );
       sanitizedData.section = section;
       sanitizedData.featured = section === 'featured' || section === 'both';
       sanitizedData.isBestseller = section === 'bestseller' || section === 'both';
       sanitizedData.isNewArrival = section === 'new_arrival' || section === 'both';
+      sanitizedData.isHighDemand = section === 'high_demand' || section === 'both';
     }
     if (sanitizedData.benefits && typeof sanitizedData.benefits === 'string') {
       sanitizedData.benefits = sanitizedData.benefits.split(',').map((s) => s.trim()).filter(Boolean);
@@ -3148,6 +3155,7 @@ const Storage = {
       'usp3Title', 'usp3Subtitle', 'usp4Title', 'usp4Subtitle',
       'videoReviewsTag', 'videoReviewsTitle', 'videoReviewsSubtitle',
       'newArrivalsTag', 'newArrivalsTitle', 'newArrivalsSubtitle',
+      'highDemandTag', 'highDemandTitle', 'highDemandSubtitle',
       'comboOffersTag', 'comboOffersTitle', 'comboOffersSubtitle',
       'onlyForYouTag', 'onlyForYouTitle', 'onlyForYouSubtitle',
       'knowYourFarmsTag', 'knowYourFarmsTitle', 'knowYourFarmsSubtitle',
@@ -3156,6 +3164,8 @@ const Storage = {
       'categoriesPageTag', 'categoriesPageTitle',
       'allCategoryTitle', 'allCategoryImage',
       'footerBgImage', 'footerDescription', 'footerCopyright',
+      'copyrightBadge', 'copyrightPageTitle', 'copyrightPageSubtitle',
+      'copyrightOwnerName', 'copyrightPageContent', 'copyrightFooterNote',
       'footerAddress', 'footerPhoneText', 'footerEmail',
       'socialFacebookUrl', 'socialInstagramUrl', 'socialWhatsappUrl',
       'supportTitle', 'supportSubtitle', 'supportPhone', 'supportEmail',

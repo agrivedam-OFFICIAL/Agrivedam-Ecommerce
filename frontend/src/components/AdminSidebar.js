@@ -31,7 +31,8 @@ import {
   BookOpen,
   RotateCcw,
   HelpCircle,
-  Mail
+  Mail,
+  Copyright
 } from 'lucide-react';
 
 export default function AdminSidebar() {
@@ -111,6 +112,13 @@ export default function AdminSidebar() {
       icon: FileText,
       moduleKey: 'content',
       desc: 'Privacy, Terms, Shipping, Refund & Cancel'
+    },
+    {
+      title: 'Copyright Content',
+      url: '/admin/copyright',
+      icon: Copyright,
+      moduleKey: 'content',
+      desc: 'Copyright page, auto year & IP notice'
     },
     {
       title: 'Help, Support & Footer',
