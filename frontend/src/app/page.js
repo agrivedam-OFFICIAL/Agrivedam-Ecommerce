@@ -437,6 +437,14 @@ export default function HomePage() {
       <main className="flex-1 bg-[#fdfbf9]">
         {/* ================= MOBILE ONLY: SHOP BY CATEGORY ABOVE HERO (Image top, Text bottom, filters inline below Hero) ================= */}
         <section className="block sm:hidden bg-[#fdfbf9] px-3 pt-2.5 pb-2">
+          <div className="mb-1.5 px-0.5">
+            <h2 className="font-serif text-base font-bold text-[#01422e] leading-tight">
+              {sectionHeadings.categoriesTitle || 'Shop by Category'}
+            </h2>
+            <p className="text-[10.5px] text-[#5c685e] leading-snug">
+              {sectionHeadings.categoriesSubtitle || 'Explore our range of pure & organic essentials'}
+            </p>
+          </div>
           <div
             className="flex items-start gap-2.5 overflow-x-auto scrollbar-none py-1 scroll-smooth"
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
@@ -491,7 +499,7 @@ export default function HomePage() {
         {/* ================= 1. HERO SLIDER ================= */}
         <HeroSlider />
 
-        {/* ================= 2. HOMEPAGE INTRODUCTION (Hidden on mobile so New Arrivals shows directly) ================= */}
+        {/* ================= 2. HOMEPAGE INTRODUCTION (Hidden on mobile view) ================= */}
         <section className="hidden sm:block pt-7 sm:pt-10 pb-3 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 text-center">
           <div className="max-w-2xl mx-auto space-y-2.5">
             <span className="inline-block text-[11px] sm:text-xs font-bold text-[#01422e] dark:text-emerald-300 uppercase tracking-widest bg-agri-gold/25 dark:bg-emerald-950/60 px-4 py-1 rounded-full border border-agri-gold/40 dark:border-emerald-800 shadow-2xs">
@@ -656,10 +664,10 @@ export default function HomePage() {
                 className="flex flex-nowrap items-stretch gap-2 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-2"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
-                {categoryGridProducts.map((product, idx) => (
+                {categoryGridProducts.map((product) => (
                   <div
                     key={`cat-row-${product._id || product.id}`}
-                    className={`w-[48.5%] sm:w-[31.8%] md:w-[24%] lg:w-[19.3%] flex-shrink-0 snap-start ${idx >= 5 ? 'hidden sm:flex' : 'flex'}`}
+                    className="w-[48.5%] sm:w-[31.8%] md:w-[24%] lg:w-[19.3%] flex-shrink-0 snap-start flex"
                   >
                     <ProductCard product={product} />
                   </div>
@@ -717,12 +725,10 @@ export default function HomePage() {
                 className="flex items-stretch sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3.5 overflow-x-auto sm:overflow-visible scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 sm:pb-0"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
-                {newArrivalProducts.map((product, idx) => (
+                {newArrivalProducts.map((product) => (
                   <div
                     key={`new-arr-${product._id || product.id}`}
-                    className={`w-[48.5%] sm:w-auto flex-shrink-0 snap-start ${
-                      idx === 4 ? 'flex sm:hidden lg:flex' : idx === 3 ? 'flex sm:hidden md:flex' : 'flex'
-                    }`}
+                    className="w-[48.5%] sm:w-auto flex-shrink-0 snap-start flex"
                   >
                     <ProductCard product={product} />
                   </div>
@@ -778,12 +784,10 @@ export default function HomePage() {
                 className="flex items-stretch sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3.5 overflow-x-auto sm:overflow-visible scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 sm:pb-0"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
-                {highDemandProducts.map((product, idx) => (
+                {highDemandProducts.map((product) => (
                   <div
                     key={`high-dem-${product._id || product.id}`}
-                    className={`w-[48.5%] sm:w-auto flex-shrink-0 snap-start ${
-                      idx === 4 ? 'flex sm:hidden lg:flex' : idx === 3 ? 'flex sm:hidden md:flex' : 'flex'
-                    }`}
+                    className="w-[48.5%] sm:w-auto flex-shrink-0 snap-start flex"
                   >
                     <ProductCard product={product} />
                   </div>
@@ -863,9 +867,8 @@ export default function HomePage() {
               <div className="flex items-center justify-between gap-2 mt-2 sm:mt-2.5">
                 <div className="flex items-center gap-2">
                   <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
-                  <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e] whitespace-nowrap">
-                    <span className="sm:hidden">Featured</span>
-                    <span className="hidden sm:inline">{sectionHeadings.bestsellersTitle || 'Featured Products'}</span>
+                  <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e] leading-tight">
+                    {sectionHeadings.bestsellersTitle || 'Featured Products'}
                   </h2>
                 </div>
                 <Link
@@ -882,10 +885,10 @@ export default function HomePage() {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3.5">
-              {featuredBestsellers.map((product, idx) => (
+              {featuredBestsellers.map((product) => (
                 <div
                   key={`feat-${product._id || product.id}`}
-                  className={idx === 4 ? 'hidden lg:flex' : idx === 3 ? 'flex sm:hidden md:flex' : 'flex'}
+                  className="flex"
                 >
                   <ProductCard product={product} />
                 </div>
@@ -968,9 +971,8 @@ export default function HomePage() {
               <div className="flex items-center justify-between gap-2 mt-2 sm:mt-2.5">
                 <div className="flex items-center gap-2">
                   <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
-                  <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e] whitespace-nowrap">
-                    <span className="sm:hidden">Best Selling</span>
-                    <span className="hidden sm:inline">{sectionHeadings.bestSellingTitle || 'Best Selling Products'}</span>
+                  <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e] leading-tight">
+                    {sectionHeadings.bestSellingTitle || 'Best Selling Products'}
                   </h2>
                 </div>
                 <Link
@@ -987,10 +989,10 @@ export default function HomePage() {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3.5">
-              {bestSellingProducts.map((product, idx) => (
+              {bestSellingProducts.map((product) => (
                 <div
                   key={`bestsell-after-trust-${product._id || product.id}`}
-                  className={idx === 4 ? 'hidden lg:flex' : idx === 3 ? 'flex sm:hidden md:flex' : 'flex'}
+                  className="flex"
                 >
                   <ProductCard product={product} />
                 </div>
@@ -1611,8 +1613,8 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* Right Visual Image (Hidden on mobile as requested, shown on lg screens) */}
-                <div className="hidden lg:block lg:col-span-5 relative lg:h-full min-h-[300px] bg-black/20">
+                {/* Right Visual Image (Shown across Mobile, Tablet, Laptop & Desktop) */}
+                <div className="block lg:col-span-5 relative h-56 sm:h-72 lg:h-full lg:min-h-[300px] bg-black/20">
                   <Image
                     src={homeFarmOverview?.imageUrl || '/logo.png'}
                     alt={homeFarmOverview?.title || 'Agrivedam Sacred Farm Life'}
@@ -1649,9 +1651,7 @@ export default function HomePage() {
                 {customerReviews.slice(0, 6).map((review, rIdx) => (
                   <div
                     key={review._id || rIdx}
-                    className={`w-[82vw] max-w-[320px] min-w-[260px] md:w-auto md:max-w-none md:min-w-0 flex-shrink-0 snap-center overflow-hidden bg-white rounded-3xl p-5 sm:p-7 border border-[#dfcbba] shadow-xs hover:shadow-md transition flex flex-col justify-between space-y-4 ${
-                      rIdx >= 3 ? 'md:hidden' : ''
-                    }`}
+                    className="w-[82vw] max-w-[320px] min-w-[260px] md:w-auto md:max-w-none md:min-w-0 flex-shrink-0 snap-center overflow-hidden bg-white rounded-3xl p-5 sm:p-7 border border-[#dfcbba] shadow-xs hover:shadow-md transition flex flex-col justify-between space-y-4"
                   >
                     <div className="space-y-3">
                       <div className="flex items-center gap-1">
