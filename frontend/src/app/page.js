@@ -101,7 +101,7 @@ export default function HomePage() {
       .map((p) => ({ product: p, pricing: computeProductPricing(p) }))
       .filter(({ pricing }) => pricing.hasDiscount)
       .sort((a, b) => b.pricing.discountPct - a.pricing.discountPct)
-      .slice(0, 5);
+      .slice(0, 7);
   }, [allProducts]);
 
   const [sectionHeadings, setSectionHeadings] = useState({
@@ -309,7 +309,7 @@ export default function HomePage() {
       if (p.section === 'bestseller' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'high_demand' || p.section === 'standard') return false;
       return Boolean(p.featured);
     });
-    return [...list].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).slice(0, 5);
+    return [...list].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).slice(0, 7);
   }, [allProducts]);
 
   // Dedicated New Arrivals products (strictly matches selected Website Placement Section)
@@ -320,7 +320,7 @@ export default function HomePage() {
       if (p.section === 'featured' || p.section === 'bestseller' || p.section === 'high_demand' || p.section === 'standard') return false;
       return Boolean(p.isNewArrival);
     });
-    return taggedNew.slice(0, 5);
+    return taggedNew.slice(0, 7);
   }, [allProducts]);
 
   // Dedicated High Demand Products (directly below New Arrival, strictly matches Website Placement Section)
@@ -331,7 +331,7 @@ export default function HomePage() {
       if (p.section === 'featured' || p.section === 'bestseller' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'standard') return false;
       return Boolean(p.isHighDemand);
     });
-    return taggedHighDemand.slice(0, 5);
+    return taggedHighDemand.slice(0, 7);
   }, [allProducts]);
 
   // Section 6: Best Selling Products (strictly matches selected Website Placement Section)
@@ -341,7 +341,7 @@ export default function HomePage() {
       if (p.section === 'featured' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'high_demand' || p.section === 'standard') return false;
       return Boolean(p.isBestseller || p.isTopRated || p.salesCount > 0 || (p.badge && p.badge.toUpperCase().includes('BESTSELLER')));
     });
-    return [...list].slice(0, 5);
+    return [...list].slice(0, 7);
   }, [allProducts]);
 
   // Curated Showcase ("Only For You") - Uses Admin configured items, or curated top products as fallback
@@ -437,14 +437,6 @@ export default function HomePage() {
       <main className="flex-1 bg-[#fdfbf9]">
         {/* ================= MOBILE ONLY: SHOP BY CATEGORY ABOVE HERO (Image top, Text bottom, filters inline below Hero) ================= */}
         <section className="block sm:hidden bg-[#fdfbf9] px-3 pt-2.5 pb-2">
-          <div className="mb-1.5 px-0.5">
-            <h2 className="font-serif text-base font-bold text-[#01422e] leading-tight">
-              {sectionHeadings.categoriesTitle || 'Shop by Category'}
-            </h2>
-            <p className="text-[10.5px] text-[#5c685e] leading-snug">
-              {sectionHeadings.categoriesSubtitle || 'Explore our range of pure & organic essentials'}
-            </p>
-          </div>
           <div
             className="flex items-start gap-2.5 overflow-x-auto scrollbar-none py-1 scroll-smooth"
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
@@ -661,13 +653,13 @@ export default function HomePage() {
               </div>
             ) : (
               <div
-                className="flex flex-nowrap items-stretch gap-2 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-2"
+                className="flex flex-nowrap items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 -mx-2 px-2 sm:mx-0 sm:px-0"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
-                {categoryGridProducts.map((product) => (
+                {categoryGridProducts.slice(0, 7).map((product) => (
                   <div
                     key={`cat-row-${product._id || product.id}`}
-                    className="w-[48.5%] sm:w-[31.8%] md:w-[24%] lg:w-[19.3%] flex-shrink-0 snap-start flex"
+                    className="w-[43%] sm:w-[31.8%] md:w-[24%] lg:w-[19.3%] flex-shrink-0 snap-start flex"
                   >
                     <ProductCard product={product} />
                   </div>
@@ -722,13 +714,13 @@ export default function HomePage() {
               </div>
 
               <div
-                className="flex items-stretch sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3.5 overflow-x-auto sm:overflow-visible scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 sm:pb-0"
+                className="flex flex-nowrap items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 -mx-2 px-2 sm:mx-0 sm:px-0"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
                 {newArrivalProducts.map((product) => (
                   <div
                     key={`new-arr-${product._id || product.id}`}
-                    className="w-[48.5%] sm:w-auto flex-shrink-0 snap-start flex"
+                    className="w-[43%] sm:w-[31.8%] md:w-[24%] lg:w-[19.3%] flex-shrink-0 snap-start flex"
                   >
                     <ProductCard product={product} />
                   </div>
@@ -781,13 +773,13 @@ export default function HomePage() {
               </div>
 
               <div
-                className="flex items-stretch sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3.5 overflow-x-auto sm:overflow-visible scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 sm:pb-0"
+                className="flex flex-nowrap items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 -mx-2 px-2 sm:mx-0 sm:px-0"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
                 {highDemandProducts.map((product) => (
                   <div
                     key={`high-dem-${product._id || product.id}`}
-                    className="w-[48.5%] sm:w-auto flex-shrink-0 snap-start flex"
+                    className="w-[43%] sm:w-[31.8%] md:w-[24%] lg:w-[19.3%] flex-shrink-0 snap-start flex"
                   >
                     <ProductCard product={product} />
                   </div>
@@ -810,51 +802,6 @@ export default function HomePage() {
             </div>
           </section>
         )}
-
-        {/* ================= MOBILE ONLY: USP / TRUST BAR BELOW NEW ARRIVAL (2 PER ROW) ================= */}
-        <section className="block sm:hidden border-y border-[#dfcbba]/70 py-3 bg-[#f7f4ec] px-3">
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-2 shadow-2xs min-w-0">
-              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
-                <ShieldCheck className="w-3.5 h-3.5" />
-              </div>
-              <div className="leading-tight min-w-0">
-                <h4 className="text-[11px] font-bold text-[#01422e] truncate">{sectionHeadings.usp1Title || '100% Traditional Purity'}</h4>
-                <p className="text-[9.5px] text-gray-600 leading-snug">{sectionHeadings.usp1Subtitle || 'Lab certified & zero chemicals'}</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-2 shadow-2xs min-w-0">
-              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
-                <Truck className="w-3.5 h-3.5 text-emerald-700" />
-              </div>
-              <div className="leading-tight min-w-0">
-                <h4 className="text-[11px] font-bold text-[#01422e] truncate">{sectionHeadings.usp2Title || 'Express Delivery'}</h4>
-                <p className="text-[9.5px] text-gray-600 leading-snug">{sectionHeadings.usp2Subtitle || 'Safe tamper-proof packing'}</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-2 shadow-2xs min-w-0">
-              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
-                <Sparkles className="w-3.5 h-3.5 text-agri-gold-dark" />
-              </div>
-              <div className="leading-tight min-w-0">
-                <h4 className="text-[11px] font-bold text-[#01422e] truncate">{sectionHeadings.usp3Title || 'Traditional Methods'}</h4>
-                <p className="text-[9.5px] text-gray-600 leading-snug">{sectionHeadings.usp3Subtitle || 'Bilona Ghee & Stone Chakki'}</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 bg-white border border-[#e3dccb] rounded-xl px-2.5 py-2 shadow-2xs min-w-0">
-              <div className="w-7 h-7 rounded-full bg-agri-gold/25 flex items-center justify-center flex-shrink-0 text-[#01422e]">
-                <RefreshCw className="w-3.5 h-3.5" />
-              </div>
-              <div className="leading-tight min-w-0">
-                <h4 className="text-[11px] font-bold text-[#01422e] truncate">{sectionHeadings.usp4Title || 'Easy Returns'}</h4>
-                <p className="text-[9.5px] text-gray-600 leading-snug">{sectionHeadings.usp4Subtitle || 'Hassle-free replacement'}</p>
-              </div>
-            </div>
-          </div>
-        </section>
 
         {/* ================= 4. FEATURED PRODUCTS (ONLY PRODUCTS PLACED IN FEATURED / ALL SECTIONS) ================= */}
         {featuredBestsellers.length > 0 && (
@@ -884,11 +831,14 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3.5">
+            <div
+              className="flex flex-nowrap items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 -mx-2 px-2 sm:mx-0 sm:px-0"
+              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+            >
               {featuredBestsellers.map((product) => (
                 <div
                   key={`feat-${product._id || product.id}`}
-                  className="flex"
+                  className="w-[43%] sm:w-[31.8%] md:w-[24%] lg:w-[19.3%] flex-shrink-0 snap-start flex"
                 >
                   <ProductCard product={product} />
                 </div>
@@ -988,11 +938,14 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3.5">
+            <div
+              className="flex flex-nowrap items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 -mx-2 px-2 sm:mx-0 sm:px-0"
+              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+            >
               {bestSellingProducts.map((product) => (
                 <div
                   key={`bestsell-after-trust-${product._id || product.id}`}
-                  className="flex"
+                  className="w-[43%] sm:w-[31.8%] md:w-[24%] lg:w-[19.3%] flex-shrink-0 snap-start flex"
                 >
                   <ProductCard product={product} />
                 </div>
@@ -1278,14 +1231,17 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* Live Discounted Products: Horizontal Side Scroller on Mobile (<sm), Responsive Grid on Tablet/Desktop (sm+) */}
+            {/* Live Discounted Products: Horizontal Side Scroller across Mobile & Desktop (Up to 7 items) */}
             {discountedProducts.length > 0 && (
-              <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-6 overflow-x-auto sm:overflow-x-visible pb-4 sm:pb-0 scrollbar-none snap-x snap-mandatory -mx-4 px-4 sm:mx-0 sm:px-0 scroll-smooth">
+              <div
+                className="flex flex-nowrap items-stretch gap-3 sm:gap-5 overflow-x-auto pb-4 sm:pb-1 scrollbar-none snap-x snap-mandatory -mx-4 px-4 sm:mx-0 sm:px-0 scroll-smooth"
+                style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+              >
               {discountedProducts.map(({ product, pricing }) => (
                 <Link
                   key={product._id || product.id}
                   href={`/products/${product.slug || product._id || product.id}`}
-                  className="vedic-combo-card group relative bg-[#fdf8f0] rounded-3xl border border-[#ecd9c6] p-5 sm:p-6 hover:shadow-xl hover:border-agri-gold transition-all duration-300 flex flex-col justify-between overflow-hidden dark:!text-black w-[80vw] max-w-[310px] min-w-[270px] sm:w-auto sm:max-w-none sm:min-w-0 flex-shrink-0 snap-center shadow-xs hover:shadow-xl"
+                  className="vedic-combo-card group relative bg-[#fdf8f0] rounded-3xl border border-[#ecd9c6] p-5 sm:p-6 hover:shadow-xl hover:border-agri-gold transition-all duration-300 flex flex-col justify-between overflow-hidden dark:!text-black w-[72vw] max-w-[290px] sm:w-[31.8%] sm:max-w-none md:w-[24%] lg:w-[19.3%] flex-shrink-0 snap-start shadow-xs hover:shadow-xl"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
