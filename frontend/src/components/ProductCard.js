@@ -152,19 +152,19 @@ export default function ProductCard({ product, isWishlist = false }) {
         )}
       </Link>
 
-      {/* Product Information - Product name directly below image, compact height */}
-      <div className="p-2 sm:p-2.5 flex-1 flex flex-col justify-between">
+      {/* Product Information - Product name directly below image, compact height on mobile */}
+      <div className="p-1.5 sm:p-2.5 flex-1 flex flex-col justify-between">
         <div>
           {/* Product Name immediately under image */}
           <Link
             href={productHref}
-            className="block font-serif font-bold text-xs sm:text-sm text-gray-900 hover:text-agri-green line-clamp-2 min-h-[2.1rem] sm:min-h-[2.45rem] transition-colors mb-1 leading-snug"
+            className="block font-serif font-bold text-xs sm:text-sm text-gray-900 hover:text-agri-green line-clamp-2 min-h-0 sm:min-h-[2.45rem] transition-colors mb-0.5 sm:mb-1 leading-tight sm:leading-snug"
           >
             {product.name}
           </Link>
 
           {/* Category & Rating */}
-          <div className="flex items-center justify-between text-[10px] sm:text-[11px] mb-1 gap-1">
+          <div className="flex items-center justify-between text-[10px] sm:text-[11px] mb-0.5 sm:mb-1 gap-1">
             <span className="text-agri-green/80 font-semibold uppercase tracking-wider text-[9px] sm:text-[10px] truncate" title={product.subCategory ? `${product.category} • ${product.subCategory}` : product.category}>
               {product.category}{product.subCategory ? ` • ${product.subCategory}` : ''}
             </span>
@@ -178,9 +178,9 @@ export default function ProductCard({ product, isWishlist = false }) {
           </div>
         </div>
 
-        <div className="mt-auto pt-1">
+        <div className="mt-auto pt-0.5 sm:pt-1">
           {/* Price & Discount Section (updates dynamically with selected pack variant, 1-paise exact) */}
-          <div className="flex items-baseline gap-1 sm:gap-2 mb-1.5 flex-wrap min-h-[2.1rem] sm:min-h-[1.75rem] content-start">
+          <div className="flex items-baseline gap-1 sm:gap-2 mb-1 sm:mb-1.5 flex-wrap min-h-0 sm:min-h-[1.75rem] content-start">
             <span className="text-sm sm:text-base font-bold text-agri-green">
               ₹{formatRupee(currentPrice)}
             </span>
@@ -197,7 +197,7 @@ export default function ProductCard({ product, isWishlist = false }) {
           </div>
 
           {/* Pack Selector Dropdown (Uniform across single and multi-pack products) */}
-          <div className="mb-1.5">
+          <div className="mb-1 sm:mb-1.5">
             {(() => {
               const dropdownVariants = variantsList.length > 0
                 ? variantsList
@@ -219,7 +219,7 @@ export default function ProductCard({ product, isWishlist = false }) {
                     }}
                     onClick={(e) => e.stopPropagation()}
                     aria-label="Select Pack Size"
-                    className="w-full h-[30px] sm:h-[34px] appearance-none bg-white border border-[#d8cbb8] hover:border-[#01422e] focus:border-[#01422e] rounded-lg px-2 sm:px-2.5 pr-6 sm:pr-7 text-[10.5px] sm:text-xs font-semibold text-gray-800 cursor-pointer focus:outline-none transition shadow-2xs truncate"
+                    className="w-full h-[28px] sm:h-[34px] appearance-none bg-white border border-[#d8cbb8] hover:border-[#01422e] focus:border-[#01422e] rounded-lg px-2 sm:px-2.5 pr-6 sm:pr-7 text-[10.5px] sm:text-xs font-semibold text-gray-800 cursor-pointer focus:outline-none transition shadow-2xs truncate"
                   >
                     {dropdownVariants.map((v, idx) => {
                       const rawLabel = v.label || `${v.weight || ''} ${v.unit || ''}`.trim() || `Pack ${idx + 1}`;

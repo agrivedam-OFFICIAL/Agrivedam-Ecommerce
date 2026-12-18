@@ -24,7 +24,8 @@ import {
   Shield,
   FileText,
   BadgeCheck,
-  ExternalLink
+  ExternalLink,
+  Eye
 } from 'lucide-react';
 
 export default function KnowYourFarmsPage() {
@@ -32,6 +33,12 @@ export default function KnowYourFarmsPage() {
   const [loading, setLoading] = useState(true);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [inspectCert, setInspectCert] = useState(null);
+  const [categoryCertModal, setCategoryCertModal] = useState({
+    open: false,
+    category: '',
+    title: '',
+    certificates: [],
+  });
 
   useEffect(() => {
     async function loadContent() {
@@ -199,8 +206,30 @@ export default function KnowYourFarmsPage() {
   };
 
   // 8. CONVERSION (PDF Spec)
+  const farmJourneyHeader = d.farmJourneyHeader || {
+    tag: 'STEP-BY-STEP PROVENANCE',
+    title: 'Our Farm-to-Plate Journey',
+    subtitle: 'Every grain, pulse, and jar of ghee follows an unbroken sacred 6-stage protocol of organic integrity.'
+  };
+
+  const howFoodMadeHeader = d.howFoodMadeHeader || {
+    tag: 'ARTISANAL VEDIC CRAFT',
+    title: 'How Your Food Is Made',
+    subtitle: 'Traditional craft, slow processes, and zero chemical shortcuts across all product lines.'
+  };
+
+  const qualitySectionHeader = d.qualitySectionHeader || {
+    tag: 'ZERO ADULTERATION PLEDGE',
+    title: 'Quality & Transparency',
+    subtitle: 'Radical transparency from soil to seal. No hidden fillers, preservatives, or chemical solvents.',
+    certTitle: 'Official Certifications & NABL Reports',
+    certSubtitle: 'Verified National Accreditations & Chemical Test Certificates'
+  };
+
   const conversion = d.farmConversion || {
+    tag: 'EXPERIENCE VEDIC PURITY AT HOME',
     heading: 'Good Food Starts at the Source.',
+    subtitle: 'Order fresh stone-ground flour, curd-churned bilona ghee, and cold-pressed oils harvested directly from our generational farms.',
     buttonText: 'Explore Our Products',
     buttonUrl: '/products'
   };
@@ -450,13 +479,13 @@ export default function KnowYourFarmsPage() {
             
             <div className="text-center max-w-3xl mx-auto mb-14 sm:mb-20">
               <span className="inline-block text-[10px] sm:text-xs font-bold text-[#b58107] dark:text-amber-400 uppercase tracking-[0.25em] bg-white/70 dark:bg-emerald-950/80 px-4 py-1.5 rounded-full border border-amber-300/40 dark:border-emerald-800 mb-3">
-                STEP-BY-STEP PROVENANCE
+                {farmJourneyHeader.tag || 'STEP-BY-STEP PROVENANCE'}
               </span>
               <h2 className="font-serif text-3xl sm:text-5xl font-extrabold text-[#01422e] dark:text-emerald-200 tracking-tight">
-                Our Farm-to-Plate Journey
+                {farmJourneyHeader.title || 'Our Farm-to-Plate Journey'}
               </h2>
               <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300 mt-3 font-light max-w-2xl mx-auto leading-relaxed">
-                Every grain, pulse, and jar of ghee follows an unbroken sacred 6-stage protocol of organic integrity.
+                {farmJourneyHeader.subtitle || 'Every grain, pulse, and jar of ghee follows an unbroken sacred 6-stage protocol of organic integrity.'}
               </p>
             </div>
 
@@ -520,7 +549,7 @@ export default function KnowYourFarmsPage() {
           
           <div className="text-center max-w-3xl mx-auto mb-14 sm:mb-18">
             <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] dark:text-emerald-400 uppercase tracking-[0.25em] bg-emerald-50 dark:bg-emerald-950/80 px-4 py-1.5 rounded-full border border-emerald-200 dark:border-emerald-800 mb-3">
-              REAL FARMER STORIES
+              {farmers.tag || 'REAL FARMER STORIES'}
             </span>
             <h2 className="font-serif text-3xl sm:text-5xl font-bold text-[#01422e] dark:text-emerald-200 tracking-tight">
               {farmers.title}
@@ -573,9 +602,9 @@ export default function KnowYourFarmsPage() {
               <div>
                 <div className="flex items-center justify-between mb-6">
                   <h4 className="font-serif font-bold text-lg text-[#01422e] dark:text-emerald-300">
-                    Spotlight: Organic Master Farmers
+                    {farmers.spotlightTitle || 'Spotlight: Organic Master Farmers'}
                   </h4>
-                  <span className="text-xs text-gray-500 font-semibold">Generational Artisans</span>
+                  <span className="text-xs text-gray-500 font-semibold">{farmers.spotlightBadge || 'Generational Artisans'}</span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -623,13 +652,13 @@ export default function KnowYourFarmsPage() {
             
             <div className="text-center max-w-3xl mx-auto mb-14 sm:mb-20">
               <span className="inline-block text-[10px] sm:text-xs font-bold text-[#b58107] dark:text-amber-400 uppercase tracking-[0.25em] bg-white/70 dark:bg-emerald-950/80 px-4 py-1.5 rounded-full border border-amber-300/40 dark:border-emerald-800 mb-3">
-                ARTISANAL VEDIC CRAFT
+                {howFoodMadeHeader.tag || 'ARTISANAL VEDIC CRAFT'}
               </span>
               <h2 className="font-serif text-3xl sm:text-5xl font-extrabold text-[#01422e] dark:text-emerald-200 tracking-tight">
-                How Your Food Is Made
+                {howFoodMadeHeader.title || 'How Your Food Is Made'}
               </h2>
               <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300 mt-3 font-light max-w-2xl mx-auto leading-relaxed">
-                Traditional craft, slow processes, and zero chemical shortcuts across all product lines.
+                {howFoodMadeHeader.subtitle || 'Traditional craft, slow processes, and zero chemical shortcuts across all product lines.'}
               </p>
             </div>
 
@@ -669,12 +698,24 @@ export default function KnowYourFarmsPage() {
                       </p>
                     </div>
 
-                    <div className="pt-4 border-t border-gray-100 dark:border-emerald-950/60 flex items-center justify-between text-xs font-bold text-[#01422e] dark:text-emerald-400">
+                    <div className="pt-4 border-t border-gray-100 dark:border-emerald-950/60 flex items-center justify-between gap-2 text-xs font-bold text-[#01422e] dark:text-emerald-400">
                       <span className="text-gray-400 font-normal">Preparation Method</span>
-                      <span className="flex items-center gap-1 text-[#b58107] dark:text-amber-400">
-                        <span>Purity Sealed</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCategoryCertModal({
+                            open: true,
+                            category: item.category || 'Category',
+                            title: item.title || '',
+                            certificates: Array.isArray(item.certificates) ? item.certificates : [],
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-[#ecac10] text-xs font-bold shadow-xs transition cursor-pointer active:scale-95 shrink-0"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>View Certificates</span>
                         <ChevronRight className="w-3.5 h-3.5" />
-                      </span>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -691,13 +732,13 @@ export default function KnowYourFarmsPage() {
           
           <div className="text-center max-w-3xl mx-auto mb-14 sm:mb-18">
             <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] dark:text-emerald-400 uppercase tracking-[0.25em] bg-emerald-50 dark:bg-emerald-950/80 px-4 py-1.5 rounded-full border border-emerald-200 dark:border-emerald-800 mb-3">
-              ZERO ADULTERATION PLEDGE
+              {qualitySectionHeader.tag || 'ZERO ADULTERATION PLEDGE'}
             </span>
             <h2 className="font-serif text-3xl sm:text-5xl font-bold text-[#01422e] dark:text-emerald-200 tracking-tight">
-              Quality &amp; Transparency
+              {qualitySectionHeader.title || 'Quality & Transparency'}
             </h2>
             <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300 mt-3 font-light max-w-2xl mx-auto leading-relaxed">
-              Radical transparency from soil to seal. No hidden fillers, preservatives, or chemical solvents.
+              {qualitySectionHeader.subtitle || 'Radical transparency from soil to seal. No hidden fillers, preservatives, or chemical solvents.'}
             </p>
           </div>
 
@@ -742,10 +783,10 @@ export default function KnowYourFarmsPage() {
                   </div>
                   <div>
                     <h4 className="font-serif font-black text-xl text-[#01422e] dark:text-emerald-200">
-                      Official Certifications &amp; NABL Reports
+                      {qualitySectionHeader.certTitle || 'Official Certifications & NABL Reports'}
                     </h4>
                     <p className="text-xs text-gray-600 dark:text-gray-400">
-                      {certificates.length} Verified National Accreditations &amp; Chemical Test Certificates
+                      {certificates.length} {qualitySectionHeader.certSubtitle || 'Verified National Accreditations & Chemical Test Certificates'}
                     </p>
                   </div>
                 </div>
@@ -808,7 +849,7 @@ export default function KnowYourFarmsPage() {
             
             <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
               <span className="inline-block text-[10px] sm:text-xs font-bold text-amber-300 uppercase tracking-[0.25em] bg-white/10 px-4 py-1.5 rounded-full border border-amber-400/30 mb-3 backdrop-blur-xs">
-                AGRIVEDAM FARM CINEMA
+                {closerLook.tag || 'AGRIVEDAM FARM CINEMA'}
               </span>
               <h2 className="font-serif text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
                 {closerLook.title}
@@ -896,7 +937,7 @@ export default function KnowYourFarmsPage() {
           
           <div className="max-w-3xl mx-auto px-4 relative z-10 space-y-6">
             <span className="inline-block text-[10px] sm:text-xs font-bold uppercase tracking-[0.25em] text-amber-300 bg-white/10 px-4 py-1.5 rounded-full border border-amber-400/30 backdrop-blur-xs">
-              EXPERIENCE VEDIC PURITY AT HOME
+              {conversion.tag || 'EXPERIENCE VEDIC PURITY AT HOME'}
             </span>
             
             <h2 className="font-serif text-3xl sm:text-5xl md:text-6xl font-black tracking-tight leading-tight">
@@ -904,7 +945,7 @@ export default function KnowYourFarmsPage() {
             </h2>
 
             <p className="text-sm sm:text-lg text-emerald-100/90 font-light max-w-xl mx-auto leading-relaxed">
-              Order fresh stone-ground flour, curd-churned bilona ghee, and cold-pressed oils harvested directly from our generational farms.
+              {conversion.subtitle || 'Order fresh stone-ground flour, curd-churned bilona ghee, and cold-pressed oils harvested directly from our generational farms.'}
             </p>
 
             <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -984,6 +1025,103 @@ export default function KnowYourFarmsPage() {
               </button>
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* CATEGORY CERTIFICATES LIST MODAL (HOW YOUR FOOD IS MADE - 4 CATEGORIES)   */}
+      {/* ========================================================================= */}
+      {categoryCertModal.open && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 sm:p-5 backdrop-blur-xs animate-fadeIn"
+          onClick={() => setCategoryCertModal({ open: false, category: '', title: '', certificates: [] })}
+        >
+          <div
+            className="bg-white dark:bg-[#121c17] rounded-[28px] max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden border border-[#dfcbba] dark:border-emerald-900 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="px-5 py-4 sm:px-7 sm:py-5 bg-[#01422e] text-white flex items-center justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[#ecac10] block">
+                  Official Category Certificates (PDF)
+                </span>
+                <h3 className="font-serif font-bold text-xl sm:text-2xl text-white truncate mt-0.5">
+                  {categoryCertModal.category} — Certificates ({categoryCertModal.certificates.length})
+                </h3>
+                {categoryCertModal.title && (
+                  <p className="text-[11px] text-emerald-100/80 truncate mt-0.5">
+                    {categoryCertModal.title}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setCategoryCertModal({ open: false, category: '', title: '', certificates: [] })}
+                className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition cursor-pointer shrink-0"
+                aria-label="Close Certificates Modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Scrollable Certificates Body (Shows all 10, 15, or more certificates cleanly) */}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-3 bg-[#fcfbf9] dark:bg-[#0d1712]">
+              {categoryCertModal.certificates.length === 0 ? (
+                <div className="py-12 text-center space-y-2">
+                  <FileText className="w-10 h-10 text-gray-300 dark:text-emerald-800 mx-auto" />
+                  <p className="font-serif font-bold text-sm text-gray-700 dark:text-gray-300">
+                    No certificates available for {categoryCertModal.category} yet.
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Certificates uploaded by Agrivedam will appear here for inspection.
+                  </p>
+                </div>
+              ) : (
+                categoryCertModal.certificates.map((cert, idx) => (
+                  <div
+                    key={cert.id || idx}
+                    className="flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121c17] border border-[#dfcbba]/80 dark:border-emerald-900 shadow-2xs hover:border-agri-gold transition"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="w-10 h-10 rounded-xl bg-[#f5efe6] dark:bg-emerald-950 border border-[#dfcbba] dark:border-emerald-800 text-[#01422e] dark:text-[#ecac10] flex items-center justify-center font-mono font-bold text-xs shrink-0">
+                        #{idx + 1}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h4 className="font-serif font-bold text-sm text-[#01422e] dark:text-emerald-200 truncate">
+                          {cert.title || `Certificate #${idx + 1}`}
+                        </h4>
+                      </div>
+                    </div>
+
+                    <a
+                      href={cert.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-[#ecac10] text-xs font-bold shadow-xs transition shrink-0"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>View</span>
+                    </a>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-5 sm:px-6 py-3.5 bg-white dark:bg-[#121c17] border-t border-gray-100 dark:border-emerald-900 flex items-center justify-between gap-2 shrink-0">
+              <span className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+                {categoryCertModal.certificates.length} PDF Certificate(s) Listed
+              </span>
+              <button
+                type="button"
+                onClick={() => setCategoryCertModal({ open: false, category: '', title: '', certificates: [] })}
+                className="px-5 py-2 rounded-xl bg-[#f5efe6] hover:bg-[#ece3d4] text-[#01422e] border border-[#dfcbba] font-bold text-xs transition cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}
