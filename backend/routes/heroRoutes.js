@@ -20,7 +20,18 @@ router.get('/', async (req, res) => {
 router.put('/:slideNumber', protect, adminOnly, requirePermission('media_farms', 'edit'), async (req, res) => {
   try {
     const { slideNumber } = req.params;
-    const { mediaType, mediaUrl, subheading, heading, description, buttonText, buttonLink, isActive } = req.body;
+    const {
+      mediaType,
+      mediaUrl,
+      mobileMediaType,
+      mobileMediaUrl,
+      subheading,
+      heading,
+      description,
+      buttonText,
+      buttonLink,
+      isActive
+    } = req.body;
     
     if (!heading || !description) {
       return res.status(400).json({ success: false, message: 'Heading and description are required' });
@@ -29,6 +40,8 @@ router.put('/:slideNumber', protect, adminOnly, requirePermission('media_farms',
     const updated = await Storage.updateHeroSlide(slideNumber, {
       mediaType: mediaType || 'image',
       mediaUrl: mediaUrl || '',
+      mobileMediaType: mobileMediaType || '',
+      mobileMediaUrl: mobileMediaUrl || '',
       subheading: subheading || '',
       heading,
       description,

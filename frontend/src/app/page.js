@@ -436,7 +436,7 @@ export default function HomePage() {
 
       <main className="flex-1 bg-[#fdfbf9]">
         {/* ================= MOBILE ONLY: SHOP BY CATEGORY ABOVE HERO (Image top, Text bottom, filters inline below Hero) ================= */}
-        <section className="block sm:hidden bg-[#fdfbf9] px-3 pt-2.5 pb-2">
+        <section className="block sm:hidden bg-[#fdfbf9] px-3 pt-1.5 pb-1">
           <div
             className="flex items-start gap-2.5 overflow-x-auto scrollbar-none py-1 scroll-smooth"
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
@@ -507,7 +507,7 @@ export default function HomePage() {
         </section>
 
         {/* ================= 3. SHOP BY CATEGORY SECTION (Desktop / Tablet below Hero; Mobile above Hero) ================= */}
-        <section className="py-2 sm:py-8 max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
+        <section className="py-1.5 sm:py-8 max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
           
           <div className="hidden sm:block pt-4 pb-2 mb-2 space-y-6">
             
@@ -616,9 +616,9 @@ export default function HomePage() {
           />
 
           {/* Single-Row Filtered Products Directly Beneath Selected Category */}
-          <div id="home-category-products" className="mt-2 sm:mt-0 scroll-mt-32">
+          <div id="home-category-products" className="mt-1 sm:mt-0 scroll-mt-32">
             {/* Header kept only on mobile; hidden on sm+ so products start directly beneath categories */}
-            <div className="sm:hidden mb-4 pb-2.5 border-b border-[#dfcbba]/50">
+            <div className="sm:hidden mb-2 pb-1.5 border-b border-[#dfcbba]/50">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
@@ -634,7 +634,7 @@ export default function HomePage() {
                   <ArrowRight className="w-3 h-3" />
                 </Link>
               </div>
-              <p className="text-[11px] text-gray-600 pl-3.5 mt-1">
+              <p className="text-[11px] text-gray-600 pl-3.5 mt-0.5">
                 {isAllCategorySelected
                   ? 'Explore pure organic essentials across all farm categories.'
                   : `Showing pure organic essentials in ${selectedCategoryIcon}.`}
@@ -653,7 +653,7 @@ export default function HomePage() {
               </div>
             ) : (
               <div
-                className="flex flex-nowrap items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 -mx-2 px-2 sm:mx-0 sm:px-0"
+                className="flex flex-nowrap items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-1 sm:pb-2 -mx-2 px-2 sm:mx-0 sm:px-0"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
                 {categoryGridProducts.slice(0, 7).map((product) => (
@@ -685,9 +685,9 @@ export default function HomePage() {
 
         {/* ================= NEW ARRIVALS SECTION (Visible on All Screen Sizes: Mobile, Tablet, Laptop, Desktop) ================= */}
         {newArrivalProducts.length > 0 && (
-          <section className="py-7 sm:py-12 bg-[#fdfbf9] border-t border-agri-cream-dark">
+          <section className="py-4 sm:py-12 bg-[#fdfbf9] border-t border-agri-cream-dark">
             <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
-              <div className="mb-5 sm:mb-8 text-left">
+              <div className="mb-2.5 sm:mb-8 text-left">
                 <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30">
                   {sectionHeadings.newArrivalsTag || 'Fresh Harvest Batch'}
                 </span>
@@ -746,9 +746,9 @@ export default function HomePage() {
 
         {/* ================= HIGH DEMAND PRODUCTS SECTION (Directly below New Arrival, Admin Controlled) ================= */}
         {highDemandProducts.length > 0 && (
-          <section className="py-7 sm:py-12 bg-white border-t border-agri-cream-dark">
+          <section className="py-4 sm:py-12 bg-white border-t border-agri-cream-dark">
             <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
-              <div className="mb-5 sm:mb-8 text-left">
+              <div className="mb-2.5 sm:mb-8 text-left">
                 <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30">
                   {sectionHeadings.highDemandTag || 'Most Requested Batch'}
                 </span>
@@ -805,9 +805,9 @@ export default function HomePage() {
 
         {/* ================= 4. FEATURED PRODUCTS (ONLY PRODUCTS PLACED IN FEATURED / ALL SECTIONS) ================= */}
         {featuredBestsellers.length > 0 && (
-        <section className="py-8 sm:py-12 bg-white border-t border-agri-cream-dark">
+        <section className="py-4 sm:py-12 bg-white border-t border-agri-cream-dark">
           <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
-            <div className="mb-5 sm:mb-8 text-left">
+            <div className="mb-2.5 sm:mb-8 text-left">
               <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30">
                 {sectionHeadings.bestsellersTag || 'Farm-Fresh Essentials'}
               </span>
@@ -861,8 +861,8 @@ export default function HomePage() {
         </section>
         )}
 
-        {/* ================= 5. USP / TRUST BAR (Desktop/Tablet below Featured; Mobile above directly under Hero) ================= */}
-        <section className="hidden sm:block border-y border-[#dfcbba] py-6 sm:py-8 bg-[#ece3d4]/70">
+        {/* ================= 5. USP / TRUST BAR (Hidden on mobile with zero blank space; Desktop/Laptop unchanged) ================= */}
+        <section className="hidden md:block border-y border-[#dfcbba] py-6 sm:py-8 bg-[#ece3d4]/70">
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
               
@@ -912,9 +912,9 @@ export default function HomePage() {
 
         {/* ================= 6. BEST SELLING PRODUCTS (ONLY PRODUCTS PLACED IN BEST SELLING / ALL SECTIONS) ================= */}
         {bestSellingProducts.length > 0 && (
-        <section className="py-8 sm:py-12 bg-[#fdfbf9] border-b border-agri-cream-dark">
+        <section className="py-4 sm:py-12 bg-[#fdfbf9] border-b border-agri-cream-dark">
           <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
-            <div className="mb-5 sm:mb-8 text-left">
+            <div className="mb-2.5 sm:mb-8 text-left">
               <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30">
                 {sectionHeadings.bestSellingTag || 'Top Rated by Families'}
               </span>

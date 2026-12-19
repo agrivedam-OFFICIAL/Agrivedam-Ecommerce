@@ -248,10 +248,19 @@ export default function AdminAboutPage() {
     { step: '06', title: 'Packaging & delivery', description: 'Aroma-sealed food-grade packaging delivered fresh direct to conscious families.' }
   ]);
 
+  const [farmJourneyHeader, setFarmJourneyHeader] = useState({
+    tag: 'STEP-BY-STEP PROVENANCE',
+    title: 'Our Farm-to-Plate Journey',
+    subtitle: 'Every grain, pulse, and jar of ghee follows an unbroken sacred 6-stage protocol of organic integrity.'
+  });
+
   const [farmersStories, setFarmersStories] = useState({
+    tag: 'REAL FARMER STORIES',
     title: 'Meet the People Behind Your Food',
     heading: 'Guardians of Natural Wisdom',
     description: 'Behind every harvest is a dedicated farming family preserving sustainable natural agriculture across Rajasthan, Gujarat, and Madhya Pradesh.',
+    spotlightTitle: 'Spotlight: Organic Master Farmers',
+    spotlightBadge: 'Generational Artisans',
     image: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=1000&q=80',
     farmers: [
       {
@@ -269,30 +278,51 @@ export default function AdminAboutPage() {
     ]
   });
 
+  const [howFoodMadeHeader, setHowFoodMadeHeader] = useState({
+    tag: 'ARTISANAL VEDIC CRAFT',
+    title: 'How Your Food Is Made',
+    subtitle: 'Traditional craft, slow processes, and zero chemical shortcuts across all product lines.'
+  });
+
+  const [qualitySectionHeader, setQualitySectionHeader] = useState({
+    tag: 'ZERO ADULTERATION PLEDGE',
+    title: 'Quality & Transparency',
+    subtitle: 'Radical transparency from soil to seal. No hidden fillers, preservatives, or chemical solvents.',
+    certTitle: 'Official Certifications & NABL Reports',
+    certSubtitle: 'Verified National Accreditations & Chemical Test Certificates'
+  });
+
+  const [uploadingCategoryCertIdx, setUploadingCategoryCertIdx] = useState(null);
+  const [certTitleInputs, setCertTitleInputs] = useState({});
+
   const [productJourneys, setProductJourneys] = useState([
     {
       category: 'Atta',
       title: 'Grain selection, milling and packing.',
       image: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80',
-      details: 'Heritage Sharbati and Khapli wheat grains are solar-dried, triple-sieved, and milled on slow emery stones below 35°C to preserve vital bran and wheat germ.'
+      details: 'Heritage Sharbati and Khapli wheat grains are solar-dried, triple-sieved, and milled on slow emery stones below 35°C to preserve vital bran and wheat germ.',
+      certificates: []
     },
     {
       category: 'Ghee',
       title: 'Milk sourcing and preparation process.',
       image: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=800&q=80',
-      details: 'Pure A2 milk is boiled over cow-dung embers, cultured into curd in clay handis, and churned bi-directionally with wooden bilonas at dawn.'
+      details: 'Pure A2 milk is boiled over cow-dung embers, cultured into curd in clay handis, and churned bi-directionally with wooden bilonas at dawn.',
+      certificates: []
     },
     {
       category: 'Oils',
       title: 'Seed sourcing and extraction process.',
       image: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=800&q=80',
-      details: 'Certified organic mustard, groundnut, and sesame seeds are slowly crushed in traditional wooden kohlus (lakdi ghani) without friction heat.'
+      details: 'Certified organic mustard, groundnut, and sesame seeds are slowly crushed in traditional wooden kohlus (lakdi ghani) without friction heat.',
+      certificates: []
     },
     {
       category: 'Pulses & Spices',
       title: 'Cleaning, sorting and preparation.',
       image: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80',
-      details: 'Native lentils and sun-dried spices are graded by hand, unpolished, and stone pounded in gentle mortar cycles to retain natural essential oils.'
+      details: 'Native lentils and sun-dried spices are graded by hand, unpolished, and stone pounded in gentle mortar cycles to retain natural essential oils.',
+      certificates: []
     }
   ]);
 
@@ -312,6 +342,7 @@ export default function AdminAboutPage() {
   ]);
 
   const [farmCloserLook, setFarmCloserLook] = useState({
+    tag: 'AGRIVEDAM FARM CINEMA',
     title: 'A Closer Look at Our Farms',
     subtitle: 'Experience the daily rhythm of our organic Gaushalas and sun-drenched harvest fields.',
     videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-pouring-fresh-milk-into-a-glass-42994-large.mp4',
@@ -333,7 +364,9 @@ export default function AdminAboutPage() {
   });
 
   const [farmConversion, setFarmConversion] = useState({
+    tag: 'EXPERIENCE VEDIC PURITY AT HOME',
     heading: 'Good Food Starts at the Source.',
+    subtitle: 'Order fresh stone-ground flour, curd-churned bilona ghee, and cold-pressed oils harvested directly from our generational farms.',
     buttonText: 'Explore Our Products',
     buttonUrl: '/products'
   });
@@ -385,8 +418,16 @@ export default function AdminAboutPage() {
         if (c.knowYourFarmsHero) setKyfHero(prev => ({ ...prev, ...c.knowYourFarmsHero }));
         if (c.rootsAndResponsibility) setRootsResp(prev => ({ ...prev, ...c.rootsAndResponsibility }));
         if (Array.isArray(c.farmToPlateJourney) && c.farmToPlateJourney.length === 6) setJourneySteps(c.farmToPlateJourney);
+        if (c.farmJourneyHeader) setFarmJourneyHeader(prev => ({ ...prev, ...c.farmJourneyHeader }));
         if (c.farmersStories) setFarmersStories(prev => ({ ...prev, ...c.farmersStories }));
-        if (Array.isArray(c.productJourneys) && c.productJourneys.length > 0) setProductJourneys(c.productJourneys);
+        if (c.howFoodMadeHeader) setHowFoodMadeHeader(prev => ({ ...prev, ...c.howFoodMadeHeader }));
+        if (Array.isArray(c.productJourneys) && c.productJourneys.length > 0) {
+          setProductJourneys(c.productJourneys.map(pj => ({
+            ...pj,
+            certificates: Array.isArray(pj.certificates) ? pj.certificates : [],
+          })));
+        }
+        if (c.qualitySectionHeader) setQualitySectionHeader(prev => ({ ...prev, ...c.qualitySectionHeader }));
         if (Array.isArray(c.qualityTransparency) && c.qualityTransparency.length > 0) setQualityTransparency(c.qualityTransparency);
         if (c.farmCloserLook) setFarmCloserLook(prev => ({ ...prev, ...c.farmCloserLook }));
         if (c.farmConversion) setFarmConversion(prev => ({ ...prev, ...c.farmConversion }));
@@ -614,6 +655,85 @@ export default function AdminAboutPage() {
     setFeedback({ text: 'Certificate removed. Click "Save All Changes" to persist.', type: 'success' });
   };
 
+  // Per-Category PDF Certificates Upload & Delete (How Your Food Is Made - 4 Categories)
+  const handleUploadCategoryCertPdfs = async (catIndex, e) => {
+    const fileList = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!fileList.length) return;
+
+    const customName = String(certTitleInputs[catIndex] || '').trim();
+    const validPdfs = [];
+    for (const file of fileList) {
+      const lower = String(file.name || '').toLowerCase();
+      if (!lower.endsWith('.pdf') && file.type !== 'application/pdf') {
+        setFeedback({ text: `"${file.name}" skipped — only PDF (.pdf) files are allowed for category certificates.`, type: 'error' });
+        continue;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        setFeedback({ text: `"${file.name}" exceeds 25 MB PDF limit.`, type: 'error' });
+        continue;
+      }
+      validPdfs.push(file);
+    }
+
+    if (!validPdfs.length) return;
+
+    setUploadingCategoryCertIdx(catIndex);
+    try {
+      const uploadedItems = [];
+      for (let idx = 0; idx < validPdfs.length; idx++) {
+        const file = validPdfs[idx];
+        const upRes = await api.uploadFile(file, { purpose: 'document_pdf' });
+        if (upRes?.success && upRes?.url) {
+          const fallbackTitle = String(file.name || 'Certificate').replace(/\.pdf$/i, '').trim() || 'Certificate PDF';
+          const title = customName
+            ? (validPdfs.length > 1 ? `${customName} (${idx + 1})` : customName)
+            : fallbackTitle;
+          uploadedItems.push({
+            id: `catcert_${catIndex}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            title,
+            url: upRes.url,
+            fileName: file.name,
+            sizeBytes: upRes.sizeBytes || file.size,
+            uploadedAt: new Date().toISOString(),
+          });
+        } else {
+          setFeedback({ text: upRes?.message || `Failed to upload "${file.name}".`, type: 'error' });
+        }
+      }
+
+      if (uploadedItems.length > 0) {
+        setProductJourneys((prev) =>
+          prev.map((card, i) =>
+            i === catIndex
+              ? { ...card, certificates: [...(Array.isArray(card.certificates) ? card.certificates : []), ...uploadedItems] }
+              : card
+          )
+        );
+        setCertTitleInputs((prev) => ({ ...prev, [catIndex]: '' }));
+        setFeedback({
+          text: `${uploadedItems.length} PDF certificate(s) uploaded to "${productJourneys[catIndex]?.category || 'Category'}". Click Publish Changes to make live!`,
+          type: 'success',
+        });
+      }
+    } catch (err) {
+      setFeedback({ text: 'Error uploading category certificate PDF: ' + err.message, type: 'error' });
+    } finally {
+      setUploadingCategoryCertIdx(null);
+    }
+  };
+
+  const handleDeleteCategoryCertPdf = (catIndex, certIndex) => {
+    setProductJourneys((prev) =>
+      prev.map((card, i) => {
+        if (i !== catIndex) return card;
+        const nextCerts = (Array.isArray(card.certificates) ? card.certificates : []).filter((_, cIdx) => cIdx !== certIndex);
+        return { ...card, certificates: nextCerts };
+      })
+    );
+    setFeedback({ text: 'Certificate removed from category. Click Publish Changes to save.', type: 'success' });
+  };
+
   // Save Draft or Publish Changes to MongoDB / Storage
   const handleSaveAll = async (e, saveAction = 'publish') => {
     if (e && e.preventDefault) e.preventDefault();
@@ -641,8 +761,11 @@ export default function AdminAboutPage() {
         knowYourFarmsHero: kyfHero,
         rootsAndResponsibility: rootsResp,
         farmToPlateJourney: journeySteps,
+        farmJourneyHeader: farmJourneyHeader,
         farmersStories: farmersStories,
+        howFoodMadeHeader: howFoodMadeHeader,
         productJourneys: productJourneys,
+        qualitySectionHeader: qualitySectionHeader,
         qualityTransparency: qualityTransparency,
         farmCloserLook: farmCloserLook,
         farmConversion: farmConversion,
@@ -1474,7 +1597,7 @@ export default function AdminAboutPage() {
               <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
                 <div>
                   <h3 className="font-serif font-bold text-base text-[#01422e]">
-                    Section 2: Where Goodness Begins
+                    Section 2: {rootsResp.title || 'Where Goodness Begins'}
                   </h3>
                   <p className="text-xs text-gray-500">Our roots and responsibility narrative paired with photography.</p>
                 </div>
@@ -1570,13 +1693,49 @@ export default function AdminAboutPage() {
               <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
                 <div>
                   <h3 className="font-serif font-bold text-base text-[#01422e]">
-                    Section 3: Our Farm-to-Plate Journey (6 Steps)
+                    Section 3: {farmJourneyHeader.title || 'Our Farm-to-Plate Journey'} (6 Steps)
                   </h3>
-                  <p className="text-xs text-gray-500">6 numbered milestone cards representing the journey from farm selection to delivery.</p>
+                  <p className="text-xs text-gray-500">Edit the section heading/subtitle and 6 numbered milestone cards representing the journey from farm selection to delivery.</p>
                 </div>
                 <span className="px-2.5 py-1 bg-amber-50 text-amber-800 text-[10px] font-bold rounded-lg border border-amber-200">
                   PDF Page 1 &amp; 3
                 </span>
+              </div>
+
+              {/* Editable Heading, Tag & Subtitle for Section 3 */}
+              <div className="p-4 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Section 3 Tag / Badge Line</label>
+                    <input
+                      type="text"
+                      value={farmJourneyHeader.tag || ''}
+                      onChange={(e) => setFarmJourneyHeader({ ...farmJourneyHeader, tag: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold bg-white"
+                      placeholder="STEP-BY-STEP PROVENANCE"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Section 3 Main Heading</label>
+                    <input
+                      type="text"
+                      value={farmJourneyHeader.title || ''}
+                      onChange={(e) => setFarmJourneyHeader({ ...farmJourneyHeader, title: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold bg-white"
+                      placeholder="Our Farm-to-Plate Journey"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Section 3 Subheading / Description</label>
+                  <input
+                    type="text"
+                    value={farmJourneyHeader.subtitle || ''}
+                    onChange={(e) => setFarmJourneyHeader({ ...farmJourneyHeader, subtitle: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white"
+                    placeholder="Every grain, pulse, and jar of ghee follows an unbroken sacred 6-stage protocol of organic integrity."
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1619,7 +1778,7 @@ export default function AdminAboutPage() {
               <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
                 <div>
                   <h3 className="font-serif font-bold text-base text-[#01422e]">
-                    Section 4: Meet the People Behind Your Food
+                    Section 4: {farmersStories.title || 'Meet the People Behind Your Food'}
                   </h3>
                   <p className="text-xs text-gray-500">Real farmer stories, locations, and roles bringing wholesome food to customers.</p>
                 </div>
@@ -1628,7 +1787,17 @@ export default function AdminAboutPage() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tag / Badge Line</label>
+                  <input
+                    type="text"
+                    value={farmersStories.tag || ''}
+                    onChange={(e) => setFarmersStories({ ...farmersStories, tag: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                    placeholder="REAL FARMER STORIES"
+                  />
+                </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Section Title</label>
                   <input
@@ -1640,13 +1809,36 @@ export default function AdminAboutPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Heading</label>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Spotlight Heading</label>
                   <input
                     type="text"
                     value={farmersStories.heading || ''}
                     onChange={(e) => setFarmersStories({ ...farmersStories, heading: e.target.value })}
                     className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
                     placeholder="Guardians of Natural Wisdom"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Farmer Cards Section Heading</label>
+                  <input
+                    type="text"
+                    value={farmersStories.spotlightTitle || ''}
+                    onChange={(e) => setFarmersStories({ ...farmersStories, spotlightTitle: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                    placeholder="Spotlight: Organic Master Farmers"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Farmer Cards Sub-label</label>
+                  <input
+                    type="text"
+                    value={farmersStories.spotlightBadge || ''}
+                    onChange={(e) => setFarmersStories({ ...farmersStories, spotlightBadge: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                    placeholder="Generational Artisans"
                   />
                 </div>
               </div>
@@ -1757,96 +1949,243 @@ export default function AdminAboutPage() {
               </div>
             </div>
 
-            {/* SECTION 5: HOW YOUR FOOD IS MADE (4 PRODUCT PROCESS CARDS) */}
-            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-4">
+            {/* SECTION 5: HOW YOUR FOOD IS MADE (4 PRODUCT PROCESS CARDS + PER-CATEGORY PDF CERTIFICATES) */}
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-5">
               <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
                 <div>
                   <h3 className="font-serif font-bold text-base text-[#01422e]">
-                    Section 5: How Your Food Is Made (4 Category Cards)
+                    Section 5: {howFoodMadeHeader.title || 'How Your Food Is Made'} (4 Category Cards)
                   </h3>
-                  <p className="text-xs text-gray-500">2x2 grid representing Atta, Ghee, Oils, and Pulses &amp; Spices processing with image previews.</p>
+                  <p className="text-xs text-gray-500">Edit the section heading/subtitle, 4 category cards, and upload multiple PDF certificates per category.</p>
                 </div>
                 <span className="px-2.5 py-1 bg-amber-50 text-amber-800 text-[10px] font-bold rounded-lg border border-amber-200">
                   PDF Page 2 &amp; 3
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {productJourneys.map((card, pIdx) => (
-                  <div key={pIdx} className="p-5 bg-stone-50 rounded-2xl border border-stone-200 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="px-2.5 py-1 bg-[#01422e] text-white text-[10px] font-bold rounded-lg">
-                        {card.category}
-                      </span>
-                    </div>
-
+              {/* Editable Heading, Tag & Subtitle for Section 5 */}
+              <div className="p-4 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Section 5 Tag / Badge Line</label>
                     <input
                       type="text"
-                      value={card.title || ''}
-                      onChange={(e) => {
-                        const updated = [...productJourneys];
-                        updated[pIdx] = { ...updated[pIdx], title: e.target.value };
-                        setProductJourneys(updated);
-                      }}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 text-xs font-bold"
-                      placeholder="Card Title (e.g. Grain selection, milling and packing.)"
+                      value={howFoodMadeHeader.tag || ''}
+                      onChange={(e) => setHowFoodMadeHeader({ ...howFoodMadeHeader, tag: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold bg-white"
+                      placeholder="ARTISANAL VEDIC CRAFT"
                     />
-
-                    <textarea
-                      rows="2"
-                      value={card.details || ''}
-                      onChange={(e) => {
-                        const updated = [...productJourneys];
-                        updated[pIdx] = { ...updated[pIdx], details: e.target.value };
-                        setProductJourneys(updated);
-                      }}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 text-[11px] leading-relaxed"
-                      placeholder="Detailed preparation and processing steps..."
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Section 5 Main Heading</label>
+                    <input
+                      type="text"
+                      value={howFoodMadeHeader.title || ''}
+                      onChange={(e) => setHowFoodMadeHeader({ ...howFoodMadeHeader, title: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold bg-white"
+                      placeholder="How Your Food Is Made"
                     />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Section 5 Subheading / Description</label>
+                  <input
+                    type="text"
+                    value={howFoodMadeHeader.subtitle || ''}
+                    onChange={(e) => setHowFoodMadeHeader({ ...howFoodMadeHeader, subtitle: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white"
+                    placeholder="Traditional craft, slow processes, and zero chemical shortcuts across all product lines."
+                  />
+                </div>
+              </div>
 
-                    <div className="flex gap-2">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {productJourneys.map((card, pIdx) => {
+                  const categoryCerts = Array.isArray(card.certificates) ? card.certificates : [];
+                  return (
+                  <div key={pIdx} className="p-5 bg-stone-50 rounded-2xl border border-stone-200 space-y-3 flex flex-col justify-between">
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="px-2.5 py-1 bg-[#01422e] text-white text-[10px] font-bold rounded-lg shrink-0">
+                          Category #{pIdx + 1}: {card.category}
+                        </span>
+                        <input
+                          type="text"
+                          value={card.category || ''}
+                          onChange={(e) => {
+                            const updated = [...productJourneys];
+                            updated[pIdx] = { ...updated[pIdx], category: e.target.value };
+                            setProductJourneys(updated);
+                          }}
+                          className="flex-1 max-w-[180px] px-2.5 py-1 rounded-lg border border-gray-300 text-xs font-bold bg-white"
+                          placeholder="Category Name"
+                        />
+                      </div>
+
                       <input
                         type="text"
-                        value={card.image || ''}
+                        value={card.title || ''}
                         onChange={(e) => {
                           const updated = [...productJourneys];
-                          updated[pIdx] = { ...updated[pIdx], image: e.target.value };
+                          updated[pIdx] = { ...updated[pIdx], title: e.target.value };
                           setProductJourneys(updated);
                         }}
-                        className="flex-1 px-2.5 py-1.5 rounded-lg border border-gray-300 text-[11px]"
-                        placeholder="Image URL"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 text-xs font-bold bg-white"
+                        placeholder="Card Title (e.g. Grain selection, milling and packing.)"
                       />
-                      <label className="px-2.5 py-1.5 bg-stone-200 hover:bg-stone-300 text-gray-700 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition">
-                        <Upload className="w-3 h-3" />
-                        <span>Upload</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => handleUploadGeneric(e.target.files?.[0], (url) => {
-                            const updated = [...productJourneys];
-                            updated[pIdx] = { ...updated[pIdx], image: url };
-                            setProductJourneys(updated);
-                          })}
-                        />
-                      </label>
-                    </div>
-                    <p className="text-[10px] text-amber-800 font-medium">
-                      <strong>Note:</strong> 1200 × 675 px (16:9), JPG/PNG/WebP, max 5 MB.
-                    </p>
 
-                    {/* Card Output Image Preview */}
-                    {card.image && (
-                      <div className="mt-2.5 relative aspect-video max-w-xs rounded-xl overflow-hidden border border-gray-300 shadow-xs bg-stone-900 group">
-                        <img src={card.image} alt={card.category} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
-                        <span className="absolute bottom-1.5 left-1.5 bg-[#01422e] text-white text-[8px] font-bold px-2 py-0.5 rounded">
-                          {card.category} Output Preview
+                      <textarea
+                        rows="2"
+                        value={card.details || ''}
+                        onChange={(e) => {
+                          const updated = [...productJourneys];
+                          updated[pIdx] = { ...updated[pIdx], details: e.target.value };
+                          setProductJourneys(updated);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 text-[11px] leading-relaxed bg-white"
+                        placeholder="Detailed preparation and processing steps..."
+                      />
+
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={card.image || ''}
+                          onChange={(e) => {
+                            const updated = [...productJourneys];
+                            updated[pIdx] = { ...updated[pIdx], image: e.target.value };
+                            setProductJourneys(updated);
+                          }}
+                          className="flex-1 px-2.5 py-1.5 rounded-lg border border-gray-300 text-[11px] bg-white"
+                          placeholder="Image URL"
+                        />
+                        <label className="px-2.5 py-1.5 bg-stone-200 hover:bg-stone-300 text-gray-700 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition">
+                          <Upload className="w-3 h-3" />
+                          <span>Upload</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => handleUploadGeneric(e.target.files?.[0], (url) => {
+                              const updated = [...productJourneys];
+                              updated[pIdx] = { ...updated[pIdx], image: url };
+                              setProductJourneys(updated);
+                            })}
+                          />
+                        </label>
+                      </div>
+                      <p className="text-[10px] text-amber-800 font-medium">
+                        <strong>Note:</strong> 1200 × 675 px (16:9), JPG/PNG/WebP, max 5 MB.
+                      </p>
+
+                      {/* Card Output Image Preview */}
+                      {card.image && (
+                        <div className="mt-2 relative aspect-video max-w-xs rounded-xl overflow-hidden border border-gray-300 shadow-xs bg-stone-900 group">
+                          <img src={card.image} alt={card.category} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+                          <span className="absolute bottom-1.5 left-1.5 bg-[#01422e] text-white text-[8px] font-bold px-2 py-0.5 rounded">
+                            {card.category} Output Preview
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* PDF Certificates Manager for this Category */}
+                    <div className="mt-4 pt-4 border-t border-stone-200 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-extrabold text-[#01422e] uppercase tracking-wider flex items-center gap-1.5">
+                          <FileText className="w-3.5 h-3.5 text-agri-gold-dark" />
+                          <span>{card.category} PDF Certificates ({categoryCerts.length})</span>
                         </span>
                       </div>
-                    )}
+
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={certTitleInputs[pIdx] || ''}
+                          onChange={(e) => setCertTitleInputs((prev) => ({ ...prev, [pIdx]: e.target.value }))}
+                          placeholder="Optional Certificate Name before uploading..."
+                          className="flex-1 px-2.5 py-1.5 rounded-lg border border-gray-300 text-[11px] bg-white"
+                        />
+                        <label
+                          className={`px-3 py-1.5 rounded-lg bg-[#01422e] hover:bg-[#025a3f] text-[#ecac10] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition shrink-0 ${
+                            uploadingCategoryCertIdx === pIdx ? 'opacity-50 pointer-events-none' : ''
+                          }`}
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>{uploadingCategoryCertIdx === pIdx ? 'Uploading PDF...' : '+ Upload PDF'}</span>
+                          <input
+                            type="file"
+                            accept="application/pdf,.pdf"
+                            multiple
+                            onChange={(e) => handleUploadCategoryCertPdfs(pIdx, e)}
+                            disabled={uploadingCategoryCertIdx === pIdx}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+
+                      <p className="text-[10px] text-amber-800 font-medium">
+                        <strong>Note:</strong> PDF (.pdf) format only, max 25 MB each. Upload multiple PDFs (10–15+ supported per category).
+                      </p>
+
+                      {categoryCerts.length > 0 ? (
+                        <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1 border border-stone-200 rounded-xl p-2 bg-white">
+                          {categoryCerts.map((cert, cIdx) => (
+                            <div
+                              key={cert.id || `${pIdx}-${cIdx}`}
+                              className="flex items-center gap-2 p-2 rounded-lg bg-[#fcfaf7] border border-[#dfcbba]/70 text-xs"
+                            >
+                              <span className="font-mono text-[10px] font-bold text-[#01422e] bg-white px-1.5 py-0.5 rounded border border-[#dfcbba] shrink-0">
+                                #{cIdx + 1}
+                              </span>
+                              <input
+                                type="text"
+                                value={cert.title || ''}
+                                onChange={(e) => {
+                                  const nextVal = e.target.value;
+                                  setProductJourneys((prev) =>
+                                    prev.map((pj, idxPj) => {
+                                      if (idxPj !== pIdx) return pj;
+                                      const nextList = (pj.certificates || []).map((itemC, idxC) =>
+                                        idxC === cIdx ? { ...itemC, title: nextVal } : itemC
+                                      );
+                                      return { ...pj, certificates: nextList };
+                                    })
+                                  );
+                                }}
+                                className="flex-1 min-w-0 px-2 py-1 rounded border border-gray-200 text-[11px] font-semibold bg-white"
+                                placeholder="Certificate Title"
+                              />
+                              <a
+                                href={cert.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10.5px] font-bold inline-flex items-center gap-1 shrink-0"
+                                title="View Uploaded PDF"
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>View</span>
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCategoryCertPdf(pIdx, cIdx)}
+                                className="p-1.5 rounded bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 cursor-pointer shrink-0 transition"
+                                title="Delete Certificate"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="p-2.5 rounded-xl bg-white border border-dashed border-gray-300 text-[10.5px] text-gray-500 text-center">
+                          No PDF certificates uploaded for {card.category} yet.
+                        </div>
+                      )}
+                    </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -1856,13 +2195,71 @@ export default function AdminAboutPage() {
                 <div>
                   <h3 className="font-serif font-bold text-base text-[#01422e] flex items-center gap-2">
                     <ShieldCheck className="w-5 h-5 text-emerald-600" />
-                    <span>Section 6: Quality, Transparency &amp; Official Certifications</span>
+                    <span>Section 6: {qualitySectionHeader.title || 'Quality & Transparency'}</span>
                   </h3>
-                  <p className="text-xs text-gray-500">Ingredient sourcing, Quality checks, Responsible packaging, and verified government accreditation licenses.</p>
+                  <p className="text-xs text-gray-500">Edit the section heading/subtitle, quality pillars, and verified government accreditation licenses.</p>
                 </div>
                 <span className="px-2.5 py-1 bg-amber-50 text-amber-800 text-[10px] font-bold rounded-lg border border-amber-200">
                   PDF Page 2 &amp; 3
                 </span>
+              </div>
+
+              {/* Editable Heading, Tag & Subtitle for Section 6 */}
+              <div className="p-4 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Section 6 Tag / Badge Line</label>
+                    <input
+                      type="text"
+                      value={qualitySectionHeader.tag || ''}
+                      onChange={(e) => setQualitySectionHeader({ ...qualitySectionHeader, tag: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold bg-white"
+                      placeholder="ZERO ADULTERATION PLEDGE"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Section 6 Main Heading</label>
+                    <input
+                      type="text"
+                      value={qualitySectionHeader.title || ''}
+                      onChange={(e) => setQualitySectionHeader({ ...qualitySectionHeader, title: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold bg-white"
+                      placeholder="Quality & Transparency"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Section 6 Subheading / Description</label>
+                  <input
+                    type="text"
+                    value={qualitySectionHeader.subtitle || ''}
+                    onChange={(e) => setQualitySectionHeader({ ...qualitySectionHeader, subtitle: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white"
+                    placeholder="Radical transparency from soil to seal. No hidden fillers, preservatives, or chemical solvents."
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Certificates Showcase Heading</label>
+                    <input
+                      type="text"
+                      value={qualitySectionHeader.certTitle || ''}
+                      onChange={(e) => setQualitySectionHeader({ ...qualitySectionHeader, certTitle: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold bg-white"
+                      placeholder="Official Certifications & NABL Reports"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 mb-1">Certificates Showcase Subheading</label>
+                    <input
+                      type="text"
+                      value={qualitySectionHeader.certSubtitle || ''}
+                      onChange={(e) => setQualitySectionHeader({ ...qualitySectionHeader, certSubtitle: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white"
+                      placeholder="Verified National Accreditations & Chemical Test Certificates"
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* 3 Pillars Inputs */}
@@ -2059,7 +2456,7 @@ export default function AdminAboutPage() {
               <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
                 <div>
                   <h3 className="font-serif font-bold text-base text-[#01422e]">
-                    Section 7: A Closer Look at Our Farms (Video &amp; 3 Photos)
+                    Section 7: {farmCloserLook.title || 'A Closer Look at Our Farms'}
                   </h3>
                   <p className="text-xs text-gray-500">Documentary video player with live playable preview and 3 authentic farm gallery pictures.</p>
                 </div>
@@ -2068,7 +2465,17 @@ export default function AdminAboutPage() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tag / Badge Line</label>
+                  <input
+                    type="text"
+                    value={farmCloserLook.tag || ''}
+                    onChange={(e) => setFarmCloserLook({ ...farmCloserLook, tag: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                    placeholder="AGRIVEDAM FARM CINEMA"
+                  />
+                </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Section Title</label>
                   <input
@@ -2234,7 +2641,7 @@ export default function AdminAboutPage() {
               <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
                 <div>
                   <h3 className="font-serif font-bold text-base text-[#01422e]">
-                    Section 8: Conversion Banner (CTA)
+                    Section 8: {farmConversion.heading || 'Good Food Starts at the Source.'}
                   </h3>
                   <p className="text-xs text-gray-500">Final call to action banner driving shoppers to view products.</p>
                 </div>
@@ -2243,7 +2650,17 @@ export default function AdminAboutPage() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tag / Badge Line</label>
+                  <input
+                    type="text"
+                    value={farmConversion.tag || ''}
+                    onChange={(e) => setFarmConversion({ ...farmConversion, tag: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                    placeholder="EXPERIENCE VEDIC PURITY AT HOME"
+                  />
+                </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Heading</label>
                   <input
@@ -2254,6 +2671,20 @@ export default function AdminAboutPage() {
                     placeholder="Good Food Starts at the Source."
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Subheading / Description</label>
+                <input
+                  type="text"
+                  value={farmConversion.subtitle || ''}
+                  onChange={(e) => setFarmConversion({ ...farmConversion, subtitle: e.target.value })}
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                  placeholder="Order fresh stone-ground flour, curd-churned bilona ghee..."
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Button Text</label>
                   <input

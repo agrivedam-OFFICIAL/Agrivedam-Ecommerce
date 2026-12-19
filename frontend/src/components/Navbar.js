@@ -333,35 +333,37 @@ export default function Navbar() {
       {/* Main Navbar (Mobile custom app header + Desktop navbar) */}
       <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-5 xl:px-12">
         {/* ================= MOBILE TOP HEADER ROW (Matches Reference Image) ================= */}
-        <div className="flex md:hidden items-center justify-between pt-2.5 pb-2 gap-2">
+        <div className="flex md:hidden items-center justify-between pt-2 pb-1.5 gap-2">
           {/* Left: Hamburger Menu Button */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 -ml-1 rounded-xl text-[#01422e] hover:bg-agri-cream/60 active:scale-95 transition flex-shrink-0 cursor-pointer"
-            aria-label="Open navigation menu"
-          >
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
+          <div className="flex items-center justify-start w-9 flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="p-2 -ml-1 rounded-xl text-[#01422e] hover:bg-agri-cream/60 active:scale-95 transition flex-shrink-0 cursor-pointer"
+              aria-label="Open navigation menu"
+            >
+              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
+          </div>
 
-          {/* Center: Brand Logo & Tagline (Logo centered above bold AGRIVEDAM) */}
-          <Link href="/" className="flex flex-col items-center justify-center text-center group">
-            <div className="relative w-5 h-5 flex items-center justify-center flex-shrink-0">
+          {/* Center: Brand Logo & Tagline (Logo centered above larger bold AGRIVEDAM wordmark) */}
+          <Link href="/" className="flex flex-col items-center justify-center text-center group min-w-0">
+            <div className="relative w-8 h-6 flex items-center justify-center flex-shrink-0">
               <Image
                 src="/logo.png"
                 alt="Agrivedam Logo"
                 fill
-                sizes="20px"
+                sizes="32px"
                 className="object-contain"
                 priority
               />
             </div>
-            <span className="font-agrivedam-logo font-extrabold text-[19px] text-[#113c1a] leading-none mt-0.5">
+            <span className="font-agrivedam-logo font-extrabold text-[22px] text-[#113c1a] leading-none mt-0.5 whitespace-nowrap">
               AGRIVEDAM
             </span>
             <span
               style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
-              className="font-agrivedam-tagline text-[7px] tracking-[0.18em] text-agri-gold-dark font-extrabold uppercase mt-0.5 leading-none"
+              className="font-agrivedam-tagline text-[7px] tracking-[0.18em] text-agri-gold-dark font-extrabold uppercase mt-0.5 leading-none whitespace-nowrap"
             >
               FOR BETTER TOMORROW
             </span>
@@ -957,16 +959,16 @@ export default function Navbar() {
               onClick={() => setMobileMenuOpen(false)}
               className="inline-flex flex-col items-center text-center"
             >
-              <div className="relative w-5 h-5 flex items-center justify-center flex-shrink-0">
+              <div className="relative w-8 h-6 flex items-center justify-center flex-shrink-0">
                 <Image
                   src="/logo.png"
                   alt="Agrivedam Logo"
                   fill
-                  sizes="20px"
+                  sizes="32px"
                   className="object-contain"
                 />
               </div>
-              <span className="font-agrivedam-logo font-bold text-[18px] text-[#113c1a] leading-none mt-0.5">
+              <span className="font-agrivedam-logo font-bold text-[20px] text-[#113c1a] leading-none mt-0.5">
                 AGRIVEDAM
               </span>
               <span

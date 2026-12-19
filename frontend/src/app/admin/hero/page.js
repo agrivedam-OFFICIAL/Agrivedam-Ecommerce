@@ -107,6 +107,9 @@ export default function AdminHeroPage() {
   // Current working slide form fields
   const [mediaType, setMediaType] = useState('image');
   const [mediaUrl, setMediaUrl] = useState('');
+  const [mobileMediaType, setMobileMediaType] = useState('');
+  const [mobileMediaUrl, setMobileMediaUrl] = useState('');
+  const [uploadingMobile, setUploadingMobile] = useState(false);
   const [subheading, setSubheading] = useState('');
   const [heading, setHeading] = useState('');
   const [description, setDescription] = useState('');
@@ -231,6 +234,8 @@ export default function AdminHeroPage() {
     if (!slide) return;
     setMediaType(slide.mediaType || 'image');
     setMediaUrl(slide.mediaUrl || '');
+    setMobileMediaType(slide.mobileMediaType || '');
+    setMobileMediaUrl(slide.mobileMediaUrl || '');
     setSubheading(slide.subheading || '');
     setHeading(slide.heading || '');
     setDescription(slide.description || '');
@@ -275,6 +280,33 @@ export default function AdminHeroPage() {
     }
   };
 
+  // Upload handler for optional separate mobile banner
+  const handleMobileFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingMobile(true);
+    setFeedback({ text: '', type: '' });
+
+    try {
+      const res = await api.uploadFile(file);
+      if (res.success && res.url) {
+        setMobileMediaUrl(res.url);
+        setMobileMediaType(res.mediaType || (file.type?.startsWith('video/') ? 'video' : 'image'));
+        setFeedback({
+          text: `Mobile ${res.mediaType === 'video' ? 'Video' : 'Banner Photo'} uploaded successfully!`,
+          type: 'success'
+        });
+      } else {
+        setFeedback({ text: res.message || 'Mobile file upload failed', type: 'error' });
+      }
+    } catch (err) {
+      setFeedback({ text: 'Error uploading mobile banner to server', type: 'error' });
+    } finally {
+      setUploadingMobile(false);
+    }
+  };
+
   const handleSaveSlide = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -285,6 +317,8 @@ export default function AdminHeroPage() {
       slideNumber: currentSlideNumber,
       mediaType,
       mediaUrl,
+      mobileMediaType,
+      mobileMediaUrl,
       subheading,
       heading,
       description,
@@ -323,6 +357,8 @@ export default function AdminHeroPage() {
         setFeedback({ text: `Hero Slide #${currentSlideNumber} deleted successfully!`, type: 'success' });
         setSlides((prev) => prev.filter((s) => Number(s.slideNumber) !== currentSlideNumber));
         setMediaUrl('');
+        setMobileMediaUrl('');
+        setMobileMediaType('');
         setSubheading('');
         setHeading('');
         setDescription('');
@@ -490,15 +526,15 @@ export default function AdminHeroPage() {
                 </div>
 
                 <p className="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200/80 rounded-lg px-3 py-1.5 font-medium">
-                  <strong>Note:</strong>{' '}
+                  <strong>Desktop / Laptop Banner Note:</strong>{' '}
                   {mediaType === 'video'
-                    ? 'Recommended Video Size: 1920 × 640 px (3:1 Wide) or 1280 × 720 px (16:9 Landscape) — auto-fits Mobile uncropped & Laptop/Desktop full-width, MP4 / WebM format, max 60 MB (10–20 sec).'
-                    : 'Recommended Image Size: 1920 × 640 px (3:1 Wide Landscape — auto-fits Mobile uncropped & Tablet/Laptop/Desktop full-width; keep main visuals center/right-safe), JPG / PNG / WebP, max 5 MB.'}
+                    ? 'Recommended Video Size: 1600 × 450 px or 1920 × 540 px (~3.5:1 Wide) for balanced laptop/desktop height (no full-screen overflow). MP4 / WebM format, max 60 MB.'
+                    : 'Recommended Desktop/Laptop Image Size: 1600 × 450 px (or 1920 × 540 px, wide landscape so hero stays compact on laptops & aligned on desktops; keep key visuals center/right-safe). JPG / PNG / WebP, max 5 MB.'}
                 </p>
 
                 <div className="pt-1">
                   <label className="block font-semibold text-gray-500 text-[11px] mb-1">
-                    Or Direct Media URL / Path
+                    Or Direct Desktop/Laptop Media URL / Path
                   </label>
                   <input
                     type="text"
@@ -508,6 +544,53 @@ export default function AdminHeroPage() {
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-1 focus:ring-agri-gold"
                     required
                   />
+                </div>
+
+                {/* Optional Separate Mobile Hero Banner (~240 CSS px target) */}
+                <div className="pt-3 mt-2 border-t border-dashed border-agri-cream-dark space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block font-bold text-[#01422e]">
+                      Mobile Banner Image / Video (Optional Override)
+                    </label>
+                    {mobileMediaUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMediaUrl('');
+                          setMobileMediaType('');
+                        }}
+                        className="text-[11px] font-bold text-red-600 hover:underline cursor-pointer"
+                      >
+                        Remove Mobile Override
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <label className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-[#f5efe6]/70 hover:bg-[#f5efe6] border border-dashed border-[#d8cbb8] rounded-xl font-bold text-[#01422e] cursor-pointer transition">
+                      <Upload className="w-4 h-4 text-agri-gold-dark" />
+                      <span>{uploadingMobile ? 'Uploading Mobile Banner...' : 'Upload Separate Mobile Banner'}</span>
+                      <input
+                        type="file"
+                        accept="image/*,video/mp4,video/webm"
+                        onChange={handleMobileFileUpload}
+                        disabled={uploadingMobile}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={mobileMediaUrl}
+                    onChange={(e) => setMobileMediaUrl(e.target.value)}
+                    placeholder="Optional mobile banner URL (leave empty to auto-use Desktop/Laptop banner on mobile)"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-1 focus:ring-agri-gold"
+                  />
+
+                  <p className="text-[11px] text-emerald-900 bg-emerald-50/70 border border-emerald-200/80 rounded-lg px-3 py-1.5 font-medium">
+                    <strong>Mobile Note (~240 px Banner):</strong> Recommended Mobile Size: <strong>800 × 480 px</strong> or <strong>900 × 500 px</strong> (~5:3 landscape). Keep product &amp; key graphics right-aligned so headline/CTA stay clear inside the 240 px mobile hero.
+                  </p>
                 </div>
               </div>
 
@@ -626,7 +709,7 @@ export default function AdminHeroPage() {
                     <button
                       type="button"
                       onClick={() => setDeleteSlideConfirm(true)}
-                      disabled={saving || uploading || deletingSlide}
+                      disabled={saving || uploading || deletingSlide || uploadingMobile}
                       className="px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold rounded-2xl transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -637,7 +720,7 @@ export default function AdminHeroPage() {
                   {canEditHero && (
                     <button
                       type="submit"
-                      disabled={saving || uploading}
+                      disabled={saving || uploading || uploadingMobile}
                       className="px-7 py-3 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold rounded-2xl shadow-md hover:shadow-lg transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
                     >
                       <Save className="w-4 h-4" />

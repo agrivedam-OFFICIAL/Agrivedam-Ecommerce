@@ -15,6 +15,15 @@ const heroSlideSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  mobileMediaType: {
+    type: String,
+    enum: ['image', 'video', ''],
+    default: ''
+  },
+  mobileMediaUrl: {
+    type: String,
+    default: ''
+  },
   subheading: {
     type: String,
     default: '100% PURE & VEDIC CERTIFIED'
