@@ -77,6 +77,10 @@ export default function AdminHeroPage() {
     newArrivalsTitle: 'New Arrivals Fresh Harvest',
     newArrivalsSubtitle: 'Newly added organic essentials from our trusted farms.',
 
+    trendingTag: 'Trending Now',
+    trendingTitle: 'Trending Products',
+    trendingSubtitle: 'Popular organic staples currently trending across customer kitchens.',
+
     highDemandTag: 'Most Requested Batch',
     highDemandTitle: 'High Demand Products',
     highDemandSubtitle: 'Fast-moving organic staples loved and frequently restocked for Indian kitchens.',
@@ -148,53 +152,57 @@ export default function AdminHeroPage() {
       }
       if (offerRes && offerRes.success && offerRes.settings) {
         const s = offerRes.settings;
+        const pickVal = (val, fallback) => (val !== undefined && val !== null ? String(val).trim() : fallback);
         setHeadings(prev => ({
           ...prev,
-          homeIntroTag: s.homeIntroTag || prev.homeIntroTag,
-          homeIntroTitle: s.homeIntroTitle || prev.homeIntroTitle,
-          homeIntroSubtitle: s.homeIntroSubtitle || prev.homeIntroSubtitle,
-          categoriesTag: s.categoriesTag || prev.categoriesTag,
-          categoriesTitle: s.categoriesTitle || prev.categoriesTitle,
-          categoriesSubtitle: s.categoriesSubtitle || prev.categoriesSubtitle,
-          bestsellersTag: s.bestsellersTag || prev.bestsellersTag,
-          bestsellersTitle: !s.bestsellersTitle || s.bestsellersTitle === 'Featured Bestsellers' ? prev.bestsellersTitle : s.bestsellersTitle,
-          bestsellersSubtitle: s.bestsellersSubtitle || prev.bestsellersSubtitle,
-          bestSellingTag: s.bestSellingTag || prev.bestSellingTag,
-          bestSellingTitle: s.bestSellingTitle || prev.bestSellingTitle,
-          bestSellingSubtitle: s.bestSellingSubtitle || prev.bestSellingSubtitle,
-          usp1Title: !s.usp1Title || s.usp1Title === 'Bilona Churned' ? prev.usp1Title : s.usp1Title,
-          usp1Subtitle: !s.usp1Subtitle || s.usp1Subtitle === 'Wooden-bilora method' ? prev.usp1Subtitle : s.usp1Subtitle,
-          usp2Title: !s.usp2Title || s.usp2Title === 'Cold Stone-Milled' ? prev.usp2Title : s.usp2Title,
-          usp2Subtitle: !s.usp2Subtitle || s.usp2Subtitle === 'Retains bran & fibers' ? prev.usp2Subtitle : s.usp2Subtitle,
-          usp3Title: !s.usp3Title || s.usp3Title === 'Ahimsa Sourced' ? prev.usp3Title : s.usp3Title,
-          usp3Subtitle: !s.usp3Subtitle || s.usp3Subtitle === 'Cruelty-free native cows' ? prev.usp3Subtitle : s.usp3Subtitle,
-          usp4Title: !s.usp4Title || s.usp4Title === 'NABL Certified' ? prev.usp4Title : s.usp4Title,
-          usp4Subtitle: !s.usp4Subtitle || s.usp4Subtitle === 'Zero synthetic chemicals' ? prev.usp4Subtitle : s.usp4Subtitle,
-          videoReviewsTag: s.videoReviewsTag || prev.videoReviewsTag,
-          videoReviewsTitle: s.videoReviewsTitle || prev.videoReviewsTitle,
-          videoReviewsSubtitle: s.videoReviewsSubtitle || prev.videoReviewsSubtitle,
-          newArrivalsTag: s.newArrivalsTag || prev.newArrivalsTag,
-          newArrivalsTitle: s.newArrivalsTitle || prev.newArrivalsTitle,
-          newArrivalsSubtitle: s.newArrivalsSubtitle || prev.newArrivalsSubtitle,
-          highDemandTag: s.highDemandTag || prev.highDemandTag,
-          highDemandTitle: s.highDemandTitle || prev.highDemandTitle,
-          highDemandSubtitle: s.highDemandSubtitle || prev.highDemandSubtitle,
-          comboOffersTag: s.comboOffersTag || prev.comboOffersTag,
-          comboOffersTitle: s.comboOffersTitle || prev.comboOffersTitle,
-          comboOffersSubtitle: s.comboOffersSubtitle || prev.comboOffersSubtitle,
-          onlyForYouTag: s.onlyForYouTag || prev.onlyForYouTag,
-          onlyForYouTitle: s.onlyForYouTitle || prev.onlyForYouTitle,
-          onlyForYouSubtitle: s.onlyForYouSubtitle || prev.onlyForYouSubtitle,
-          knowYourFarmsTag: s.knowYourFarmsTag || prev.knowYourFarmsTag,
-          knowYourFarmsTitle: s.knowYourFarmsTitle || prev.knowYourFarmsTitle,
-          knowYourFarmsSubtitle: s.knowYourFarmsSubtitle || prev.knowYourFarmsSubtitle,
-          customerReviewsTag: s.customerReviewsTag || prev.customerReviewsTag,
-          customerReviewsTitle: s.customerReviewsTitle || prev.customerReviewsTitle,
-          customerReviewsSubtitle: s.customerReviewsSubtitle || prev.customerReviewsSubtitle,
-          productsPageTag: s.productsPageTag || prev.productsPageTag,
-          productsPageTitle: s.productsPageTitle || prev.productsPageTitle,
-          categoriesPageTag: s.categoriesPageTag || prev.categoriesPageTag,
-          categoriesPageTitle: s.categoriesPageTitle || prev.categoriesPageTitle,
+          homeIntroTag: pickVal(s.homeIntroTag, prev.homeIntroTag),
+          homeIntroTitle: pickVal(s.homeIntroTitle, prev.homeIntroTitle),
+          homeIntroSubtitle: pickVal(s.homeIntroSubtitle, prev.homeIntroSubtitle),
+          categoriesTag: pickVal(s.categoriesTag, prev.categoriesTag),
+          categoriesTitle: pickVal(s.categoriesTitle, prev.categoriesTitle),
+          categoriesSubtitle: pickVal(s.categoriesSubtitle, prev.categoriesSubtitle),
+          bestsellersTag: pickVal(s.bestsellersTag, prev.bestsellersTag),
+          bestsellersTitle: s.bestsellersTitle === 'Featured Bestsellers' ? prev.bestsellersTitle : pickVal(s.bestsellersTitle, prev.bestsellersTitle),
+          bestsellersSubtitle: pickVal(s.bestsellersSubtitle, prev.bestsellersSubtitle),
+          bestSellingTag: pickVal(s.bestSellingTag, prev.bestSellingTag),
+          bestSellingTitle: pickVal(s.bestSellingTitle, prev.bestSellingTitle),
+          bestSellingSubtitle: pickVal(s.bestSellingSubtitle, prev.bestSellingSubtitle),
+          usp1Title: s.usp1Title === 'Bilona Churned' ? prev.usp1Title : pickVal(s.usp1Title, prev.usp1Title),
+          usp1Subtitle: s.usp1Subtitle === 'Wooden-bilora method' ? prev.usp1Subtitle : pickVal(s.usp1Subtitle, prev.usp1Subtitle),
+          usp2Title: s.usp2Title === 'Cold Stone-Milled' ? prev.usp2Title : pickVal(s.usp2Title, prev.usp2Title),
+          usp2Subtitle: s.usp2Subtitle === 'Retains bran & fibers' ? prev.usp2Subtitle : pickVal(s.usp2Subtitle, prev.usp2Subtitle),
+          usp3Title: s.usp3Title === 'Ahimsa Sourced' ? prev.usp3Title : pickVal(s.usp3Title, prev.usp3Title),
+          usp3Subtitle: s.usp3Subtitle === 'Cruelty-free native cows' ? prev.usp3Subtitle : pickVal(s.usp3Subtitle, prev.usp3Subtitle),
+          usp4Title: s.usp4Title === 'NABL Certified' ? prev.usp4Title : pickVal(s.usp4Title, prev.usp4Title),
+          usp4Subtitle: s.usp4Subtitle === 'Zero synthetic chemicals' ? prev.usp4Subtitle : pickVal(s.usp4Subtitle, prev.usp4Subtitle),
+          videoReviewsTag: pickVal(s.videoReviewsTag, prev.videoReviewsTag),
+          videoReviewsTitle: pickVal(s.videoReviewsTitle, prev.videoReviewsTitle),
+          videoReviewsSubtitle: pickVal(s.videoReviewsSubtitle, prev.videoReviewsSubtitle),
+          newArrivalsTag: pickVal(s.newArrivalsTag, prev.newArrivalsTag),
+          newArrivalsTitle: pickVal(s.newArrivalsTitle, prev.newArrivalsTitle),
+          newArrivalsSubtitle: pickVal(s.newArrivalsSubtitle, prev.newArrivalsSubtitle),
+          trendingTag: pickVal(s.trendingTag, prev.trendingTag),
+          trendingTitle: pickVal(s.trendingTitle, prev.trendingTitle),
+          trendingSubtitle: pickVal(s.trendingSubtitle, prev.trendingSubtitle),
+          highDemandTag: pickVal(s.highDemandTag, prev.highDemandTag),
+          highDemandTitle: pickVal(s.highDemandTitle, prev.highDemandTitle),
+          highDemandSubtitle: pickVal(s.highDemandSubtitle, prev.highDemandSubtitle),
+          comboOffersTag: pickVal(s.comboOffersTag, prev.comboOffersTag),
+          comboOffersTitle: pickVal(s.comboOffersTitle, prev.comboOffersTitle),
+          comboOffersSubtitle: pickVal(s.comboOffersSubtitle, prev.comboOffersSubtitle),
+          onlyForYouTag: pickVal(s.onlyForYouTag, prev.onlyForYouTag),
+          onlyForYouTitle: pickVal(s.onlyForYouTitle, prev.onlyForYouTitle),
+          onlyForYouSubtitle: pickVal(s.onlyForYouSubtitle, prev.onlyForYouSubtitle),
+          knowYourFarmsTag: pickVal(s.knowYourFarmsTag, prev.knowYourFarmsTag),
+          knowYourFarmsTitle: pickVal(s.knowYourFarmsTitle, prev.knowYourFarmsTitle),
+          knowYourFarmsSubtitle: pickVal(s.knowYourFarmsSubtitle, prev.knowYourFarmsSubtitle),
+          customerReviewsTag: pickVal(s.customerReviewsTag, prev.customerReviewsTag),
+          customerReviewsTitle: pickVal(s.customerReviewsTitle, prev.customerReviewsTitle),
+          customerReviewsSubtitle: pickVal(s.customerReviewsSubtitle, prev.customerReviewsSubtitle),
+          productsPageTag: pickVal(s.productsPageTag, prev.productsPageTag),
+          productsPageTitle: pickVal(s.productsPageTitle, prev.productsPageTitle),
+          categoriesPageTag: pickVal(s.categoriesPageTag, prev.categoriesPageTag),
+          categoriesPageTitle: pickVal(s.categoriesPageTitle, prev.categoriesPageTitle),
         }));
       }
       if (heroRes.success && heroRes.slides && heroRes.slides.length > 0) {
@@ -213,7 +221,11 @@ export default function AdminHeroPage() {
     try {
       setSavingHeadings(true);
       setFeedback({ text: '', type: '' });
-      const res = await api.updateOfferSettings(headings);
+      const cleanedHeadings = Object.fromEntries(
+        Object.entries(headings).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])
+      );
+      setHeadings(cleanedHeadings);
+      const res = await api.updateOfferSettings(cleanedHeadings);
       if (res && res.success) {
         setFeedback({ text: 'Homepage section headings updated successfully!', type: 'success' });
       } else {
@@ -819,7 +831,7 @@ export default function AdminHeroPage() {
                   Homepage Section Headings, Tags &amp; Subtitles
                 </h3>
                 <p className="text-xs text-gray-500 mt-1">
-                  Customize the headings and description lines displayed above each product showcase section on the customer homepage.
+                  Customize the headings and description lines displayed above each product showcase section on the customer homepage. Leave any Tag / Title / Subtitle empty to hide that badge or line completely on the storefront.
                 </p>
               </div>
 
@@ -1150,7 +1162,7 @@ export default function AdminHeroPage() {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
                 <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
-                  Section 3: {!headings.newArrivalsTitle || headings.newArrivalsTitle === 'New Arrivals Fresh Harvest' ? 'New Arrival' : headings.newArrivalsTitle}
+                  Section 3: {headings.newArrivalsTitle === 'New Arrivals Fresh Harvest' ? 'New Arrival' : (headings.newArrivalsTitle || 'New Arrival (Hidden Heading)')}
                 </h4>
               </div>
 
@@ -1161,7 +1173,7 @@ export default function AdminHeroPage() {
                     type="text"
                     value={headings.newArrivalsTag}
                     onChange={(e) => setHeadings(prev => ({ ...prev, newArrivalsTag: e.target.value }))}
-                    placeholder="e.g. Fresh Harvest Batch"
+                    placeholder="e.g. Fresh Harvest Batch (leave empty to hide)"
                     className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
                   />
                 </div>
@@ -1172,7 +1184,7 @@ export default function AdminHeroPage() {
                     type="text"
                     value={headings.newArrivalsTitle}
                     onChange={(e) => setHeadings(prev => ({ ...prev, newArrivalsTitle: e.target.value }))}
-                    placeholder="e.g. New Harvest &amp; New Arrivals"
+                    placeholder="e.g. New Arrival (leave empty to hide)"
                     className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
                   />
                 </div>
@@ -1184,18 +1196,63 @@ export default function AdminHeroPage() {
                   type="text"
                   value={headings.newArrivalsSubtitle}
                   onChange={(e) => setHeadings(prev => ({ ...prev, newArrivalsSubtitle: e.target.value }))}
-                  placeholder="e.g. Newly added organic essentials from our trusted farms."
+                  placeholder="e.g. Newly added organic essentials from our trusted farms (leave empty to hide)"
                   className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
                 />
               </div>
             </div>
 
-            {/* Section: High Demand Products (Below New Arrival) */}
+            {/* Section: Trending Products (Below New Arrival) */}
+            <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
+                <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
+                  Section: {headings.trendingTitle || 'Trending Products'} (Below {headings.newArrivalsTitle === 'New Arrivals Fresh Harvest' ? 'New Arrival' : (headings.newArrivalsTitle || 'New Arrival')})
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tag / Badge Line</label>
+                  <input
+                    type="text"
+                    value={headings.trendingTag}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, trendingTag: e.target.value }))}
+                    placeholder="e.g. Trending Now (leave empty to hide)"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Main Section Title</label>
+                  <input
+                    type="text"
+                    value={headings.trendingTitle}
+                    onChange={(e) => setHeadings(prev => ({ ...prev, trendingTitle: e.target.value }))}
+                    placeholder="e.g. Trending Products (leave empty to hide)"
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Subtitle / Description Line</label>
+                <input
+                  type="text"
+                  value={headings.trendingSubtitle}
+                  onChange={(e) => setHeadings(prev => ({ ...prev, trendingSubtitle: e.target.value }))}
+                  placeholder="e.g. Popular organic staples currently trending across customer kitchens (leave empty to hide)"
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Section: High Demand Products (Below Trending Products) */}
             <div className="p-5 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-4">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-orange-500" />
                 <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wide">
-                  Section: {headings.highDemandTitle || 'High Demand Products'} (Below {!headings.newArrivalsTitle || headings.newArrivalsTitle === 'New Arrivals Fresh Harvest' ? 'New Arrival' : headings.newArrivalsTitle})
+                  Section: {headings.highDemandTitle || 'High Demand Products'} (Below {headings.trendingTitle || 'Trending Products'})
                 </h4>
               </div>
 

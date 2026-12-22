@@ -7,6 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { api } from '../lib/api';
+import { toggleVoiceRecognition } from '../lib/voiceSearch';
 import {
   Search,
   ShoppingCart,
@@ -136,6 +137,25 @@ export default function Navbar() {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [allProducts, setAllProducts] = useState([]);
   const [searchFocused, setSearchFocused] = useState(false);
+  const [isVoiceListening, setIsVoiceListening] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState('');
+  const voiceRecognitionRef = useRef(null);
+
+  useEffect(() => {
+    if (!voiceNotice || isVoiceListening) return;
+    const t = setTimeout(() => setVoiceNotice(''), 4500);
+    return () => clearTimeout(t);
+  }, [voiceNotice, isVoiceListening]);
+
+  useEffect(() => {
+    return () => {
+      if (voiceRecognitionRef.current) {
+        try {
+          voiceRecognitionRef.current.abort();
+        } catch (_) {}
+      }
+    };
+  }, []);
   const [topOffer, setTopOffer] = useState({
     topStripText: '100% Traditional Bilona Ghee, Stone-ground Flour & Spices',
     freeDeliveryText: 'Free Delivery over ₹999'
@@ -243,21 +263,21 @@ export default function Navbar() {
   };
 
   const handleVoiceSearch = () => {
-    if (typeof window === 'undefined') return;
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
-    try {
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'en-IN';
-      recognition.onresult = (event) => {
-        const spoken = event.results?.[0]?.[0]?.transcript || '';
-        if (spoken.trim()) {
-          setSearchQuery(spoken.trim());
-          router.push(`/products?search=${encodeURIComponent(spoken.trim())}`);
-        }
-      };
-      recognition.start();
-    } catch (e) {}
+    toggleVoiceRecognition({
+      recognitionRef: voiceRecognitionRef,
+      isListening: isVoiceListening,
+      setIsListening: setIsVoiceListening,
+      setVoiceNotice,
+      onTranscript: (text) => setSearchQuery(text),
+      onFinal: (finalText) => {
+        setSearchQuery(finalText);
+        setMobileMenuOpen(false);
+        setMobileSearchOpen(false);
+        setTabletSearchOpen(false);
+        setSearchFocused(false);
+        router.push(`/products?search=${encodeURIComponent(finalText)}`);
+      },
+    });
   };
 
   const defaultUserAddr = useMemo(() => {
@@ -582,30 +602,46 @@ export default function Navbar() {
               {tabletSearchOpen ? <X className="w-5 h-5" /> : <Search className="w-5 h-5" />}
             </button>
 
-            {/* Search Bar with Instant Live Results (Inline from 1024px+ / lg+) */}
+            {/* Search Bar with Instant Live Results + Voice Search (Inline from 1024px+ / lg+) */}
             <div className="relative hidden lg:block order-first flex-shrink-0">
-              <form onSubmit={handleSearchSubmit} className="relative">
+              <form onSubmit={handleSearchSubmit} className="relative flex items-center">
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onFocus={() => setSearchFocused(true)}
                   placeholder="search ghee,aata"
-                  className="w-36 focus:w-44 xl:w-60 xl:focus:w-60 pl-7 xl:pl-8 pr-6 xl:pr-7 py-1.5 xl:py-2 text-xs bg-agri-cream/30 hover:bg-agri-cream/50 focus:bg-white border border-agri-cream-dark rounded-full focus:outline-none focus:ring-1 focus:ring-agri-gold transition-all text-gray-800 placeholder-gray-400"
+                  className="w-40 focus:w-48 xl:w-64 xl:focus:w-64 pl-7 xl:pl-8 pr-12 xl:pr-14 py-1.5 xl:py-2 text-xs bg-agri-cream/30 hover:bg-agri-cream/50 focus:bg-white border border-agri-cream-dark rounded-full focus:outline-none focus:ring-1 focus:ring-agri-gold transition-all text-gray-800 placeholder-gray-400"
                 />
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 xl:top-2.5 text-agri-green/60" />
-                {searchQuery && (
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-agri-green/60 pointer-events-none" />
+                <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setSearchFocused(false);
+                      }}
+                      className="p-1 text-gray-400 hover:text-gray-600 cursor-pointer"
+                      aria-label="Clear search"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setSearchFocused(false);
-                    }}
-                    className="absolute right-2.5 top-2.5 text-gray-400 hover:text-gray-600"
+                    onClick={handleVoiceSearch}
+                    title={isVoiceListening ? 'Listening... Click to stop' : 'Voice Search'}
+                    aria-label="Voice search"
+                    className={`p-1 rounded-full transition cursor-pointer ${
+                      isVoiceListening
+                        ? 'text-red-600 bg-red-50 ring-1 ring-red-300 animate-pulse'
+                        : 'text-[#01422e]/75 hover:text-[#01422e] hover:bg-agri-cream/60'
+                    }`}
                   >
-                    <X className="w-3 h-3" />
+                    <Mic className="w-3.5 h-3.5" />
                   </button>
-                )}
+                </div>
               </form>
 
               {/* Instant Live Search Results Popup */}
@@ -794,18 +830,33 @@ export default function Navbar() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search for organic foods (e.g. ghee, atta, dal...)"
-                className="w-full pl-2.5 pr-9 py-2 text-xs bg-transparent rounded-full focus:outline-none text-gray-800 placeholder-gray-500"
+                className="w-full pl-2.5 pr-16 py-2 text-xs bg-transparent rounded-full focus:outline-none text-gray-800 placeholder-gray-500"
               />
-              {searchQuery && (
+              <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="p-1 text-gray-400 hover:text-gray-600 cursor-pointer"
+                    aria-label="Clear search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-3 text-gray-400 hover:text-gray-600 cursor-pointer"
-                  aria-label="Clear search"
+                  onClick={handleVoiceSearch}
+                  title={isVoiceListening ? 'Listening... Click to stop' : 'Voice Search'}
+                  aria-label="Voice search"
+                  className={`p-1.5 rounded-full transition cursor-pointer ${
+                    isVoiceListening
+                      ? 'text-red-600 bg-red-50 ring-1 ring-red-300 animate-pulse'
+                      : 'text-[#01422e] hover:bg-[#f5efe6]'
+                  }`}
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <Mic className="w-4 h-4" />
                 </button>
-              )}
+              </div>
             </form>
 
             {searchQuery.trim() && (
@@ -891,25 +942,29 @@ export default function Navbar() {
               placeholder="Search for organic foods (e.g. ghee, atta, dal...)"
               className="w-full pl-2.5 pr-2 py-2 text-xs bg-transparent rounded-full focus:outline-none text-gray-800 placeholder-gray-500"
             />
-            {searchQuery ? (
+            {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="p-2 pr-3 text-gray-400 hover:text-gray-600"
+                className="p-2 text-gray-400 hover:text-gray-600 flex-shrink-0"
                 aria-label="Clear search"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleVoiceSearch}
-                className="pl-2.5 pr-3.5 py-1.5 border-l border-gray-200 text-[#1f2937] hover:text-[#01422e] flex-shrink-0"
-                aria-label="Voice search"
-              >
-                <Mic className="w-4 h-4" />
-              </button>
             )}
+            <button
+              type="button"
+              onClick={handleVoiceSearch}
+              title={isVoiceListening ? 'Listening... Tap to stop' : 'Voice Search'}
+              className={`pl-2.5 pr-3.5 py-1.5 border-l border-gray-200 flex-shrink-0 rounded-r-full transition cursor-pointer ${
+                isVoiceListening
+                  ? 'text-red-600 bg-red-50 animate-pulse'
+                  : 'text-[#1f2937] hover:text-[#01422e]'
+              }`}
+              aria-label="Voice search"
+            >
+              <Mic className="w-4 h-4" />
+            </button>
           </form>
 
           {/* Mobile Instant Live Search Dropdown */}
@@ -945,6 +1000,34 @@ export default function Navbar() {
             </div>
           )}
         </div>
+
+        {/* Live Voice Search Status Notice (Shown across Mobile, Tablet, Laptop & Desktop when mic is active or blocked) */}
+        {voiceNotice && (
+          <div className="pb-2 pt-0.5 flex items-center justify-center">
+            <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-bold shadow-xs border ${
+              isVoiceListening
+                ? 'bg-emerald-50 text-[#01422e] border-emerald-300'
+                : 'bg-amber-50 text-amber-900 border-amber-300'
+            }`}>
+              <Mic className={`w-3.5 h-3.5 flex-shrink-0 ${isVoiceListening ? 'text-red-600 animate-pulse' : 'text-amber-700'}`} />
+              <span>{voiceNotice}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isVoiceListening && voiceRecognitionRef.current) {
+                    try { voiceRecognitionRef.current.stop(); } catch (_) {}
+                  }
+                  setIsVoiceListening(false);
+                  setVoiceNotice('');
+                }}
+                className="ml-1 text-gray-500 hover:text-gray-800 cursor-pointer"
+                aria-label="Dismiss voice notice"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          </div>
+        )}
 
       </div>
     </header>

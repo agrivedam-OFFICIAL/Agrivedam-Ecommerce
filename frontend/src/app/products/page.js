@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import ProductCard from '../../components/ProductCard';
 import { api } from '../../lib/api';
-import { Filter, SlidersHorizontal, Search, RefreshCw, Sparkles, X, ChevronRight } from 'lucide-react';
+import { toggleVoiceRecognition } from '../../lib/voiceSearch';
+import { Filter, SlidersHorizontal, Search, RefreshCw, Sparkles, X, ChevronRight, Mic } from 'lucide-react';
 
 function ProductsCatalogContent() {
   const router = useRouter();
@@ -18,6 +19,7 @@ function ProductsCatalogContent() {
   const sectionParam = searchParams.get('section') || '';
   const isBestsellerFilter = bestsellerParam === 'true' || bestsellerParam === '1' || sectionParam === 'bestseller';
   const isNewArrivalFilter = sectionParam === 'new_arrival' || sectionParam === 'new';
+  const isTrendingFilter = sectionParam === 'trending';
   const isHighDemandFilter = sectionParam === 'high_demand';
   const isFeaturedFilter = sectionParam === 'featured';
 
@@ -28,12 +30,45 @@ function ProductsCatalogContent() {
   const [searchTerm, setSearchTerm] = useState(searchParam);
   const [sortBy, setSortBy] = useState('featured');
   const [loading, setLoading] = useState(true);
+  const [isVoiceListening, setIsVoiceListening] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState('');
+  const voiceRecognitionRef = useRef(null);
+
+  useEffect(() => {
+    if (!voiceNotice || isVoiceListening) return;
+    const t = setTimeout(() => setVoiceNotice(''), 4500);
+    return () => clearTimeout(t);
+  }, [voiceNotice, isVoiceListening]);
+
+  useEffect(() => {
+    return () => {
+      if (voiceRecognitionRef.current) {
+        try {
+          voiceRecognitionRef.current.abort();
+        } catch (_) {}
+      }
+    };
+  }, []);
+
+  const handleCatalogVoiceSearch = () => {
+    toggleVoiceRecognition({
+      recognitionRef: voiceRecognitionRef,
+      isListening: isVoiceListening,
+      setIsListening: setIsVoiceListening,
+      setVoiceNotice,
+      onTranscript: (text) => setSearchTerm(text),
+      onFinal: (finalText) => {
+        setSearchTerm(finalText);
+      },
+    });
+  };
   const [pageHeadings, setPageHeadings] = useState({
     productsPageTag: 'All Natural Certified',
     productsPageTitle: 'Our Pure Ayurvedic Pantry',
     featuredTitle: 'Featured Products',
     bestSellingTitle: 'Best Selling Products',
-    newArrivalsTitle: 'New Arrivals Fresh Harvest',
+    newArrivalsTitle: 'New Arrival',
+    trendingTitle: 'Trending Products',
     highDemandTitle: 'High Demand Products'
   });
 
@@ -69,14 +104,16 @@ function ProductsCatalogContent() {
         if (catRes.success) setCategories((catRes.categories || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
         if (offerRes && offerRes.success && offerRes.settings) {
           const s = offerRes.settings;
+          const pickSetting = (val, fallback) => (val !== undefined && val !== null ? String(val).trim() : fallback);
           setPageHeadings(prev => ({
             ...prev,
-            productsPageTag: s.productsPageTag || prev.productsPageTag,
-            productsPageTitle: s.productsPageTitle || prev.productsPageTitle,
-            featuredTitle: !s.bestsellersTitle || s.bestsellersTitle === 'Featured Bestsellers' ? prev.featuredTitle : s.bestsellersTitle,
-            bestSellingTitle: s.bestSellingTitle || prev.bestSellingTitle,
-            newArrivalsTitle: s.newArrivalsTitle || prev.newArrivalsTitle,
-            highDemandTitle: s.highDemandTitle || prev.highDemandTitle
+            productsPageTag: pickSetting(s.productsPageTag, prev.productsPageTag),
+            productsPageTitle: pickSetting(s.productsPageTitle, prev.productsPageTitle),
+            featuredTitle: s.bestsellersTitle === 'Featured Bestsellers' ? prev.featuredTitle : pickSetting(s.bestsellersTitle, prev.featuredTitle),
+            bestSellingTitle: pickSetting(s.bestSellingTitle, prev.bestSellingTitle),
+            newArrivalsTitle: s.newArrivalsTitle === 'New Arrivals Fresh Harvest' ? prev.newArrivalsTitle : pickSetting(s.newArrivalsTitle, prev.newArrivalsTitle),
+            trendingTitle: pickSetting(s.trendingTitle, prev.trendingTitle),
+            highDemandTitle: pickSetting(s.highDemandTitle, prev.highDemandTitle)
           }));
         }
       } catch (err) {
@@ -219,9 +256,11 @@ function ProductsCatalogContent() {
         ? (p.section === 'bestseller' || p.section === 'both' || ((!p.section || p.section === 'standard') && Boolean(p.isBestseller || p.isTopRated || p.salesCount > 0 || (p.badge && p.badge.toUpperCase().includes('BESTSELLER')))))
         : isNewArrivalFilter
           ? (p.section === 'new_arrival' || p.section === 'new' || p.section === 'both' || ((!p.section || p.section === 'standard') && Boolean(p.isNewArrival)))
-          : isHighDemandFilter
-            ? (p.section === 'high_demand' || p.section === 'both' || ((!p.section || p.section === 'standard') && Boolean(p.isHighDemand)))
-            : true;
+          : isTrendingFilter
+            ? (p.section === 'trending' || p.section === 'both' || ((!p.section || p.section === 'standard') && Boolean(p.isTrending)))
+            : isHighDemandFilter
+              ? (p.section === 'high_demand' || p.section === 'both' || ((!p.section || p.section === 'standard') && Boolean(p.isHighDemand)))
+              : true;
 
     if (!searchTerm || !searchTerm.trim()) return matchesCategory && matchesSubCategory && matchesSpecialSection;
 
@@ -252,16 +291,22 @@ function ProductsCatalogContent() {
     <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12 py-6 sm:py-8">
       
       {/* Compact Sleek Category Banner (Reduced Height per request) */}
+      {(selectedCategory || isFeaturedFilter || isBestsellerFilter || isNewArrivalFilter || isTrendingFilter || isHighDemandFilter || pageHeadings.productsPageTag || pageHeadings.productsPageTitle) && (
       <div className="bg-[#01422e] text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 mb-6 relative overflow-hidden shadow-md border border-[#dfcbba]/30">
         <div className="relative z-10 max-w-2xl">
-          <span className="text-[10px] font-bold text-agri-gold uppercase tracking-widest bg-white/10 px-3 py-0.5 rounded-full inline-block">
-            {pageHeadings.productsPageTag || 'All Natural Certified'}
-          </span>
-          <h1 className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold mt-1 text-white">
-            {selectedCategory || (isFeaturedFilter ? (pageHeadings.featuredTitle || 'Featured Products') : isBestsellerFilter ? (pageHeadings.bestSellingTitle || 'Best Selling Products') : isNewArrivalFilter ? (pageHeadings.newArrivalsTitle || 'New Arrivals Fresh Harvest') : isHighDemandFilter ? (pageHeadings.highDemandTitle || 'High Demand Products') : (pageHeadings.productsPageTitle || 'Our Pure Ayurvedic Pantry'))}
-          </h1>
+          {pageHeadings.productsPageTag && (
+            <span className="text-[10px] font-bold text-agri-gold uppercase tracking-widest bg-white/10 px-3 py-0.5 rounded-full inline-block mb-1">
+              {pageHeadings.productsPageTag}
+            </span>
+          )}
+          {(selectedCategory || isFeaturedFilter || isBestsellerFilter || isNewArrivalFilter || isTrendingFilter || isHighDemandFilter || pageHeadings.productsPageTitle) && (
+            <h1 className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold text-white">
+              {selectedCategory || (isFeaturedFilter ? (pageHeadings.featuredTitle || 'Featured Products') : isBestsellerFilter ? (pageHeadings.bestSellingTitle || 'Best Selling Products') : isNewArrivalFilter ? (pageHeadings.newArrivalsTitle || 'New Arrival') : isTrendingFilter ? (pageHeadings.trendingTitle || 'Trending Products') : isHighDemandFilter ? (pageHeadings.highDemandTitle || 'High Demand Products') : pageHeadings.productsPageTitle)}
+            </h1>
+          )}
         </div>
       </div>
+      )}
 
       {/* Subcategory Varieties Bar (e.g. 8 Types of Aata) */}
       {selectedCategory && availableSubcategories.length > 0 && (
@@ -347,12 +392,12 @@ function ProductsCatalogContent() {
         {/* Left Side: Category Title / All Products Title with Item Count */}
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-serif font-bold text-sm sm:text-base text-[#01422e]">
-            {selectedCategory || (isFeaturedFilter ? (pageHeadings.featuredTitle || 'Featured Products') : isBestsellerFilter ? (pageHeadings.bestSellingTitle || 'Best Selling Products') : isNewArrivalFilter ? (pageHeadings.newArrivalsTitle || 'New Arrivals Fresh Harvest') : 'All Products')}
+            {selectedCategory || (isFeaturedFilter ? (pageHeadings.featuredTitle || 'Featured Products') : isBestsellerFilter ? (pageHeadings.bestSellingTitle || 'Best Selling Products') : isNewArrivalFilter ? (pageHeadings.newArrivalsTitle || 'New Arrival') : isTrendingFilter ? (pageHeadings.trendingTitle || 'Trending Products') : isHighDemandFilter ? (pageHeadings.highDemandTitle || 'High Demand Products') : 'All Products')}
           </span>
           <span className="text-[10px] sm:text-xs text-gray-500 bg-agri-cream/60 px-2 py-0.5 rounded-full font-medium">
             {sorted.length} {sorted.length === 1 ? 'item' : 'items'}
           </span>
-          {(isFeaturedFilter || isBestsellerFilter || isNewArrivalFilter) && (
+          {(isFeaturedFilter || isBestsellerFilter || isNewArrivalFilter || isTrendingFilter || isHighDemandFilter) && (
             <button
               type="button"
               onClick={handleClearCategory}
@@ -365,25 +410,41 @@ function ProductsCatalogContent() {
 
         {/* Right Sort & Search */}
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap sm:flex-nowrap">
-          {/* Quick Search */}
-          <div className="relative flex-1 sm:w-56 md:w-64 min-w-[140px]">
+          {/* Quick Search + Voice Search */}
+          <div className="relative flex-1 sm:w-56 md:w-64 min-w-[160px]">
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search products..."
-              className="w-full pl-8 pr-7 py-1.5 text-[11px] sm:text-xs bg-agri-cream/20 border border-agri-cream-dark rounded-xl focus:outline-hidden focus:ring-1 focus:ring-[#01422e]"
+              className="w-full pl-8 pr-12 py-1.5 text-[11px] sm:text-xs bg-agri-cream/20 border border-agri-cream-dark rounded-xl focus:outline-hidden focus:ring-1 focus:ring-[#01422e]"
             />
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-gray-400" />
-            {searchTerm && (
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="p-0.5 text-[10px] text-gray-400 hover:text-gray-600 cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  ✕
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setSearchTerm('')}
-                className="absolute right-2 top-2 text-[10px] text-gray-400 hover:text-gray-600 cursor-pointer"
+                onClick={handleCatalogVoiceSearch}
+                title={isVoiceListening ? 'Listening... Click to stop' : 'Voice Search'}
+                aria-label="Voice search"
+                className={`p-1 rounded-full transition cursor-pointer ${
+                  isVoiceListening
+                    ? 'text-red-600 bg-red-50 ring-1 ring-red-300 animate-pulse'
+                    : 'text-[#01422e]/80 hover:text-[#01422e] hover:bg-agri-cream/50'
+                }`}
               >
-                ✕
+                <Mic className="w-3.5 h-3.5" />
               </button>
-            )}
+            </div>
           </div>
 
           {/* Sort Dropdown */}
@@ -403,6 +464,19 @@ function ProductsCatalogContent() {
         </div>
 
       </div>
+
+      {voiceNotice && (
+        <div className="mb-4 flex items-center justify-end">
+          <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-bold border shadow-2xs ${
+            isVoiceListening
+              ? 'bg-emerald-50 text-[#01422e] border-emerald-300'
+              : 'bg-amber-50 text-amber-900 border-amber-300'
+          }`}>
+            <Mic className={`w-3.5 h-3.5 ${isVoiceListening ? 'text-red-600 animate-pulse' : 'text-amber-700'}`} />
+            <span>{voiceNotice}</span>
+          </div>
+        </div>
+      )}
 
       {/* Product Grid */}
       {loading ? (

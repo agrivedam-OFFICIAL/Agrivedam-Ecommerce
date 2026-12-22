@@ -429,8 +429,8 @@ export function AuthProvider({ children }) {
     return { success: false, message: res?.message || 'Admin Dashboard registration failed' };
   };
 
-  const forgotPassword = async (email) => {
-    return await api.forgotPassword(email);
+  const forgotPassword = async (emailOrPayload) => {
+    return await api.forgotPassword(emailOrPayload);
   };
 
   const verifyOtpLogin = async ({ email, otp }) => {
@@ -541,13 +541,13 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // OTP Login & Registration Methods (Email OTP Only)
-  const sendLoginOtp = async ({ identifier }) => {
-    return await api.sendLoginOtp({ identifier, type: 'email' });
+  // OTP Login & Registration Methods (Supports Email OTP & SMS OTP)
+  const sendLoginOtp = async ({ identifier, type = 'email' }) => {
+    return await api.sendLoginOtp({ identifier, type });
   };
 
-  const verifyLoginOtp = async ({ identifier, otp }) => {
-    const res = await api.verifyLoginOtp({ identifier, otp, type: 'email' });
+  const verifyLoginOtp = async ({ identifier, otp, type = 'email' }) => {
+    const res = await api.verifyLoginOtp({ identifier, otp, type });
     if (res && res.success && res.token && res.user) {
       const userData = res.user?._doc || res.user;
       setCookie('agrivedam_token', res.token);
@@ -563,8 +563,8 @@ export function AuthProvider({ children }) {
     return { success: false, message: res?.message || 'OTP verification failed' };
   };
 
-  const sendRegisterOtp = async ({ identifier }) => {
-    return await api.sendRegisterOtp({ identifier, type: 'email' });
+  const sendRegisterOtp = async (payload) => {
+    return await api.sendRegisterOtp(payload);
   };
 
   const registerWithOtp = async (userData) => {

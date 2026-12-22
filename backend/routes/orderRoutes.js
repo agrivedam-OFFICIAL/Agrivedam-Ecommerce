@@ -6,6 +6,7 @@ const { protect, adminOnly, headOnly, requirePermission } = require('../middlewa
 const { hasEffectivePermission } = require('../utils/rbac');
 const { createRazorpayOrder, verifyRazorpaySignature } = require('../services/razorpayService');
 const { validateAndCalculateCoupon, incrementCouponUsage } = require('../utils/couponHelper');
+const { verifyJaipurPincodeLive } = require('../utils/jaipurPincode');
 
 // @route POST /api/orders (Create order)
 router.post('/', protect, async (req, res) => {
@@ -29,6 +30,15 @@ router.post('/', protect, async (req, res) => {
 
     if (!items || !items.length || !customerDetails || totalAmount === undefined || totalAmount === null) {
       return res.status(400).json({ success: false, message: 'Invalid order parameters.' });
+    }
+
+    // Enforce Jaipur district pincode restriction
+    const pincodeCheck = await verifyJaipurPincodeLive(customerDetails?.address?.pincode);
+    if (!pincodeCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        message: pincodeCheck.message || 'Delivery available only in Jaipur'
+      });
     }
 
     // Server-side safeguard: Online orders with payable balance must carry a verified Razorpay signature
@@ -202,6 +212,16 @@ router.post('/', protect, async (req, res) => {
 router.post('/razorpay/create-order', protect, async (req, res) => {
   try {
     const { amount, currency = 'INR', receipt, notes } = req.body;
+    const reqPin = req.body?.pincode || notes?.pincode;
+    if (reqPin) {
+      const pincodeCheck = await verifyJaipurPincodeLive(reqPin);
+      if (!pincodeCheck.valid) {
+        return res.status(400).json({
+          success: false,
+          message: pincodeCheck.message || 'Delivery available only in Jaipur'
+        });
+      }
+    }
     const result = await createRazorpayOrder({ amount, currency, receipt, notes });
     return res.status(result.status).json(result.body);
   } catch (error) {

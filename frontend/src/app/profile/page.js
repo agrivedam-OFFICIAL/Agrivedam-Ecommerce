@@ -13,6 +13,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { api } from '../../lib/api';
 import { INDIAN_STATES } from '../../lib/constants';
+import { isValidJaipurPincode, getJaipurPincodeError, cleanPincode, JAIPUR_ONLY_MESSAGE } from '../../lib/jaipurPincode';
 import {
   User,
   Package,
@@ -154,6 +155,7 @@ function ProfilePageContent() {
   const [addrPincode, setAddrPincode] = useState('');
   const [addrIsDefault, setAddrIsDefault] = useState(false);
   const [savingAddress, setSavingAddress] = useState(false);
+  const [addressError, setAddressError] = useState('');
   const [deleteAddressModal, setDeleteAddressModal] = useState({ isOpen: false, addressId: null });
 
   // GST State
@@ -690,10 +692,18 @@ function ProfilePageContent() {
   // Address Save
   const handleSaveAddress = async (e) => {
     e.preventDefault();
+    setAddressError('');
     if (!addrStreet.trim() || !addrCity.trim() || !addrPincode.trim()) {
+      setAddressError('Please fill all required address fields.');
+      return;
+    }
+    const pinErr = getJaipurPincodeError(addrPincode);
+    if (pinErr) {
+      setAddressError(pinErr);
       return;
     }
     setSavingAddress(true);
+    const cleanPin = cleanPincode(addrPincode);
 
     let updatedAddrs = [...addresses];
     if (editingAddressId) {
@@ -706,7 +716,7 @@ function ProfilePageContent() {
             street: addrStreet.trim(),
             city: addrCity.trim(),
             state: addrState,
-            pincode: addrPincode.trim(),
+            pincode: cleanPin,
             tag: addressTag,
             isDefault: addrIsDefault
           };
@@ -724,7 +734,7 @@ function ProfilePageContent() {
         street: addrStreet.trim(),
         city: addrCity.trim(),
         state: addrState,
-        pincode: addrPincode.trim(),
+        pincode: cleanPin,
         country: 'India',
         tag: addressTag,
         isDefault: addrIsDefault || updatedAddrs.length === 0
@@ -738,6 +748,7 @@ function ProfilePageContent() {
         setAddresses(updatedAddrs);
         setAddressFormOpen(false);
         setEditingAddressId(null);
+        setAddressError('');
       }
     } catch (err) {
       console.error(err);
@@ -2670,6 +2681,7 @@ function ProfilePageContent() {
                           setAddrCity('');
                           setAddrState('Rajasthan');
                           setAddrPincode('');
+                          setAddressError('');
                           setAddrIsDefault(addresses.length === 0);
                           setAddressFormOpen(true);
                         }}
@@ -2739,12 +2751,21 @@ function ProfilePageContent() {
                           type="text"
                           maxLength={6}
                           value={addrPincode}
-                          onChange={(e) => setAddrPincode(e.target.value.replace(/\D/g, ''))}
-                          placeholder="6-digit Pincode"
+                          onChange={(e) => {
+                            setAddrPincode(e.target.value.replace(/\D/g, ''));
+                            setAddressError('');
+                          }}
+                          placeholder="6-digit Jaipur Pincode"
                           className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#121c17] text-xs outline-none"
                           required
                         />
                       </div>
+
+                      {(addressError || (cleanPincode(addrPincode).length === 6 && !isValidJaipurPincode(addrPincode))) && (
+                        <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs font-bold">
+                          {addressError || JAIPUR_ONLY_MESSAGE}
+                        </div>
+                      )}
 
                       <div className="flex items-center gap-4 pt-1">
                         <div className="flex items-center gap-2">
@@ -2785,7 +2806,10 @@ function ProfilePageContent() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => setAddressFormOpen(false)}
+                          onClick={() => {
+                            setAddressFormOpen(false);
+                            setAddressError('');
+                          }}
                           className="px-4 py-2 bg-gray-200 dark:bg-emerald-950 text-gray-700 dark:text-gray-300 font-bold rounded-xl text-xs transition cursor-pointer"
                         >
                           Cancel
