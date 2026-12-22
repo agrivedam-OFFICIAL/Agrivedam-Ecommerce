@@ -32,10 +32,11 @@ export default function CategoriesPage() {
         }
         if (offerRes && offerRes.success && offerRes.settings) {
           const s = offerRes.settings;
+          const pickSetting = (val, fallback) => (val !== undefined && val !== null ? String(val).trim() : fallback);
           setPageHeadings(prev => ({
             ...prev,
-            categoriesPageTag: s.categoriesPageTag || prev.categoriesPageTag,
-            categoriesPageTitle: s.categoriesPageTitle || prev.categoriesPageTitle
+            categoriesPageTag: pickSetting(s.categoriesPageTag, prev.categoriesPageTag),
+            categoriesPageTitle: pickSetting(s.categoriesPageTitle, prev.categoriesPageTitle)
           }));
         }
       } catch (err) {
@@ -65,13 +66,17 @@ export default function CategoriesPage() {
 
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
-                <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 py-0.5 rounded-full border border-agri-gold/30">
-                  <Sparkles className="w-3 h-3 text-agri-gold-dark" />
-                  <span>{pageHeadings.categoriesPageTag || 'Organic Heritage Categories'}</span>
-                </span>
-                <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#01422e] mt-1.5">
-                  {pageHeadings.categoriesPageTitle || 'All Product Categories'}
-                </h1>
+                {pageHeadings.categoriesPageTag && (
+                  <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 py-0.5 rounded-full border border-agri-gold/30 mb-1.5">
+                    <Sparkles className="w-3 h-3 text-agri-gold-dark" />
+                    <span>{pageHeadings.categoriesPageTag}</span>
+                  </span>
+                )}
+                {pageHeadings.categoriesPageTitle && (
+                  <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#01422e]">
+                    {pageHeadings.categoriesPageTitle}
+                  </h1>
+                )}
               </div>
 
               <Link

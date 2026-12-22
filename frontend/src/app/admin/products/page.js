@@ -63,6 +63,7 @@ function ProductsAdminContent() {
     featured: 'Featured Products',
     bestSelling: 'Best Selling',
     newArrivals: 'New Arrival',
+    trending: 'Trending Products',
     highDemand: 'High Demand Products',
   });
 
@@ -193,6 +194,7 @@ function ProductsAdminContent() {
           featured: !s.bestsellersTitle || s.bestsellersTitle === 'Featured Bestsellers' ? 'Featured Products' : s.bestsellersTitle,
           bestSelling: s.bestSellingTitle || 'Best Selling',
           newArrivals: !s.newArrivalsTitle || s.newArrivalsTitle === 'New Arrivals Fresh Harvest' ? 'New Arrival' : s.newArrivalsTitle,
+          trending: s.trendingTitle || 'Trending Products',
           highDemand: s.highDemandTitle || 'High Demand Products',
         });
       }
@@ -374,6 +376,7 @@ function ProductsAdminContent() {
         'Display Section': p.section || '',
         'Is Bestseller': p.isBestseller ? 'Yes' : 'No',
         'Is New Arrival': p.isNewArrival ? 'Yes' : 'No',
+        'Is Trending': p.isTrending ? 'Yes' : 'No',
         'Is High Demand': p.isHighDemand ? 'Yes' : 'No',
         'Featured': p.featured ? 'Yes' : 'No',
         'On Sale Flag': m.discountPct > 0 || m.hasDiscount || p.isSale ? 'Yes' : 'No',
@@ -877,6 +880,11 @@ function ProductsAdminContent() {
                         {(prod.section === 'new_arrival' || ((!prod.section || prod.section === 'standard') && prod.isNewArrival)) && prod.section !== 'both' && (
                           <span className="text-[9px] bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold px-1.5 py-0.5 rounded">
                             🌾 {sectionLabels.newArrivals}
+                          </span>
+                        )}
+                        {(prod.section === 'trending' || ((!prod.section || prod.section === 'standard') && prod.isTrending)) && prod.section !== 'both' && (
+                          <span className="text-[9px] bg-rose-100 text-rose-900 border border-rose-300 font-bold px-1.5 py-0.5 rounded">
+                            📈 {sectionLabels.trending}
                           </span>
                         )}
                         {(prod.section === 'high_demand' || ((!prod.section || prod.section === 'standard') && prod.isHighDemand)) && prod.section !== 'both' && (

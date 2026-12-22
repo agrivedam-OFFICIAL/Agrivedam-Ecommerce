@@ -131,6 +131,9 @@ export default function HomePage() {
     newArrivalsTag: 'Fresh Harvest Batch',
     newArrivalsTitle: 'New Arrival',
     newArrivalsSubtitle: 'Newly added organic essentials from our trusted farms.',
+    trendingTag: 'Trending Now',
+    trendingTitle: 'Trending Products',
+    trendingSubtitle: 'Popular organic staples currently trending across customer kitchens.',
     highDemandTag: 'Most Requested Batch',
     highDemandTitle: 'High Demand Products',
     highDemandSubtitle: 'Fast-moving organic staples loved and frequently restocked for Indian kitchens.',
@@ -196,49 +199,53 @@ export default function HomePage() {
               image: (s.allCategoryImage || '').trim() || prev.image
             }));
           }
+          const pickSetting = (val, fallback) => (val !== undefined && val !== null ? String(val).trim() : fallback);
           setSectionHeadings(prev => ({
             ...prev,
-            homeIntroTag: s.homeIntroTag || prev.homeIntroTag,
-            homeIntroTitle: s.homeIntroTitle || prev.homeIntroTitle,
-            homeIntroSubtitle: s.homeIntroSubtitle || prev.homeIntroSubtitle,
-            categoriesTag: s.categoriesTag || prev.categoriesTag,
-            categoriesTitle: s.categoriesTitle || prev.categoriesTitle,
-            categoriesSubtitle: s.categoriesSubtitle || prev.categoriesSubtitle,
-            bestsellersTag: s.bestsellersTag || prev.bestsellersTag,
-            bestsellersTitle: !s.bestsellersTitle || s.bestsellersTitle === 'Featured Bestsellers' ? prev.bestsellersTitle : s.bestsellersTitle,
-            bestsellersSubtitle: s.bestsellersSubtitle || prev.bestsellersSubtitle,
-            bestSellingTag: s.bestSellingTag || prev.bestSellingTag,
-            bestSellingTitle: s.bestSellingTitle || prev.bestSellingTitle,
-            bestSellingSubtitle: s.bestSellingSubtitle || prev.bestSellingSubtitle,
-            usp1Title: !s.usp1Title || s.usp1Title === 'Bilona Churned' ? prev.usp1Title : s.usp1Title,
-            usp1Subtitle: !s.usp1Subtitle || s.usp1Subtitle === 'Wooden-bilora method' ? prev.usp1Subtitle : s.usp1Subtitle,
-            usp2Title: !s.usp2Title || s.usp2Title === 'Cold Stone-Milled' ? prev.usp2Title : s.usp2Title,
-            usp2Subtitle: !s.usp2Subtitle || s.usp2Subtitle === 'Retains bran & fibers' ? prev.usp2Subtitle : s.usp2Subtitle,
-            usp3Title: !s.usp3Title || s.usp3Title === 'Ahimsa Sourced' ? prev.usp3Title : s.usp3Title,
-            usp3Subtitle: !s.usp3Subtitle || s.usp3Subtitle === 'Cruelty-free native cows' ? prev.usp3Subtitle : s.usp3Subtitle,
-            usp4Title: !s.usp4Title || s.usp4Title === 'NABL Certified' ? prev.usp4Title : s.usp4Title,
-            usp4Subtitle: !s.usp4Subtitle || s.usp4Subtitle === 'Zero synthetic chemicals' ? prev.usp4Subtitle : s.usp4Subtitle,
-            videoReviewsTag: s.videoReviewsTag || prev.videoReviewsTag,
-            videoReviewsTitle: s.videoReviewsTitle || prev.videoReviewsTitle,
-            videoReviewsSubtitle: s.videoReviewsSubtitle || prev.videoReviewsSubtitle,
-            newArrivalsTag: s.newArrivalsTag || prev.newArrivalsTag,
-            newArrivalsTitle: s.newArrivalsTitle || prev.newArrivalsTitle,
-            newArrivalsSubtitle: s.newArrivalsSubtitle || prev.newArrivalsSubtitle,
-            highDemandTag: s.highDemandTag || prev.highDemandTag,
-            highDemandTitle: s.highDemandTitle || prev.highDemandTitle,
-            highDemandSubtitle: s.highDemandSubtitle || prev.highDemandSubtitle,
-            comboOffersTag: s.comboOffersTag || prev.comboOffersTag,
-            comboOffersTitle: s.comboOffersTitle || prev.comboOffersTitle,
-            comboOffersSubtitle: s.comboOffersSubtitle || prev.comboOffersSubtitle,
-            onlyForYouTag: s.onlyForYouTag || prev.onlyForYouTag,
-            onlyForYouTitle: s.onlyForYouTitle || prev.onlyForYouTitle,
-            onlyForYouSubtitle: s.onlyForYouSubtitle || prev.onlyForYouSubtitle,
-            knowYourFarmsTag: s.knowYourFarmsTag || prev.knowYourFarmsTag,
-            knowYourFarmsTitle: s.knowYourFarmsTitle || prev.knowYourFarmsTitle,
-            knowYourFarmsSubtitle: s.knowYourFarmsSubtitle || prev.knowYourFarmsSubtitle,
-            customerReviewsTag: s.customerReviewsTag || prev.customerReviewsTag,
-            customerReviewsTitle: s.customerReviewsTitle || prev.customerReviewsTitle,
-            customerReviewsSubtitle: s.customerReviewsSubtitle || prev.customerReviewsSubtitle
+            homeIntroTag: pickSetting(s.homeIntroTag, prev.homeIntroTag),
+            homeIntroTitle: pickSetting(s.homeIntroTitle, prev.homeIntroTitle),
+            homeIntroSubtitle: pickSetting(s.homeIntroSubtitle, prev.homeIntroSubtitle),
+            categoriesTag: pickSetting(s.categoriesTag, prev.categoriesTag),
+            categoriesTitle: pickSetting(s.categoriesTitle, prev.categoriesTitle),
+            categoriesSubtitle: pickSetting(s.categoriesSubtitle, prev.categoriesSubtitle),
+            bestsellersTag: pickSetting(s.bestsellersTag, prev.bestsellersTag),
+            bestsellersTitle: s.bestsellersTitle === 'Featured Bestsellers' ? prev.bestsellersTitle : pickSetting(s.bestsellersTitle, prev.bestsellersTitle),
+            bestsellersSubtitle: pickSetting(s.bestsellersSubtitle, prev.bestsellersSubtitle),
+            bestSellingTag: pickSetting(s.bestSellingTag, prev.bestSellingTag),
+            bestSellingTitle: pickSetting(s.bestSellingTitle, prev.bestSellingTitle),
+            bestSellingSubtitle: pickSetting(s.bestSellingSubtitle, prev.bestSellingSubtitle),
+            usp1Title: s.usp1Title === 'Bilona Churned' ? prev.usp1Title : pickSetting(s.usp1Title, prev.usp1Title),
+            usp1Subtitle: s.usp1Subtitle === 'Wooden-bilora method' ? prev.usp1Subtitle : pickSetting(s.usp1Subtitle, prev.usp1Subtitle),
+            usp2Title: s.usp2Title === 'Cold Stone-Milled' ? prev.usp2Title : pickSetting(s.usp2Title, prev.usp2Title),
+            usp2Subtitle: s.usp2Subtitle === 'Retains bran & fibers' ? prev.usp2Subtitle : pickSetting(s.usp2Subtitle, prev.usp2Subtitle),
+            usp3Title: s.usp3Title === 'Ahimsa Sourced' ? prev.usp3Title : pickSetting(s.usp3Title, prev.usp3Title),
+            usp3Subtitle: s.usp3Subtitle === 'Cruelty-free native cows' ? prev.usp3Subtitle : pickSetting(s.usp3Subtitle, prev.usp3Subtitle),
+            usp4Title: s.usp4Title === 'NABL Certified' ? prev.usp4Title : pickSetting(s.usp4Title, prev.usp4Title),
+            usp4Subtitle: s.usp4Subtitle === 'Zero synthetic chemicals' ? prev.usp4Subtitle : pickSetting(s.usp4Subtitle, prev.usp4Subtitle),
+            videoReviewsTag: pickSetting(s.videoReviewsTag, prev.videoReviewsTag),
+            videoReviewsTitle: pickSetting(s.videoReviewsTitle, prev.videoReviewsTitle),
+            videoReviewsSubtitle: pickSetting(s.videoReviewsSubtitle, prev.videoReviewsSubtitle),
+            newArrivalsTag: pickSetting(s.newArrivalsTag, prev.newArrivalsTag),
+            newArrivalsTitle: s.newArrivalsTitle === 'New Arrivals Fresh Harvest' ? prev.newArrivalsTitle : pickSetting(s.newArrivalsTitle, prev.newArrivalsTitle),
+            newArrivalsSubtitle: pickSetting(s.newArrivalsSubtitle, prev.newArrivalsSubtitle),
+            trendingTag: pickSetting(s.trendingTag, prev.trendingTag),
+            trendingTitle: pickSetting(s.trendingTitle, prev.trendingTitle),
+            trendingSubtitle: pickSetting(s.trendingSubtitle, prev.trendingSubtitle),
+            highDemandTag: pickSetting(s.highDemandTag, prev.highDemandTag),
+            highDemandTitle: pickSetting(s.highDemandTitle, prev.highDemandTitle),
+            highDemandSubtitle: pickSetting(s.highDemandSubtitle, prev.highDemandSubtitle),
+            comboOffersTag: pickSetting(s.comboOffersTag, prev.comboOffersTag),
+            comboOffersTitle: pickSetting(s.comboOffersTitle, prev.comboOffersTitle),
+            comboOffersSubtitle: pickSetting(s.comboOffersSubtitle, prev.comboOffersSubtitle),
+            onlyForYouTag: pickSetting(s.onlyForYouTag, prev.onlyForYouTag),
+            onlyForYouTitle: pickSetting(s.onlyForYouTitle, prev.onlyForYouTitle),
+            onlyForYouSubtitle: pickSetting(s.onlyForYouSubtitle, prev.onlyForYouSubtitle),
+            knowYourFarmsTag: pickSetting(s.knowYourFarmsTag, prev.knowYourFarmsTag),
+            knowYourFarmsTitle: pickSetting(s.knowYourFarmsTitle, prev.knowYourFarmsTitle),
+            knowYourFarmsSubtitle: pickSetting(s.knowYourFarmsSubtitle, prev.knowYourFarmsSubtitle),
+            customerReviewsTag: pickSetting(s.customerReviewsTag, prev.customerReviewsTag),
+            customerReviewsTitle: pickSetting(s.customerReviewsTitle, prev.customerReviewsTitle),
+            customerReviewsSubtitle: pickSetting(s.customerReviewsSubtitle, prev.customerReviewsSubtitle)
           }));
         }
       } catch (err) {
@@ -306,7 +313,7 @@ export default function HomePage() {
   const featuredBestsellers = useMemo(() => {
     const list = allProducts.filter((p) => {
       if (p.section === 'featured' || p.section === 'both') return true;
-      if (p.section === 'bestseller' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'high_demand' || p.section === 'standard') return false;
+      if (p.section === 'bestseller' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'trending' || p.section === 'high_demand' || p.section === 'standard') return false;
       return Boolean(p.featured);
     });
     return [...list].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).slice(0, 7);
@@ -317,18 +324,29 @@ export default function HomePage() {
     const sorted = [...allProducts].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     const taggedNew = sorted.filter((p) => {
       if (p.section === 'new_arrival' || p.section === 'new' || p.section === 'both') return true;
-      if (p.section === 'featured' || p.section === 'bestseller' || p.section === 'high_demand' || p.section === 'standard') return false;
+      if (p.section === 'featured' || p.section === 'bestseller' || p.section === 'trending' || p.section === 'high_demand' || p.section === 'standard') return false;
       return Boolean(p.isNewArrival);
     });
     return taggedNew.slice(0, 7);
   }, [allProducts]);
 
-  // Dedicated High Demand Products (directly below New Arrival, strictly matches Website Placement Section)
+  // Dedicated Trending Products (directly below New Arrival, strictly matches Website Placement Section)
+  const trendingProducts = useMemo(() => {
+    const sorted = [...allProducts].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    const taggedTrending = sorted.filter((p) => {
+      if (p.section === 'trending' || p.section === 'both') return true;
+      if (p.section === 'featured' || p.section === 'bestseller' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'high_demand' || p.section === 'standard') return false;
+      return Boolean(p.isTrending);
+    });
+    return taggedTrending.slice(0, 7);
+  }, [allProducts]);
+
+  // Dedicated High Demand Products (directly below Trending Products, strictly matches Website Placement Section)
   const highDemandProducts = useMemo(() => {
     const sorted = [...allProducts].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     const taggedHighDemand = sorted.filter((p) => {
       if (p.section === 'high_demand' || p.section === 'both') return true;
-      if (p.section === 'featured' || p.section === 'bestseller' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'standard') return false;
+      if (p.section === 'featured' || p.section === 'bestseller' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'trending' || p.section === 'standard') return false;
       return Boolean(p.isHighDemand);
     });
     return taggedHighDemand.slice(0, 7);
@@ -338,7 +356,7 @@ export default function HomePage() {
   const bestSellingProducts = useMemo(() => {
     const list = allProducts.filter((p) => {
       if (p.section === 'bestseller' || p.section === 'both') return true;
-      if (p.section === 'featured' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'high_demand' || p.section === 'standard') return false;
+      if (p.section === 'featured' || p.section === 'new_arrival' || p.section === 'new' || p.section === 'trending' || p.section === 'high_demand' || p.section === 'standard') return false;
       return Boolean(p.isBestseller || p.isTopRated || p.salesCount > 0 || (p.badge && p.badge.toUpperCase().includes('BESTSELLER')));
     });
     return [...list].slice(0, 7);
@@ -491,20 +509,28 @@ export default function HomePage() {
         {/* ================= 1. HERO SLIDER ================= */}
         <HeroSlider />
 
-        {/* ================= 2. HOMEPAGE INTRODUCTION (Hidden on mobile view) ================= */}
+        {/* ================= 2. HOMEPAGE INTRODUCTION (Hidden on mobile view, hidden completely if all fields cleared) ================= */}
+        {(sectionHeadings.homeIntroTag || sectionHeadings.homeIntroTitle || sectionHeadings.homeIntroSubtitle) && (
         <section className="hidden sm:block pt-7 sm:pt-10 pb-3 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 text-center">
           <div className="max-w-2xl mx-auto space-y-2.5">
-            <span className="inline-block text-[11px] sm:text-xs font-bold text-[#01422e] dark:text-emerald-300 uppercase tracking-widest bg-agri-gold/25 dark:bg-emerald-950/60 px-4 py-1 rounded-full border border-agri-gold/40 dark:border-emerald-800 shadow-2xs">
-              {sectionHeadings.homeIntroTag || 'Welcome to Agrivedam'}
-            </span>
-            <h1 className="font-serif text-xl sm:text-3xl lg:text-[34px] font-bold text-[#01422e] tracking-tight leading-snug">
-              {sectionHeadings.homeIntroTitle || 'Explore the Goodness of Agrivedam'}
-            </h1>
-            <p className="text-xs sm:text-sm md:text-[15px] text-[#4a5d52] dark:text-gray-300 max-w-xl mx-auto leading-relaxed font-normal tracking-wide pt-0.5">
-              {sectionHeadings.homeIntroSubtitle || 'Pure Gir cow Bilona Ghee, freshly stone-milled flours, and organic spices cultivated with traditional Ahimsa wisdom.'}
-            </p>
+            {sectionHeadings.homeIntroTag && (
+              <span className="inline-block text-[11px] sm:text-xs font-bold text-[#01422e] dark:text-emerald-300 uppercase tracking-widest bg-agri-gold/25 dark:bg-emerald-950/60 px-4 py-1 rounded-full border border-agri-gold/40 dark:border-emerald-800 shadow-2xs">
+                {sectionHeadings.homeIntroTag}
+              </span>
+            )}
+            {sectionHeadings.homeIntroTitle && (
+              <h1 className="font-serif text-xl sm:text-3xl lg:text-[34px] font-bold text-[#01422e] tracking-tight leading-snug">
+                {sectionHeadings.homeIntroTitle}
+              </h1>
+            )}
+            {sectionHeadings.homeIntroSubtitle && (
+              <p className="text-xs sm:text-sm md:text-[15px] text-[#4a5d52] dark:text-gray-300 max-w-xl mx-auto leading-relaxed font-normal tracking-wide pt-0.5">
+                {sectionHeadings.homeIntroSubtitle}
+              </p>
+            )}
           </div>
         </section>
+        )}
 
         {/* ================= 3. SHOP BY CATEGORY SECTION (Desktop / Tablet below Hero; Mobile above Hero) ================= */}
         <section className="py-1.5 sm:py-8 max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
@@ -512,16 +538,23 @@ export default function HomePage() {
           <div className="hidden sm:block pt-4 pb-2 mb-2 space-y-6">
             
             {/* Minimalist Editorial Header (No Border, No Heavy Box) */}
+            {(sectionHeadings.categoriesTitle || sectionHeadings.categoriesSubtitle) && (
             <div className="flex items-end justify-between gap-4">
               <div className="flex items-start gap-3">
-                <span className="w-1 h-7 sm:h-8 bg-[#01422e] dark:bg-emerald-500 rounded-full inline-block flex-shrink-0 mt-0.5" />
+                {sectionHeadings.categoriesTitle && (
+                  <span className="w-1 h-7 sm:h-8 bg-[#01422e] dark:bg-emerald-500 rounded-full inline-block flex-shrink-0 mt-0.5" />
+                )}
                 <div>
-                  <h2 className="font-serif text-2xl md:text-3xl font-bold text-[#01422e] dark:text-emerald-300 leading-tight tracking-tight">
-                    {sectionHeadings.categoriesTitle || 'Shop by Category'}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[#5c685e] dark:text-gray-400 mt-0.5">
-                    {sectionHeadings.categoriesSubtitle || 'Explore our range of pure & organic essentials'}
-                  </p>
+                  {sectionHeadings.categoriesTitle && (
+                    <h2 className="font-serif text-2xl md:text-3xl font-bold text-[#01422e] dark:text-emerald-300 leading-tight tracking-tight">
+                      {sectionHeadings.categoriesTitle}
+                    </h2>
+                  )}
+                  {sectionHeadings.categoriesSubtitle && (
+                    <p className="text-xs sm:text-sm text-[#5c685e] dark:text-gray-400 mt-0.5">
+                      {sectionHeadings.categoriesSubtitle}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -545,6 +578,7 @@ export default function HomePage() {
                 </button>
               </div>
             </div>
+            )}
 
             {/* Compact Gallery-Framed Image + Text Category Row */}
             <div className="relative group/scroller">
@@ -688,33 +722,41 @@ export default function HomePage() {
           <section className="py-4 sm:py-12 bg-[#fdfbf9] border-t border-agri-cream-dark">
             <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
               <div className="mb-2.5 sm:mb-8 text-left">
-                <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30">
-                  {sectionHeadings.newArrivalsTag || 'Fresh Harvest Batch'}
-                </span>
-                <div className="flex items-center justify-between gap-2 mt-2 sm:mt-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
-                    <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e]">
-                      {!sectionHeadings.newArrivalsTitle || sectionHeadings.newArrivalsTitle === 'New Arrivals Fresh Harvest'
-                        ? 'New Arrival'
-                        : sectionHeadings.newArrivalsTitle}
-                    </h2>
+                {sectionHeadings.newArrivalsTag && (
+                  <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30 mb-2 sm:mb-2.5">
+                    {sectionHeadings.newArrivalsTag}
+                  </span>
+                )}
+                {(sectionHeadings.newArrivalsTitle || true) && (
+                  <div className="flex items-center justify-between gap-2">
+                    {sectionHeadings.newArrivalsTitle ? (
+                      <div className="flex items-center gap-2">
+                        <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
+                        <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e]">
+                          {sectionHeadings.newArrivalsTitle === 'New Arrivals Fresh Harvest'
+                            ? 'New Arrival'
+                            : sectionHeadings.newArrivalsTitle}
+                        </h2>
+                      </div>
+                    ) : <span />}
+                    <Link
+                      href="/products?section=new_arrival"
+                      className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
+                    >
+                      <span>View All</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </Link>
                   </div>
-                  <Link
-                    href="/products?section=new_arrival"
-                    className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
-                  >
-                    <span>View All</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </Link>
-                </div>
-                <p className="text-[11px] sm:text-sm text-gray-600 mt-1 pl-3.5 sm:pl-0">
-                  {sectionHeadings.newArrivalsSubtitle || 'Newly added organic essentials from our trusted farms.'}
-                </p>
+                )}
+                {sectionHeadings.newArrivalsSubtitle && (
+                  <p className="text-[11px] sm:text-sm text-gray-600 mt-1 pl-3.5 sm:pl-0">
+                    {sectionHeadings.newArrivalsSubtitle}
+                  </p>
+                )}
               </div>
 
               <div
-                className="flex flex-nowrap items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 -mx-2 px-2 sm:mx-0 sm:px-0"
+                className="flex flex-nowrap items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-1 sm:pb-2 -mx-2 px-2 sm:mx-0 sm:px-0"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
                 {newArrivalProducts.map((product) => (
@@ -744,21 +786,90 @@ export default function HomePage() {
           </section>
         )}
 
-        {/* ================= HIGH DEMAND PRODUCTS SECTION (Directly below New Arrival, Admin Controlled) ================= */}
-        {highDemandProducts.length > 0 && (
+        {/* ================= TRENDING PRODUCTS SECTION (Directly below New Arrival, Admin Controlled) ================= */}
+        {trendingProducts.length > 0 && (
           <section className="py-4 sm:py-12 bg-white border-t border-agri-cream-dark">
             <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
               <div className="mb-2.5 sm:mb-8 text-left">
-                <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30">
-                  {sectionHeadings.highDemandTag || 'Most Requested Batch'}
-                </span>
-                <div className="flex items-center justify-between gap-2 mt-2 sm:mt-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
-                    <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e]">
-                      {sectionHeadings.highDemandTitle || 'High Demand Products'}
-                    </h2>
+                {sectionHeadings.trendingTag && (
+                  <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30 mb-2 sm:mb-2.5">
+                    {sectionHeadings.trendingTag}
+                  </span>
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  {sectionHeadings.trendingTitle ? (
+                    <div className="flex items-center gap-2">
+                      <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
+                      <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e]">
+                        {sectionHeadings.trendingTitle}
+                      </h2>
+                    </div>
+                  ) : <span />}
+                  <Link
+                    href="/products?section=trending"
+                    className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
+                  >
+                    <span>View All</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+                {sectionHeadings.trendingSubtitle && (
+                  <p className="text-[11px] sm:text-sm text-gray-600 mt-1 pl-3.5 sm:pl-0">
+                    {sectionHeadings.trendingSubtitle}
+                  </p>
+                )}
+              </div>
+
+              <div
+                className="flex flex-nowrap items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-1 sm:pb-2 -mx-2 px-2 sm:mx-0 sm:px-0"
+                style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+              >
+                {trendingProducts.map((product) => (
+                  <div
+                    key={`trend-${product._id || product.id}`}
+                    className="w-[43%] sm:w-[31.8%] md:w-[24%] lg:w-[19.3%] flex-shrink-0 snap-start flex"
+                  >
+                    <ProductCard product={product} />
                   </div>
+                ))}
+              </div>
+
+              {/* View All Button beneath Trending row (Desktop / Tablet; Mobile uses top View All pill) */}
+              <div className="hidden sm:block mt-7 sm:mt-8 text-center">
+                <Link
+                  href="/products?section=trending"
+                  className="relative inline-flex items-center justify-center gap-2.5 w-full max-w-[300px] sm:w-[300px] px-5 py-3.5 rounded-none bg-[#eef5f1] border-2 border-[#01422e] text-[#01422e] text-xs sm:text-sm font-bold whitespace-nowrap overflow-hidden group shadow-sm transition-colors duration-500 cursor-pointer"
+                >
+                  <span className="absolute inset-0 w-0 bg-[#01422e] transition-all duration-500 ease-out group-hover:w-full" />
+                  <span className="relative z-10 transition-colors duration-500 group-hover:text-white">
+                    View All Products
+                  </span>
+                  <ChevronRight className="relative z-10 w-4 h-4 transition-transform duration-500 group-hover:translate-x-1 group-hover:text-white" />
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ================= HIGH DEMAND PRODUCTS SECTION (Directly below Trending Products, Admin Controlled) ================= */}
+        {highDemandProducts.length > 0 && (
+          <section className="py-4 sm:py-12 bg-[#fdfbf9] border-t border-agri-cream-dark">
+            <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
+              <div className="mb-2.5 sm:mb-8 text-left">
+                {sectionHeadings.highDemandTag && (
+                  <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30 mb-2 sm:mb-2.5">
+                    {sectionHeadings.highDemandTag}
+                  </span>
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  {sectionHeadings.highDemandTitle ? (
+                    <div className="flex items-center gap-2">
+                      <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
+                      <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e]">
+                        {sectionHeadings.highDemandTitle}
+                      </h2>
+                    </div>
+                  ) : <span />}
                   <Link
                     href="/products?section=high_demand"
                     className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
@@ -767,13 +878,15 @@ export default function HomePage() {
                     <ArrowRight className="w-3 h-3" />
                   </Link>
                 </div>
-                <p className="text-[11px] sm:text-sm text-gray-600 mt-1 pl-3.5 sm:pl-0">
-                  {sectionHeadings.highDemandSubtitle || 'Fast-moving organic staples loved and frequently restocked for Indian kitchens.'}
-                </p>
+                {sectionHeadings.highDemandSubtitle && (
+                  <p className="text-[11px] sm:text-sm text-gray-600 mt-1 pl-3.5 sm:pl-0">
+                    {sectionHeadings.highDemandSubtitle}
+                  </p>
+                )}
               </div>
 
               <div
-                className="flex flex-nowrap items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-2 -mx-2 px-2 sm:mx-0 sm:px-0"
+                className="flex flex-nowrap items-stretch gap-2.5 sm:gap-3.5 overflow-x-auto scrollbar-none snap-x snap-mandatory scroll-smooth pb-1 sm:pb-2 -mx-2 px-2 sm:mx-0 sm:px-0"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
               >
                 {highDemandProducts.map((product) => (
@@ -808,16 +921,20 @@ export default function HomePage() {
         <section className="py-4 sm:py-12 bg-white border-t border-agri-cream-dark">
           <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
             <div className="mb-2.5 sm:mb-8 text-left">
-              <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30">
-                {sectionHeadings.bestsellersTag || 'Farm-Fresh Essentials'}
-              </span>
-              <div className="flex items-center justify-between gap-2 mt-2 sm:mt-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
-                  <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e] leading-tight">
-                    {sectionHeadings.bestsellersTitle || 'Featured Products'}
-                  </h2>
-                </div>
+              {sectionHeadings.bestsellersTag && (
+                <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30 mb-2 sm:mb-2.5">
+                  {sectionHeadings.bestsellersTag}
+                </span>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                {sectionHeadings.bestsellersTitle ? (
+                  <div className="flex items-center gap-2">
+                    <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
+                    <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e] leading-tight">
+                      {sectionHeadings.bestsellersTitle}
+                    </h2>
+                  </div>
+                ) : <span />}
                 <Link
                   href="/products?section=featured"
                   className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
@@ -826,9 +943,11 @@ export default function HomePage() {
                   <ArrowRight className="w-3 h-3" />
                 </Link>
               </div>
-              <p className="text-[11px] sm:text-sm text-gray-600 mt-1 pl-3.5 sm:pl-0">
-                {sectionHeadings.bestsellersSubtitle || 'Hand-picked customer favorites, freshly packed and delivered direct from pure Vedic farms'}
-              </p>
+              {sectionHeadings.bestsellersSubtitle && (
+                <p className="text-[11px] sm:text-sm text-gray-600 mt-1 pl-3.5 sm:pl-0">
+                  {sectionHeadings.bestsellersSubtitle}
+                </p>
+              )}
             </div>
 
             <div
@@ -915,16 +1034,20 @@ export default function HomePage() {
         <section className="py-4 sm:py-12 bg-[#fdfbf9] border-b border-agri-cream-dark">
           <div className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12">
             <div className="mb-2.5 sm:mb-8 text-left">
-              <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30">
-                {sectionHeadings.bestSellingTag || 'Top Rated by Families'}
-              </span>
-              <div className="flex items-center justify-between gap-2 mt-2 sm:mt-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
-                  <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e] leading-tight">
-                    {sectionHeadings.bestSellingTitle || 'Best Selling Products'}
-                  </h2>
-                </div>
+              {sectionHeadings.bestSellingTag && (
+                <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full border border-agri-gold/30 mb-2 sm:mb-2.5">
+                  {sectionHeadings.bestSellingTag}
+                </span>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                {sectionHeadings.bestSellingTitle ? (
+                  <div className="flex items-center gap-2">
+                    <span className="sm:hidden w-1.5 h-5 bg-[#01422e] rounded-full inline-block flex-shrink-0" />
+                    <h2 className="font-serif text-lg sm:text-4xl font-bold text-[#01422e] leading-tight">
+                      {sectionHeadings.bestSellingTitle}
+                    </h2>
+                  </div>
+                ) : <span />}
                 <Link
                   href="/products?bestseller=true"
                   className="sm:hidden inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#dfcbba] text-[#01422e] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-2xs active:scale-95 transition"
@@ -933,9 +1056,11 @@ export default function HomePage() {
                   <ArrowRight className="w-3 h-3" />
                 </Link>
               </div>
-              <p className="text-[11px] sm:text-sm text-gray-600 mt-1 pl-3.5 sm:pl-0">
-                {sectionHeadings.bestSellingSubtitle || 'Our highest-reordered traditional essentials loved for authentic taste and purity.'}
-              </p>
+              {sectionHeadings.bestSellingSubtitle && (
+                <p className="text-[11px] sm:text-sm text-gray-600 mt-1 pl-3.5 sm:pl-0">
+                  {sectionHeadings.bestSellingSubtitle}
+                </p>
+              )}
             </div>
 
             <div
@@ -977,16 +1102,22 @@ export default function HomePage() {
               <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 sm:mb-8 gap-3">
                   <div>
-                    <span className="text-[10px] sm:text-xs font-bold text-amber-900 uppercase tracking-widest bg-amber-100/80 px-3.5 py-1 rounded-full border border-amber-300 flex items-center gap-1.5 w-fit">
-                      <Video className="w-3.5 h-3.5 text-amber-800" />
-                      <span>{sectionHeadings.videoReviewsTag || 'Real Video Reviews & Unboxing Reels'}</span>
-                    </span>
-                    <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-[#01422e] mt-2.5">
-                      {sectionHeadings.videoReviewsTitle || 'Customer Video Reviews'}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-gray-600 mt-1">
-                      {sectionHeadings.videoReviewsSubtitle || 'Watch genuine customer video reviews & kitchen stories. Swipe or scroll horizontally across up to 10 featured video reels.'}
-                    </p>
+                    {sectionHeadings.videoReviewsTag && (
+                      <span className="text-[10px] sm:text-xs font-bold text-amber-900 uppercase tracking-widest bg-amber-100/80 px-3.5 py-1 rounded-full border border-amber-300 flex items-center gap-1.5 w-fit mb-2.5">
+                        <Video className="w-3.5 h-3.5 text-amber-800" />
+                        <span>{sectionHeadings.videoReviewsTag}</span>
+                      </span>
+                    )}
+                    {sectionHeadings.videoReviewsTitle && (
+                      <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-[#01422e]">
+                        {sectionHeadings.videoReviewsTitle}
+                      </h2>
+                    )}
+                    {sectionHeadings.videoReviewsSubtitle && (
+                      <p className="text-xs sm:text-sm text-gray-600 mt-1">
+                        {sectionHeadings.videoReviewsSubtitle}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2.5 self-start sm:self-auto">
@@ -1135,15 +1266,21 @@ export default function HomePage() {
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-4 sm:mb-8 gap-2">
               <div>
-                <span className="inline-block text-[11px] sm:text-xs font-bold text-purple-900 uppercase tracking-widest bg-purple-100 px-4 py-1 rounded-full border border-purple-200">
-                  {sectionHeadings.comboOffersTag || 'Seasonal Savings & Bundles'}
-                </span>
-                <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e] mt-2.5">
-                  {sectionHeadings.comboOffersTitle || 'Discounts & Vedic Combo Offers'}
-                </h2>
-                <p className="text-xs sm:text-sm text-gray-600 mt-1">
-                  {sectionHeadings.comboOffersSubtitle || 'Handcrafted pure farm hampers, value family packs, and limited-harvest pantry discounts.'}
-                </p>
+                {sectionHeadings.comboOffersTag && (
+                  <span className="inline-block text-[11px] sm:text-xs font-bold text-purple-900 uppercase tracking-widest bg-purple-100 px-4 py-1 rounded-full border border-purple-200 mb-2.5">
+                    {sectionHeadings.comboOffersTag}
+                  </span>
+                )}
+                {sectionHeadings.comboOffersTitle && (
+                  <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e]">
+                    {sectionHeadings.comboOffersTitle}
+                  </h2>
+                )}
+                {sectionHeadings.comboOffersSubtitle && (
+                  <p className="text-xs sm:text-sm text-gray-600 mt-1">
+                    {sectionHeadings.comboOffersSubtitle}
+                  </p>
+                )}
               </div>
               <div className="sm:hidden flex items-center gap-1.5 text-[11px] font-bold text-purple-900 bg-purple-100/90 px-3 py-1 rounded-full border border-purple-200 w-fit self-start mt-1">
                 <span>Swipe offers →</span>
@@ -1293,16 +1430,22 @@ export default function HomePage() {
               {/* Header with Title */}
               <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 sm:mb-10 gap-4">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-4 py-1 rounded-full border border-agri-gold/30">
-                    <Sparkles className="w-3.5 h-3.5 text-agri-gold-dark" />
-                    <span>{sectionHeadings.onlyForYouTag || 'Curated Selection'}</span>
-                  </span>
-                  <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e] mt-3">
-                    {sectionHeadings.onlyForYouTitle || 'Only For You'}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-gray-600 mt-1 max-w-xl">
-                    {sectionHeadings.onlyForYouSubtitle || 'Hand-selected standout pure staples — special curated picks from our organic farms.'}
-                  </p>
+                  {sectionHeadings.onlyForYouTag && (
+                    <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-4 py-1 rounded-full border border-agri-gold/30 mb-3">
+                      <Sparkles className="w-3.5 h-3.5 text-agri-gold-dark" />
+                      <span>{sectionHeadings.onlyForYouTag}</span>
+                    </span>
+                  )}
+                  {sectionHeadings.onlyForYouTitle && (
+                    <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e]">
+                      {sectionHeadings.onlyForYouTitle}
+                    </h2>
+                  )}
+                  {sectionHeadings.onlyForYouSubtitle && (
+                    <p className="text-xs sm:text-sm text-gray-600 mt-1 max-w-xl">
+                      {sectionHeadings.onlyForYouSubtitle}
+                    </p>
+                  )}
                 </div>
 
                 {/* Dot Indicators on Top for Multi-Items */}
@@ -1541,16 +1684,22 @@ export default function HomePage() {
                 
                 {/* Left Text & CTA */}
                 <div className="lg:col-span-7 p-8 sm:p-12 lg:p-16 space-y-5">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-agri-gold uppercase tracking-widest bg-white/10 px-4 py-1.5 rounded-full border border-agri-gold/30">
-                    <Leaf className="w-3.5 h-3.5 text-agri-gold" />
-                    <span>{homeFarmOverview?.tag || sectionHeadings.knowYourFarmsTag || 'Pure Soil & Native Wisdom'}</span>
-                  </span>
-                  <h2 className="font-serif text-3xl sm:text-5xl font-bold leading-tight">
-                    {homeFarmOverview?.title || sectionHeadings.knowYourFarmsTitle || 'Know Your Farms & Vedic Roots'}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-gray-200 leading-relaxed max-w-xl">
-                    {homeFarmOverview?.subtitle || sectionHeadings.knowYourFarmsSubtitle || 'Step inside our Gaushalas and traditional milling grounds. See how we care for indigenous Gir cows, harvest stone-ground wheat, and preserve the pristine integrity of every staple before it reaches your family kitchen.'}
-                  </p>
+                  {String((homeFarmOverview?.tag ?? sectionHeadings.knowYourFarmsTag) || '').trim() && (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-agri-gold uppercase tracking-widest bg-white/10 px-4 py-1.5 rounded-full border border-agri-gold/30">
+                      <Leaf className="w-3.5 h-3.5 text-agri-gold" />
+                      <span>{String((homeFarmOverview?.tag ?? sectionHeadings.knowYourFarmsTag) || '').trim()}</span>
+                    </span>
+                  )}
+                  {String((homeFarmOverview?.title ?? sectionHeadings.knowYourFarmsTitle) || '').trim() && (
+                    <h2 className="font-serif text-3xl sm:text-5xl font-bold leading-tight">
+                      {String((homeFarmOverview?.title ?? sectionHeadings.knowYourFarmsTitle) || '').trim()}
+                    </h2>
+                  )}
+                  {String((homeFarmOverview?.subtitle ?? sectionHeadings.knowYourFarmsSubtitle) || '').trim() && (
+                    <p className="text-xs sm:text-sm text-gray-200 leading-relaxed max-w-xl">
+                      {String((homeFarmOverview?.subtitle ?? sectionHeadings.knowYourFarmsSubtitle) || '').trim()}
+                    </p>
+                  )}
 
                   <div className="pt-2 flex flex-wrap gap-4">
                     <Link
@@ -1589,18 +1738,26 @@ export default function HomePage() {
         {feedbackVisible && customerReviews && customerReviews.length > 0 && (
           <section className="py-10 sm:py-16 bg-[#fdfbf9] border-b border-[#dfcbba]">
             <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+              {(sectionHeadings.customerReviewsTag || sectionHeadings.customerReviewsTitle || sectionHeadings.customerReviewsSubtitle) && (
               <div className="text-center max-w-2xl mx-auto mb-6 sm:mb-12">
-                <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-4 py-1 rounded-full border border-agri-gold/30">
-                  <Star className="w-3.5 h-3.5 text-agri-gold-dark fill-agri-gold" />
-                  <span>{sectionHeadings.customerReviewsTag || 'Patron Blessings & Experiences'}</span>
-                </span>
-                <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e] mt-3">
-                  {sectionHeadings.customerReviewsTitle || 'What Families Say About Agrivedam'}
-                </h2>
-                <p className="text-xs sm:text-sm text-gray-600 mt-2 leading-relaxed">
-                  {sectionHeadings.customerReviewsSubtitle || 'Genuine words of trust from households relishing pure wooden-churned A2 Bilona Ghee, stone-ground flours, and indigenous spices.'}
-                </p>
+                {sectionHeadings.customerReviewsTag && (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-[#01422e] uppercase tracking-widest bg-agri-gold/25 px-4 py-1 rounded-full border border-agri-gold/30 mb-3">
+                    <Star className="w-3.5 h-3.5 text-agri-gold-dark fill-agri-gold" />
+                    <span>{sectionHeadings.customerReviewsTag}</span>
+                  </span>
+                )}
+                {sectionHeadings.customerReviewsTitle && (
+                  <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#01422e]">
+                    {sectionHeadings.customerReviewsTitle}
+                  </h2>
+                )}
+                {sectionHeadings.customerReviewsSubtitle && (
+                  <p className="text-xs sm:text-sm text-gray-600 mt-2 leading-relaxed">
+                    {sectionHeadings.customerReviewsSubtitle}
+                  </p>
+                )}
               </div>
+              )}
 
               {/* Horizontal Side Scroller on Mobile, 3-Column Grid on Tablet/Desktop */}
               <div className="flex md:grid md:grid-cols-3 gap-4 sm:gap-8 overflow-x-auto md:overflow-visible snap-x snap-mandatory pb-2 md:pb-0 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] scroll-smooth">

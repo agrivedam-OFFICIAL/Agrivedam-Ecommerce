@@ -61,6 +61,10 @@ const SpecialOfferSchema = new mongoose.Schema({
   newArrivalsTitle: { type: String, default: 'New Arrivals Fresh Harvest' },
   newArrivalsSubtitle: { type: String, default: 'Newly added organic essentials from our trusted farms.' },
 
+  trendingTag: { type: String, default: 'Trending Now' },
+  trendingTitle: { type: String, default: 'Trending Products' },
+  trendingSubtitle: { type: String, default: 'Popular organic staples currently trending across customer kitchens.' },
+
   highDemandTag: { type: String, default: 'Most Requested Batch' },
   highDemandTitle: { type: String, default: 'High Demand Products' },
   highDemandSubtitle: { type: String, default: 'Fast-moving organic staples loved and frequently restocked for Indian kitchens.' },

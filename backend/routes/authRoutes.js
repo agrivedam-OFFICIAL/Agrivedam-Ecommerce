@@ -5,6 +5,7 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const Storage = require('../services/storage');
 const { sendPasswordResetOtpEmail } = require('../services/emailService');
+const { sendSmsOtp } = require('../services/smsService');
 const { protect, adminOnly, headOnly, requirePermission } = require('../middleware/authMiddleware');
 const { isHeadRole, isAdminRole, resolveUserStatus, isUserAccessExpired } = require('../utils/rbac');
 const { verifyTotp } = require('../utils/totp');
@@ -108,14 +109,20 @@ router.post('/admin-register', async (req, res) => {
   }
 });
 
-// @route POST /api/auth/send-login-otp (Email OTP Only)
+// @route POST /api/auth/send-login-otp (Supports Email OTP or SMS OTP choice)
 router.post('/send-login-otp', async (req, res) => {
   try {
-    const { identifier } = req.body;
-    if (!identifier || !String(identifier).includes('@')) {
-      return res.status(400).json({ success: false, message: 'Please provide your registered Email Address. OTP is only sent via Email.' });
+    const { identifier, type = 'email' } = req.body;
+    const isSms = type === 'sms' || type === 'mobile' || (identifier && !String(identifier).includes('@') && Storage.normalizePhone(identifier).length === 10);
+    if (!identifier || (!isSms && !String(identifier).includes('@')) || (isSms && Storage.normalizePhone(identifier).length !== 10)) {
+      return res.status(400).json({
+        success: false,
+        message: isSms
+          ? 'Please provide a valid 10-digit registered Mobile Number for SMS OTP.'
+          : 'Please provide your registered Email Address for Email OTP.'
+      });
     }
-    const result = await Storage.sendCustomerLoginOtp({ identifier, type: 'email' });
+    const result = await Storage.sendCustomerLoginOtp({ identifier, type: isSms ? 'sms' : 'email' });
     if (!result.success) {
       return res.status(400).json(result);
     }
@@ -125,14 +132,20 @@ router.post('/send-login-otp', async (req, res) => {
   }
 });
 
-// @route POST /api/auth/verify-login-otp (Verifies 6-digit Email OTP & signs customer in)
+// @route POST /api/auth/verify-login-otp (Verifies 6-digit Email or SMS OTP & signs customer in)
 router.post('/verify-login-otp', async (req, res) => {
   try {
-    const { identifier, otp } = req.body;
-    if (!identifier || !String(identifier).includes('@') || !otp) {
-      return res.status(400).json({ success: false, message: 'Registered Email Address and 6-digit OTP are required.' });
+    const { identifier, otp, type = 'email' } = req.body;
+    const isSms = type === 'sms' || type === 'mobile' || (identifier && !String(identifier).includes('@') && Storage.normalizePhone(identifier).length === 10);
+    if (!identifier || !otp || (!isSms && !String(identifier).includes('@')) || (isSms && Storage.normalizePhone(identifier).length !== 10)) {
+      return res.status(400).json({
+        success: false,
+        message: isSms
+          ? 'Registered Mobile Number and 6-digit SMS OTP are required.'
+          : 'Registered Email Address and 6-digit Email OTP are required.'
+      });
     }
-    const result = await Storage.verifyCustomerLoginOtp({ identifier, otp, type: 'email' });
+    const result = await Storage.verifyCustomerLoginOtp({ identifier, otp, type: isSms ? 'sms' : 'email' });
     if (!result.success) {
       return res.status(400).json(result);
     }
@@ -154,14 +167,11 @@ router.post('/verify-login-otp', async (req, res) => {
   }
 });
 
-// @route POST /api/auth/send-register-otp (Sends Email OTP for registration verification)
+// @route POST /api/auth/send-register-otp (Sends Email + SMS OTPs for dual registration verification)
 router.post('/send-register-otp', async (req, res) => {
   try {
-    const { identifier } = req.body;
-    if (!identifier || !String(identifier).includes('@')) {
-      return res.status(400).json({ success: false, message: 'A valid Email Address is required for OTP verification.' });
-    }
-    const result = await Storage.sendRegisterOtp({ identifier, type: 'email' });
+    const { identifier, email, phone, name, type = 'both' } = req.body;
+    const result = await Storage.sendRegisterOtp({ identifier, email, phone, name, type });
     if (!result.success) {
       return res.status(400).json(result);
     }
@@ -171,10 +181,10 @@ router.post('/send-register-otp', async (req, res) => {
   }
 });
 
-// @route POST /api/auth/register-with-otp (Completes registration with verified identifiers)
+// @route POST /api/auth/register-with-otp (Completes registration with verified Email & SMS OTPs)
 router.post('/register-with-otp', async (req, res) => {
   try {
-    const { name, phone, email, password, address, acceptedTerms, marketingConsent, otp } = req.body;
+    const { name, phone, email, password, address, acceptedTerms, marketingConsent, emailOtp, smsOtp, otp } = req.body;
     if (!acceptedTerms) {
       return res.status(400).json({ success: false, message: 'Please accept Terms & Conditions and Privacy Policy.' });
     }
@@ -187,6 +197,8 @@ router.post('/register-with-otp', async (req, res) => {
       address,
       acceptedTerms,
       marketingConsent,
+      emailOtp,
+      smsOtp,
       otp
     });
 
@@ -197,7 +209,7 @@ router.post('/register-with-otp', async (req, res) => {
     const token = generateToken(result.user._id);
     return res.status(201).json({
       success: true,
-      message: 'Registration successful! Welcome to Agrivedam. ₹250 welcome store credit added to your wallet!',
+      message: 'Registration successful! Email & Mobile verified. ₹250 welcome store credit added to your wallet!',
       token,
       user: result.user
     });
@@ -259,13 +271,14 @@ router.post('/login', async (req, res) => {
   try {
     const { email, password, identifier, otp, type, action, sendOtp } = req.body;
 
-    // Direct OTP Flow Fallback through /login (Email OTP Only)
+    // Direct OTP Flow Fallback through /login (Supports Email OTP or SMS OTP)
     if (action === 'send-otp' || sendOtp || (identifier && !password && !otp)) {
-      const targetId = identifier || email;
-      if (!targetId || !String(targetId).includes('@')) {
-        return res.status(400).json({ success: false, message: 'Please provide registered Email Address for OTP.' });
+      const targetId = identifier || email || req.body.phone;
+      const isSms = type === 'sms' || type === 'mobile' || (targetId && !String(targetId).includes('@') && Storage.normalizePhone(targetId).length === 10);
+      if (!targetId) {
+        return res.status(400).json({ success: false, message: 'Please provide registered Email Address or Mobile Number for OTP.' });
       }
-      const result = await Storage.sendCustomerLoginOtp({ identifier: targetId, type: 'email' });
+      const result = await Storage.sendCustomerLoginOtp({ identifier: targetId, type: isSms ? 'sms' : 'email' });
       if (!result.success) {
         return res.status(400).json(result);
       }
@@ -273,11 +286,12 @@ router.post('/login', async (req, res) => {
     }
 
     if (action === 'verify-otp' || (otp && !password)) {
-      const targetId = identifier || email;
-      if (!targetId || !String(targetId).includes('@') || !otp) {
-        return res.status(400).json({ success: false, message: 'Email Address and 6-digit OTP are required.' });
+      const targetId = identifier || email || req.body.phone;
+      const isSms = type === 'sms' || type === 'mobile' || (targetId && !String(targetId).includes('@') && Storage.normalizePhone(targetId).length === 10);
+      if (!targetId || !otp) {
+        return res.status(400).json({ success: false, message: 'Email/Mobile and 6-digit OTP are required.' });
       }
-      const result = await Storage.verifyCustomerLoginOtp({ identifier: targetId, otp, type: 'email' });
+      const result = await Storage.verifyCustomerLoginOtp({ identifier: targetId, otp, type: isSms ? 'sms' : 'email' });
       if (!result.success) {
         return res.status(400).json(result);
       }
@@ -474,40 +488,85 @@ router.post('/admin-login', async (req, res) => {
   }
 });
 
-// @route POST /api/auth/forgot-password (Sends 6-digit verification OTP)
+// @route POST /api/auth/forgot-password (Sends 6-digit verification OTP via Email or SMS)
 router.post('/forgot-password', async (req, res) => {
   try {
-    const { email } = req.body;
-    if (!email) {
-      return res.status(400).json({ success: false, message: 'Please provide registered email address.' });
+    const { email, phone, identifier, channel } = req.body;
+    const rawTarget = String(identifier || email || phone || '').trim();
+    const useSms = channel === 'sms' || channel === 'mobile' || (!rawTarget.includes('@') && Storage.normalizePhone(rawTarget).length === 10);
+
+    if (!rawTarget) {
+      return res.status(400).json({
+        success: false,
+        message: useSms
+          ? 'Please provide your registered 10-digit mobile number.'
+          : 'Please provide your registered email address.'
+      });
     }
 
-    const existing = await Storage.getUserByEmail(email);
-    if (existing && String(existing.role || '').toLowerCase() === 'manager') {
+    const existing = await Storage.findUserByIdentifier(rawTarget);
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: useSms
+          ? 'No registered account found with this mobile number.'
+          : 'No registered account found with this email address.'
+      });
+    }
+
+    if (String(existing.role || '').toLowerCase() === 'manager') {
       return res.status(403).json({
         success: false,
         message: 'Manager accounts cannot self-reset passwords via OTP. Please contact or request a Head Administrator to approve your password reset.',
       });
     }
 
-    const result = await Storage.setResetOtp(email);
+    const result = await Storage.setResetOtp(existing._id || existing.email);
     if (!result) {
       return res.status(404).json({
         success: false,
-        message: 'No registered account found with this email address.'
+        message: 'No registered account found.'
       });
     }
 
-    // Send real OTP email to the user via Gmail SMTP
+    if (useSms) {
+      const targetPhone = Storage.normalizePhone(existing.phone || rawTarget);
+      if (targetPhone.length !== 10) {
+        return res.status(400).json({
+          success: false,
+          message: 'No valid 10-digit mobile number is linked to this account. Please use Email OTP.'
+        });
+      }
+      const smsRes = await sendSmsOtp(targetPhone, result.otp, 'Password Reset');
+      if (!smsRes.success) {
+        return res.status(400).json({
+          success: false,
+          message: smsRes.error || 'Failed to send password reset SMS OTP.'
+        });
+      }
+      const maskedPhone = Storage.maskIdentifier(targetPhone, 'mobile');
+      return res.json({
+        success: true,
+        channel: 'sms',
+        maskedDestination: maskedPhone,
+        message: `Password reset SMS OTP sent to ${maskedPhone}.`,
+        smsSent: true
+      });
+    }
+
+    const targetEmail = String(existing.email || rawTarget).toLowerCase();
     const emailResult = await sendPasswordResetOtpEmail(
-      email.toLowerCase(),
+      targetEmail,
       result.otp,
       result.user?.name || 'Valued User'
     );
+    const maskedEmail = Storage.maskIdentifier(targetEmail, 'email');
 
     return res.json({
       success: true,
-      message: `Password reset OTP has been sent to ${email}. Please check your Gmail inbox.`,
+      channel: 'email',
+      maskedDestination: maskedEmail,
+      message: `Password reset OTP has been sent to ${maskedEmail}. Please check your email inbox.`,
       emailSent: emailResult.success
     });
   } catch (error) {
@@ -553,18 +612,19 @@ router.post('/verify-otp-login', async (req, res) => {
   }
 });
 
-// @route POST /api/auth/reset-password (Verifies OTP & resets password)
+// @route POST /api/auth/reset-password (Verifies Email or SMS OTP & resets password)
 router.post('/reset-password', async (req, res) => {
   try {
-    const { email, otp, newPassword } = req.body;
-    if (!email || !otp || !newPassword) {
+    const { identifier, email, phone, otp, newPassword } = req.body;
+    const targetIdentifier = String(identifier || email || phone || '').trim();
+    if (!targetIdentifier || !otp || !newPassword) {
       return res.status(400).json({
         success: false,
-        message: 'Email, OTP, and New Password are required.'
+        message: 'Email or Mobile Number, OTP, and New Password are required.'
       });
     }
 
-    const existing = await Storage.getUserByEmail(email);
+    const existing = await Storage.findUserByIdentifier(targetIdentifier);
     if (existing && String(existing.role || '').toLowerCase() === 'manager') {
       return res.status(403).json({
         success: false,
@@ -579,7 +639,7 @@ router.post('/reset-password', async (req, res) => {
       });
     }
 
-    const resetResult = await Storage.verifyOtpAndResetPassword(email, otp, newPassword);
+    const resetResult = await Storage.verifyOtpAndResetPassword(targetIdentifier, otp, newPassword);
     if (!resetResult.success) {
       return res.status(400).json({ success: false, message: resetResult.message });
     }

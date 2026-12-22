@@ -188,7 +188,15 @@ export const api = {
   requestManagerReset: (data = {}) => fetchAPI('/auth/manager-reset-request', { method: 'POST', body: JSON.stringify(data) }),
   completeManagerReset: (data = {}) => fetchAPI('/auth/manager-reset-complete', { method: 'POST', body: JSON.stringify(data) }),
   getAdminStatus: () => fetchAPI('/auth/admin-status'),
-  forgotPassword: (email) => fetchAPI('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  forgotPassword: (emailOrPayload) =>
+    fetchAPI('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify(
+        typeof emailOrPayload === 'object' && emailOrPayload !== null
+          ? emailOrPayload
+          : { email: emailOrPayload }
+      )
+    }),
   verifyOtpLogin: (payload) => fetchAPI('/auth/verify-otp-login', { method: 'POST', body: JSON.stringify(payload) }),
   resetPassword: (payload) => fetchAPI('/auth/reset-password', { method: 'POST', body: JSON.stringify(payload) }),
   getMe: (customToken) => fetchAPI('/auth/me', customToken ? { token: customToken, headers: { Authorization: `Bearer ${customToken}` } } : {}),

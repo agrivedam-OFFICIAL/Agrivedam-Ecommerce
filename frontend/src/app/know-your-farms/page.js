@@ -58,27 +58,96 @@ export default function KnowYourFarmsPage() {
 
   const d = content || {};
 
-  // 1. HERO CONTENT (PDF Spec - Dynamic with Fallbacks)
-  const hero = d.knowYourFarmsHero || {
-    tag: 'FROM OUR FARMS TO YOUR PLATE',
-    title: 'Know Your Farms',
-    subtitle: 'Discover the journey behind your everyday food.',
-    ctaText: 'Explore our journey',
-    ctaLink: '#journey',
-    image: 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=1600&q=80'
+  // 1. HERO CONTENT (Dynamic with Fallbacks)
+  const rawHero = d.knowYourFarmsHero || {};
+  const hero = {
+    tag: rawHero.tag || 'FROM OUR FARMS TO YOUR PLATE',
+    title: rawHero.title || 'Know Your Farms',
+    subtitle: rawHero.subtitle || 'Discover the journey behind your everyday food.',
+    ctaText: rawHero.ctaText || 'Explore our journey',
+    ctaLink: rawHero.ctaLink || '#journey',
+    videoBtnText: rawHero.videoBtnText || 'Watch Farm Video',
+    image: rawHero.image || 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=1600&q=80',
+    trustPills: Array.isArray(rawHero.trustPills) && rawHero.trustPills.length > 0
+      ? rawHero.trustPills
+      : ['100% Chemical-Free', 'Ahimsa Desi Cow Grazing', 'NABL Batch Certified', 'Cold Hand Milled (<35°C)']
   };
 
-  // 2. WHERE GOODNESS BEGINS (PDF Spec - Dynamic with Fallbacks)
-  const roots = d.rootsAndResponsibility || {
-    tag: 'WHERE GOODNESS BEGINS',
-    title: 'Where Goodness Begins',
-    heading: 'Our Roots, Our Responsibility',
-    text: 'At Agrivedam, our farms are not commercial factories — they are sacred living sanctuaries. We partner exclusively with certified organic generational farmers who treat the soil as mother earth. From ethical Ahimsa cow care where calves drink their fill first, to heritage seed preservation and chemical-free hand harvesting, every grain and drop of ghee carries pure life energy.',
-    image: 'https://images.unsplash.com/photo-1595974482597-4b8da8879bc5?auto=format&fit=crop&w=1000&q=80'
+  // 2. WHERE GOODNESS BEGINS (Wider Video Section - Dynamic with Fallbacks)
+  const rawRoots = d.rootsAndResponsibility || {};
+  const roots = {
+    tag: rawRoots.tag || 'WHERE GOODNESS BEGINS',
+    title: rawRoots.title || 'Where Goodness Begins',
+    eyebrow: rawRoots.eyebrow || 'SACRED STEWARDSHIP',
+    heading: rawRoots.heading || 'Our Roots, Our Responsibility',
+    text: rawRoots.text || 'At Agrivedam, our farms are not commercial factories — they are sacred living sanctuaries. We partner exclusively with certified organic generational farmers who treat the soil as mother earth. From ethical Ahimsa cow care where calves drink their fill first, to heritage seed preservation and chemical-free hand harvesting, every grain and drop of ghee carries pure life energy.',
+    videoUrl: rawRoots.videoUrl !== undefined
+      ? rawRoots.videoUrl
+      : 'https://assets.mixkit.co/videos/preview/mixkit-pouring-fresh-milk-into-a-glass-42994-large.mp4',
+    image: rawRoots.image || 'https://images.unsplash.com/photo-1595974482597-4b8da8879bc5?auto=format&fit=crop&w=1000&q=80',
+    videoBadge: rawRoots.videoBadge || 'FARM / FIELD VIDEO',
+    videoCluster: rawRoots.videoCluster || 'Sehore & Shekhawati Clusters',
+    quote: rawRoots.quote || 'We treat our farm not as an industrial asset, but as mother earth herself. Food grown with love, patience, and solar blessing carries healing energy into your home.',
+    quoteAuthor: rawRoots.quoteAuthor || '— The Agrivedam Farmer Charter',
+    highlights: Array.isArray(rawRoots.highlights) && rawRoots.highlights.length > 0
+      ? rawRoots.highlights
+      : [
+          'Non-GMO Heritage Seeds',
+          'Ahimsa Dairy Calves Fed First',
+          'Organic Rain-Fed Compost Soil',
+          'Zero Heavy Metals or Preservatives'
+        ]
   };
 
-  // 3. OUR FARM-TO-PLATE JOURNEY (6 Milestones - PDF Spec)
-  const journeySteps = Array.isArray(d.farmToPlateJourney) && d.farmToPlateJourney.length === 6
+  // 3. HOW YOUR FOOD IS MADE (Primary 4 + Admin Addable Cards)
+  const howFoodMadeHeader = d.howFoodMadeHeader || {
+    tag: 'ARTISANAL VEDIC CRAFT',
+    title: 'How Your Food Is Made',
+    subtitle: 'Traditional craft, slow processes, and zero chemical shortcuts across all product lines.'
+  };
+
+  const productJourneys = Array.isArray(d.productJourneys) && d.productJourneys.length > 0
+    ? d.productJourneys
+    : [
+        {
+          category: 'Atta',
+          title: 'Grain selection, milling and packing.',
+          image: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80',
+          details: 'Heritage Sharbati and Khapli wheat grains are solar-dried, triple-sieved, and milled on slow emery stones below 35°C to preserve vital bran and wheat germ.',
+          certificates: []
+        },
+        {
+          category: 'Ghee',
+          title: 'Milk sourcing and preparation process.',
+          image: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=800&q=80',
+          details: 'Pure A2 milk is boiled over cow-dung embers, cultured into curd in clay handis, and churned bi-directionally with wooden bilonas at dawn.',
+          certificates: []
+        },
+        {
+          category: 'Oils',
+          title: 'Seed sourcing and extraction process.',
+          image: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=800&q=80',
+          details: 'Certified organic mustard, groundnut, and sesame seeds are slowly crushed in traditional wooden kohlus (lakdi ghani) without friction heat.',
+          certificates: []
+        },
+        {
+          category: 'Pulses & Spices',
+          title: 'Cleaning, sorting and preparation.',
+          image: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80',
+          details: 'Native lentils and sun-dried spices are graded by hand, unpolished, and stone pounded in gentle mortar cycles to retain natural essential oils.',
+          certificates: []
+        }
+      ];
+
+  // 4. OUR FARM-TO-PLATE JOURNEY
+  const farmJourneyHeader = d.farmJourneyHeader || {
+    tag: 'STEP-BY-STEP PROVENANCE',
+    title: 'Our Farm-to-Plate Journey',
+    subtitle: 'Every grain, pulse, and jar of ghee follows an unbroken sacred 6-stage protocol of organic integrity.',
+    verifiedBadge: 'Verified Standard'
+  };
+
+  const journeySteps = Array.isArray(d.farmToPlateJourney) && d.farmToPlateJourney.length > 0
     ? d.farmToPlateJourney
     : [
         {
@@ -113,125 +182,26 @@ export default function KnowYourFarmsPage() {
         }
       ];
 
-  // 4. MEET THE PEOPLE BEHIND YOUR FOOD (PDF Spec)
-  const farmers = d.farmersStories || {
-    title: 'Meet the People Behind Your Food',
-    heading: 'Guardians of Natural Wisdom',
-    description: 'Behind every harvest is a dedicated farming family preserving sustainable natural agriculture across Rajasthan, Gujarat, and Madhya Pradesh. Share real farmer stories, their locations and their role in bringing food to customers.',
-    image: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=1000&q=80',
-    farmers: [
-      {
-        name: 'Ramkishan Ji & Family',
-        location: 'Shekhawati, Rajasthan',
-        role: 'Desi Gir Cow Ahimsa Gaushala & Bilona Ghee',
-        story: 'Caring for 80+ indigenous Gir cows in free-grazing natural pastures, practicing traditional sunrise clay pot bilona churning.'
-      },
-      {
-        name: 'Devendra Patel',
-        location: 'Sehore, Madhya Pradesh',
-        role: 'Certified Sharbati & Khapli Wheat Cultivator',
-        story: '3rd generation organic farmer cultivating unpolished ancient grains with zero synthetic chemical fertilizers or pesticides.'
-      }
-    ]
-  };
-
-  // 5. HOW YOUR FOOD IS MADE (4 Categories - PDF Spec)
-  const productJourneys = Array.isArray(d.productJourneys) && d.productJourneys.length === 4
-    ? d.productJourneys
-    : [
-        {
-          category: 'Atta',
-          title: 'Grain selection, milling and packing.',
-          image: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80',
-          details: 'Heritage Sharbati and Khapli wheat grains are solar-dried, triple-sieved, and milled on slow emery stones below 35°C to preserve vital bran and wheat germ.'
-        },
-        {
-          category: 'Ghee',
-          title: 'Milk sourcing and preparation process.',
-          image: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=800&q=80',
-          details: 'Pure A2 milk is boiled over cow-dung embers, cultured into curd in clay handis, and churned bi-directionally with wooden bilonas at dawn.'
-        },
-        {
-          category: 'Oils',
-          title: 'Seed sourcing and extraction process.',
-          image: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=800&q=80',
-          details: 'Certified organic mustard, groundnut, and sesame seeds are slowly crushed in traditional wooden kohlus (lakdi ghani) without friction heat.'
-        },
-        {
-          category: 'Pulses & Spices',
-          title: 'Cleaning, sorting and preparation.',
-          image: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80',
-          details: 'Native lentils and sun-dried spices are graded by hand, unpolished, and stone pounded in gentle mortar cycles to retain natural essential oils.'
-        }
-      ];
-
-  // 6. QUALITY & TRANSPARENCY (PDF Spec)
-  const qualityTransparency = Array.isArray(d.qualityTransparency) && d.qualityTransparency.length === 3
-    ? d.qualityTransparency
-    : [
-        {
-          title: 'Ingredient sourcing',
-          description: 'Direct procurement from certified organic farmer clusters with complete soil and seed traceability.'
-        },
-        {
-          title: 'Quality checks',
-          description: 'Every consignment undergoes multi-parameter NABL lab analysis testing for zero pesticide residue.'
-        },
-        {
-          title: 'Responsible packaging',
-          description: 'Aroma-lock airtight glass jars and eco-friendly moisture-proof kraft liners.'
-        }
-      ];
-
-  // 7. A CLOSER LOOK AT OUR FARMS (Video & 3 Gallery Photos - PDF Spec)
-  const closerLook = d.farmCloserLook || {
-    title: 'A Closer Look at Our Farms',
-    subtitle: 'Experience the daily rhythm of our organic Gaushalas and sun-drenched harvest fields.',
-    videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-pouring-fresh-milk-into-a-glass-42994-large.mp4',
-    coverImage: 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=1200&q=80',
-    gallery: [
-      {
-        url: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80',
-        title: 'Farm Harvest'
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=800&q=80',
-        title: 'Natural Fields'
-      },
-      {
-        url: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80',
-        title: 'Organic Purity'
-      }
-    ]
-  };
-
-  // 8. CONVERSION (PDF Spec)
-  const farmJourneyHeader = d.farmJourneyHeader || {
-    tag: 'STEP-BY-STEP PROVENANCE',
-    title: 'Our Farm-to-Plate Journey',
-    subtitle: 'Every grain, pulse, and jar of ghee follows an unbroken sacred 6-stage protocol of organic integrity.'
-  };
-
-  const howFoodMadeHeader = d.howFoodMadeHeader || {
-    tag: 'ARTISANAL VEDIC CRAFT',
-    title: 'How Your Food Is Made',
-    subtitle: 'Traditional craft, slow processes, and zero chemical shortcuts across all product lines.'
-  };
-
+  // 5. OFFICIAL CERTIFICATIONS & NABL REPORTS
   const qualitySectionHeader = d.qualitySectionHeader || {
-    tag: 'ZERO ADULTERATION PLEDGE',
-    title: 'Quality & Transparency',
-    subtitle: 'Radical transparency from soil to seal. No hidden fillers, preservatives, or chemical solvents.',
+    certTag: 'GOVERNMENT & LAB VERIFIED',
     certTitle: 'Official Certifications & NABL Reports',
-    certSubtitle: 'Verified National Accreditations & Chemical Test Certificates'
+    certSubtitle: 'Verified National Accreditations & Chemical Test Certificates',
+    certHint: 'Click any certificate to inspect full document'
   };
 
-  const conversion = d.farmConversion || {
-    tag: 'EXPERIENCE VEDIC PURITY AT HOME',
-    heading: 'Good Food Starts at the Source.',
-    subtitle: 'Order fresh stone-ground flour, curd-churned bilona ghee, and cold-pressed oils harvested directly from our generational farms.',
-    buttonText: 'Explore Our Products',
-    buttonUrl: '/products'
+  // 6. BOTTOM FARM VIDEO SECTION (Dynamic with Fallbacks)
+  const rawCloserLook = d.farmCloserLook || {};
+  const closerLook = {
+    tag: rawCloserLook.tag !== undefined ? rawCloserLook.tag : 'AGRIVEDAM FARM CINEMA',
+    title: rawCloserLook.title !== undefined ? rawCloserLook.title : 'A Closer Look at Our Farms',
+    subtitle: rawCloserLook.subtitle !== undefined ? rawCloserLook.subtitle : 'Experience the daily rhythm of our organic Gaushalas and sun-drenched harvest fields.',
+    videoUrl: rawCloserLook.videoUrl !== undefined
+      ? rawCloserLook.videoUrl
+      : 'https://assets.mixkit.co/videos/preview/mixkit-pouring-fresh-milk-into-a-glass-42994-large.mp4',
+    coverImage: rawCloserLook.coverImage !== undefined ? rawCloserLook.coverImage : 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=1200&q=80',
+    playLabel: rawCloserLook.playLabel !== undefined ? rawCloserLook.playLabel : 'PLAY DOCUMENTARY FILM',
+    playSubtext: rawCloserLook.playSubtext !== undefined ? rawCloserLook.playSubtext : 'Experience the daily rhythm of our Gaushalas & harvest fields'
   };
 
   const certificates = Array.isArray(d.farmCertificates) && d.farmCertificates.length > 0
@@ -282,7 +252,7 @@ export default function KnowYourFarmsPage() {
       <main className="min-h-screen bg-[#fcfbf9] dark:bg-[#070d0a] text-gray-900 dark:text-gray-100 selection:bg-amber-100 selection:text-emerald-950 font-sans transition-colors">
         
         {/* ========================================================================= */}
-        {/* SECTION 1: ULTRA-PREMIUM CINEMATIC HERO (PDF Page 1 & Page 3)              */}
+        {/* SECTION 1: HERO                                                           */}
         {/* ========================================================================= */}
         <section className="relative min-h-[580px] sm:min-h-[640px] lg:min-h-[720px] flex items-center justify-center overflow-hidden bg-[#012217] text-white">
           {/* Subtle Ambient Vignettes & Gold Radial Glow */}
@@ -302,10 +272,12 @@ export default function KnowYourFarmsPage() {
           <div className="relative z-20 max-w-[1500px] w-full mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-20 sm:py-28 text-center flex flex-col items-center">
             
             {/* Elegant Luxury Gold Badge */}
-            <div className="inline-flex items-center gap-2 px-4 sm:px-5 py-1.5 rounded-full bg-black/40 backdrop-blur-md border border-amber-400/30 text-amber-300 text-[10px] sm:text-xs font-bold tracking-[0.25em] uppercase mb-6 shadow-lg shadow-black/20">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-              <span>{hero.tag}</span>
-            </div>
+            {hero.tag && (
+              <div className="inline-flex items-center gap-2 px-4 sm:px-5 py-1.5 rounded-full bg-black/40 backdrop-blur-md border border-amber-400/30 text-amber-300 text-[10px] sm:text-xs font-bold tracking-[0.25em] uppercase mb-6 shadow-lg shadow-black/20">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+                <span>{hero.tag}</span>
+              </div>
+            )}
 
             {/* Grand Editorial Headline */}
             <h1 className="font-serif text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-black tracking-tight text-white max-w-4xl leading-[1.08] drop-shadow-md">
@@ -327,96 +299,99 @@ export default function KnowYourFarmsPage() {
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
               </a>
 
-              <a
-                href="#documentary"
-                className="inline-flex items-center gap-2.5 px-6 py-4 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm backdrop-blur-md border border-white/20 transition-all duration-300 hover:border-amber-400/40 cursor-pointer"
-              >
-                <Play className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                <span>Watch Documentary</span>
-              </a>
+              {hero.videoBtnText && (
+                <a
+                  href="#where-goodness-begins"
+                  className="inline-flex items-center gap-2.5 px-6 py-4 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm backdrop-blur-md border border-white/20 transition-all duration-300 hover:border-amber-400/40 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                  <span>{hero.videoBtnText}</span>
+                </a>
+              )}
             </div>
 
             {/* Floating Trust Metrics Strip Along Bottom of Hero */}
-            <div className="mt-14 sm:mt-16 w-full max-w-4xl grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 pt-6 border-t border-white/15">
-              <div className="flex items-center justify-center gap-2 text-white/90 text-[11px] sm:text-xs font-semibold py-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-                <span>100% Chemical-Free</span>
+            {hero.trustPills.length > 0 && (
+              <div className="mt-14 sm:mt-16 w-full max-w-4xl grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 pt-6 border-t border-white/15">
+                {hero.trustPills.map((pill, idx) => (
+                  <div key={idx} className="flex items-center justify-center gap-2 text-white/90 text-[11px] sm:text-xs font-semibold py-1">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${idx % 2 === 0 ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                    <span>{pill}</span>
+                  </div>
+                ))}
               </div>
-              <div className="flex items-center justify-center gap-2 text-white/90 text-[11px] sm:text-xs font-semibold py-1">
-                <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-                <span>Ahimsa Desi Cow Grazing</span>
-              </div>
-              <div className="flex items-center justify-center gap-2 text-white/90 text-[11px] sm:text-xs font-semibold py-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-                <span>NABL Batch Certified</span>
-              </div>
-              <div className="flex items-center justify-center gap-2 text-white/90 text-[11px] sm:text-xs font-semibold py-1">
-                <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-                <span>Cold Hand Milled (&lt;35°C)</span>
-              </div>
-            </div>
+            )}
 
           </div>
         </section>
 
         {/* ========================================================================= */}
-        {/* SECTION 2: WHERE GOODNESS BEGINS (PDF Page 1 & Page 3)                    */}
+        {/* SECTION 2: WHERE GOODNESS BEGINS (WIDER LAYOUT WITH VIDEO SECTION)        */}
         {/* ========================================================================= */}
-        <section className="py-16 sm:py-24 lg:py-28 max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+        <section id="where-goodness-begins" className="py-14 sm:py-20 max-w-[1640px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14">
           
-          <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
-            <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] dark:text-emerald-400 uppercase tracking-[0.25em] bg-emerald-50 dark:bg-emerald-950/80 px-4 py-1.5 rounded-full border border-emerald-200 dark:border-emerald-800 mb-3">
-              {roots.tag || 'OUR SACRED ORIGIN'}
-            </span>
+          <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-12">
+            {roots.tag && (
+              <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] dark:text-emerald-400 uppercase tracking-[0.25em] bg-emerald-50 dark:bg-emerald-950/80 px-4 py-1.5 rounded-full border border-emerald-200 dark:border-emerald-800 mb-3">
+                {roots.tag}
+              </span>
+            )}
             <h2 className="font-serif text-3xl sm:text-5xl font-bold text-[#01422e] dark:text-emerald-200 tracking-tight">
               {roots.title}
             </h2>
           </div>
 
-          <div className="bg-gradient-to-br from-white via-[#fdfcf9] to-[#f7f2e8] dark:from-[#111c16] dark:via-[#0e1712] dark:to-[#08100b] rounded-[32px] sm:rounded-[40px] p-6 sm:p-12 lg:p-16 border border-[#dfcbba]/70 dark:border-emerald-950/90 shadow-xl shadow-amber-950/5 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
+          <div className="bg-gradient-to-br from-white via-[#fdfcf9] to-[#f7f2e8] dark:from-[#111c16] dark:via-[#0e1712] dark:to-[#08100b] rounded-[28px] sm:rounded-[36px] p-5 sm:p-10 lg:p-12 border border-[#dfcbba]/70 dark:border-emerald-950/90 shadow-xl shadow-amber-950/5 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             
-            {/* Left: Farm / Field Team Photography with Gold Double-Border Accent */}
-            <div className="lg:col-span-6 relative">
-              <div className="relative aspect-[4/3] rounded-[24px] sm:rounded-[32px] overflow-hidden border-2 border-white dark:border-emerald-900/60 shadow-2xl">
-                <img
-                  src={roots.image}
-                  alt="Agrivedam Generational Farmers & Sacred Fields"
-                  className="w-full h-full object-cover object-center hover:scale-105 transition-transform duration-700"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
-                
-                {/* Floating Farm Badge */}
-                <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between text-white">
-                  <div className="inline-flex items-center gap-2 bg-black/60 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/20 text-[10px] font-bold tracking-widest uppercase">
-                    <Leaf className="w-3 h-3 text-amber-400" />
-                    <span>FARM / FIELD TEAM</span>
-                  </div>
-                  <span className="text-[11px] font-semibold text-emerald-200">
-                    Sehore &amp; Shekhawati Clusters
-                  </span>
-                </div>
-              </div>
+            {/* Left (7 cols): Wide Farm Video Player */}
+            <div className="lg:col-span-7 relative">
+              <div className="relative aspect-video rounded-[20px] sm:rounded-[28px] overflow-hidden border-2 border-white dark:border-emerald-900/60 shadow-2xl bg-black">
+                {roots.videoUrl ? (
+                  <video
+                    src={roots.videoUrl}
+                    poster={roots.image || undefined}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <img
+                    src={roots.image}
+                    alt={roots.title || 'Agrivedam Sacred Farms'}
+                    className="w-full h-full object-cover object-center"
+                  />
+                )}
 
-              {/* Decorative Floating Seal */}
-              <div className="hidden sm:flex absolute -bottom-5 -right-5 w-24 h-24 rounded-full bg-[#01422e] text-white border-4 border-white dark:border-[#111c16] shadow-xl items-center justify-center flex-col text-center p-2 z-10">
-                <ShieldCheck className="w-6 h-6 text-[#ecac10] mb-0.5" />
-                <span className="text-[8px] font-black uppercase tracking-wider text-amber-300 leading-tight">
-                  100% PURE
-                </span>
-                <span className="text-[7px] text-emerald-100 font-bold uppercase tracking-wider">
-                  VERIFIED
-                </span>
+                {/* Top Non-Blocking Floating Badges (so bottom video controls stay clear) */}
+                {(roots.videoBadge || roots.videoCluster) && (
+                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 text-white pointer-events-none">
+                    {roots.videoBadge && (
+                      <div className="inline-flex items-center gap-1.5 bg-black/65 backdrop-blur-md px-3 py-1 rounded-full border border-white/20 text-[10px] font-bold tracking-widest uppercase">
+                        <Leaf className="w-3 h-3 text-amber-400" />
+                        <span>{roots.videoBadge}</span>
+                      </div>
+                    )}
+                    {roots.videoCluster && (
+                      <span className="text-[10.5px] font-semibold text-emerald-100 bg-black/55 backdrop-blur-md px-3 py-1 rounded-full border border-white/15 hidden sm:inline-block">
+                        {roots.videoCluster}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Right: Thoughtful Editorial Storytelling */}
-            <div className="lg:col-span-6 space-y-6">
-              <div className="inline-flex items-center gap-2 text-xs font-bold text-[#b58107] dark:text-amber-400 uppercase tracking-widest">
-                <span className="w-6 h-[1.5px] bg-[#b58107]" />
-                <span>SACRED STEWARDSHIP</span>
-              </div>
+            {/* Right (5 cols): Editorial Storytelling */}
+            <div className="lg:col-span-5 space-y-5">
+              {roots.eyebrow && (
+                <div className="inline-flex items-center gap-2 text-xs font-bold text-[#b58107] dark:text-amber-400 uppercase tracking-widest">
+                  <span className="w-6 h-[1.5px] bg-[#b58107]" />
+                  <span>{roots.eyebrow}</span>
+                </div>
+              )}
 
-              <h3 className="font-serif text-2xl sm:text-4xl font-extrabold text-[#01422e] dark:text-emerald-100 leading-snug">
+              <h3 className="font-serif text-2xl sm:text-3xl xl:text-4xl font-extrabold text-[#01422e] dark:text-emerald-100 leading-snug">
                 {roots.heading}
               </h3>
 
@@ -425,281 +400,98 @@ export default function KnowYourFarmsPage() {
               </p>
 
               {/* Editorial Quote Box */}
-              <div className="p-5 rounded-2xl bg-[#faf6ed] dark:bg-emerald-950/40 border-l-4 border-[#b58107] dark:border-amber-500 space-y-1">
-                <p className="font-serif italic text-xs sm:text-sm text-gray-800 dark:text-gray-200 leading-relaxed">
-                  &ldquo;We treat our farm not as an industrial asset, but as mother earth herself. Food grown with love, patience, and solar blessing carries healing energy into your home.&rdquo;
-                </p>
-                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest block pt-1">
-                  — The Agrivedam Farmer Charter
-                </span>
-              </div>
+              {(roots.quote || roots.quoteAuthor) && (
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#faf6ed] dark:bg-emerald-950/40 border-l-4 border-[#b58107] dark:border-amber-500 space-y-1">
+                  {roots.quote && (
+                    <p className="font-serif italic text-xs sm:text-sm text-gray-800 dark:text-gray-200 leading-relaxed">
+                      &ldquo;{roots.quote}&rdquo;
+                    </p>
+                  )}
+                  {roots.quoteAuthor && (
+                    <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest block pt-1">
+                      {roots.quoteAuthor}
+                    </span>
+                  )}
+                </div>
+              )}
 
               {/* Core Ethical Highlights */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                <div className="flex items-center gap-2.5 text-xs font-semibold text-gray-800 dark:text-gray-200">
-                  <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-[#01422e] dark:text-emerald-300 flex items-center justify-center shrink-0">
-                    <Check className="w-3 h-3" />
-                  </span>
-                  <span>Non-GMO Heritage Seeds</span>
-                </div>
-                <div className="flex items-center gap-2.5 text-xs font-semibold text-gray-800 dark:text-gray-200">
-                  <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-[#01422e] dark:text-emerald-300 flex items-center justify-center shrink-0">
-                    <Check className="w-3 h-3" />
-                  </span>
-                  <span>Ahimsa Dairy Calves Fed First</span>
-                </div>
-                <div className="flex items-center gap-2.5 text-xs font-semibold text-gray-800 dark:text-gray-200">
-                  <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-[#01422e] dark:text-emerald-300 flex items-center justify-center shrink-0">
-                    <Check className="w-3 h-3" />
-                  </span>
-                  <span>Organic Rain-Fed Compost Soil</span>
-                </div>
-                <div className="flex items-center gap-2.5 text-xs font-semibold text-gray-800 dark:text-gray-200">
-                  <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-[#01422e] dark:text-emerald-300 flex items-center justify-center shrink-0">
-                    <Check className="w-3 h-3" />
-                  </span>
-                  <span>Zero Heavy Metals or Preservatives</span>
-                </div>
-              </div>
-
-            </div>
-
-          </div>
-        </section>
-
-        {/* ========================================================================= */}
-        {/* SECTION 3: OUR FARM-TO-PLATE JOURNEY (6 Milestones - PDF Page 1 & 3)       */}
-        {/* ========================================================================= */}
-        <section id="journey" className="py-20 sm:py-28 bg-[#f5f0e6] dark:bg-[#0a140f] border-y border-[#dfcbba]/50 dark:border-emerald-950 relative overflow-hidden">
-          {/* Subtle Ambient Background Patterns */}
-          <div className="absolute top-0 right-0 w-96 h-96 bg-amber-200/20 dark:bg-emerald-900/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-96 h-96 bg-emerald-200/20 dark:bg-emerald-950/20 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="relative z-10 max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-            
-            <div className="text-center max-w-3xl mx-auto mb-14 sm:mb-20">
-              <span className="inline-block text-[10px] sm:text-xs font-bold text-[#b58107] dark:text-amber-400 uppercase tracking-[0.25em] bg-white/70 dark:bg-emerald-950/80 px-4 py-1.5 rounded-full border border-amber-300/40 dark:border-emerald-800 mb-3">
-                {farmJourneyHeader.tag || 'STEP-BY-STEP PROVENANCE'}
-              </span>
-              <h2 className="font-serif text-3xl sm:text-5xl font-extrabold text-[#01422e] dark:text-emerald-200 tracking-tight">
-                {farmJourneyHeader.title || 'Our Farm-to-Plate Journey'}
-              </h2>
-              <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300 mt-3 font-light max-w-2xl mx-auto leading-relaxed">
-                {farmJourneyHeader.subtitle || 'Every grain, pulse, and jar of ghee follows an unbroken sacred 6-stage protocol of organic integrity.'}
-              </p>
-            </div>
-
-            {/* 6 Milestone Cards: 3x2 on Desktop, 2x3 on Tablet, 1 on Mobile */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-              {journeySteps.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="group relative bg-white dark:bg-[#121c17] rounded-[28px] p-7 sm:p-8 border border-[#e2d5c5] dark:border-emerald-950/80 shadow-md hover:shadow-2xl hover:border-amber-400/60 dark:hover:border-amber-400/50 transition-all duration-500 hover:-translate-y-2 flex flex-col justify-between overflow-hidden"
-                >
-                  {/* Subtle Top Gold Highlight Bar on Hover */}
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[#ecac10] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                  
-                  {/* Background Step Watermark */}
-                  <div className="absolute -right-2 -bottom-4 text-7xl font-serif font-black text-stone-100 dark:text-emerald-950/30 select-none pointer-events-none group-hover:text-amber-100/50 dark:group-hover:text-emerald-950/50 transition-colors">
-                    {item.step}
-                  </div>
-
-                  <div>
-                    {/* Top Row: Milestone Step Number & Check Badge */}
-                    <div className="flex items-center justify-between mb-6">
-                      <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#01422e] to-[#036144] text-[#ecac10] font-serif font-black text-base flex items-center justify-center shadow-md shadow-[#01422e]/20 group-hover:scale-110 transition-transform">
-                        {item.step}
+              {roots.highlights.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  {roots.highlights.map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-2 text-xs font-semibold text-gray-800 dark:text-gray-200">
+                      <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-[#01422e] dark:text-emerald-300 flex items-center justify-center shrink-0">
+                        <Check className="w-3 h-3" />
                       </span>
-                      <span className="w-8 h-8 rounded-full bg-emerald-50 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-[#01422e] dark:text-emerald-400">
-                        <CheckCircle2 className="w-4 h-4" />
-                      </span>
-                    </div>
-
-                    {/* Step Title */}
-                    <h3 className="font-serif text-xl font-bold text-[#01422e] dark:text-white mb-2.5 group-hover:text-[#b58107] dark:group-hover:text-amber-400 transition-colors">
-                      {item.title}
-                    </h3>
-
-                    {/* Step Description */}
-                    <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed font-light">
-                      {item.description}
-                    </p>
-                  </div>
-
-                  {/* Bottom Assurance Micro-Pill */}
-                  <div className="mt-6 pt-4 border-t border-gray-100 dark:border-emerald-950/60 flex items-center justify-between text-[11px] font-bold text-emerald-800 dark:text-emerald-400">
-                    <span className="uppercase tracking-widest text-[9px] text-gray-400 dark:text-gray-500">STAGE 0{idx + 1} OF 06</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Check className="w-3 h-3 text-[#b58107]" />
-                      <span>Verified Standard</span>
-                    </span>
-                  </div>
-
-                </div>
-              ))}
-            </div>
-
-          </div>
-        </section>
-
-        {/* ========================================================================= */}
-        {/* SECTION 4: MEET THE PEOPLE BEHIND YOUR FOOD (PDF Page 1 & Page 3)          */}
-        {/* ========================================================================= */}
-        <section className="py-20 sm:py-28 max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-          
-          <div className="text-center max-w-3xl mx-auto mb-14 sm:mb-18">
-            <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] dark:text-emerald-400 uppercase tracking-[0.25em] bg-emerald-50 dark:bg-emerald-950/80 px-4 py-1.5 rounded-full border border-emerald-200 dark:border-emerald-800 mb-3">
-              {farmers.tag || 'REAL FARMER STORIES'}
-            </span>
-            <h2 className="font-serif text-3xl sm:text-5xl font-bold text-[#01422e] dark:text-emerald-200 tracking-tight">
-              {farmers.title}
-            </h2>
-            <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300 mt-3 font-light max-w-2xl mx-auto leading-relaxed">
-              {farmers.description}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-[#111c16] rounded-[32px] sm:rounded-[40px] p-6 sm:p-10 lg:p-14 border border-[#dfcbba]/70 dark:border-emerald-950 shadow-xl shadow-amber-950/5">
-            
-            {/* Top Spotlight: Portrait & Commitment */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center mb-10 pb-10 border-b border-[#dfcbba]/50 dark:border-emerald-950">
-              
-              <div className="lg:col-span-5 relative aspect-[4/3] rounded-[24px] overflow-hidden border-2 border-white dark:border-emerald-900 shadow-xl">
-                <img
-                  src={farmers.image}
-                  alt="Farmer & Field Team"
-                  className="w-full h-full object-cover object-center hover:scale-105 transition-transform duration-700"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
-                <div className="absolute bottom-3 left-3 bg-black/60 backdrop-blur-md text-white text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider border border-white/20">
-                  FARMER / TEAM PHOTO
-                </div>
-              </div>
-
-              <div className="lg:col-span-7 space-y-4">
-                <div className="inline-flex items-center gap-2 text-xs font-bold text-[#b58107] dark:text-amber-400 uppercase tracking-widest">
-                  <HeartHandshake className="w-4 h-4" />
-                  <span>DIRECT FAIR-TRADE PARTNERSHIP</span>
-                </div>
-                <h3 className="font-serif text-2xl sm:text-3xl font-extrabold text-[#01422e] dark:text-emerald-200">
-                  {farmers.heading}
-                </h3>
-                <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300 leading-relaxed font-light">
-                  {farmers.description}
-                </p>
-                <div className="p-4 rounded-2xl bg-[#fbf8f2] dark:bg-emerald-950/40 border border-[#dfcbba]/40 dark:border-emerald-900/50 flex items-center gap-3">
-                  <ShieldCheck className="w-8 h-8 text-[#b58107] shrink-0" />
-                  <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                    We ensure our farmer partners earn up to 40% above standard industrial APMC rates, incentivizing pure Vedic organic soil health over synthetic chemical volume.
-                  </p>
-                </div>
-              </div>
-
-            </div>
-
-            {/* Individual Farmer Dossier Cards */}
-            {Array.isArray(farmers.farmers) && farmers.farmers.length > 0 && (
-              <div>
-                <div className="flex items-center justify-between mb-6">
-                  <h4 className="font-serif font-bold text-lg text-[#01422e] dark:text-emerald-300">
-                    {farmers.spotlightTitle || 'Spotlight: Organic Master Farmers'}
-                  </h4>
-                  <span className="text-xs text-gray-500 font-semibold">{farmers.spotlightBadge || 'Generational Artisans'}</span>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {farmers.farmers.map((farmer, idx) => (
-                    <div
-                      key={idx}
-                      className="p-6 rounded-[24px] bg-[#faf6ee] dark:bg-[#0c1611] border border-[#dfcbba]/70 dark:border-emerald-900/60 shadow-xs hover:shadow-md transition-shadow space-y-3 relative overflow-hidden"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-400 uppercase tracking-widest bg-emerald-100/70 dark:bg-emerald-950 px-2.5 py-0.5 rounded-full">
-                            PRODUCER DOSSIER 0{idx + 1}
-                          </span>
-                          <h4 className="font-serif font-black text-xl text-[#01422e] dark:text-emerald-200 mt-2">
-                            {farmer.name}
-                          </h4>
-                        </div>
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-gray-600 dark:text-gray-400 bg-white dark:bg-[#121c17] px-3 py-1 rounded-full border border-gray-200 dark:border-emerald-900">
-                          <MapPin className="w-3.5 h-3.5 text-[#b58107]" />
-                          <span>{farmer.location}</span>
-                        </span>
-                      </div>
-
-                      <div className="inline-block px-3 py-1 rounded-xl bg-amber-100/70 dark:bg-amber-950/60 text-[#8e6504] dark:text-amber-300 text-xs font-bold">
-                        {farmer.role}
-                      </div>
-
-                      <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 leading-relaxed font-light pt-1">
-                        &ldquo;{farmer.story}&rdquo;
-                      </p>
+                      <span>{item}</span>
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
+              )}
+            </div>
 
           </div>
         </section>
 
         {/* ========================================================================= */}
-        {/* SECTION 5: HOW YOUR FOOD IS MADE (4 Categories - PDF Page 2 & Page 3)      */}
+        {/* SECTION 3: HOW YOUR FOOD IS MADE (COMPACT CARDS + ADDABLE FROM ADMIN)   */}
         {/* ========================================================================= */}
-        <section className="py-20 sm:py-28 bg-[#f5f0e6] dark:bg-[#0a140f] border-y border-[#dfcbba]/50 dark:border-emerald-950">
-          <div className="max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+        <section id="how-made" className="py-14 sm:py-20 bg-[#f5f0e6] dark:bg-[#0a140f] border-y border-[#dfcbba]/50 dark:border-emerald-950">
+          <div className="max-w-[1560px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
             
-            <div className="text-center max-w-3xl mx-auto mb-14 sm:mb-20">
-              <span className="inline-block text-[10px] sm:text-xs font-bold text-[#b58107] dark:text-amber-400 uppercase tracking-[0.25em] bg-white/70 dark:bg-emerald-950/80 px-4 py-1.5 rounded-full border border-amber-300/40 dark:border-emerald-800 mb-3">
-                {howFoodMadeHeader.tag || 'ARTISANAL VEDIC CRAFT'}
-              </span>
+            <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-12">
+              {howFoodMadeHeader.tag && (
+                <span className="inline-block text-[10px] sm:text-xs font-bold text-[#b58107] dark:text-amber-400 uppercase tracking-[0.25em] bg-white/70 dark:bg-emerald-950/80 px-4 py-1.5 rounded-full border border-amber-300/40 dark:border-emerald-800 mb-3">
+                  {howFoodMadeHeader.tag}
+                </span>
+              )}
               <h2 className="font-serif text-3xl sm:text-5xl font-extrabold text-[#01422e] dark:text-emerald-200 tracking-tight">
                 {howFoodMadeHeader.title || 'How Your Food Is Made'}
               </h2>
-              <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300 mt-3 font-light max-w-2xl mx-auto leading-relaxed">
-                {howFoodMadeHeader.subtitle || 'Traditional craft, slow processes, and zero chemical shortcuts across all product lines.'}
-              </p>
+              {howFoodMadeHeader.subtitle && (
+                <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300 mt-3 font-light max-w-2xl mx-auto leading-relaxed">
+                  {howFoodMadeHeader.subtitle}
+                </p>
+              )}
             </div>
 
-            {/* 4 Process Cards: 2x2 Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            {/* Compact Responsive Grid: 4 Cards per Row on Laptop/Desktop (auto-wraps extra cards) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {productJourneys.map((item, idx) => (
                 <div
                   key={idx}
-                  className="group bg-white dark:bg-[#121c17] rounded-[32px] border border-[#dfcbba]/80 dark:border-emerald-950/90 overflow-hidden shadow-md hover:shadow-2xl transition-all duration-500 flex flex-col justify-between hover:-translate-y-1"
+                  className="group bg-white dark:bg-[#121c17] rounded-2xl border border-[#dfcbba]/80 dark:border-emerald-950/90 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between hover:-translate-y-1"
                 >
-                  {/* Photo Header with Category Badge */}
-                  <div className="relative aspect-[16/9] bg-stone-100 dark:bg-stone-900 overflow-hidden">
+                  {/* Compact Image Header */}
+                  <div className="relative aspect-[16/10] bg-stone-100 dark:bg-stone-900 overflow-hidden">
                     <img
                       src={item.image}
                       alt={item.category}
-                      className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
+                      className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none" />
                     
-                    <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 bg-[#01422e] text-white text-[10px] font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider shadow-lg">
-                      <Sparkles className="w-3 h-3 text-[#ecac10]" />
-                      <span>{item.category} PROCESS</span>
+                    <div className="absolute top-3 left-3 inline-flex items-center gap-1 bg-[#01422e] text-white text-[9.5px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider shadow">
+                      <Sparkles className="w-2.5 h-2.5 text-[#ecac10]" />
+                      <span>{item.category}</span>
                     </div>
                   </div>
 
-                  {/* Process Details */}
-                  <div className="p-7 sm:p-8 space-y-3 flex-1 flex flex-col justify-between">
+                  {/* Compact Card Content */}
+                  <div className="p-4 sm:p-5 space-y-2.5 flex-1 flex flex-col justify-between">
                     <div>
-                      <h3 className="font-serif text-2xl font-bold text-[#01422e] dark:text-white group-hover:text-[#b58107] dark:group-hover:text-amber-400 transition-colors">
+                      <h3 className="font-serif text-lg font-bold text-[#01422e] dark:text-white group-hover:text-[#b58107] dark:group-hover:text-amber-400 transition-colors leading-snug">
                         {item.category}
                       </h3>
-                      <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-1">
+                      <p className="text-xs font-semibold text-gray-800 dark:text-gray-200 mt-0.5 leading-snug">
                         {item.title}
                       </p>
-                      <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed font-light mt-2.5">
+                      <p className="text-[11.5px] text-gray-600 dark:text-gray-400 leading-relaxed font-light mt-2">
                         {item.details}
                       </p>
                     </div>
 
-                    <div className="pt-4 border-t border-gray-100 dark:border-emerald-950/60 flex items-center justify-between gap-2 text-xs font-bold text-[#01422e] dark:text-emerald-400">
-                      <span className="text-gray-400 font-normal">Preparation Method</span>
+                    <div className="pt-3 border-t border-gray-100 dark:border-emerald-950/60 flex items-center justify-end">
                       <button
                         type="button"
                         onClick={() =>
@@ -710,7 +502,7 @@ export default function KnowYourFarmsPage() {
                             certificates: Array.isArray(item.certificates) ? item.certificates : [],
                           })
                         }
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-[#ecac10] text-xs font-bold shadow-xs transition cursor-pointer active:scale-95 shrink-0"
+                        className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-[#ecac10] text-xs font-bold shadow-xs transition cursor-pointer active:scale-95"
                       >
                         <FileText className="w-3.5 h-3.5" />
                         <span>View Certificates</span>
@@ -726,252 +518,254 @@ export default function KnowYourFarmsPage() {
         </section>
 
         {/* ========================================================================= */}
-        {/* SECTION 6: QUALITY & TRANSPARENCY (PDF Page 2 & Page 3)                   */}
+        {/* SECTION 4: OUR FARM-TO-PLATE JOURNEY                                      */}
         {/* ========================================================================= */}
-        <section className="py-20 sm:py-28 max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
-          
-          <div className="text-center max-w-3xl mx-auto mb-14 sm:mb-18">
-            <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] dark:text-emerald-400 uppercase tracking-[0.25em] bg-emerald-50 dark:bg-emerald-950/80 px-4 py-1.5 rounded-full border border-emerald-200 dark:border-emerald-800 mb-3">
-              {qualitySectionHeader.tag || 'ZERO ADULTERATION PLEDGE'}
-            </span>
-            <h2 className="font-serif text-3xl sm:text-5xl font-bold text-[#01422e] dark:text-emerald-200 tracking-tight">
-              {qualitySectionHeader.title || 'Quality & Transparency'}
-            </h2>
-            <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300 mt-3 font-light max-w-2xl mx-auto leading-relaxed">
-              {qualitySectionHeader.subtitle || 'Radical transparency from soil to seal. No hidden fillers, preservatives, or chemical solvents.'}
-            </p>
-          </div>
-
-          {/* 3 Pillar Cards with Gold Gradient Radiance */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 mb-14">
-            {qualityTransparency.map((item, idx) => (
-              <div
-                key={idx}
-                className="bg-white dark:bg-[#121c17] rounded-[28px] p-8 border border-[#dfcbba]/80 dark:border-emerald-950 shadow-md hover:shadow-xl hover:border-amber-400/60 dark:hover:border-emerald-700 transition-all duration-300 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#01422e] to-[#036144] text-[#ecac10] flex items-center justify-center mb-6 shadow-md shadow-[#01422e]/20">
-                    <ShieldCheck className="w-6 h-6" />
-                  </div>
-                  <span className="text-[10px] font-bold text-[#b58107] dark:text-amber-400 uppercase tracking-widest block mb-1">
-                    PILLAR 0{idx + 1}
-                  </span>
-                  <h3 className="font-serif text-xl font-bold text-[#01422e] dark:text-white mb-2.5">
-                    {item.title}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed font-light">
-                    {item.description}
-                  </p>
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-gray-100 dark:border-emerald-950/60 flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-400">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>100% Traceable Standard</span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Official Farm Certificates (Jaivik Bharat, FSSAI, NABL, Gir Cow) */}
-          {certificates.length > 0 && (
-            <div className="bg-gradient-to-br from-[#faf6ed] via-[#f7f2e6] to-[#f4ece0] dark:from-[#0c1611] dark:via-[#0e1913] dark:to-[#08100b] rounded-[36px] p-6 sm:p-10 lg:p-12 border border-[#dfcbba] dark:border-emerald-950 shadow-lg">
-              
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-5 border-b border-[#dfcbba]/60 dark:border-emerald-950">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#01422e] text-[#ecac10] flex items-center justify-center shadow-md">
-                    <Award className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h4 className="font-serif font-black text-xl text-[#01422e] dark:text-emerald-200">
-                      {qualitySectionHeader.certTitle || 'Official Certifications & NABL Reports'}
-                    </h4>
-                    <p className="text-xs text-gray-600 dark:text-gray-400">
-                      {certificates.length} {qualitySectionHeader.certSubtitle || 'Verified National Accreditations & Chemical Test Certificates'}
-                    </p>
-                  </div>
-                </div>
-                <span className="text-xs font-bold text-[#b58107] dark:text-amber-400 flex items-center gap-1 bg-white/80 dark:bg-[#121c17] px-3.5 py-1.5 rounded-full border border-amber-300/40">
-                  <ZoomIn className="w-3.5 h-3.5" />
-                  <span>Click any certificate to inspect full document</span>
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {certificates.map((cert, idx) => (
-                  <div
-                    key={cert.id || idx}
-                    onClick={() => setInspectCert(cert)}
-                    className="group bg-white dark:bg-[#121c17] rounded-[24px] border border-[#dfcbba] dark:border-emerald-950 overflow-hidden cursor-pointer hover:shadow-xl hover:border-amber-400/60 transition-all duration-300 flex flex-col justify-between"
-                  >
-                    <div className="relative aspect-[4/3] bg-stone-100 dark:bg-stone-900 overflow-hidden">
-                      <img
-                        src={cert.image}
-                        alt={cert.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1.5 backdrop-blur-2xs">
-                        <ZoomIn className="w-4 h-4 text-[#ecac10]" />
-                        <span>Inspect Full License</span>
-                      </div>
-                      <div className="absolute top-2.5 left-2.5 bg-[#01422e] text-white text-[9px] font-bold px-2.5 py-0.5 rounded-full shadow-md">
-                        {cert.certNumber || 'Official License'}
-                      </div>
-                    </div>
-                    
-                    <div className="p-4 space-y-1">
-                      <p className="text-xs font-bold text-gray-900 dark:text-gray-100 line-clamp-1 group-hover:text-[#01422e] dark:group-hover:text-emerald-300 transition-colors">
-                        {cert.title}
-                      </p>
-                      <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 truncate">
-                        {cert.issuer}
-                      </p>
-                      <p className="text-[11px] text-gray-500 dark:text-gray-400 line-clamp-2 mt-1 leading-relaxed">
-                        {cert.description}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-            </div>
-          )}
-
-        </section>
-
-        {/* ========================================================================= */}
-        {/* SECTION 7: A CLOSER LOOK AT OUR FARMS (Documentary Video Cinema - PDF)    */}
-        {/* ========================================================================= */}
-        <section id="documentary" className="py-20 sm:py-28 bg-[#012217] text-white border-y border-[#013524] relative overflow-hidden">
-          {/* Subtle Ambient Vignettes */}
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,rgba(236,172,16,0.12),transparent_70%)] pointer-events-none" />
-
-          <div className="relative z-10 max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+        <section id="journey" className="py-14 sm:py-20 max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 relative overflow-hidden">
+          <div className="relative z-10">
             
-            <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
-              <span className="inline-block text-[10px] sm:text-xs font-bold text-amber-300 uppercase tracking-[0.25em] bg-white/10 px-4 py-1.5 rounded-full border border-amber-400/30 mb-3 backdrop-blur-xs">
-                {closerLook.tag || 'AGRIVEDAM FARM CINEMA'}
-              </span>
-              <h2 className="font-serif text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
-                {closerLook.title}
+            <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14">
+              {farmJourneyHeader.tag && (
+                <span className="inline-block text-[10px] sm:text-xs font-bold text-[#01422e] dark:text-emerald-400 uppercase tracking-[0.25em] bg-emerald-50 dark:bg-emerald-950/80 px-4 py-1.5 rounded-full border border-emerald-200 dark:border-emerald-800 mb-3">
+                  {farmJourneyHeader.tag}
+                </span>
+              )}
+              <h2 className="font-serif text-3xl sm:text-5xl font-extrabold text-[#01422e] dark:text-emerald-200 tracking-tight">
+                {farmJourneyHeader.title || 'Our Farm-to-Plate Journey'}
               </h2>
-              <p className="text-sm sm:text-base text-emerald-100/90 mt-3 font-light max-w-2xl mx-auto leading-relaxed">
-                {closerLook.subtitle}
-              </p>
-            </div>
-
-            {/* Main Documentary Video Player with Gold Pulsing Play Trigger */}
-            <div className="relative aspect-[16/9] w-full mx-auto rounded-[32px] overflow-hidden border-2 border-amber-400/30 shadow-2xl shadow-black/60 mb-10 bg-black">
-              {videoPlaying ? (
-                <video
-                  src={closerLook.videoUrl}
-                  controls
-                  autoPlay
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="relative w-full h-full group cursor-pointer" onClick={() => setVideoPlaying(true)}>
-                  <img
-                    src={closerLook.coverImage}
-                    alt="Farm Documentary Film"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                  />
-                  <div className="absolute inset-0 bg-black/45 group-hover:bg-black/35 transition-colors flex flex-col items-center justify-center">
-                    
-                    {/* Glowing Pulsing Play Button */}
-                    <div className="relative">
-                      <div className="absolute -inset-3 rounded-full bg-[#ecac10]/30 animate-ping pointer-events-none" />
-                      <button
-                        type="button"
-                        aria-label="Play Farm Documentary Video"
-                        className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-tr from-[#ecac10] to-[#fbd668] text-[#012217] flex items-center justify-center shadow-2xl shadow-amber-500/50 hover:scale-110 active:scale-95 transition-transform duration-300 cursor-pointer"
-                      >
-                        <Play className="w-9 h-9 sm:w-11 sm:h-11 ml-1 text-[#012217] fill-[#012217]" />
-                      </button>
-                    </div>
-
-                    <span className="text-white text-xs sm:text-sm font-black mt-4 uppercase tracking-[0.25em] drop-shadow-md">
-                      PLAY DOCUMENTARY FILM (3 MIN)
-                    </span>
-                    <span className="text-emerald-200 text-xs font-light mt-1">
-                      Experience the daily rhythm of our Gaushalas &amp; harvest fields
-                    </span>
-                  </div>
-                </div>
+              {farmJourneyHeader.subtitle && (
+                <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300 mt-3 font-light max-w-2xl mx-auto leading-relaxed">
+                  {farmJourneyHeader.subtitle}
+                </p>
               )}
             </div>
 
-            {/* 3 Real Farm Photography Gallery Tiles */}
-            {Array.isArray(closerLook.gallery) && closerLook.gallery.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 w-full mx-auto">
-                {closerLook.gallery.slice(0, 3).map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="group relative aspect-[16/10] rounded-[24px] overflow-hidden border border-white/15 shadow-md"
-                  >
-                    <img
-                      src={item.url}
-                      alt={item.title || `Gallery Photo ${idx + 1}`}
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
-                    <div className="absolute bottom-3.5 left-4 right-4 flex items-center justify-between text-white text-xs font-bold">
-                      <span className="truncate">{item.title || `Authentic Harvest #${idx + 1}`}</span>
-                      <span className="text-[10px] text-amber-300 uppercase tracking-widest bg-black/60 backdrop-blur-xs px-2.5 py-0.5 rounded-full border border-white/20">
-                        PHOTO 0{idx + 1}
+            {/* Milestone Cards: 3x2 on Desktop, 2x3 on Tablet, 1 on Mobile */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+              {journeySteps.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="group relative bg-white dark:bg-[#121c17] rounded-[24px] p-6 sm:p-7 border border-[#e2d5c5] dark:border-emerald-950/80 shadow-md hover:shadow-xl hover:border-amber-400/60 dark:hover:border-amber-400/50 transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between overflow-hidden"
+                >
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[#ecac10] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                  
+                  <div className="absolute -right-2 -bottom-4 text-7xl font-serif font-black text-stone-100 dark:text-emerald-950/30 select-none pointer-events-none group-hover:text-amber-100/50 dark:group-hover:text-emerald-950/50 transition-colors">
+                    {item.step || String(idx + 1).padStart(2, '0')}
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-5">
+                      <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#01422e] to-[#036144] text-[#ecac10] font-serif font-black text-sm flex items-center justify-center shadow-md shadow-[#01422e]/20 group-hover:scale-105 transition-transform">
+                        {item.step || String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <span className="w-7 h-7 rounded-full bg-emerald-50 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-[#01422e] dark:text-emerald-400">
+                        <CheckCircle2 className="w-4 h-4" />
                       </span>
                     </div>
+
+                    <h3 className="font-serif text-lg sm:text-xl font-bold text-[#01422e] dark:text-white mb-2 group-hover:text-[#b58107] dark:group-hover:text-amber-400 transition-colors">
+                      {item.title}
+                    </h3>
+
+                    <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed font-light">
+                      {item.description}
+                    </p>
                   </div>
-                ))}
+
+                  <div className="mt-5 pt-3.5 border-t border-gray-100 dark:border-emerald-950/60 flex items-center justify-between text-[11px] font-bold text-emerald-800 dark:text-emerald-400">
+                    <span className="uppercase tracking-widest text-[9px] text-gray-400 dark:text-gray-500">
+                      STAGE {String(idx + 1).padStart(2, '0')} OF {String(journeySteps.length).padStart(2, '0')}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Check className="w-3 h-3 text-[#b58107]" />
+                      <span>{farmJourneyHeader.verifiedBadge || 'Verified Standard'}</span>
+                    </span>
+                  </div>
+
+                </div>
+              ))}
+            </div>
+
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* SECTION 5: OFFICIAL CERTIFICATIONS & NABL REPORTS                         */}
+        {/* ========================================================================= */}
+        {certificates.length > 0 && (
+          <section id="certifications" className="py-14 sm:py-20 bg-[#f5f0e6] dark:bg-[#0a140f] border-t border-[#dfcbba]/50 dark:border-emerald-950">
+            <div className="max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
+              <div className="bg-white dark:bg-[#111c16] rounded-[32px] p-6 sm:p-10 border border-[#dfcbba] dark:border-emerald-950 shadow-lg">
+                
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-5 border-b border-[#dfcbba]/60 dark:border-emerald-950">
+                  <div className="flex items-start sm:items-center gap-3">
+                    <div className="w-11 h-11 rounded-xl bg-[#01422e] text-[#ecac10] flex items-center justify-center shadow-md shrink-0">
+                      <Award className="w-5 h-5" />
+                    </div>
+                    <div>
+                      {qualitySectionHeader.certTag && (
+                        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#b58107] dark:text-amber-400 block mb-0.5">
+                          {qualitySectionHeader.certTag}
+                        </span>
+                      )}
+                      <h2 className="font-serif font-black text-2xl sm:text-3xl text-[#01422e] dark:text-emerald-200">
+                        {qualitySectionHeader.certTitle || 'Official Certifications & NABL Reports'}
+                      </h2>
+                      <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1">
+                        {certificates.length} {qualitySectionHeader.certSubtitle || 'Verified National Accreditations & Chemical Test Certificates'}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-[#b58107] dark:text-amber-400 flex items-center gap-1.5 bg-[#faf6ee] dark:bg-[#121c17] px-3.5 py-1.5 rounded-full border border-amber-300/40 shrink-0 self-start sm:self-center">
+                    <ZoomIn className="w-3.5 h-3.5" />
+                    <span>{qualitySectionHeader.certHint || 'Click any certificate to inspect full document'}</span>
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                  {certificates.map((cert, idx) => (
+                    <div
+                      key={cert.id || idx}
+                      onClick={() => setInspectCert(cert)}
+                      className="group bg-[#fcfbf9] dark:bg-[#121c17] rounded-2xl border border-[#dfcbba] dark:border-emerald-950 overflow-hidden cursor-pointer hover:shadow-xl hover:border-amber-400/60 transition-all duration-300 flex flex-col justify-between"
+                    >
+                      <div className="relative aspect-[4/3] bg-stone-100 dark:bg-stone-900 overflow-hidden">
+                        <img
+                          src={cert.image}
+                          alt={cert.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1.5 backdrop-blur-2xs">
+                          <ZoomIn className="w-4 h-4 text-[#ecac10]" />
+                          <span>Inspect Full License</span>
+                        </div>
+                        <div className="absolute top-2.5 left-2.5 bg-[#01422e] text-white text-[9px] font-bold px-2.5 py-0.5 rounded-full shadow-md">
+                          {cert.certNumber || 'Official License'}
+                        </div>
+                      </div>
+                      
+                      <div className="p-4 space-y-1">
+                        <p className="text-xs font-bold text-gray-900 dark:text-gray-100 line-clamp-1 group-hover:text-[#01422e] dark:group-hover:text-emerald-300 transition-colors">
+                          {cert.title}
+                        </p>
+                        <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                          {cert.issuer}
+                        </p>
+                        <p className="text-[11px] text-gray-500 dark:text-gray-400 line-clamp-2 mt-1 leading-relaxed">
+                          {cert.description}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
               </div>
-            )}
-
-          </div>
-        </section>
+            </div>
+          </section>
+        )}
 
         {/* ========================================================================= */}
-        {/* SECTION 8: ULTRA-PREMIUM CONVERSION BANNER (PDF Page 2 & Page 3)           */}
+        {/* SECTION 6: FARM VIDEO SHOWCASE (COMPACT CINEMA SECTION)                   */}
         {/* ========================================================================= */}
-        <section className="bg-gradient-to-br from-[#012d1f] via-[#01422e] to-[#012217] text-white py-20 sm:py-28 text-center relative overflow-hidden">
-          {/* Subtle Ambient Shimmer */}
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(236,172,16,0.15),transparent_60%)] pointer-events-none" />
-          
-          <div className="max-w-3xl mx-auto px-4 relative z-10 space-y-6">
-            <span className="inline-block text-[10px] sm:text-xs font-bold uppercase tracking-[0.25em] text-amber-300 bg-white/10 px-4 py-1.5 rounded-full border border-amber-400/30 backdrop-blur-xs">
-              {conversion.tag || 'EXPERIENCE VEDIC PURITY AT HOME'}
-            </span>
-            
-            <h2 className="font-serif text-3xl sm:text-5xl md:text-6xl font-black tracking-tight leading-tight">
-              {conversion.heading}
-            </h2>
+        {(closerLook.videoUrl || closerLook.coverImage) && (
+          <section id="documentary" className="py-12 sm:py-16 bg-[#012217] text-white border-t border-[#013524] relative overflow-hidden">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_40%,rgba(236,172,16,0.12),transparent_65%)] pointer-events-none" />
 
-            <p className="text-sm sm:text-lg text-emerald-100/90 font-light max-w-xl mx-auto leading-relaxed">
-              {conversion.subtitle || 'Order fresh stone-ground flour, curd-churned bilona ghee, and cold-pressed oils harvested directly from our generational farms.'}
-            </p>
+            <div className="relative z-10 max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="rounded-[24px] sm:rounded-[32px] bg-[#022c1e]/85 border border-amber-400/20 shadow-2xl p-5 sm:p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center backdrop-blur-xs">
+                
+                {/* Left Column: Compact Editorial Copy & Play Action */}
+                <div className="lg:col-span-5 space-y-4 text-center lg:text-left">
+                  {closerLook.tag && (
+                    <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-xs font-bold text-amber-300 uppercase tracking-[0.22em] bg-white/10 px-3.5 py-1 rounded-full border border-amber-400/30">
+                      <Sparkles className="w-3 h-3 text-amber-300" />
+                      <span>{closerLook.tag}</span>
+                    </span>
+                  )}
 
-            <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link
-                href={conversion.buttonUrl || '/products'}
-                className="group relative inline-flex items-center gap-3 px-10 py-4 sm:py-4.5 rounded-full bg-gradient-to-r from-[#ecac10] via-[#f7c234] to-[#e5a208] hover:brightness-105 text-[#012217] font-black text-sm tracking-wide shadow-2xl shadow-amber-500/30 hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer"
-              >
-                <span>{conversion.buttonText}</span>
-                <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-              </Link>
+                  {closerLook.title && (
+                    <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight leading-snug">
+                      {closerLook.title}
+                    </h2>
+                  )}
+
+                  {closerLook.subtitle && (
+                    <p className="text-xs sm:text-sm text-emerald-100/85 font-light leading-relaxed max-w-xl mx-auto lg:mx-0">
+                      {closerLook.subtitle}
+                    </p>
+                  )}
+
+                  {(closerLook.playLabel || closerLook.playSubtext) && (
+                    <div className="pt-2 flex flex-col sm:flex-row lg:flex-col items-center lg:items-start gap-2.5">
+                      {closerLook.videoUrl && closerLook.playLabel && (
+                        <button
+                          type="button"
+                          onClick={() => setVideoPlaying(true)}
+                          className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#ecac10] to-[#f7c234] hover:brightness-105 text-[#012217] font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                        >
+                          <Play className="w-3.5 h-3.5 fill-[#012217] text-[#012217]" />
+                          <span>{closerLook.playLabel}</span>
+                        </button>
+                      )}
+                      {closerLook.playSubtext && (
+                        <span className="text-[11px] text-emerald-200/80 font-light">
+                          {closerLook.playSubtext}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Right Column: Proportional Framed Video Player */}
+                <div className="lg:col-span-7">
+                  <div className="relative aspect-video w-full max-w-[700px] mx-auto rounded-2xl overflow-hidden border border-amber-400/35 shadow-2xl shadow-black/50 bg-black">
+                    {videoPlaying && closerLook.videoUrl ? (
+                      <video
+                        src={closerLook.videoUrl}
+                        poster={closerLook.coverImage || undefined}
+                        controls
+                        autoPlay
+                        playsInline
+                        className="w-full h-full object-cover"
+                      />
+                    ) : closerLook.coverImage ? (
+                      <div
+                        className="relative w-full h-full group cursor-pointer"
+                        onClick={() => closerLook.videoUrl && setVideoPlaying(true)}
+                      >
+                        <img
+                          src={closerLook.coverImage}
+                          alt={closerLook.title || 'Farm Video'}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                        />
+                        <div className="absolute inset-0 bg-black/35 group-hover:bg-black/25 transition-colors flex flex-col items-center justify-center p-4 text-center">
+                          <div className="relative">
+                            <div className="absolute -inset-2.5 rounded-full bg-[#ecac10]/30 animate-ping pointer-events-none" />
+                            <button
+                              type="button"
+                              aria-label="Play Farm Video"
+                              className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-tr from-[#ecac10] to-[#fbd668] text-[#012217] flex items-center justify-center shadow-2xl shadow-amber-500/50 hover:scale-110 active:scale-95 transition-transform duration-300 cursor-pointer"
+                            >
+                              <Play className="w-6 h-6 sm:w-7 sm:h-7 ml-0.5 text-[#012217] fill-[#012217]" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <video
+                        src={closerLook.videoUrl}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="w-full h-full object-cover"
+                      />
+                    )}
+                  </div>
+                </div>
+
+              </div>
             </div>
-
-            <div className="pt-6 flex items-center justify-center gap-6 text-xs text-emerald-200/80">
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-amber-400" />
-                <span>Pan-India Fresh Doorstep Delivery</span>
-              </span>
-              <span className="hidden sm:inline">•</span>
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-amber-400" />
-                <span>100% Unadulterated Guarantee</span>
-              </span>
-            </div>
-
-          </div>
-        </section>
+          </section>
+        )}
 
       </main>
 

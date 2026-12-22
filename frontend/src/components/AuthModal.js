@@ -42,9 +42,12 @@ export default function AuthModal() {
   const [mode, setMode] = useState('login');
 
   // Form states
+  const [loginChannel, setLoginChannel] = useState('email'); // 'email' | 'sms'
   const [emailAddress, setEmailAddress] = useState('');
+  const [loginPhone, setLoginPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [loginWithPasswordOnly, setLoginWithPasswordOnly] = useState(false);
 
   // Registration fields
@@ -57,14 +60,20 @@ export default function AuthModal() {
   const [marketingConsent, setMarketingConsent] = useState(false);
 
   // Forgot password
+  const [forgotChannel, setForgotChannel] = useState('email'); // 'email' | 'sms'
   const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotPhone, setForgotPhone] = useState('');
   const [newPassword, setNewPassword] = useState('');
 
   // 6-digit OTP states
   const [otpSent, setOtpSent] = useState(false);
   const [maskedDestination, setMaskedDestination] = useState('');
+  const [maskedRegEmail, setMaskedRegEmail] = useState('');
+  const [maskedRegPhone, setMaskedRegPhone] = useState('');
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
+  const [smsOtpDigits, setSmsOtpDigits] = useState(['', '', '', '', '', '']);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [smsResendCooldown, setSmsResendCooldown] = useState(0);
 
   // UI state
   const [error, setError] = useState('');
@@ -72,6 +81,7 @@ export default function AuthModal() {
   const [loading, setLoading] = useState(false);
 
   const otpInputRefs = useRef([]);
+  const smsOtpInputRefs = useRef([]);
 
   const handleClose = () => {
     setAuthModalOpen(false);
@@ -80,6 +90,7 @@ export default function AuthModal() {
     setSuccess('');
     setOtpSent(false);
     setOtpDigits(['', '', '', '', '', '']);
+    setSmsOtpDigits(['', '', '', '', '', '']);
   };
 
   useEffect(() => {
@@ -101,7 +112,7 @@ export default function AuthModal() {
     return () => clearTimeout(t);
   }, [success]);
 
-  // Resend cooldown timer
+  // Resend cooldown timers
   useEffect(() => {
     let timer;
     if (resendCooldown > 0) {
@@ -110,69 +121,90 @@ export default function AuthModal() {
     return () => clearTimeout(timer);
   }, [resendCooldown]);
 
+  useEffect(() => {
+    let timer;
+    if (smsResendCooldown > 0) {
+      timer = setTimeout(() => setSmsResendCooldown(smsResendCooldown - 1), 1000);
+    }
+    return () => clearTimeout(timer);
+  }, [smsResendCooldown]);
+
   if (!authModalOpen) return null;
 
   const handleSwitchMode = (m) => {
     setMode(m);
     setOtpSent(false);
     setOtpDigits(['', '', '', '', '', '']);
+    setSmsOtpDigits(['', '', '', '', '', '']);
     setError('');
     setSuccess('');
     setLoginWithPasswordOnly(false);
   };
 
-  // OTP Box change handler
-  const handleOtpDigitChange = (index, value) => {
+  // Parameterized OTP Box handler (Email OTP & SMS OTP)
+  const updateOtpDigitsAt = (setter, refs, currentDigits, index, value) => {
     const cleaned = value.replace(/\D/g, '');
-    const newDigits = [...otpDigits];
+    const newDigits = [...currentDigits];
 
     if (cleaned.length > 1) {
       const pasted = cleaned.slice(0, 6).split('');
       for (let i = 0; i < 6; i++) {
         newDigits[i] = pasted[i] || '';
       }
-      setOtpDigits(newDigits);
+      setter(newDigits);
       const nextIndex = Math.min(pasted.length, 5);
-      if (otpInputRefs.current[nextIndex]) {
-        otpInputRefs.current[nextIndex].focus();
-      }
+      refs.current[nextIndex]?.focus();
       return;
     }
 
     newDigits[index] = cleaned;
-    setOtpDigits(newDigits);
+    setter(newDigits);
 
-    if (cleaned && index < 5 && otpInputRefs.current[index + 1]) {
-      otpInputRefs.current[index + 1].focus();
+    if (cleaned && index < 5) {
+      refs.current[index + 1]?.focus();
     }
   };
 
-  const handleOtpKeyDown = (index, e) => {
-    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
-      otpInputRefs.current[index - 1]?.focus();
+  const handleOtpDigitChange = (index, value) => {
+    updateOtpDigitsAt(setOtpDigits, otpInputRefs, otpDigits, index, value);
+  };
+
+  const handleOtpKeyDown = (index, e, digitsArr = otpDigits, refs = otpInputRefs) => {
+    if (e.key === 'Backspace' && !digitsArr[index] && index > 0) {
+      refs.current[index - 1]?.focus();
     }
   };
 
-  // Send Login OTP (Email OTP Only)
+  // Send Login OTP (Supports Email OTP or SMS OTP)
   const handleSendLoginOtp = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     setError('');
     setSuccess('');
 
-    const identifier = emailAddress.trim().toLowerCase();
-    if (!identifier || !identifier.includes('@')) {
+    const isSms = loginChannel === 'sms';
+    const identifier = isSms ? loginPhone.replace(/\D/g, '') : emailAddress.trim().toLowerCase();
+    if (isSms) {
+      if (identifier.length !== 10) {
+        setError('Please enter your valid 10-digit registered mobile number.');
+        return;
+      }
+    } else if (!identifier || !identifier.includes('@')) {
       setError('Please enter your registered email address.');
       return;
     }
 
     setLoading(true);
     try {
-      const res = await sendLoginOtp({ identifier, type: 'email' });
+      const res = await sendLoginOtp({ identifier, type: isSms ? 'sms' : 'email' });
       if (res && res.success) {
         setOtpSent(true);
-        setMaskedDestination(res.maskedDestination || identifier);
+        setMaskedDestination(res.maskedDestination || (isSms ? `+91 ${identifier}` : identifier));
         setResendCooldown(30);
-        setSuccess(`Verification code sent to ${res.maskedDestination || identifier}`);
+        setSuccess(
+          isSms
+            ? `SMS OTP sent to ${res.maskedDestination || `+91 ${identifier}`}`
+            : `Email OTP sent to ${res.maskedDestination || identifier}`
+        );
         setTimeout(() => otpInputRefs.current[0]?.focus(), 150);
       } else {
         setError(res?.message || 'Failed to send OTP.');
@@ -196,11 +228,12 @@ export default function AuthModal() {
       return;
     }
 
-    const identifier = emailAddress.trim();
+    const isSms = loginChannel === 'sms';
+    const identifier = isSms ? loginPhone.replace(/\D/g, '') : emailAddress.trim().toLowerCase();
 
     setLoading(true);
     try {
-      const res = await verifyLoginOtp({ identifier, otp: otpCode, type: 'email' });
+      const res = await verifyLoginOtp({ identifier, otp: otpCode, type: isSms ? 'sms' : 'email' });
       if (res && res.success) {
         setSuccess('Login successful!');
         setTimeout(() => handleClose(), 500);
@@ -241,8 +274,8 @@ export default function AuthModal() {
     }
   };
 
-  // Register send OTP (Email OTP Only)
-  const handleSendRegisterOtp = async (e) => {
+  // Register send Dual OTP (Email OTP + SMS OTP)
+  const handleSendRegisterOtp = async (e, resendType = 'both') => {
     if (e && e.preventDefault) e.preventDefault();
     setError('');
     setSuccess('');
@@ -254,7 +287,7 @@ export default function AuthModal() {
       return;
     }
 
-    if (cleanPhone.length < 10) {
+    if (cleanPhone.length !== 10) {
       setError('Please enter a valid 10-digit mobile number.');
       return;
     }
@@ -276,13 +309,29 @@ export default function AuthModal() {
 
     setLoading(true);
     try {
-      const res = await sendRegisterOtp({ identifier: cleanEmail, type: 'email' });
+      const res = await sendRegisterOtp({
+        email: cleanEmail,
+        phone: cleanPhone,
+        name: regName.trim(),
+        type: resendType
+      });
       if (res && res.success) {
         setOtpSent(true);
-        setMaskedDestination(res.maskedDestination || cleanEmail);
-        setResendCooldown(30);
-        setSuccess(`Email OTP sent to ${res.maskedDestination || cleanEmail}`);
-        setTimeout(() => otpInputRefs.current[0]?.focus(), 150);
+        if (res.maskedEmail) setMaskedRegEmail(res.maskedEmail);
+        if (res.maskedPhone) setMaskedRegPhone(res.maskedPhone);
+        setMaskedDestination(res.maskedDestination || `${cleanEmail} & +91 ${cleanPhone}`);
+        if (resendType === 'email') {
+          setResendCooldown(30);
+          setSuccess(`Email OTP resent to ${res.maskedEmail || cleanEmail}`);
+        } else if (resendType === 'sms') {
+          setSmsResendCooldown(30);
+          setSuccess(`SMS OTP resent to ${res.maskedPhone || `+91 ${cleanPhone}`}`);
+        } else {
+          setResendCooldown(30);
+          setSmsResendCooldown(30);
+          setSuccess(res.message || `OTPs sent to Email & +91 ${cleanPhone}`);
+          setTimeout(() => otpInputRefs.current[0]?.focus(), 150);
+        }
       } else {
         setError(res?.message || 'Registration failed.');
       }
@@ -293,15 +342,20 @@ export default function AuthModal() {
     }
   };
 
-  // Verify Register
+  // Verify Register (Both Email & SMS OTP)
   const handleVerifyRegister = async (e) => {
     e.preventDefault();
     setError('');
     setSuccess('');
 
-    const otpCode = otpDigits.join('');
-    if (otpCode.length !== 6) {
-      setError('Please enter 6-digit OTP.');
+    const emailOtpCode = otpDigits.join('');
+    const smsOtpCode = smsOtpDigits.join('');
+    if (emailOtpCode.length !== 6) {
+      setError('Please enter 6-digit Email OTP.');
+      return;
+    }
+    if (smsOtpCode.length !== 6) {
+      setError('Please enter 6-digit Mobile SMS OTP.');
       return;
     }
 
@@ -312,19 +366,92 @@ export default function AuthModal() {
         phone: regPhone,
         email: regEmail,
         password: regPassword,
-        otp: otpCode,
+        emailOtp: emailOtpCode,
+        smsOtp: smsOtpCode,
+        otp: emailOtpCode,
         acceptedTerms,
         marketingConsent
       });
 
       if (res && res.success) {
-        setSuccess('Registration successful! ₹250 wallet credit added.');
+        setSuccess('Registration successful! Email & Mobile verified. ₹250 wallet credit added.');
         setTimeout(() => handleClose(), 500);
       } else {
         setError(res?.message || 'Registration failed.');
       }
     } catch (err) {
       setError('Error during registration.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Forgot Password (Supports Email OTP or SMS OTP)
+  const handleSendForgotOtp = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    const isSms = forgotChannel === 'sms';
+    const targetIdentifier = isSms ? forgotPhone.replace(/\D/g, '') : forgotEmail.trim().toLowerCase();
+
+    if (isSms) {
+      if (targetIdentifier.length !== 10) {
+        setError('Please enter your registered 10-digit mobile number.');
+        return;
+      }
+    } else if (!targetIdentifier || !targetIdentifier.includes('@')) {
+      setError('Please enter your registered email address.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await forgotPassword({ identifier: targetIdentifier, channel: isSms ? 'sms' : 'email' });
+      if (res && res.success) {
+        setOtpSent(true);
+        setMaskedDestination(res.maskedDestination || (isSms ? `+91 ${targetIdentifier}` : targetIdentifier));
+        setResendCooldown(30);
+        setSuccess(res.message || 'Password reset OTP sent.');
+        setTimeout(() => otpInputRefs.current[0]?.focus(), 150);
+      } else {
+        setError(res?.message || `No registered account found with this ${isSms ? 'mobile number' : 'email'}.`);
+      }
+    } catch (err) {
+      setError('Failed to send reset OTP.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    const otpCode = otpDigits.join('');
+    if (otpCode.length !== 6) {
+      setError('Please enter the 6-digit OTP.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setError('New password must be at least 6 characters.');
+      return;
+    }
+
+    const targetIdentifier = forgotChannel === 'sms' ? forgotPhone.replace(/\D/g, '') : forgotEmail.trim().toLowerCase();
+
+    setLoading(true);
+    try {
+      const res = await resetPassword({ identifier: targetIdentifier, otp: otpCode, newPassword });
+      if (res && res.success) {
+        setSuccess('Password updated successfully! Please sign in.');
+        setTimeout(() => handleSwitchMode('login'), 1000);
+      } else {
+        setError(res?.message || 'Password reset failed.');
+      }
+    } catch (err) {
+      setError('Error resetting password.');
     } finally {
       setLoading(false);
     }
@@ -399,33 +526,90 @@ export default function AuthModal() {
               <>
                 {!loginWithPasswordOnly ? (
                   <form onSubmit={handleSendLoginOtp} className="space-y-3.5">
-                    <div className="relative">
-                      <input
-                        type="email"
-                        value={emailAddress}
-                        onChange={(e) => setEmailAddress(e.target.value)}
-                        placeholder="Enter registered email for OTP"
-                        className="w-full pl-9 pr-4 py-2.5 rounded-2xl border border-gray-300 dark:border-emerald-900 text-sm text-gray-900 dark:text-white bg-white dark:bg-[#0a120e] outline-none"
-                        required
-                      />
-                      <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[#f5efe6] dark:bg-[#0a120e] border border-[#dfcbba] dark:border-emerald-950">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLoginChannel('email');
+                          setError('');
+                        }}
+                        className={`py-1.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                          loginChannel === 'email'
+                            ? 'bg-[#01422e] text-white shadow-xs'
+                            : 'text-gray-600 dark:text-gray-300 hover:text-[#01422e]'
+                        }`}
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        <span>Email OTP</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLoginChannel('sms');
+                          setError('');
+                        }}
+                        className={`py-1.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                          loginChannel === 'sms'
+                            ? 'bg-[#01422e] text-white shadow-xs'
+                            : 'text-gray-600 dark:text-gray-300 hover:text-[#01422e]'
+                        }`}
+                      >
+                        <Phone className="w-3.5 h-3.5" />
+                        <span>SMS OTP</span>
+                      </button>
                     </div>
+
+                    {loginChannel === 'email' ? (
+                      <div className="relative">
+                        <input
+                          type="email"
+                          value={emailAddress}
+                          onChange={(e) => setEmailAddress(e.target.value)}
+                          placeholder="Enter registered email for OTP"
+                          className="w-full pl-9 pr-4 py-2.5 rounded-2xl border border-gray-300 dark:border-emerald-900 text-sm text-gray-900 dark:text-white bg-white dark:bg-[#0a120e] outline-none"
+                          required
+                        />
+                        <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      </div>
+                    ) : (
+                      <div className="flex items-center rounded-2xl border border-gray-300 dark:border-emerald-900 overflow-hidden bg-white dark:bg-[#0a120e]">
+                        <span className="px-3 py-2.5 bg-[#f8f5f0] dark:bg-[#121c17] text-gray-600 dark:text-gray-300 font-bold text-xs border-r border-gray-200 dark:border-emerald-900">
+                          +91
+                        </span>
+                        <input
+                          type="tel"
+                          maxLength={10}
+                          value={loginPhone}
+                          onChange={(e) => setLoginPhone(e.target.value.replace(/\D/g, ''))}
+                          placeholder="10-digit registered mobile"
+                          className="w-full px-3 py-2.5 text-sm text-gray-900 dark:text-white bg-transparent outline-none font-medium"
+                          required
+                        />
+                      </div>
+                    )}
 
                     <button
                       type="submit"
                       disabled={loading}
                       className="w-full py-3 bg-[#01422e] hover:bg-[#02563c] text-white font-bold rounded-2xl text-xs sm:text-sm transition shadow-sm cursor-pointer"
                     >
-                      {loading ? 'Sending OTP...' : 'Send Email OTP'}
+                      {loading ? 'Sending OTP...' : (loginChannel === 'sms' ? 'Send SMS OTP' : 'Send Email OTP')}
                     </button>
 
-                    <div className="text-center pt-1">
+                    <div className="flex items-center justify-between pt-1 text-[11px]">
                       <button
                         type="button"
                         onClick={() => setLoginWithPasswordOnly(true)}
-                        className="text-[11px] text-[#01422e] dark:text-emerald-400 font-semibold hover:underline"
+                        className="text-[#01422e] dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
                       >
-                        Or sign in with Password
+                        Sign in with Password
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSwitchMode('forgot')}
+                        className="text-gray-500 dark:text-gray-400 font-semibold hover:text-[#01422e] hover:underline cursor-pointer"
+                      >
+                        Forgot password?
                       </button>
                     </div>
                   </form>
@@ -467,13 +651,20 @@ export default function AuthModal() {
                       {loading ? 'Signing in...' : 'Sign In'}
                     </button>
 
-                    <div className="text-center pt-1">
+                    <div className="flex items-center justify-between pt-1 text-[11px]">
                       <button
                         type="button"
                         onClick={() => setLoginWithPasswordOnly(false)}
-                        className="text-[11px] text-[#01422e] dark:text-emerald-400 font-semibold hover:underline"
+                        className="text-[#01422e] dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
                       >
                         ← Back to OTP Login
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSwitchMode('forgot')}
+                        className="text-gray-500 dark:text-gray-400 font-semibold hover:text-[#01422e] hover:underline cursor-pointer"
+                      >
+                        Forgot password?
                       </button>
                     </div>
                   </form>
@@ -515,7 +706,7 @@ export default function AuthModal() {
                     className="min-h-[36px] px-2 py-1.5 rounded-lg text-[#01422e] dark:text-emerald-400 font-semibold hover:bg-[#f5efe6] dark:hover:bg-emerald-950/60 inline-flex items-center gap-1.5 cursor-pointer touch-manipulation select-none transition"
                   >
                     <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-                    <span>Change email</span>
+                    <span>{loginChannel === 'sms' ? 'Change mobile' : 'Change email'}</span>
                   </button>
 
                   {resendCooldown > 0 ? (
@@ -648,67 +839,117 @@ export default function AuthModal() {
                   disabled={loading || !acceptedTerms}
                   className="w-full py-3 bg-[#01422e] hover:bg-[#02563c] text-white font-bold rounded-2xl text-xs sm:text-sm transition shadow-sm cursor-pointer disabled:opacity-50 touch-manipulation mt-2"
                 >
-                  {loading ? 'Sending Email OTP...' : 'Continue & Verify Email OTP'}
+                  {loading ? 'Sending Email & SMS OTPs...' : 'Verify Email & Mobile OTP'}
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleVerifyRegister} className="space-y-4 animate-fadeIn">
-                <div className="text-center">
-                  <p className="text-xs text-gray-500">Enter verification code sent to email:</p>
-                  <p className="font-bold text-xs text-[#01422e] dark:text-emerald-300 break-all">{maskedDestination}</p>
+              <form onSubmit={handleVerifyRegister} className="space-y-3.5 animate-fadeIn">
+                <div className="p-3 rounded-2xl bg-[#fbf8f3] dark:bg-[#0a140f] border border-[#e6d8c5] dark:border-emerald-900 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-bold text-[#01422e] dark:text-emerald-300 truncate flex items-center gap-1">
+                      <Mail className="w-3.5 h-3.5 shrink-0" />
+                      <span>Email OTP ({maskedRegEmail || regEmail})</span>
+                    </span>
+                    {resendCooldown > 0 ? (
+                      <span className="text-gray-400 font-medium shrink-0">{resendCooldown}s</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => handleSendRegisterOtp(e, 'email')}
+                        disabled={loading}
+                        className="font-bold text-[#01422e] dark:text-emerald-300 hover:underline shrink-0 cursor-pointer"
+                      >
+                        Resend Email
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex justify-center items-center gap-1.5 sm:gap-2">
+                    {otpDigits.map((digit, idx) => (
+                      <input
+                        key={`modal-reg-email-${idx}`}
+                        ref={(el) => (otpInputRefs.current[idx] = el)}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={1}
+                        value={digit}
+                        onChange={(e) => updateOtpDigitsAt(setOtpDigits, otpInputRefs, otpDigits, idx, e.target.value)}
+                        onKeyDown={(e) => handleOtpKeyDown(idx, e, otpDigits, otpInputRefs)}
+                        className="w-9 h-10 sm:w-10 sm:h-11 text-center text-base font-extrabold rounded-xl border-2 border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0b1410] text-[#01422e] dark:text-white outline-none focus:border-[#01422e]"
+                      />
+                    ))}
+                  </div>
                 </div>
 
-                <div className="flex justify-center items-center gap-1.5 sm:gap-2">
-                  {otpDigits.map((digit, idx) => (
-                    <input
-                      key={idx}
-                      ref={(el) => (otpInputRefs.current[idx] = el)}
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={1}
-                      value={digit}
-                      onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
-                      onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                      className="w-9 h-11 sm:w-11 sm:h-12 text-center text-lg font-extrabold rounded-xl border-2 border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0b1410] text-[#01422e] dark:text-white outline-none focus:border-[#01422e]"
-                    />
-                  ))}
+                <div className="p-3 rounded-2xl bg-[#fbf8f3] dark:bg-[#0a140f] border border-[#e6d8c5] dark:border-emerald-900 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-bold text-[#01422e] dark:text-emerald-300 truncate flex items-center gap-1">
+                      <Phone className="w-3.5 h-3.5 shrink-0" />
+                      <span>SMS OTP ({maskedRegPhone || `+91 ${regPhone}`})</span>
+                    </span>
+                    {smsResendCooldown > 0 ? (
+                      <span className="text-gray-400 font-medium shrink-0">{smsResendCooldown}s</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => handleSendRegisterOtp(e, 'sms')}
+                        disabled={loading}
+                        className="font-bold text-[#01422e] dark:text-emerald-300 hover:underline shrink-0 cursor-pointer"
+                      >
+                        Resend SMS
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex justify-center items-center gap-1.5 sm:gap-2">
+                    {smsOtpDigits.map((digit, idx) => (
+                      <input
+                        key={`modal-reg-sms-${idx}`}
+                        ref={(el) => (smsOtpInputRefs.current[idx] = el)}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={1}
+                        value={digit}
+                        onChange={(e) => updateOtpDigitsAt(setSmsOtpDigits, smsOtpInputRefs, smsOtpDigits, idx, e.target.value)}
+                        onKeyDown={(e) => handleOtpKeyDown(idx, e, smsOtpDigits, smsOtpInputRefs)}
+                        className="w-9 h-10 sm:w-10 sm:h-11 text-center text-base font-extrabold rounded-xl border-2 border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0b1410] text-[#01422e] dark:text-white outline-none focus:border-[#01422e]"
+                      />
+                    ))}
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-0.5">
+                <div className="flex items-center justify-between gap-2 text-xs px-0.5">
                   <button
                     type="button"
                     onClick={() => {
                       setOtpSent(false);
                       setOtpDigits(['', '', '', '', '', '']);
+                      setSmsOtpDigits(['', '', '', '', '', '']);
                     }}
                     className="min-h-[36px] px-2 py-1.5 rounded-lg text-[#01422e] dark:text-emerald-400 font-semibold hover:bg-[#f5efe6] dark:hover:bg-emerald-950/60 inline-flex items-center gap-1 cursor-pointer touch-manipulation select-none transition"
                   >
                     <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                     <span>Edit details</span>
                   </button>
-                  {resendCooldown > 0 ? (
-                    <span className="min-h-[36px] inline-flex items-center px-2 py-1.5 text-gray-400 font-medium">
-                      Resend in {resendCooldown}s
-                    </span>
+                  {resendCooldown > 0 && smsResendCooldown > 0 ? (
+                    <span className="text-gray-400 font-medium">Wait {Math.min(resendCooldown, smsResendCooldown)}s</span>
                   ) : (
                     <button
                       type="button"
-                      onClick={handleSendRegisterOtp}
+                      onClick={(e) => handleSendRegisterOtp(e, 'both')}
                       disabled={loading}
                       className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#f5efe6] hover:bg-[#ebdecb] dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-[#01422e] dark:text-emerald-300 font-bold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation select-none disabled:opacity-50 transition"
                     >
                       <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                      <span>Resend OTP</span>
+                      <span>Resend Both</span>
                     </button>
                   )}
                 </div>
 
                 <button
                   type="submit"
-                  disabled={loading || otpDigits.join('').length !== 6}
-                  className="w-full py-3 bg-[#01422e] hover:bg-[#02563c] text-white font-bold rounded-2xl text-xs sm:text-sm transition shadow-sm cursor-pointer"
+                  disabled={loading || otpDigits.join('').length !== 6 || smsOtpDigits.join('').length !== 6}
+                  className="w-full py-3 bg-[#01422e] hover:bg-[#02563c] text-white font-bold rounded-2xl text-xs sm:text-sm transition shadow-sm cursor-pointer disabled:opacity-50"
                 >
-                  {loading ? 'Creating...' : 'Create Account & Claim ₹250 Wallet'}
+                  {loading ? 'Verifying & Creating...' : 'Verify Both OTPs & Create Account'}
                 </button>
               </form>
             )}
@@ -725,6 +966,185 @@ export default function AuthModal() {
                 </button>
               </p>
             </div>
+          </div>
+        )}
+
+        {/* ======================================================== */}
+        {/* FORGOT PASSWORD VIEW (Supports Email OTP & SMS OTP)      */}
+        {/* ======================================================== */}
+        {mode === 'forgot' && (
+          <div>
+            <div className="text-center mb-4">
+              <h2 className="font-serif text-xl font-bold text-[#01422e] dark:text-emerald-300">
+                Reset Password
+              </h2>
+              <p className="text-xs text-gray-500">
+                Choose Email OTP or SMS OTP to reset your password
+              </p>
+            </div>
+
+            {!otpSent ? (
+              <form onSubmit={handleSendForgotOtp} className="space-y-3.5">
+                <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[#f5efe6] dark:bg-[#0a120e] border border-[#dfcbba] dark:border-emerald-950">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotChannel('email');
+                      setError('');
+                    }}
+                    className={`py-1.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      forgotChannel === 'email'
+                        ? 'bg-[#01422e] text-white shadow-xs'
+                        : 'text-gray-600 dark:text-gray-300 hover:text-[#01422e]'
+                    }`}
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Email OTP</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotChannel('sms');
+                      setError('');
+                    }}
+                    className={`py-1.5 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      forgotChannel === 'sms'
+                        ? 'bg-[#01422e] text-white shadow-xs'
+                        : 'text-gray-600 dark:text-gray-300 hover:text-[#01422e]'
+                    }`}
+                  >
+                    <Phone className="w-3.5 h-3.5" />
+                    <span>SMS OTP</span>
+                  </button>
+                </div>
+
+                {forgotChannel === 'email' ? (
+                  <div className="relative">
+                    <input
+                      type="email"
+                      value={forgotEmail}
+                      onChange={(e) => setForgotEmail(e.target.value)}
+                      placeholder="Registered email address"
+                      className="w-full pl-9 pr-4 py-2.5 rounded-2xl border border-gray-300 dark:border-emerald-900 text-sm text-gray-900 dark:text-white bg-white dark:bg-[#0a120e] outline-none"
+                      required
+                    />
+                    <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  </div>
+                ) : (
+                  <div className="flex items-center rounded-2xl border border-gray-300 dark:border-emerald-900 overflow-hidden bg-white dark:bg-[#0a120e]">
+                    <span className="px-3 py-2.5 bg-[#f8f5f0] dark:bg-[#121c17] text-gray-600 dark:text-gray-300 font-bold text-xs border-r border-gray-200 dark:border-emerald-900">
+                      +91
+                    </span>
+                    <input
+                      type="tel"
+                      maxLength={10}
+                      value={forgotPhone}
+                      onChange={(e) => setForgotPhone(e.target.value.replace(/\D/g, ''))}
+                      placeholder="10-digit registered mobile"
+                      className="w-full px-3 py-2.5 text-sm text-gray-900 dark:text-white bg-transparent outline-none font-medium"
+                      required
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-3 bg-[#01422e] hover:bg-[#02563c] text-white font-bold rounded-2xl text-xs sm:text-sm transition shadow-sm cursor-pointer"
+                >
+                  {loading ? 'Sending OTP...' : (forgotChannel === 'sms' ? 'Send SMS OTP' : 'Send Email OTP')}
+                </button>
+
+                <div className="text-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchMode('login')}
+                    className="text-[11px] text-[#01422e] dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
+                  >
+                    ← Back to Sign In
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleResetPassword} className="space-y-3.5 animate-fadeIn">
+                <div className="text-center">
+                  <p className="text-xs text-gray-500">Enter OTP sent to <strong>{maskedDestination}</strong></p>
+                </div>
+
+                <div className="flex justify-center items-center gap-1.5 sm:gap-2">
+                  {otpDigits.map((digit, idx) => (
+                    <input
+                      key={`modal-forgot-${idx}`}
+                      ref={(el) => (otpInputRefs.current[idx] = el)}
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={1}
+                      value={digit}
+                      onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
+                      onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                      className="w-9 h-11 sm:w-11 sm:h-12 text-center text-lg font-extrabold rounded-xl border-2 border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0b1410] text-[#01422e] dark:text-white outline-none focus:border-[#01422e]"
+                    />
+                  ))}
+                </div>
+
+                <div className="relative">
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="New password (min 6 chars)"
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-2xl border border-gray-300 dark:border-emerald-900 text-sm text-gray-900 dark:text-white bg-white dark:bg-[#0a120e] outline-none"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((prev) => !prev)}
+                    aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#01422e] dark:hover:text-emerald-300 cursor-pointer"
+                  >
+                    {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpSent(false);
+                      setOtpDigits(['', '', '', '', '', '']);
+                    }}
+                    className="min-h-[36px] px-2 py-1.5 rounded-lg text-[#01422e] dark:text-emerald-400 font-semibold hover:bg-[#f5efe6] dark:hover:bg-emerald-950/60 inline-flex items-center gap-1.5 cursor-pointer touch-manipulation select-none transition"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                    <span>{forgotChannel === 'sms' ? 'Change mobile' : 'Change email'}</span>
+                  </button>
+
+                  {resendCooldown > 0 ? (
+                    <span className="min-h-[36px] inline-flex items-center px-2 py-1.5 text-gray-400 font-medium">
+                      Resend in {resendCooldown}s
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleSendForgotOtp}
+                      disabled={loading}
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#f5efe6] hover:bg-[#ebdecb] dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-[#01422e] dark:text-emerald-300 font-bold inline-flex items-center gap-1.5 cursor-pointer touch-manipulation select-none disabled:opacity-50 transition"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                      <span>Resend OTP</span>
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading || otpDigits.join('').length !== 6}
+                  className="w-full py-3 bg-[#01422e] hover:bg-[#02563c] text-white font-bold rounded-2xl text-xs sm:text-sm transition shadow-sm cursor-pointer disabled:opacity-50"
+                >
+                  {loading ? 'Updating Password...' : 'Save New Password & Log In'}
+                </button>
+              </form>
+            )}
           </div>
         )}
 

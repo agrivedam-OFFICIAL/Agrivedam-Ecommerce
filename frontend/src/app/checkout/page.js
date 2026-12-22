@@ -10,6 +10,7 @@ import { useCart } from '../../context/CartContext';
 import { api } from '../../lib/api';
 import { INDIAN_STATES } from '../../lib/constants';
 import { toPaise, fromPaise, formatRupee, computeShippingCharge } from '../../lib/pricing';
+import { isValidJaipurPincode, getJaipurPincodeError, cleanPincode, JAIPUR_ONLY_MESSAGE } from '../../lib/jaipurPincode';
 import {
   ShieldCheck,
   Truck,
@@ -188,6 +189,8 @@ function CheckoutContent() {
   const handleSelectAddress = (addr) => {
     setSelectedAddressId(addr._id || addr.id);
     setEditingAddressId(null);
+    setError('');
+    setAddressSaveError('');
     setName(addr.fullName || user?.name || '');
     setPhone(addr.phone || user?.phone || '');
     setStreet(addr.street || '');
@@ -200,6 +203,8 @@ function CheckoutContent() {
   const handleSelectNewAddress = () => {
     setSelectedAddressId('new');
     setEditingAddressId(null);
+    setError('');
+    setAddressSaveError('');
     setName(user?.name || '');
     setPhone(user?.phone || '');
     setStreet('');
@@ -224,9 +229,16 @@ function CheckoutContent() {
   // Save edited address back to user profile
   const handleSaveEditedAddress = async () => {
     if (!name.trim() || !phone.trim() || !street.trim() || !city.trim() || !pincode.trim()) {
-      alert('Please fill all required address fields');
+      setError('Please fill all required address fields.');
       return;
     }
+    const pinErr = getJaipurPincodeError(pincode);
+    if (pinErr) {
+      setError(pinErr);
+      return;
+    }
+    setError('');
+    const cleanPin = cleanPincode(pincode);
     const updated = savedAddresses.map(a => {
       if ((a._id && a._id === editingAddressId) || (a.id && a.id === editingAddressId)) {
         return {
@@ -236,12 +248,13 @@ function CheckoutContent() {
           street: street.trim(),
           city: city.trim(),
           state: state,
-          pincode: pincode.trim(),
+          pincode: cleanPin,
           tag: addressTag
         };
       }
       return a;
     });
+    setPincode(cleanPin);
     setSavedAddresses(updated);
     setEditingAddressId(null);
     try {
@@ -259,7 +272,13 @@ function CheckoutContent() {
       setAddressSaveError('Please fill in all address fields to save.');
       return;
     }
+    const pinErr = getJaipurPincodeError(pincode);
+    if (pinErr) {
+      setAddressSaveError(pinErr);
+      return;
+    }
     setSavingAddress(true);
+    const cleanPin = cleanPincode(pincode);
     const newAddressObj = {
       _id: 'addr_' + Date.now(),
       tag: addressTag || 'Home',
@@ -268,7 +287,7 @@ function CheckoutContent() {
       street: street.trim(),
       city: city.trim(),
       state: state,
-      pincode: pincode.trim(),
+      pincode: cleanPin,
       country: 'India',
       isDefault: savedAddresses.length === 0
     };
@@ -526,6 +545,12 @@ function CheckoutContent() {
       return;
     }
 
+    const pinErr = getJaipurPincodeError(pincode);
+    if (pinErr) {
+      setError(pinErr);
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -642,6 +667,7 @@ function CheckoutContent() {
             customer_name: name.trim(),
             customer_email: user.email || '',
             city: city.trim(),
+            pincode: cleanPincode(pincode),
             items_count: String(checkoutItems.length),
             coupon_code: activeCoupon ? activeCoupon.code : 'NONE',
             storefront: 'Agrivedam'
@@ -944,6 +970,11 @@ function CheckoutContent() {
                                     <p className="text-gray-600 dark:text-gray-300 break-words">
                                       {addr.city}, <strong className="text-gray-800 dark:text-white">{addr.state}</strong> - {addr.pincode}
                                     </p>
+                                    {!isValidJaipurPincode(addr.pincode) && (
+                                      <p className="text-[11px] font-bold text-red-600 pt-0.5">
+                                        {JAIPUR_ONLY_MESSAGE}
+                                      </p>
+                                    )}
                                     <p className="text-gray-500 dark:text-gray-400 text-[11px] pt-0.5 flex items-center gap-1">
                                       <Phone className="w-3 h-3 text-gray-400 flex-shrink-0" />
                                       <span className="truncate">{addr.phone || user?.phone || 'No phone'}</span>
@@ -1026,10 +1057,17 @@ function CheckoutContent() {
                                       <label className="block text-[11px] font-semibold text-gray-600 mb-1">Pincode</label>
                                       <input
                                         type="text"
+                                        maxLength={6}
                                         value={pincode}
-                                        onChange={(e) => setPincode(e.target.value)}
+                                        onChange={(e) => {
+                                          setPincode(e.target.value.replace(/\D/g, ''));
+                                          setError('');
+                                        }}
                                         className="w-full px-3 py-1.5 text-xs rounded-xl border border-gray-300 font-mono"
                                       />
+                                      {cleanPincode(pincode).length === 6 && !isValidJaipurPincode(pincode) && (
+                                        <p className="text-[11px] font-bold text-red-600 mt-1">{JAIPUR_ONLY_MESSAGE}</p>
+                                      )}
                                     </div>
                                   </div>
 
@@ -1175,12 +1213,22 @@ function CheckoutContent() {
                           <label className="block text-xs font-semibold text-gray-700 mb-1">Pincode *</label>
                           <input
                             type="text"
+                            maxLength={6}
                             value={pincode}
-                            onChange={(e) => setPincode(e.target.value)}
+                            onChange={(e) => {
+                              setPincode(e.target.value.replace(/\D/g, ''));
+                              setError('');
+                              setAddressSaveError('');
+                            }}
                             placeholder="302001"
                             className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 font-mono focus:outline-none focus:ring-1 focus:ring-[#01422e]"
                             required
                           />
+                          {cleanPincode(pincode).length === 6 && !isValidJaipurPincode(pincode) && (
+                            <p className="text-[11px] font-bold text-red-600 mt-1">
+                              {JAIPUR_ONLY_MESSAGE}
+                            </p>
+                          )}
                         </div>
                       </div>
 
@@ -1505,9 +1553,9 @@ function CheckoutContent() {
                   </div>
 
                   {/* Inline Error Banner near Submit Button */}
-                  {error && (
+                  {(error || (cleanPincode(pincode).length === 6 && !isValidJaipurPincode(pincode))) && (
                     <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
-                      {error}
+                      {error || JAIPUR_ONLY_MESSAGE}
                     </div>
                   )}
 

@@ -130,6 +130,7 @@ export default function AdminProductModal({
     featured: 'Featured Products',
     bestSelling: 'Best Selling Products',
     newArrivals: 'New Arrival',
+    trending: 'Trending Products',
     highDemand: 'High Demand Products',
   });
   const [saving, setSaving] = useState(false);
@@ -277,6 +278,7 @@ export default function AdminProductModal({
             featured: !s.bestsellersTitle || s.bestsellersTitle === 'Featured Bestsellers' ? 'Featured Products' : s.bestsellersTitle,
             bestSelling: s.bestSellingTitle || 'Best Selling Products',
             newArrivals: !s.newArrivalsTitle || s.newArrivalsTitle === 'New Arrivals Fresh Harvest' ? 'New Arrival' : s.newArrivalsTitle,
+            trending: s.trendingTitle || 'Trending Products',
             highDemand: s.highDemandTitle || 'High Demand Products',
           });
         }
@@ -431,14 +433,16 @@ export default function AdminProductModal({
       setShippingCharge(product.shippingCharge !== undefined ? String(product.shippingCharge) : '0');
 
       const currentSec = product.section || (
-        product.isBestseller && product.isNewArrival && product.isHighDemand
+        product.isBestseller && product.isNewArrival && product.isTrending && product.isHighDemand
           ? 'both'
-          : product.featured && !product.isBestseller && !product.isNewArrival && !product.isHighDemand
+          : product.featured && !product.isBestseller && !product.isNewArrival && !product.isTrending && !product.isHighDemand
           ? 'featured'
           : product.isBestseller
           ? 'bestseller'
           : product.isNewArrival
           ? 'new_arrival'
+          : product.isTrending
+          ? 'trending'
           : product.isHighDemand
           ? 'high_demand'
           : 'standard'
@@ -720,6 +724,7 @@ export default function AdminProductModal({
     const orig = parseFloat(originalPrice) || 0;
     const isBestseller = section === 'bestseller' || section === 'both';
     const isNewArrival = section === 'new_arrival' || section === 'both';
+    const isTrending = section === 'trending' || section === 'both';
     const isHighDemand = section === 'high_demand' || section === 'both';
     const isFeaturedFinal = section === 'featured' || section === 'both';
 
@@ -829,6 +834,7 @@ export default function AdminProductModal({
       section,
       isBestseller,
       isNewArrival,
+      isTrending,
       isHighDemand,
       featured: isFeaturedFinal,
       badge: badge.trim(),
@@ -1797,11 +1803,12 @@ export default function AdminProductModal({
                 <label className="block text-xs font-bold text-gray-800 mb-2">
                   Website Placement Section
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                   {[
                     { key: 'featured', label: sectionLabels.featured || 'Featured Products', icon: '⭐' },
                     { key: 'bestseller', label: sectionLabels.bestSelling || 'Best Selling Products', icon: '🏆' },
                     { key: 'new_arrival', label: sectionLabels.newArrivals || 'New Arrival', icon: '🌾' },
+                    { key: 'trending', label: sectionLabels.trending || 'Trending Products', icon: '📈' },
                     { key: 'high_demand', label: sectionLabels.highDemand || 'High Demand Products', icon: '🔥' },
                     { key: 'both', label: 'All Showcase Sections', icon: '⚡' }
                   ].map((sec) => (

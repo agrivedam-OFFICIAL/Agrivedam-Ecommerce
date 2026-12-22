@@ -142,41 +142,41 @@ export default function HeroSlider() {
       })}
 
       {/* Slide Text Content Container (Expanded max-w-[1600px]) */}
-      {(currentSlide.heading || currentSlide.subheading || currentSlide.description) && (
+      {(String(currentSlide.heading || '').trim() || String(currentSlide.subheading || '').trim() || String(currentSlide.description || '').trim() || String(currentSlide.buttonText || '').trim()) && (
         <div className="relative z-20 h-full max-w-[1600px] mx-auto px-10 sm:px-16 lg:px-20 flex items-center">
           <div className="max-w-xl lg:max-w-2xl text-white space-y-1 sm:space-y-4 pb-5 sm:pb-0 animate-fade-in">
             {/* Subheading Tag */}
-            {currentSlide.subheading && (
+            {String(currentSlide.subheading || '').trim() && (
               <div>
                 <span className="inline-block px-2.5 sm:px-3.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-xs font-bold tracking-widest uppercase bg-agri-gold text-[#01422e] shadow-md">
-                  {currentSlide.subheading}
+                  {String(currentSlide.subheading).trim()}
                 </span>
               </div>
             )}
 
             {/* Clean Main Heading */}
-            {currentSlide.heading && (
+            {String(currentSlide.heading || '').trim() && (
               <h1 className="font-serif text-lg sm:text-4xl lg:text-5xl font-bold leading-tight tracking-tight text-white drop-shadow-md line-clamp-2 sm:line-clamp-none">
-                {currentSlide.heading}
+                {String(currentSlide.heading).trim()}
               </h1>
             )}
 
             {/* Clean Description */}
-            {currentSlide.description && (
+            {String(currentSlide.description || '').trim() && (
               <p className="text-[11px] sm:text-sm lg:text-base text-white/90 leading-snug sm:leading-relaxed max-w-xl drop-shadow-sm font-light line-clamp-2 sm:line-clamp-none">
-                {currentSlide.description}
+                {String(currentSlide.description).trim()}
               </p>
             )}
 
             {/* Call to Action Button */}
-            {currentSlide.buttonText && (
+            {String(currentSlide.buttonText || '').trim() && (
               <div className="pt-0.5 sm:pt-1.5">
                 <Link
                   href={currentSlide.buttonLink || '/products'}
                   className="relative overflow-hidden inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-7 py-1.5 sm:py-3 bg-agri-gold hover:bg-[#fffdf7] active:bg-[#fffdf7] border-2 border-agri-gold text-[#01422e] font-bold text-[11px] sm:text-sm rounded-xl md:rounded-none shadow-xl transition-colors duration-300 cursor-pointer group"
                 >
                   <span className="hidden md:block absolute inset-0 w-0 bg-[#fffdf7] transition-all duration-300 ease-out group-hover:w-full" />
-                  <span className="relative z-10 font-bold text-[#01422e] transition-colors">{currentSlide.buttonText}</span>
+                  <span className="relative z-10 font-bold text-[#01422e] transition-colors">{String(currentSlide.buttonText).trim()}</span>
                   <ArrowRight className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#01422e] group-hover:translate-x-1 transition-transform" />
                 </Link>
               </div>
