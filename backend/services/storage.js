@@ -3708,7 +3708,7 @@ const Storage = {
   async sendCustomerLoginOtp({ identifier, phone }) {
     const cleanPhone = this.normalizePhone(phone || identifier);
     if (cleanPhone.length !== 10) {
-      return { success: false, message: 'Please provide a valid 10-digit registered Mobile Number.' };
+      return { success: false, message: 'Please provide a valid 10-digit Mobile Number.' };
     }
 
     const masked = this.maskIdentifier(cleanPhone, 'mobile');
@@ -3725,58 +3725,60 @@ const Storage = {
       return { success: false, message: 'Your account is temporary blocked' };
     }
 
-    if (!user) {
-      return {
-        success: false,
-        message: 'No registered account found with this mobile number. Please sign up first.'
-      };
-    }
-
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-    if (getIsConnected()) {
-      try {
-        const u = await UserModel.findById(user._id);
-        if (u) {
-          u.loginOtp = {
-            code: otp,
-            expiresAt,
-            identifier: cleanPhone,
-            type: 'mobile'
-          };
-          await u.save();
+    if (user) {
+      if (getIsConnected()) {
+        try {
+          const u = await UserModel.findById(user._id);
+          if (u) {
+            u.loginOtp = {
+              code: otp,
+              expiresAt,
+              identifier: cleanPhone,
+              type: 'mobile'
+            };
+            await u.save();
+          }
+        } catch (e) {
+          console.warn('Fallback to local for sendCustomerLoginOtp:', e.message);
         }
-      } catch (e) {
-        console.warn('Fallback to local for sendCustomerLoginOtp:', e.message);
       }
-    }
 
-    const idx = (localDB.users || []).findIndex(u => String(u._id) === String(user._id) || String(u.id) === String(user._id));
-    if (idx !== -1) {
-      localDB.users[idx].loginOtp = {
+      const idx = (localDB.users || []).findIndex(u => String(u._id) === String(user._id) || String(u.id) === String(user._id));
+      if (idx !== -1) {
+        localDB.users[idx].loginOtp = {
+          code: otp,
+          expiresAt: expiresAt.toISOString(),
+          identifier: cleanPhone,
+          type: 'mobile'
+        };
+        saveLocalDB(localDB);
+      }
+    } else {
+      Storage.regOtpStore.set(`sms:${cleanPhone}`, {
         code: otp,
-        expiresAt: expiresAt.toISOString(),
-        identifier: cleanPhone,
+        expiresAt: expiresAt.getTime(),
         type: 'mobile'
-      };
-      saveLocalDB(localDB);
+      });
     }
 
     const { sendSmsOtp } = require('./smsService');
-    const smsRes = await sendSmsOtp(cleanPhone, otp, 'Login');
+    const smsRes = await sendSmsOtp(cleanPhone, otp, user ? 'Login' : 'Registration');
     if (!smsRes.success) {
       return {
         success: false,
-        message: smsRes.error || 'Failed to send SMS OTP. Please verify your mobile number and try again.'
+        message: smsRes.error || 'Failed to send OTP. Please check your mobile number and try again.'
       };
     }
 
     return {
       success: true,
-      message: `SMS OTP sent successfully to ${masked}`,
+      isNewUser: !user,
+      message: `OTP sent via call to ${masked}`,
       maskedDestination: masked,
-      type: 'sms',
+      type: 'voice',
       expiresInSeconds: 600
     };
   },
@@ -3789,54 +3791,107 @@ const Storage = {
     const cleanOtp = String(otp).trim();
 
     const user = await this.findUserByIdentifier(cleanPhone);
-    if (!user) {
-      return { success: false, message: 'No registered account found with this mobile number.' };
+
+    // Existing registered customer -> Login
+    if (user) {
+      if (['admin', 'head', 'manager'].includes(String(user.role || '').toLowerCase())) {
+        return { success: false, message: 'Admin accounts must sign in via the Admin Dashboard.' };
+      }
+
+      if (user.isBlocked) {
+        return { success: false, message: 'Your account is temporary blocked' };
+      }
+
+      const storedOtp = user.loginOtp;
+      if (!storedOtp || !storedOtp.code) {
+        return { success: false, message: 'No pending OTP found. Please request a new OTP.' };
+      }
+
+      if (storedOtp.code !== cleanOtp) {
+        return { success: false, message: 'Invalid OTP entered. Please check and try again.' };
+      }
+
+      if (new Date() > new Date(storedOtp.expiresAt)) {
+        return { success: false, message: 'OTP has expired. Please request a new OTP.' };
+      }
+
+      if (getIsConnected()) {
+        try {
+          const u = await UserModel.findById(user._id);
+          if (u) {
+            u.loginOtp = { code: null, expiresAt: null, identifier: null, type: null };
+            u.isPhoneVerified = true;
+            await u.save();
+            const safe = u.toObject();
+            delete safe.password;
+            delete safe.loginOtp;
+            return { success: true, isNewUser: false, user: safe };
+          }
+        } catch (e) {
+          console.warn('Fallback to local for verifyCustomerLoginOtp:', e.message);
+        }
+      }
+
+      const idx = (localDB.users || []).findIndex(u => String(u._id) === String(user._id) || String(u.id) === String(user._id));
+      if (idx !== -1) {
+        localDB.users[idx].loginOtp = { code: null, expiresAt: null, identifier: null, type: null };
+        localDB.users[idx].isPhoneVerified = true;
+        saveLocalDB(localDB);
+        const { password, loginOtp, ...safe } = localDB.users[idx];
+        return { success: true, isNewUser: false, user: safe };
+      }
+
+      return { success: false, message: 'Failed to complete OTP verification.' };
     }
 
-    if (['admin', 'head', 'manager'].includes(String(user.role || '').toLowerCase())) {
-      return { success: false, message: 'Admin accounts must sign in via the Admin Dashboard.' };
+    // New mobile number -> Auto-create customer account and log in
+    const pending = Storage.regOtpStore.get(`sms:${cleanPhone}`);
+    if (!pending) {
+      return { success: false, message: 'OTP expired or not found. Please request a new OTP.' };
     }
-
-    const storedOtp = user.loginOtp;
-    if (!storedOtp || !storedOtp.code) {
-      return { success: false, message: 'No pending OTP found. Please request a new OTP.' };
+    if (pending.code !== cleanOtp) {
+      return { success: false, message: 'Invalid 6-digit OTP. Please check and try again.' };
     }
-
-    if (storedOtp.code !== cleanOtp) {
-      return { success: false, message: 'Invalid OTP entered. Please check and try again.' };
-    }
-
-    if (new Date() > new Date(storedOtp.expiresAt)) {
+    if (Date.now() > pending.expiresAt) {
       return { success: false, message: 'OTP has expired. Please request a new OTP.' };
     }
 
-    if (getIsConnected()) {
-      try {
-        const u = await UserModel.findById(user._id);
-        if (u) {
-          u.loginOtp = { code: null, expiresAt: null, identifier: null, type: null };
-          u.isPhoneVerified = true;
-          await u.save();
-          const safe = u.toObject();
-          delete safe.password;
-          delete safe.loginOtp;
-          return { success: true, user: safe };
-        }
-      } catch (e) {
-        console.warn('Fallback to local for verifyCustomerLoginOtp:', e.message);
-      }
-    }
+    Storage.regOtpStore.delete(`sms:${cleanPhone}`);
 
-    const idx = (localDB.users || []).findIndex(u => String(u._id) === String(user._id) || String(u.id) === String(user._id));
-    if (idx !== -1) {
-      localDB.users[idx].loginOtp = { code: null, expiresAt: null, identifier: null, type: null };
-      localDB.users[idx].isPhoneVerified = true;
-      saveLocalDB(localDB);
-      const { password, loginOtp, ...safe } = localDB.users[idx];
-      return { success: true, user: safe };
-    }
+    const userData = {
+      name: '',
+      phone: cleanPhone,
+      password: '',
+      address: { street: '', city: '', state: '', pincode: '', country: 'India' },
+      addresses: [],
+      isPhoneVerified: true,
+      isEmailVerified: false,
+      wallet: {
+        balance: 250,
+        transactions: [
+          {
+            id: 'wt_' + Date.now() + '_welcome',
+            type: 'credit',
+            amount: 250,
+            description: 'Welcome Store Credit - Agrivedam Pure Living',
+            date: new Date().toISOString()
+          }
+        ]
+      },
+      gstDetails: { gstin: '', businessName: '', billingAddress: '' },
+      privacySettings: {
+        emailConsent: false,
+        smsConsent: true,
+        whatsappConsent: true,
+        marketingConsent: false
+      },
+      themePreference: 'light',
+      role: 'user',
+      createdAt: new Date().toISOString()
+    };
 
-    return { success: false, message: 'Failed to complete OTP verification.' };
+    const created = await this.createUser(userData);
+    return { success: true, isNewUser: true, user: created };
   },
 
   regOtpStore: new Map(),
