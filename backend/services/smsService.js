@@ -20,6 +20,7 @@ function resolveTwoFactorApiKey() {
       process.env.TWO_FACTOR_API_KEY ||
       process.env.TWOFACTOR_API_KEY ||
       process.env.TWO_FACTOR_SMS_API_KEY ||
+      process.env.OTP_API_KEY ||
       '';
     return String(raw).replace(/[\r\n]/g, '').trim().replace(/^["']|["']$/g, '');
   };
