@@ -13,14 +13,34 @@ function extractIndianPhone10(phone) {
   return '';
 }
 
+function resolveTwoFactorApiKey() {
+  const envPath = path.join(__dirname, '..', '.env');
+  const pickKey = () => {
+    const raw =
+      process.env.TWO_FACTOR_API_KEY ||
+      process.env.TWOFACTOR_API_KEY ||
+      process.env.TWO_FACTOR_SMS_API_KEY ||
+      '';
+    return String(raw).replace(/[\r\n]/g, '').trim().replace(/^["']|["']$/g, '');
+  };
+
+  let apiKey = pickKey();
+  if (!apiKey) {
+    // Re-read backend/.env in case it was updated on the server after process boot
+    require('dotenv').config({ path: envPath, override: true });
+    apiKey = pickKey();
+  }
+  return apiKey;
+}
+
 /**
  * Sends a 6-digit OTP via 2Factor.in SMS API V1.
  * Endpoint: https://2factor.in/API/V1/{api_key}/SMS/91{10_digit}/{otp}[/{template}]
  */
 async function sendSmsOtp(phone, otp, purpose = 'Verification') {
-  const apiKey = String(process.env.TWO_FACTOR_API_KEY || '').trim();
+  const apiKey = resolveTwoFactorApiKey();
   if (!apiKey) {
-    console.error('[SmsService] TWO_FACTOR_API_KEY is missing in backend .env');
+    console.error('[SmsService] TWO_FACTOR_API_KEY is missing in environment / backend .env');
     return { success: false, error: 'SMS OTP service is not configured on the server.' };
   }
 

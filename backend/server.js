@@ -5,8 +5,8 @@ const dotenv = require('dotenv');
 const morgan = require('morgan');
 const { connectDB } = require('./config/db');
 
-// Load environment variables
-dotenv.config();
+// Load environment variables explicitly from backend/.env
+dotenv.config({ path: path.join(__dirname, '.env') });
 
 // Connect to Database
 connectDB();
