@@ -313,19 +313,19 @@ function CheckoutContent() {
             <User className="w-8 h-8 text-agri-gold-dark" />
           </div>
           <h2 className="font-serif text-2xl font-bold text-gray-900 mb-2">
-            Login Required
+            Mobile Verification Required
           </h2>
           <p className="text-xs text-gray-600 mb-6 leading-relaxed">
-            Please log in to your account to place an order and track your pure consignments.
+            Please sign up or verify your mobile number via OTP to place your order and track your pure consignments.
           </p>
           <button
             onClick={() => {
-              if (setAuthModalMessage) setAuthModalMessage('');
+              if (setAuthModalMessage) setAuthModalMessage('Verify your Mobile Number via OTP to complete checkout.');
               setAuthModalOpen(true);
             }}
             className="px-6 py-2.5 bg-[#01422e] text-agri-gold text-xs font-bold rounded-none shadow-md cursor-pointer hover:bg-[#025a3f] transition"
           >
-            Sign In / Register
+            Verify Mobile &amp; Checkout
           </button>
         </div>
         <Footer />
@@ -606,7 +606,7 @@ function CheckoutContent() {
       const orderPayload = {
         customerDetails: {
           name: name.trim(),
-          email: user.email,
+          email: user.email || '',
           phone: phone.trim(),
           address: {
             street: street.trim(),

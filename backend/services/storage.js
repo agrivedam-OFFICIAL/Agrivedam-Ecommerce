@@ -514,25 +514,39 @@ const Storage = {
   },
 
   async createUser(userData) {
+    const cleanEmail = userData?.email ? String(userData.email).trim().toLowerCase() : '';
+    const cleanName = userData?.name ? String(userData.name).trim() : '';
+    const rawPassword = userData?.password ? String(userData.password) : '';
+
     if (getIsConnected()) {
       try {
-        const user = new UserModel(userData);
+        const docPayload = {
+          ...userData,
+          name: cleanName,
+          password: rawPassword,
+        };
+        if (cleanEmail) {
+          docPayload.email = cleanEmail;
+        } else {
+          delete docPayload.email;
+        }
+        const user = new UserModel(docPayload);
         await user.save();
         const obj = user.toObject();
         delete obj.password;
         return obj;
       } catch (e) {
-        console.warn('Fallback to local for createUser');
+        console.warn('Fallback to local for createUser:', e.message);
       }
     }
-    const hashedPassword = await bcrypt.hash(userData.password, 10);
+    const hashedPassword = rawPassword ? await bcrypt.hash(rawPassword, 10) : '';
     const resolvedStatus = LIFECYCLE_STATUSES.includes(String(userData.accountStatus || '').toLowerCase())
       ? String(userData.accountStatus).toLowerCase()
       : 'active';
     const newUser = {
       _id: 'user_' + Date.now() + Math.random().toString(36).substring(2, 7),
-      name: userData.name,
-      email: userData.email.toLowerCase(),
+      name: cleanName,
+      ...(cleanEmail ? { email: cleanEmail } : {}),
       password: hashedPassword,
       phone: userData.phone || '',
       role: userData.role || 'user',
@@ -3691,24 +3705,14 @@ const Storage = {
     }) || null;
   },
 
-  async sendCustomerLoginOtp({ identifier, type = 'email' }) {
-    const rawId = String(identifier || '').trim();
-    const isSms = type === 'sms' || type === 'mobile' || (!rawId.includes('@') && this.normalizePhone(rawId).length === 10);
-    const cleanEmail = rawId.toLowerCase();
-    const cleanPhone = this.normalizePhone(rawId);
-
-    if (!isSms && (!cleanEmail || !cleanEmail.includes('@'))) {
-      return { success: false, message: 'Please provide your registered Email Address.' };
-    }
-    if (isSms && cleanPhone.length !== 10) {
+  async sendCustomerLoginOtp({ identifier, phone }) {
+    const cleanPhone = this.normalizePhone(phone || identifier);
+    if (cleanPhone.length !== 10) {
       return { success: false, message: 'Please provide a valid 10-digit registered Mobile Number.' };
     }
 
-    const targetType = isSms ? 'mobile' : 'email';
-    const targetDestination = isSms ? cleanPhone : cleanEmail;
-    const masked = this.maskIdentifier(targetDestination, targetType);
-
-    const user = await this.findUserByIdentifier(targetDestination);
+    const masked = this.maskIdentifier(cleanPhone, 'mobile');
+    const user = await this.findUserByIdentifier(cleanPhone);
 
     if (user && ['admin', 'head', 'manager'].includes(String(user.role || '').toLowerCase())) {
       return {
@@ -3721,187 +3725,115 @@ const Storage = {
       return { success: false, message: 'Your account is temporary blocked' };
     }
 
-    if (isSms && !user) {
+    if (!user) {
       return {
         success: false,
-        message: 'No registered account found with this mobile number. Please register first.'
+        message: 'No registered account found with this mobile number. Please sign up first.'
       };
     }
 
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-    if (user) {
-      if (getIsConnected()) {
-        try {
-          const u = await UserModel.findById(user._id);
-          if (u) {
-            u.loginOtp = {
-              code: otp,
-              expiresAt,
-              identifier: targetDestination,
-              type: targetType
-            };
-            await u.save();
-          }
-        } catch (e) {
-          console.warn('Fallback to local for sendCustomerLoginOtp:', e.message);
+    if (getIsConnected()) {
+      try {
+        const u = await UserModel.findById(user._id);
+        if (u) {
+          u.loginOtp = {
+            code: otp,
+            expiresAt,
+            identifier: cleanPhone,
+            type: 'mobile'
+          };
+          await u.save();
         }
+      } catch (e) {
+        console.warn('Fallback to local for sendCustomerLoginOtp:', e.message);
       }
-
-      const idx = (localDB.users || []).findIndex(u => String(u._id) === String(user._id) || String(u.id) === String(user._id));
-      if (idx !== -1) {
-        localDB.users[idx].loginOtp = {
-          code: otp,
-          expiresAt: expiresAt.toISOString(),
-          identifier: targetDestination,
-          type: targetType
-        };
-        saveLocalDB(localDB);
-      }
-    } else {
-      // Store pending OTP in regOtpStore for seamless email onboarding
-      Storage.regOtpStore.set(targetDestination, {
-        code: otp,
-        expiresAt: expiresAt.getTime(),
-        type: targetType,
-        identifier: targetDestination
-      });
     }
 
-    if (isSms) {
-      const { sendSmsOtp } = require('./smsService');
-      const smsRes = await sendSmsOtp(cleanPhone, otp, 'Login');
-      if (!smsRes.success) {
-        return {
-          success: false,
-          message: smsRes.error || 'Failed to send SMS OTP. Please verify your mobile number or try Email OTP.'
-        };
-      }
-    } else {
-      try {
-        const { sendVerificationOtpEmail } = require('./emailService');
-        sendVerificationOtpEmail(cleanEmail, otp, 'Login', user?.name || 'Valued Customer')
-          .then(r => console.log(`[Storage] Login OTP email dispatched to ${cleanEmail}:`, r?.success))
-          .catch(e => console.warn('[Storage] Email dispatch warning:', e.message));
-      } catch (e) {
-        console.warn('[Storage] Email dispatch warning:', e.message);
-      }
+    const idx = (localDB.users || []).findIndex(u => String(u._id) === String(user._id) || String(u.id) === String(user._id));
+    if (idx !== -1) {
+      localDB.users[idx].loginOtp = {
+        code: otp,
+        expiresAt: expiresAt.toISOString(),
+        identifier: cleanPhone,
+        type: 'mobile'
+      };
+      saveLocalDB(localDB);
+    }
+
+    const { sendSmsOtp } = require('./smsService');
+    const smsRes = await sendSmsOtp(cleanPhone, otp, 'Login');
+    if (!smsRes.success) {
+      return {
+        success: false,
+        message: smsRes.error || 'Failed to send SMS OTP. Please verify your mobile number and try again.'
+      };
     }
 
     return {
       success: true,
-      message: `${isSms ? 'SMS OTP' : 'Email OTP'} sent successfully to ${masked}`,
+      message: `SMS OTP sent successfully to ${masked}`,
       maskedDestination: masked,
-      type: isSms ? 'sms' : 'email',
+      type: 'sms',
       expiresInSeconds: 600
     };
   },
 
-  async verifyCustomerLoginOtp({ identifier, otp, type = 'email' }) {
-    const rawId = String(identifier || '').trim();
-    const isSms = type === 'sms' || type === 'mobile' || (!rawId.includes('@') && this.normalizePhone(rawId).length === 10);
-    const cleanEmail = rawId.toLowerCase();
-    const cleanPhone = this.normalizePhone(rawId);
-
-    if (!otp || (!isSms && !cleanEmail.includes('@')) || (isSms && cleanPhone.length !== 10)) {
-      return { success: false, message: `${isSms ? '10-digit Mobile Number' : 'Email Address'} and 6-digit OTP are required.` };
+  async verifyCustomerLoginOtp({ identifier, phone, otp }) {
+    const cleanPhone = this.normalizePhone(phone || identifier);
+    if (!otp || cleanPhone.length !== 10) {
+      return { success: false, message: '10-digit Mobile Number and 6-digit OTP are required.' };
     }
     const cleanOtp = String(otp).trim();
-    const targetDestination = isSms ? cleanPhone : cleanEmail;
 
-    let user = await this.findUserByIdentifier(targetDestination);
+    const user = await this.findUserByIdentifier(cleanPhone);
+    if (!user) {
+      return { success: false, message: 'No registered account found with this mobile number.' };
+    }
 
-    if (user) {
-      const storedOtp = user.loginOtp;
-      if (!storedOtp || !storedOtp.code) {
-        return { success: false, message: 'No pending OTP found. Please request a new OTP.' };
-      }
+    if (['admin', 'head', 'manager'].includes(String(user.role || '').toLowerCase())) {
+      return { success: false, message: 'Admin accounts must sign in via the Admin Dashboard.' };
+    }
 
-      if (storedOtp.code !== cleanOtp) {
-        return { success: false, message: 'Invalid OTP entered. Please check and try again.' };
-      }
+    const storedOtp = user.loginOtp;
+    if (!storedOtp || !storedOtp.code) {
+      return { success: false, message: 'No pending OTP found. Please request a new OTP.' };
+    }
 
-      if (new Date() > new Date(storedOtp.expiresAt)) {
-        return { success: false, message: 'OTP has expired. Please request a new OTP.' };
-      }
+    if (storedOtp.code !== cleanOtp) {
+      return { success: false, message: 'Invalid OTP entered. Please check and try again.' };
+    }
 
-      if (getIsConnected()) {
-        try {
-          const u = await UserModel.findById(user._id);
-          if (u) {
-            u.loginOtp = { code: null, expiresAt: null, identifier: null, type: null };
-            if (isSms) u.isPhoneVerified = true;
-            else u.isEmailVerified = true;
-            await u.save();
-            const safe = u.toObject();
-            delete safe.password;
-            delete safe.loginOtp;
-            return { success: true, user: safe };
-          }
-        } catch (e) {
-          console.warn('Fallback to local for verifyCustomerLoginOtp:', e.message);
+    if (new Date() > new Date(storedOtp.expiresAt)) {
+      return { success: false, message: 'OTP has expired. Please request a new OTP.' };
+    }
+
+    if (getIsConnected()) {
+      try {
+        const u = await UserModel.findById(user._id);
+        if (u) {
+          u.loginOtp = { code: null, expiresAt: null, identifier: null, type: null };
+          u.isPhoneVerified = true;
+          await u.save();
+          const safe = u.toObject();
+          delete safe.password;
+          delete safe.loginOtp;
+          return { success: true, user: safe };
         }
+      } catch (e) {
+        console.warn('Fallback to local for verifyCustomerLoginOtp:', e.message);
       }
+    }
 
-      const idx = (localDB.users || []).findIndex(u => String(u._id) === String(user._id) || String(u.id) === String(user._id));
-      if (idx !== -1) {
-        localDB.users[idx].loginOtp = { code: null, expiresAt: null, identifier: null, type: null };
-        if (isSms) localDB.users[idx].isPhoneVerified = true;
-        else localDB.users[idx].isEmailVerified = true;
-        saveLocalDB(localDB);
-        const { password, loginOtp, ...safe } = localDB.users[idx];
-        return { success: true, user: safe };
-      }
-    } else if (!isSms) {
-      // Check pending OTP in regOtpStore for seamless email onboarding
-      const pending = Storage.regOtpStore.get(targetDestination);
-      if (!pending) {
-        return { success: false, message: 'Invalid or expired OTP. Please request a new code.' };
-      }
-      if (pending.code !== cleanOtp) {
-        return { success: false, message: 'Invalid OTP entered. Please try again.' };
-      }
-      if (Date.now() > pending.expiresAt) {
-        return { success: false, message: 'OTP has expired. Please request a new code.' };
-      }
-
-      Storage.regOtpStore.delete(targetDestination);
-
-      const newName = cleanEmail.split('@')[0];
-      const newUserObj = {
-        name: newName,
-        phone: '',
-        email: cleanEmail,
-        password: 'User@' + Math.random().toString(36).substring(2, 8),
-        isPhoneVerified: false,
-        isEmailVerified: true,
-        wallet: {
-          balance: 250,
-          transactions: [
-            {
-              id: 'wt_' + Date.now() + '_welcome',
-              type: 'credit',
-              amount: 250,
-              description: 'Welcome Store Credit - Agrivedam Pure Living',
-              date: new Date().toISOString()
-            }
-          ]
-        },
-        gstDetails: { gstin: '', businessName: '', billingAddress: '' },
-        privacySettings: {
-          emailConsent: true,
-          smsConsent: true,
-          whatsappConsent: true,
-          marketingConsent: false
-        },
-        themePreference: 'light',
-        role: 'user',
-        createdAt: new Date().toISOString()
-      };
-
-      const created = await this.createUser(newUserObj);
-      return { success: true, user: created };
+    const idx = (localDB.users || []).findIndex(u => String(u._id) === String(user._id) || String(u.id) === String(user._id));
+    if (idx !== -1) {
+      localDB.users[idx].loginOtp = { code: null, expiresAt: null, identifier: null, type: null };
+      localDB.users[idx].isPhoneVerified = true;
+      saveLocalDB(localDB);
+      const { password, loginOtp, ...safe } = localDB.users[idx];
+      return { success: true, user: safe };
     }
 
     return { success: false, message: 'Failed to complete OTP verification.' };
@@ -3909,75 +3841,20 @@ const Storage = {
 
   regOtpStore: new Map(),
 
-  async sendRegisterOtp({ identifier, email, phone, name = 'Customer', type = 'both' }) {
-    const cleanEmail = String(email || (String(identifier || '').includes('@') ? identifier : '')).trim().toLowerCase();
-    const cleanPhone = this.normalizePhone(phone || (!String(identifier || '').includes('@') ? identifier : ''));
+  async sendRegisterOtp({ identifier, phone }) {
+    const cleanPhone = this.normalizePhone(phone || identifier);
     const expiresAt = Date.now() + 10 * 60 * 1000;
 
-    if (type === 'email' || (!cleanPhone && cleanEmail && type !== 'both')) {
-      if (!cleanEmail || !cleanEmail.includes('@')) {
-        return { success: false, message: 'A valid Email Address is required for OTP verification.' };
-      }
-      const existingEmail = await this.getUserByEmail(cleanEmail);
-      if (existingEmail) {
-        return { success: false, message: 'An account with this email already exists. Please log in.' };
-      }
-      const emailOtp = Math.floor(100000 + Math.random() * 900000).toString();
-      Storage.regOtpStore.set(`email:${cleanEmail}`, { code: emailOtp, expiresAt, type: 'email' });
-      Storage.regOtpStore.set(cleanEmail, { code: emailOtp, expiresAt, type: 'email' });
-      try {
-        const { sendVerificationOtpEmail } = require('./emailService');
-        sendVerificationOtpEmail(cleanEmail, emailOtp, 'Registration', name || 'Customer')
-          .then(r => console.log(`[Storage] Register Email OTP sent to ${cleanEmail}:`, r?.success))
-          .catch(e => console.warn('[Storage] Register email warning:', e.message));
-      } catch (e) {}
-      const maskedEmail = this.maskIdentifier(cleanEmail, 'email');
-      return { success: true, message: `Email OTP sent to ${maskedEmail}`, maskedDestination: maskedEmail, maskedEmail, type: 'email' };
-    }
-
-    if (type === 'sms' || type === 'mobile') {
-      if (cleanPhone.length !== 10) {
-        return { success: false, message: 'A valid 10-digit Mobile Number is required for SMS OTP verification.' };
-      }
-      const existingPhone = await this.findUserByIdentifier(cleanPhone);
-      if (existingPhone) {
-        return { success: false, message: 'An account with this mobile number already exists. Please log in.' };
-      }
-      const smsOtp = Math.floor(100000 + Math.random() * 900000).toString();
-      Storage.regOtpStore.set(`sms:${cleanPhone}`, { code: smsOtp, expiresAt, type: 'mobile' });
-      const { sendSmsOtp } = require('./smsService');
-      const smsRes = await sendSmsOtp(cleanPhone, smsOtp, 'Registration');
-      if (!smsRes.success) {
-        return { success: false, message: smsRes.error || 'Failed to send SMS OTP.' };
-      }
-      const maskedPhone = this.maskIdentifier(cleanPhone, 'mobile');
-      return { success: true, message: `SMS OTP sent to ${maskedPhone}`, maskedDestination: maskedPhone, maskedPhone, type: 'sms' };
-    }
-
-    // Default dual-verification mode ('both'): verifies BOTH Email & Mobile Number
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      return { success: false, message: 'A valid Email Address is required for registration OTP.' };
-    }
     if (cleanPhone.length !== 10) {
-      return { success: false, message: 'A valid 10-digit Mobile Number is required for SMS OTP.' };
+      return { success: false, message: 'Please enter a valid 10-digit Mobile Number.' };
     }
 
-    const [existingByEmail, existingByPhone] = await Promise.all([
-      this.getUserByEmail(cleanEmail),
-      this.findUserByIdentifier(cleanPhone)
-    ]);
-    if (existingByEmail) {
-      return { success: false, message: 'An account with this email address already exists. Please log in.' };
-    }
-    if (existingByPhone) {
+    const existingPhone = await this.findUserByIdentifier(cleanPhone);
+    if (existingPhone) {
       return { success: false, message: 'An account with this mobile number already exists. Please log in.' };
     }
 
-    const emailOtp = Math.floor(100000 + Math.random() * 900000).toString();
     const smsOtp = Math.floor(100000 + Math.random() * 900000).toString();
-
-    Storage.regOtpStore.set(`email:${cleanEmail}`, { code: emailOtp, expiresAt, type: 'email' });
-    Storage.regOtpStore.set(cleanEmail, { code: emailOtp, expiresAt, type: 'email' });
     Storage.regOtpStore.set(`sms:${cleanPhone}`, { code: smsOtp, expiresAt, type: 'mobile' });
 
     const { sendSmsOtp } = require('./smsService');
@@ -3989,45 +3866,20 @@ const Storage = {
       };
     }
 
-    try {
-      const { sendVerificationOtpEmail } = require('./emailService');
-      sendVerificationOtpEmail(cleanEmail, emailOtp, 'Registration', name || 'Customer')
-        .then(r => console.log(`[Storage] Register Email OTP dispatched to ${cleanEmail}:`, r?.success))
-        .catch(e => console.warn('[Storage] Register email dispatch warning:', e.message));
-    } catch (e) {
-      console.warn('[Storage] Register email dispatch warning:', e.message);
-    }
-
-    const maskedEmail = this.maskIdentifier(cleanEmail, 'email');
     const maskedPhone = this.maskIdentifier(cleanPhone, 'mobile');
     return {
       success: true,
-      message: `Verification OTPs sent to Email (${maskedEmail}) and Mobile (${maskedPhone})`,
-      maskedEmail,
+      message: `SMS OTP sent to ${maskedPhone}`,
       maskedPhone,
-      maskedDestination: `${maskedEmail} & ${maskedPhone}`,
-      type: 'both'
+      maskedDestination: maskedPhone,
+      type: 'sms'
     };
   },
 
-  async verifyRegisterOtpAndCreateUser({ name, phone, email, password, address, acceptedTerms, marketingConsent, emailOtp, smsOtp, otp }) {
-    if (!name || !phone || !email || !password) {
-      return { success: false, message: 'Full Name, Mobile Number, Email, and Password are all required.' };
-    }
-
-    if (String(password).length < 6) {
-      return { success: false, message: 'Password must be at least 6 characters long.' };
-    }
-
-    const cleanEmail = String(email).trim().toLowerCase();
+  async verifyRegisterOtpAndCreateUser({ phone, smsOtp, otp, marketingConsent }) {
     const cleanPhone = this.normalizePhone(phone);
     if (cleanPhone.length !== 10) {
       return { success: false, message: 'Please enter a valid 10-digit mobile number.' };
-    }
-
-    const existingByEmail = await this.getUserByEmail(cleanEmail);
-    if (existingByEmail) {
-      return { success: false, message: 'An account with this email address already exists. Please log in.' };
     }
 
     const existingByPhone = await this.findUserByIdentifier(cleanPhone);
@@ -4035,24 +3887,9 @@ const Storage = {
       return { success: false, message: 'An account with this mobile number already exists. Please log in.' };
     }
 
-    const cleanEmailOtp = String(emailOtp || otp || '').trim();
-    const cleanSmsOtp = String(smsOtp || '').trim();
-    if (!cleanEmailOtp || cleanEmailOtp.length !== 6) {
-      return { success: false, message: 'Please enter the 6-digit Email OTP.' };
-    }
+    const cleanSmsOtp = String(smsOtp || otp || '').trim();
     if (!cleanSmsOtp || cleanSmsOtp.length !== 6) {
       return { success: false, message: 'Please enter the 6-digit Mobile SMS OTP.' };
-    }
-
-    const emailEntry = Storage.regOtpStore.get(`email:${cleanEmail}`) || Storage.regOtpStore.get(cleanEmail);
-    if (!emailEntry) {
-      return { success: false, message: 'Email OTP expired or not found. Please request a new Email OTP.' };
-    }
-    if (emailEntry.code !== cleanEmailOtp) {
-      return { success: false, message: 'Invalid 6-digit Email OTP. Please check your inbox and try again.' };
-    }
-    if (Date.now() > emailEntry.expiresAt) {
-      return { success: false, message: 'Email OTP has expired. Please request a new Email OTP.' };
     }
 
     const smsEntry = Storage.regOtpStore.get(`sms:${cleanPhone}`);
@@ -4066,19 +3903,16 @@ const Storage = {
       return { success: false, message: 'Mobile SMS OTP has expired. Please request a new SMS OTP.' };
     }
 
-    Storage.regOtpStore.delete(`email:${cleanEmail}`);
-    Storage.regOtpStore.delete(cleanEmail);
     Storage.regOtpStore.delete(`sms:${cleanPhone}`);
 
     const userData = {
-      name: name.trim(),
+      name: '',
       phone: cleanPhone,
-      email: cleanEmail,
-      password: String(password),
-      address: address || { street: '', city: '', state: '', pincode: '', country: 'India' },
+      password: '',
+      address: { street: '', city: '', state: '', pincode: '', country: 'India' },
       addresses: [],
       isPhoneVerified: true,
-      isEmailVerified: true,
+      isEmailVerified: false,
       wallet: {
         balance: 250,
         transactions: [
@@ -4093,7 +3927,7 @@ const Storage = {
       },
       gstDetails: { gstin: '', businessName: '', billingAddress: '' },
       privacySettings: {
-        emailConsent: true,
+        emailConsent: false,
         smsConsent: true,
         whatsappConsent: true,
         marketingConsent: Boolean(marketingConsent)
@@ -4306,8 +4140,11 @@ const Storage = {
     const user = await this.getUserById(userId);
     if (!user) return { success: false, message: 'User not found' };
 
-    if (!user.email || !user.email.includes('@') || user.email.includes('@customer.agrivedam.com')) {
-      return { success: false, message: 'A valid registered email address is required to send confirmation OTP.' };
+    const cleanPhone = this.normalizePhone(user.phone);
+    const hasEmail = Boolean(user.email && user.email.includes('@') && !user.email.includes('@customer.agrivedam.com'));
+
+    if (cleanPhone.length !== 10 && !hasEmail) {
+      return { success: false, message: 'A valid registered mobile number is required to send confirmation OTP.' };
     }
 
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
@@ -4331,7 +4168,21 @@ const Storage = {
       saveLocalDB(localDB);
     }
 
-    // Send real OTP email strictly to registered email
+    if (cleanPhone.length === 10) {
+      const { sendSmsOtp } = require('./smsService');
+      const smsRes = await sendSmsOtp(cleanPhone, otp, 'Account Deletion');
+      if (!smsRes.success) {
+        return { success: false, message: smsRes.error || 'Failed to send confirmation SMS OTP.' };
+      }
+      const masked = this.maskIdentifier(cleanPhone, 'mobile');
+      return {
+        success: true,
+        message: `Account deletion confirmation OTP sent to ${masked}`,
+        maskedDestination: masked
+      };
+    }
+
+    // Legacy fallback: send OTP email if user had no phone
     try {
       const { sendVerificationOtpEmail } = require('./emailService');
       await sendVerificationOtpEmail(user.email, otp, 'Account Deletion', user.name || 'Valued Customer');

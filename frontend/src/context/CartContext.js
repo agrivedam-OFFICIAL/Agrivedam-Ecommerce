@@ -7,8 +7,64 @@ import { toPaise, fromPaise } from '../lib/pricing';
 
 const CartContext = createContext();
 
+const GUEST_CART_KEY = 'agrivedam_guest_cart';
+const GUEST_WISHLIST_KEY = 'agrivedam_guest_wishlist';
+const GUEST_COUPON_KEY = 'agrivedam_guest_coupon';
+
+const readGuestStorage = (key, fallback = []) => {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const writeGuestStorage = (key, value) => {
+  if (typeof window === 'undefined') return;
+  try {
+    if (value === null || value === undefined || (Array.isArray(value) && value.length === 0)) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, JSON.stringify(value));
+    }
+  } catch {}
+};
+
+const mergeCartLists = (serverCart = [], guestCart = []) => {
+  const merged = Array.isArray(serverCart) ? serverCart.map((item) => ({ ...item })) : [];
+  (Array.isArray(guestCart) ? guestCart : []).forEach((gItem) => {
+    const gKey = gItem.cartItemId || gItem._id || gItem.id;
+    const gPid = gItem._id || gItem.id;
+    const existingIdx = merged.findIndex(
+      (item) => (item.cartItemId || item._id || item.id) === gKey || (!item.cartItemId && !gItem.cartItemId && (item._id || item.id) === gPid)
+    );
+    if (existingIdx !== -1) {
+      merged[existingIdx] = {
+        ...merged[existingIdx],
+        quantity: Math.max(1, Number(merged[existingIdx].quantity) || 1) + Math.max(1, Number(gItem.quantity) || 1)
+      };
+    } else {
+      merged.push(gItem);
+    }
+  });
+  return merged;
+};
+
+const mergeWishlistLists = (serverWishlist = [], guestWishlist = []) => {
+  const merged = Array.isArray(serverWishlist) ? [...serverWishlist] : [];
+  (Array.isArray(guestWishlist) ? guestWishlist : []).forEach((gItem) => {
+    const gPid = gItem._id || gItem.id;
+    if (gPid && !merged.some((item) => (item._id || item.id) === gPid)) {
+      merged.push(gItem);
+    }
+  });
+  return merged;
+};
+
 export function CartProvider({ children }) {
-  const { user, requireAuth } = useAuth();
+  const { user } = useAuth();
   const [cart, setCart] = useState([]);
   const [wishlist, setWishlist] = useState([]);
   const [appliedCoupon, setAppliedCouponState] = useState(null);
@@ -45,37 +101,71 @@ export function CartProvider({ children }) {
     return () => { cancelled = true; };
   }, [cart]);
 
-  // Load user cart, wishlist & coupon directly from MongoDB when user logs in
+  // Load user cart/wishlist from MongoDB (merging any guest selections on login/signup), or load guest storage
   useEffect(() => {
-    if (user) {
-      if (Array.isArray(user.cart)) {
-        setCart(user.cart);
-      } else {
-        api.getCart().then((res) => {
-          if (res && res.success && Array.isArray(res.cart)) {
-            setCart(res.cart);
-          }
-        }).catch(() => {});
-      }
+    let cancelled = false;
 
-      if (Array.isArray(user.wishlist)) {
-        setWishlist(user.wishlist);
-      } else {
-        api.getWishlist().then((res) => {
-          if (res && res.success && Array.isArray(res.wishlist)) {
-            setWishlist(res.wishlist);
-          }
-        }).catch(() => {});
-      }
+    async function hydrateAndMerge() {
+      const guestCart = readGuestStorage(GUEST_CART_KEY, []);
+      const guestWishlist = readGuestStorage(GUEST_WISHLIST_KEY, []);
+      const guestCoupon = readGuestStorage(GUEST_COUPON_KEY, null);
 
-      if (user.appliedCoupon) {
-        setAppliedCouponState(user.appliedCoupon);
+      if (user) {
+        let baseCart = Array.isArray(user.cart) ? user.cart : null;
+        if (!baseCart) {
+          try {
+            const res = await api.getCart();
+            if (res && res.success && Array.isArray(res.cart)) baseCart = res.cart;
+          } catch {}
+        }
+        if (cancelled) return;
+        const serverCart = Array.isArray(baseCart) ? baseCart : [];
+        if (Array.isArray(guestCart) && guestCart.length > 0) {
+          const mergedCart = mergeCartLists(serverCart, guestCart);
+          setCart(mergedCart);
+          writeGuestStorage(GUEST_CART_KEY, []);
+          api.updateCart(mergedCart).catch((err) => console.error('Failed to merge guest cart:', err));
+        } else {
+          setCart(serverCart);
+        }
+
+        let baseWishlist = Array.isArray(user.wishlist) ? user.wishlist : null;
+        if (!baseWishlist) {
+          try {
+            const res = await api.getWishlist();
+            if (res && res.success && Array.isArray(res.wishlist)) baseWishlist = res.wishlist;
+          } catch {}
+        }
+        if (cancelled) return;
+        const serverWishlist = Array.isArray(baseWishlist) ? baseWishlist : [];
+        if (Array.isArray(guestWishlist) && guestWishlist.length > 0) {
+          const mergedWishlist = mergeWishlistLists(serverWishlist, guestWishlist);
+          setWishlist(mergedWishlist);
+          writeGuestStorage(GUEST_WISHLIST_KEY, []);
+          api.updateWishlist(mergedWishlist).catch((err) => console.error('Failed to merge guest wishlist:', err));
+        } else {
+          setWishlist(serverWishlist);
+        }
+
+        if (user.appliedCoupon) {
+          setAppliedCouponState(user.appliedCoupon);
+          if (guestCoupon) writeGuestStorage(GUEST_COUPON_KEY, null);
+        } else if (guestCoupon) {
+          setAppliedCouponState(guestCoupon);
+          writeGuestStorage(GUEST_COUPON_KEY, null);
+          api.updateAppliedCoupon(guestCoupon).catch(() => {});
+        } else {
+          setAppliedCouponState(null);
+        }
+      } else {
+        setCart(Array.isArray(guestCart) ? guestCart : []);
+        setWishlist(Array.isArray(guestWishlist) ? guestWishlist : []);
+        setAppliedCouponState(guestCoupon || null);
       }
-    } else {
-      setCart([]);
-      setWishlist([]);
-      setAppliedCouponState(null);
     }
+
+    hydrateAndMerge();
+    return () => { cancelled = true; };
   }, [user]);
 
   const showNotification = (msg) => {
@@ -87,25 +177,29 @@ export function CartProvider({ children }) {
     }, 5000);
   };
 
-  // Sync cart to MongoDB Database
+  // Sync cart to MongoDB Database (or guest localStorage when logged out)
   const syncCartToDB = (updatedCart) => {
     if (user) {
       api.updateCart(updatedCart).catch((err) => {
         console.error('Failed to sync cart with database:', err);
       });
+    } else {
+      writeGuestStorage(GUEST_CART_KEY, updatedCart);
     }
   };
 
-  // Sync wishlist to MongoDB Database
+  // Sync wishlist to MongoDB Database (or guest localStorage when logged out)
   const syncWishlistToDB = (updatedWishlist) => {
     if (user) {
       api.updateWishlist(updatedWishlist).catch((err) => {
         console.error('Failed to sync wishlist with database:', err);
       });
+    } else {
+      writeGuestStorage(GUEST_WISHLIST_KEY, updatedWishlist);
     }
   };
 
-  // Set & Sync applied coupon to MongoDB Database
+  // Set & Sync applied coupon to MongoDB Database (or guest localStorage)
   const applyCoupon = async (couponData) => {
     setAppliedCouponState(couponData);
     if (user) {
@@ -114,6 +208,8 @@ export function CartProvider({ children }) {
       } catch (err) {
         console.error('Failed to sync coupon with database:', err);
       }
+    } else {
+      writeGuestStorage(GUEST_COUPON_KEY, couponData);
     }
   };
 
@@ -125,16 +221,13 @@ export function CartProvider({ children }) {
       } catch (err) {
         console.error('Failed to remove coupon in database:', err);
       }
+    } else {
+      writeGuestStorage(GUEST_COUPON_KEY, null);
     }
   };
 
-  // Add to cart - Strictly requires login!
+  // Add to cart - Works for both guests and signed-in users
   const addToCart = (product, qty = 1) => {
-    const isAllowed = requireAuth(
-      null,
-      'Please log in first to add items to your cart!'
-    );
-    if (!isAllowed) return false;
 
     const variantTag = product.selectedVariant || product.unit || product.netQuantity || '';
     const cartItemId = variantTag ? `${product._id || product.id}_${variantTag}` : `${product._id || product.id}`;
@@ -159,13 +252,8 @@ export function CartProvider({ children }) {
     return true;
   };
 
-  // Add all products of a Vedic Combo Offer to cart in one atomic DB sync
+  // Add all products of a Vedic Combo Offer to cart (works for guests & signed-in users)
   const addComboToCart = (offer) => {
-    const isAllowed = requireAuth(
-      null,
-      'Please log in first to add Discounts & Vedic Combo Offers to your cart!'
-    );
-    if (!isAllowed) return false;
 
     const bundleProducts = Array.isArray(offer?.products) ? offer.products : [];
     if (bundleProducts.length === 0) return false;
@@ -239,13 +327,8 @@ export function CartProvider({ children }) {
     syncCartToDB([]);
   };
 
-  // Toggle wishlist - Strictly requires login!
+  // Toggle wishlist - Works for both guests and signed-in users
   const toggleWishlist = (product) => {
-    const isAllowed = requireAuth(
-      null,
-      'Please log in first to add items to your wishlist!'
-    );
-    if (!isAllowed) return false;
 
     setWishlist((prev) => {
       const exists = prev.some((p) => (p._id || p.id) === (product._id || product.id));

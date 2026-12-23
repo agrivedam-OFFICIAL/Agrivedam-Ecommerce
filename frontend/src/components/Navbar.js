@@ -744,11 +744,11 @@ export default function Navbar() {
                 <button
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
                   className="relative flex w-9 h-9 rounded-full text-[#01422e] bg-[#f5efe6] hover:bg-[#ece3d4] border border-[#dfcbba] hover:border-agri-gold transition shadow-2xs flex-shrink-0 items-center justify-center cursor-pointer"
-                  title={user?.name || user?.email || 'My Account'}
+                  title={user?.phone ? `+91 ${String(user.phone).slice(-10)}` : (user?.name || 'My Account')}
                   aria-label="Account menu"
                 >
                   <span className="font-serif font-extrabold text-sm leading-none uppercase">
-                    {(String(user?.name || user?.email || 'U').trim().charAt(0) || 'U').toUpperCase()}
+                    {(String(user?.name || '').trim().charAt(0) || 'U').toUpperCase()}
                   </span>
                 </button>
 
@@ -759,8 +759,9 @@ export default function Navbar() {
                   >
                     <div className="px-4 py-2 border-b border-gray-100">
                       <p className="text-xs text-gray-500 font-medium">Logged in as Customer</p>
-                      <p className="text-sm font-bold text-[#01422e] truncate">{user?.name || user?.email || 'Customer'}</p>
-                      <p className="text-[11px] text-gray-400 truncate">{user?.email || ''}</p>
+                      <p className="text-sm font-bold text-[#01422e] truncate">
+                        {user?.phone ? `+91 ${String(user.phone).slice(-10)}` : (user?.name || 'Customer')}
+                      </p>
                     </div>
 
                     <Link
@@ -802,11 +803,11 @@ export default function Navbar() {
                   if (setAuthModalMessage) setAuthModalMessage('');
                   setAuthModalOpen(true);
                 }}
-                className="hidden md:flex items-center gap-1.5 xl:gap-2 py-1.5 px-3 xl:py-2.5 xl:px-6 bg-[#f5efe6] hover:bg-[#ece3d4] border border-[#dfcbba] text-[#01422e] text-xs xl:text-[15px] font-extrabold rounded-full shadow-2xs hover:shadow-xs transition cursor-pointer flex-shrink-0 whitespace-nowrap"
-                title="Sign In"
+                className="hidden md:flex w-9 h-9 items-center justify-center bg-[#f5efe6] hover:bg-[#ece3d4] border border-[#dfcbba] hover:border-agri-gold text-[#01422e] rounded-full shadow-2xs hover:shadow-xs transition cursor-pointer flex-shrink-0"
+                title="Account Login / Sign Up"
+                aria-label="Account Login / Sign Up"
               >
-                <User className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-agri-gold-dark flex-shrink-0" />
-                <span className="whitespace-nowrap">Sign In</span>
+                <User className="w-4 h-4 text-agri-gold-dark flex-shrink-0" />
               </button>
             )}
 

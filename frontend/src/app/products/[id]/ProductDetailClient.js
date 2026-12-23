@@ -540,11 +540,6 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
   };
 
   const handleBuyNow = () => {
-    if (!user) {
-      if (setAuthModalMessage) setAuthModalMessage('Please sign in first to proceed with Instant Checkout.');
-      setAuthModalOpen(true);
-      return;
-    }
     const buyQty = Math.max(1, Number(quantity) || 1);
     const variantTag = currentWeightLabel || '';
     const instantItem = {
@@ -561,6 +556,14 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
     };
     if (typeof window !== 'undefined') {
       sessionStorage.setItem('agrivedam_instant_buy', JSON.stringify(instantItem));
+    }
+    if (!user) {
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('agrivedam_post_auth_redirect', '/checkout?mode=buynow');
+      }
+      if (setAuthModalMessage) setAuthModalMessage('Please verify your Mobile Number via OTP to proceed to checkout.');
+      setAuthModalOpen(true);
+      return;
     }
     router.push('/checkout?mode=buynow');
   };

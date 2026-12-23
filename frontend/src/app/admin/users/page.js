@@ -98,13 +98,11 @@ export default function AdminUsersPage() {
   const activeCustomers = customerUsers.filter((u) => !u.isBlocked).length;
   const blockedCustomers = customerUsers.filter((u) => u.isBlocked).length;
 
-  // Search Filter
+  // Search Filter (Mobile No. & Delivery Address)
   const filtered = customerUsers.filter((u) => {
     const q = search.toLowerCase().trim();
     if (!q) return true;
     return (
-      u.name?.toLowerCase().includes(q) ||
-      u.email?.toLowerCase().includes(q) ||
       u.phone?.toLowerCase().includes(q) ||
       (typeof u.deliveryAddress === 'string' && u.deliveryAddress.toLowerCase().includes(q))
     );
@@ -113,14 +111,14 @@ export default function AdminUsersPage() {
   // Action: Toggle Block / Activate with Custom Confirm Modal
   const handleToggleBlock = (u) => {
     const isCurrentlyBlocked = Boolean(u.isBlocked);
-    const actionText = isCurrentlyBlocked ? 'activate' : 'temporarily block';
+    const displayId = u.phone ? `+91 ${String(u.phone).slice(-10)}` : 'Customer';
     
     setConfirmModal({
       isOpen: true,
       title: isCurrentlyBlocked ? 'Activate Customer Account?' : 'Temporarily Block Customer?',
       message: isCurrentlyBlocked
-        ? `Are you sure you want to activate customer "${u.name || u.email}"? They will be able to log in and place orders again.`
-        : `Are you sure you want to temporarily block customer "${u.name || u.email}"? They will be logged out immediately and restricted from login until reactivated.`,
+        ? `Are you sure you want to activate customer "${displayId}"? They will be able to log in and place orders again.`
+        : `Are you sure you want to temporarily block customer "${displayId}"? They will be logged out immediately and restricted from login until reactivated.`,
       confirmText: isCurrentlyBlocked ? 'Activate Customer' : 'Block Customer',
       cancelText: 'Cancel',
       type: isCurrentlyBlocked ? 'success' : 'warning',
@@ -133,8 +131,8 @@ export default function AdminUsersPage() {
           if (res && res.success) {
             setFeedback({
               text: isCurrentlyBlocked
-                ? `Customer "${u.name || u.email}" activated successfully.`
-                : `Customer "${u.name || u.email}" is now temporarily blocked.`,
+                ? `Customer "${displayId}" activated successfully.`
+                : `Customer "${displayId}" is now temporarily blocked.`,
               type: 'success'
             });
             setUsers((prev) =>
@@ -157,10 +155,11 @@ export default function AdminUsersPage() {
 
   // Action: Permanent Delete Customer with Custom Confirm Modal
   const handleDeleteUser = (u) => {
+    const displayId = u.phone ? `+91 ${String(u.phone).slice(-10)}` : 'Customer';
     setConfirmModal({
       isOpen: true,
       title: 'Delete Customer Permanently?',
-      message: `Are you sure you want to permanently delete customer "${u.name || u.email}" from the database? This action cannot be undone and will permanently erase their customer profile.`,
+      message: `Are you sure you want to permanently delete customer "${displayId}" from the database? This action cannot be undone and will permanently erase their customer profile.`,
       confirmText: 'Delete Permanently',
       cancelText: 'Cancel',
       type: 'danger',
@@ -172,7 +171,7 @@ export default function AdminUsersPage() {
           const res = await api.deleteUser(u._id || u.id);
           if (res && res.success) {
             setFeedback({
-              text: `Customer "${u.name || u.email}" permanently deleted.`,
+              text: `Customer "${displayId}" permanently deleted.`,
               type: 'success'
             });
             setUsers((prev) => prev.filter((item) => item._id !== u._id && item.id !== u.id));
@@ -197,11 +196,9 @@ export default function AdminUsersPage() {
     }
 
     const titleRow = `"AGRIVEDAM - REGISTERED CUSTOMERS DATABASE (Exported on ${new Date().toLocaleDateString('en-IN')})"`;
-    const headers = ['Name', 'Mobile No.', 'Email', 'Address', 'Registration Date', 'Status'];
+    const headers = ['Mobile No.', 'Address', 'Registration Date', 'Status'];
     const rows = filtered.map((u) => [
-      `"${(u.name || 'N/A').replace(/"/g, '""')}"`,
       `"${(u.phone || 'N/A').replace(/"/g, '""')}"`,
-      `"${(u.email || 'N/A').replace(/"/g, '""')}"`,
       `"${(u.deliveryAddress && u.deliveryAddress !== 'Not Provided Yet' && u.deliveryAddress !== 'N/A' ? u.deliveryAddress : (u.address?.street ? `${u.address.street}, ${u.address.city || ''}` : 'N/A')).replace(/"/g, '""')}"`,
       `"${u.createdAt ? new Date(u.createdAt).toLocaleDateString('en-IN') : 'N/A'}"`,
       `"${u.isBlocked ? 'Blocked' : 'Active'}"`
@@ -299,7 +296,7 @@ export default function AdminUsersPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search users by name, email, or mobile..."
+              placeholder="Search users by mobile number or address..."
               className="w-full pl-9 pr-3 py-2 text-xs bg-agri-cream/20 border border-agri-cream-dark rounded-xl focus:outline-none focus:ring-1 focus:ring-agri-green"
             />
             <Search className="w-4 h-4 absolute left-3 top-2.5 text-gray-400" />
@@ -361,12 +358,10 @@ export default function AdminUsersPage() {
 
           {/* Table Container: Auto vertical scroll after ~10 rows (580px) with sticky header */}
           <div className="overflow-x-auto max-h-[580px] overflow-y-auto scrollbar-thin print:max-h-none print:overflow-visible">
-            <table className="w-full text-left text-xs min-w-[840px] whitespace-nowrap border-collapse">
+            <table className="w-full text-left text-xs min-w-[680px] whitespace-nowrap border-collapse">
               <thead className="sticky top-0 z-10 bg-[#f5efe6] text-gray-700 border-b border-agri-cream-dark shadow-2xs">
                 <tr>
-                  <th className="py-3 px-4 font-bold">Name</th>
                   <th className="py-3 px-4 font-bold">Mobile No.</th>
-                  <th className="py-3 px-4 font-bold">Email</th>
                   <th className="py-3 px-4 font-bold print:w-[45%]">Address</th>
                   <th className="py-3 px-4 font-bold print:hidden">Registration Date</th>
                   <th className="py-3 px-4 font-bold text-center">Status</th>
@@ -376,13 +371,13 @@ export default function AdminUsersPage() {
               <tbody className="divide-y divide-gray-100">
                 {loading ? (
                   <tr>
-                    <td colSpan="7" className="py-12 text-center text-gray-500">
+                    <td colSpan="5" className="py-12 text-center text-gray-500">
                       Loading user database from MongoDB...
                     </td>
                   </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan="7" className="py-12 text-center text-gray-500">
+                    <td colSpan="5" className="py-12 text-center text-gray-500">
                       {search ? 'No users found matching your search.' : 'No registered customer users in database yet.'}
                     </td>
                   </tr>
@@ -391,34 +386,20 @@ export default function AdminUsersPage() {
                     const isBusy = actionLoading === (u._id || u.id);
 
                     return (
-                      <tr key={u._id || u.id || u.email} className="hover:bg-agri-cream/10 transition">
+                      <tr key={u._id || u.id || u.phone} className="hover:bg-agri-cream/10 transition">
                         
-                        {/* Name */}
-                        <td className="py-3 px-4">
+                        {/* Mobile No. */}
+                        <td className="py-3 px-4 font-bold text-gray-900 font-mono">
                           <div className="flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded-lg bg-agri-green text-agri-gold font-bold flex items-center justify-center flex-shrink-0 text-xs">
-                              {u.name?.[0]?.toUpperCase() || 'U'}
+                              <Phone className="w-4 h-4" />
                             </div>
-                            <span className="font-bold text-gray-900">{u.name || 'N/A'}</span>
+                            {u.phone ? (
+                              <span>+91 {String(u.phone).slice(-10)}</span>
+                            ) : (
+                              <span className="text-gray-400 font-semibold font-sans">N/A</span>
+                            )}
                           </div>
-                        </td>
-
-                        {/* Mobile No. */}
-                        <td className="py-3 px-4 font-medium text-gray-700 font-mono">
-                          {u.phone ? (
-                            <span>{u.phone}</span>
-                          ) : (
-                            <span className="text-gray-400 font-semibold font-sans">N/A</span>
-                          )}
-                        </td>
-
-                        {/* Email */}
-                        <td className="py-3 px-4 text-gray-700">
-                          {u.email ? (
-                            <span className="font-medium">{u.email}</span>
-                          ) : (
-                            <span className="text-gray-400 font-semibold">N/A</span>
-                          )}
                         </td>
 
                         {/* Address: Expanded width in print */}

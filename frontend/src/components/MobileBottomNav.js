@@ -64,7 +64,8 @@ export default function MobileBottomNav() {
       exact: true
     },
     {
-      title: isCustomer ? 'Account' : 'Sign In',
+      title: isCustomer ? 'Account' : '',
+      ariaLabel: isCustomer ? 'Account' : 'Login / Sign Up',
       url: isCustomer ? '/profile' : null,
       action: isCustomer ? null : () => {
         if (setAuthModalMessage) setAuthModalMessage('');
@@ -92,15 +93,17 @@ export default function MobileBottomNav() {
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-10 h-10 rounded-full bg-[#01422e] text-agri-gold font-bold flex items-center justify-center font-serif text-base flex-shrink-0">
-                  {(user?.name || user?.email || 'U')[0].toUpperCase()}
+                  {(String(user?.name || '').trim()[0] || 'U').toUpperCase()}
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-gray-900 truncate">
-                    {user?.name || 'Customer Account'}
+                    {user?.phone ? `+91 ${String(user.phone).slice(-10)}` : (user?.name || 'Customer Account')}
                   </p>
-                  <p className="text-[11px] text-gray-500 truncate">
-                    {user?.email}
-                  </p>
+                  {user?.name && (
+                    <p className="text-[11px] text-gray-500 truncate">
+                      {user.name}
+                    </p>
+                  )}
                 </div>
               </div>
               <button
@@ -207,19 +210,21 @@ export default function MobileBottomNav() {
                   )}
                 </div>
 
-                <span className={`text-[10px] mt-0.5 tracking-tight ${isActive ? 'font-bold text-[#01422e]' : 'font-medium'}`}>
-                  {tab.title}
-                </span>
+                {tab.title && (
+                  <span className={`text-[10px] mt-0.5 tracking-tight ${isActive ? 'font-bold text-[#01422e]' : 'font-medium'}`}>
+                    {tab.title}
+                  </span>
+                )}
               </div>
             );
 
             if (tab.action) {
               return (
                 <button
-                  key={tab.title}
+                  key={tab.ariaLabel || tab.title}
                   onClick={tab.action}
                   className="focus:outline-none cursor-pointer"
-                  aria-label={tab.title}
+                  aria-label={tab.ariaLabel || tab.title}
                 >
                   {content}
                 </button>
@@ -228,10 +233,10 @@ export default function MobileBottomNav() {
 
             return (
               <Link
-                key={tab.title}
+                key={tab.ariaLabel || tab.title}
                 href={tab.url}
                 className="focus:outline-none cursor-pointer"
-                aria-label={tab.title}
+                aria-label={tab.ariaLabel || tab.title}
               >
                 {content}
               </Link>

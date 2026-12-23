@@ -120,8 +120,8 @@ const orderSchema = new mongoose.Schema({
     ref: 'User',
   },
   customerDetails: {
-    name: { type: String, required: true },
-    email: { type: String, required: true },
+    name: { type: String, default: '' },
+    email: { type: String, default: '' },
     phone: { type: String, required: true },
     address: {
       street: { type: String, required: true },
