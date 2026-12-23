@@ -100,12 +100,7 @@ function ProfilePageContent() {
 
   // Profile Form States
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileFeedback, setProfileFeedback] = useState({ text: '', type: '' });
 
@@ -262,7 +257,6 @@ function ProfilePageContent() {
   useEffect(() => {
     if (user) {
       setName(user.name || '');
-      setEmail(user.email || '');
       setPhone(user.phone || '');
 
       if (user.gstDetails) {
@@ -375,7 +369,7 @@ function ProfilePageContent() {
     if (!token) return;
     setLoadingCoupons(true);
     try {
-      const res = await api.getMyCoupons(user?.email || email || '');
+      const res = await api.getMyCoupons(user?.email || '');
       if (res && res.success && Array.isArray(res.coupons)) {
         const now = Date.now();
         setCouponNowMs(now);
@@ -491,7 +485,7 @@ function ProfilePageContent() {
       const res = await api.applyCoupon({
         code: coupon.code,
         subtotal: cartSubtotal,
-        email: user?.email || email || '',
+        email: user?.email || '',
       });
       if (res && res.success && res.coupon) {
         await applyCoupon(res.coupon);
@@ -592,29 +586,16 @@ function ProfilePageContent() {
     e.preventDefault();
     setProfileFeedback({ text: '', type: '' });
 
-    if (password && password.length < 6) {
-      setProfileFeedback({ text: 'New password must be at least 6 characters.', type: 'error' });
-      return;
-    }
-    if (password && password !== confirmPassword) {
-      setProfileFeedback({ text: 'Passwords do not match.', type: 'error' });
-      return;
-    }
-
     setSavingProfile(true);
     try {
       const payload = {
         name: name.trim(),
-        phone: phone.trim(),
-        email: email.trim().toLowerCase(),
-        password: password ? password : null
+        phone: phone.trim()
       };
 
       const res = await updateUserProfile(payload);
       if (res && res.success) {
         setProfileFeedback({ text: 'Profile updated successfully!', type: 'success' });
-        setPassword('');
-        setConfirmPassword('');
       } else {
         setProfileFeedback({ text: res?.message || 'Failed to update profile.', type: 'error' });
       }
@@ -888,13 +869,13 @@ function ProfilePageContent() {
               My Account
             </h1>
             <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-6">
-              Please sign in with your mobile number or email to view your orders, wallet balance, and wishlist.
+              Please verify your mobile number via OTP to view your orders, wallet balance, and wishlist.
             </p>
             <button
               onClick={() => router.push('/login')}
               className="w-full py-3.5 bg-[#01422e] hover:bg-[#02563c] text-white font-bold rounded-2xl text-sm transition shadow-md cursor-pointer flex items-center justify-center gap-2"
             >
-              Sign In to Agrivedam
+              Verify Mobile Number
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -1206,10 +1187,6 @@ function ProfilePageContent() {
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                           Verified Mobile: {user?.phone ? `+91 ${user.phone.slice(-10)}` : 'Verified'}
                         </span>
-                        <span className="px-3 py-1 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 rounded-full font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          Verified Email
-                        </span>
                       </div>
                     </div>
                   </div>
@@ -1432,14 +1409,14 @@ function ProfilePageContent() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                          Full Name
+                          Full Name (Optional)
                         </label>
                         <input
                           type="text"
                           value={name}
                           onChange={(e) => setName(e.target.value)}
+                          placeholder="Enter your name"
                           className="w-full px-3.5 py-2.5 rounded-2xl border border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0a120e] text-xs sm:text-sm text-gray-900 dark:text-white outline-none focus:border-[#01422e]"
-                          required
                         />
                       </div>
 
@@ -1458,62 +1435,6 @@ function ProfilePageContent() {
                             onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
                             className="w-full px-3 py-2 text-xs sm:text-sm text-gray-900 dark:text-white bg-transparent outline-none font-medium"
                           />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                        Registered Email Address
-                      </label>
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-2xl border border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0a120e] text-xs sm:text-sm text-gray-900 dark:text-white outline-none focus:border-[#01422e]"
-                        required
-                      />
-                    </div>
-
-                    <div className="pt-4 border-t border-gray-100 dark:border-emerald-950">
-                      <h3 className="text-xs font-bold text-[#01422e] dark:text-emerald-400 uppercase tracking-wider mb-3">
-                        Change Password (Leave blank to keep current)
-                      </h3>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div className="relative">
-                          <input
-                            type={showPassword ? 'text' : 'password'}
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="New password (min 6 chars)"
-                            className="w-full px-3.5 py-2.5 pr-10 rounded-2xl border border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0a120e] text-xs sm:text-sm text-gray-900 dark:text-white outline-none focus:border-[#01422e]"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowPassword(!showPassword)}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
-                          >
-                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                          </button>
-                        </div>
-
-                        <div className="relative">
-                          <input
-                            type={showConfirmPassword ? 'text' : 'password'}
-                            value={confirmPassword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
-                            placeholder="Confirm new password"
-                            className="w-full px-3.5 py-2.5 pr-10 rounded-2xl border border-gray-300 dark:border-emerald-900 bg-white dark:bg-[#0a120e] text-xs sm:text-sm text-gray-900 dark:text-white outline-none focus:border-[#01422e]"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                            aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
-                            title={showConfirmPassword ? 'Hide password' : 'Show password'}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 cursor-pointer"
-                          >
-                            {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                          </button>
                         </div>
                       </div>
                     </div>

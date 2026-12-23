@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import FireworksCelebration from '../../components/FireworksCelebration';
@@ -38,7 +39,8 @@ export default function CartPage() {
     comboDiscount,
     appliedCombos
   } = useCart();
-  const { user, setAuthModalOpen } = useAuth();
+  const router = useRouter();
+  const { user, setAuthModalOpen, setAuthModalMessage } = useAuth();
 
   // Dynamic delivery settings loaded from Admin panel
   const [deliverySettings, setDeliverySettings] = useState({
@@ -526,13 +528,26 @@ export default function CartPage() {
                   </div>
                 </div>
 
-                <Link
-                  href="/checkout"
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!user) {
+                      if (typeof window !== 'undefined') {
+                        sessionStorage.setItem('agrivedam_post_auth_redirect', '/checkout');
+                      }
+                      if (setAuthModalMessage) {
+                        setAuthModalMessage('Please sign up or verify your Mobile Number via OTP to proceed to checkout.');
+                      }
+                      setAuthModalOpen(true);
+                      return;
+                    }
+                    router.push('/checkout');
+                  }}
                   className="w-full py-3 sm:py-3.5 px-3 sm:px-4 bg-[#01422e] hover:bg-[#025a3f] active:scale-[0.98] text-agri-gold font-bold text-xs sm:text-sm rounded-2xl shadow-md transition flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap"
                 >
                   <span>Proceed to Safe Checkout</span>
                   <ArrowRight className="w-4 h-4 text-agri-gold flex-shrink-0" />
-                </Link>
+                </button>
 
                 <div className="space-y-2 pt-3 border-t border-gray-100 text-[11px] text-gray-500">
                   <div className="flex items-center gap-2">

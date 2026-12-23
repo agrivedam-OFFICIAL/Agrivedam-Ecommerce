@@ -20,19 +20,20 @@ const addressSchema = new mongoose.Schema({
 const userSchema = new mongoose.Schema({
   name: {
     type: String,
-    required: true,
+    default: '',
     trim: true,
   },
   email: {
     type: String,
-    required: true,
+    required: false,
     unique: true,
+    sparse: true,
     lowercase: true,
     trim: true,
   },
   password: {
     type: String,
-    required: true,
+    default: '',
   },
   phone: {
     type: String,
@@ -206,7 +207,7 @@ const userSchema = new mongoose.Schema({
 });
 
 userSchema.pre('save', async function(next) {
-  if (!this.isModified('password')) return next();
+  if (!this.password || !this.isModified('password')) return next();
   if (
     typeof this.password === 'string' &&
     (this.password.startsWith('$2a$') ||
@@ -222,6 +223,7 @@ userSchema.pre('save', async function(next) {
 });
 
 userSchema.methods.matchPassword = async function(enteredPassword) {
+  if (!this.password) return false;
   return await bcrypt.compare(enteredPassword, this.password);
 };
 

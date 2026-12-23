@@ -39,7 +39,7 @@ export default function WishlistPage() {
           <div className="mb-8 p-4 rounded-2xl bg-[#f5efe6] border border-[#dfcbba] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2.5 text-[#01422e] font-semibold">
               <Heart className="w-4 h-4 text-red-500 fill-red-500 flex-shrink-0" />
-              <span>Log in to sync your wishlist across all your devices!</span>
+              <span>Verify your mobile number via OTP to sync your wishlist across all your devices!</span>
             </div>
             <button
               onClick={() => {
@@ -48,7 +48,7 @@ export default function WishlistPage() {
               }}
               className="px-5 py-2 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold rounded-full transition shadow-2xs cursor-pointer self-start sm:self-auto"
             >
-              Sign In Now
+              Verify Mobile
             </button>
           </div>
         )}
