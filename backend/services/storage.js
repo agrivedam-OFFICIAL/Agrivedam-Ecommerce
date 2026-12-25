@@ -2778,8 +2778,185 @@ const Storage = {
       corporateInfoPdf: null,
     };
 
+    const createEmptyAboutPageLayout = () => ({
+      seo: {
+        metaTitle: '',
+        metaDescription: '',
+        metaKeywords: '',
+        ogImageUrl: '',
+        canonicalPath: '/about',
+      },
+      hero: {
+        visible: true,
+        eyebrow: '',
+        heading: '',
+        subtitle: '',
+        primaryBtnLabel: '',
+        primaryBtnLink: '',
+        secondaryBtnLabel: '',
+        secondaryBtnLink: '',
+        imageUrl: '',
+        imageAlt: '',
+        cropConfig: { aspect: '16:6', objectPosition: 'center', zoom: 1 },
+      },
+      story: {
+        visible: true,
+        eyebrow: '',
+        heading: '',
+        cardHeading: '',
+        body: '',
+        image1Url: '',
+        image1Alt: '',
+        image1Crop: { aspect: '1:1', objectPosition: 'center', zoom: 1 },
+        image2Url: '',
+        image2Alt: '',
+        image2Crop: { aspect: '1:1', objectPosition: 'center', zoom: 1 },
+      },
+      showcase: {
+        visible: true,
+        eyebrow: '',
+        heading: '',
+        cards: [
+          {
+            id: 'showcase_left',
+            title: '',
+            description: '',
+            imageUrl: '',
+            imageAlt: '',
+            buttonLabel: '',
+            buttonLink: '',
+            cropConfig: { aspect: '4:3', objectPosition: 'center', zoom: 1 },
+          },
+          {
+            id: 'showcase_right',
+            title: '',
+            description: '',
+            imageUrl: '',
+            imageAlt: '',
+            buttonLabel: '',
+            buttonLink: '',
+            cropConfig: { aspect: '4:3', objectPosition: 'center', zoom: 1 },
+          },
+        ],
+      },
+      features: {
+        visible: true,
+        eyebrow: '',
+        heading: '',
+        items: [
+          { id: 'feature_1', iconImageUrl: '', iconImageAlt: '', title: '', description: '' },
+          { id: 'feature_2', iconImageUrl: '', iconImageAlt: '', title: '', description: '' },
+          { id: 'feature_3', iconImageUrl: '', iconImageAlt: '', title: '', description: '' },
+        ],
+      },
+      process: {
+        visible: true,
+        eyebrow: '',
+        heading: '',
+        steps: [
+          { id: 'step_1', step: '01', iconImageUrl: '', iconImageAlt: '', title: '', description: '' },
+          { id: 'step_2', step: '02', iconImageUrl: '', iconImageAlt: '', title: '', description: '' },
+          { id: 'step_3', step: '03', iconImageUrl: '', iconImageAlt: '', title: '', description: '' },
+          { id: 'step_4', step: '04', iconImageUrl: '', iconImageAlt: '', title: '', description: '' },
+        ],
+      },
+      cta: {
+        visible: true,
+        heading: '',
+        subtitle: '',
+        buttonLabel: '',
+        buttonLink: '',
+        backgroundImageUrl: '',
+        backgroundImageAlt: '',
+      },
+    });
+
+    const normalizeAboutPageLayout = (raw) => {
+      const base = createEmptyAboutPageLayout();
+      if (!raw || typeof raw !== 'object') return base;
+      const safeCrop = (c, fallback) => ({
+        aspect: c?.aspect || fallback.aspect,
+        objectPosition: c?.objectPosition || fallback.objectPosition,
+        zoom: Number(c?.zoom || fallback.zoom || 1),
+      });
+      return {
+        seo: { ...base.seo, ...(raw.seo || {}) },
+        hero: {
+          ...base.hero,
+          ...(raw.hero || {}),
+          visible: raw.hero?.visible !== false,
+          cropConfig: safeCrop(raw.hero?.cropConfig, base.hero.cropConfig),
+        },
+        story: {
+          ...base.story,
+          ...(raw.story || {}),
+          visible: raw.story?.visible !== false,
+          image1Crop: safeCrop(raw.story?.image1Crop, base.story.image1Crop),
+          image2Crop: safeCrop(raw.story?.image2Crop, base.story.image2Crop),
+        },
+        showcase: {
+          ...base.showcase,
+          ...(raw.showcase || {}),
+          visible: raw.showcase?.visible !== false,
+          cards: Array.isArray(raw.showcase?.cards) && raw.showcase.cards.length > 0
+            ? raw.showcase.cards.map((card, i) => ({
+                id: card?.id || `showcase_${i + 1}`,
+                title: card?.title || '',
+                description: card?.description || '',
+                imageUrl: card?.imageUrl || '',
+                imageAlt: card?.imageAlt || '',
+                buttonLabel: card?.buttonLabel || '',
+                buttonLink: card?.buttonLink || '',
+                cropConfig: safeCrop(card?.cropConfig, { aspect: '4:3', objectPosition: 'center', zoom: 1 }),
+              }))
+            : base.showcase.cards,
+        },
+        features: {
+          ...base.features,
+          ...(raw.features || {}),
+          visible: raw.features?.visible !== false,
+          items: Array.isArray(raw.features?.items) && raw.features.items.length > 0
+            ? raw.features.items.map((item, i) => ({
+                id: item?.id || `feature_${i + 1}`,
+                iconImageUrl: item?.iconImageUrl || '',
+                iconImageAlt: item?.iconImageAlt || '',
+                title: item?.title || '',
+                description: item?.description || '',
+              }))
+            : base.features.items,
+        },
+        process: {
+          ...base.process,
+          ...(raw.process || {}),
+          visible: raw.process?.visible !== false,
+          steps: Array.isArray(raw.process?.steps) && raw.process.steps.length > 0
+            ? raw.process.steps.map((step, i) => ({
+                id: step?.id || `step_${i + 1}`,
+                step: step?.step || String(i + 1).padStart(2, '0'),
+                iconImageUrl: step?.iconImageUrl || '',
+                iconImageAlt: step?.iconImageAlt || '',
+                title: step?.title || '',
+                description: step?.description || '',
+              }))
+            : base.process.steps,
+        },
+        cta: {
+          ...base.cta,
+          ...(raw.cta || {}),
+          visible: raw.cta?.visible !== false,
+        },
+      };
+    };
+
     const normalizeAboutOut = (doc) => {
       const obj = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
+      obj.aboutPageLayout = normalizeAboutPageLayout(obj.aboutPageLayout);
+      if (includeDraft && obj.aboutDraft && obj.aboutDraft.aboutPageLayout) {
+        obj.aboutDraft = {
+          ...obj.aboutDraft,
+          aboutPageLayout: normalizeAboutPageLayout(obj.aboutDraft.aboutPageLayout),
+        };
+      }
       if (!Array.isArray(obj.aboutSections) || obj.aboutSections.length === 0) {
         obj.aboutSections = defaultAboutSections.map((s) => {
           if (s.id === 'hero_banner') {

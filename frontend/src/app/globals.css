@@ -680,3 +680,150 @@ body {
 [data-admin-root="true"] {
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
+
+/* ===================================================
+   ABOUT US PAGE — SCOPED BRAND PALETTE & TYPOGRAPHY
+   Light mode: Agrivedam cream (#EEDCCD) & brand green (#01422E)
+   Dark mode:  Deep green-black (#0C1410) & cream (#EEDCCD)
+   Headings:   Merriweather (medium/bold)
+   Body:       Source Sans 3
+   =================================================== */
+.about-page-root {
+  --about-bg: #EEDCCD;
+  --about-bg-alt: #F6ECE3;
+  --about-surface: #FBF6F1;
+  --about-text: #01422E;
+  --about-text-muted: rgba(1, 66, 46, 0.8);
+  --about-border: rgba(1, 66, 46, 0.16);
+  --about-accent: #01422E;
+  --about-accent-ink: #EEDCCD;
+  --about-cta-bg: #01422E;
+  --about-cta-text: #EEDCCD;
+  --about-gold: #B8862D;
+  background-color: var(--about-bg);
+  color: var(--about-text);
+  font-family: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.about-page-root h1,
+.about-page-root h2,
+.about-page-root h3,
+.about-page-root .font-about-heading {
+  font-family: "Merriweather", Georgia, Cambria, serif;
+}
+
+html.dark .about-page-root,
+.about-preview-dark {
+  --about-bg: #0C1410;
+  --about-bg-alt: #101A15;
+  --about-surface: #14211B;
+  --about-text: #EEDCCD;
+  --about-text-muted: rgba(238, 220, 205, 0.78);
+  --about-border: rgba(238, 220, 205, 0.16);
+  --about-accent: #EEDCCD;
+  --about-accent-ink: #0C1410;
+  --about-cta-bg: #01422E;
+  --about-cta-text: #EEDCCD;
+  --about-gold: #D9A94E;
+  background-color: #0C1410 !important;
+  color: #EEDCCD !important;
+  font-family: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+html.dark .about-page-root h1,
+html.dark .about-page-root h2,
+html.dark .about-page-root h3,
+.about-preview-dark h1,
+.about-preview-dark h2,
+.about-preview-dark h3 {
+  font-family: "Merriweather", Georgia, Cambria, serif;
+  color: #EEDCCD !important;
+}
+
+html.dark .about-page-root p,
+.about-preview-dark p {
+  color: rgba(238, 220, 205, 0.82) !important;
+}
+
+html.dark .about-page-root .about-surface-card,
+.about-preview-dark .about-surface-card {
+  background-color: #14211B !important;
+  border-color: rgba(238, 220, 205, 0.16) !important;
+}
+
+html.dark .about-page-root .about-alt-band,
+.about-preview-dark .about-alt-band {
+  background-color: #101A15 !important;
+}
+
+html.dark .about-page-root .about-cta-band,
+.about-preview-dark .about-cta-band {
+  background-color: #01422E !important;
+  color: #EEDCCD !important;
+}
+
+html.dark .about-page-root .about-btn-primary,
+.about-preview-dark .about-btn-primary {
+  background-color: #01422E !important;
+  color: #EEDCCD !important;
+  border-color: rgba(238, 220, 205, 0.3) !important;
+}
+
+html.dark .about-page-root .about-btn-primary:hover,
+.about-preview-dark .about-btn-primary:hover {
+  background-color: #02573d !important;
+}
+
+html.dark .about-page-root .about-btn-secondary,
+.about-preview-dark .about-btn-secondary {
+  background-color: transparent !important;
+  color: #EEDCCD !important;
+  border-color: rgba(238, 220, 205, 0.4) !important;
+}
+
+html.dark .about-page-root .about-btn-cta,
+.about-preview-dark .about-btn-cta {
+  background-color: #EEDCCD !important;
+  color: #01422E !important;
+  border-color: #EEDCCD !important;
+}
+
+html.dark .about-page-root .about-empty-slot,
+.about-preview-dark .about-empty-slot {
+  background-color: #121E18 !important;
+  border-color: rgba(238, 220, 205, 0.22) !important;
+  color: rgba(238, 220, 205, 0.45) !important;
+}
+
+.about-preview-light {
+  --about-bg: #EEDCCD;
+  --about-bg-alt: #F6ECE3;
+  --about-surface: #FBF6F1;
+  --about-text: #01422E;
+  --about-text-muted: rgba(1, 66, 46, 0.8);
+  --about-border: rgba(1, 66, 46, 0.16);
+  --about-cta-bg: #01422E;
+  --about-cta-text: #EEDCCD;
+  --about-gold: #B8862D;
+  background-color: #EEDCCD;
+  color: #01422E;
+  font-family: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.about-preview-light h1,
+.about-preview-light h2,
+.about-preview-light h3 {
+  font-family: "Merriweather", Georgia, Cambria, serif;
+}
+
+.about-preview-dark {
+  --about-bg: #0C1410;
+  --about-bg-alt: #101A15;
+  --about-surface: #14211B;
+  --about-text: #EEDCCD;
+  --about-text-muted: rgba(238, 220, 205, 0.78);
+  --about-border: rgba(238, 220, 205, 0.16);
+  --about-cta-bg: #01422E;
+  --about-cta-text: #EEDCCD;
+  --about-gold: #D9A94E;
+}

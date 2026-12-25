@@ -4,6 +4,9 @@ import React, { useState, useEffect } from 'react';
 import AdminHeader from '../../../components/AdminHeader';
 import FeedbackBanner from '../../../components/FeedbackBanner';
 import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
+import AboutLayoutEditor from '../../../components/admin/AboutLayoutEditor';
+import AboutPageSections from '../../../components/AboutPageSections';
+import { createEmptyAboutPageLayout, mergeAboutPageLayout } from '../../../lib/aboutLayout';
 import { api, API_BASE } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
 import {
@@ -202,6 +205,7 @@ export default function AdminAboutPage() {
   const [newGalleryUrl, setNewGalleryUrl] = useState('');
   const [newGalleryCaption, setNewGalleryCaption] = useState('');
   const [aboutSections, setAboutSections] = useState(DEFAULT_ABOUT_SECTIONS);
+  const [aboutPageLayout, setAboutPageLayout] = useState(() => createEmptyAboutPageLayout());
   const [aboutStatus, setAboutStatus] = useState('published');
   const [hasPendingDraft, setHasPendingDraft] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -429,6 +433,7 @@ export default function AdminAboutPage() {
         if (Array.isArray(c.aboutSections) && c.aboutSections.length > 0) {
           setAboutSections(c.aboutSections.slice().sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0)));
         }
+        setAboutPageLayout(mergeAboutPageLayout(c.aboutPageLayout));
         setCorporateInfoPdf(c.corporateInfoPdf?.url ? c.corporateInfoPdf : null);
 
         // Official Certificates
@@ -839,6 +844,7 @@ export default function AdminAboutPage() {
         aboutValues: valuesArray,
         aboutGallery,
         aboutSections: normalizedSections,
+        aboutPageLayout: mergeAboutPageLayout(aboutPageLayout),
         corporateInfoPdf: corporateInfoPdf || null,
 
         farmCertificates,
@@ -1019,323 +1025,12 @@ export default function AdminAboutPage() {
             ========================================================= */}
         {activeTab === 'about_us' && (
           <div className="space-y-6 animate-fade-in">
-            {/* Editable Storytelling Sections (Reordering, Visibility, Crop Preview, CTA) */}
-            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-5">
-              <div className="pb-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-serif font-bold text-base text-[#01422e]">
-                    Editable Storytelling Layout ({aboutSections.length} Sections)
-                  </h3>
-                  <p className="text-xs text-gray-500">
-                    Reorder sections, toggle visibility, configure alt text &amp; CTA links, and crop images with recommended dimensions (Max 5 MB per image).
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewOpen(true)}
-                    className="px-3 py-1.5 rounded-lg bg-[#01422e]/10 text-[#01422e] hover:bg-[#01422e]/20 cursor-pointer flex items-center gap-1"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Open Live Preview</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                {aboutSections.map((sec, idx) => {
-                  const crop = sec.cropConfig || { aspect: '16:9', objectPosition: 'center', zoom: 1 };
-                  const aspectClass =
-                    crop.aspect === '1:1'
-                      ? 'aspect-square max-w-[200px]'
-                      : crop.aspect === '4:3'
-                      ? 'aspect-[4/3] max-w-[260px]'
-                      : 'aspect-video max-w-[300px]';
-                  return (
-                    <div
-                      key={sec.id || idx}
-                      className={`p-4 sm:p-5 rounded-2xl border transition space-y-4 ${
-                        sec.visible !== false
-                          ? 'bg-[#fcfbf9] border-[#dfcbba]'
-                          : 'bg-gray-50 border-gray-200 opacity-75'
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-200/70">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded-md bg-[#01422e] text-agri-gold text-[10px] font-bold">
-                            #{idx + 1}
-                          </span>
-                          <span className="font-serif font-bold text-sm text-[#01422e]">{sec.title}</span>
-                          {sec.visible === false && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-600">Hidden</span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => moveSection(idx, -1)}
-                            disabled={idx === 0}
-                            className="p-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 disabled:opacity-40 cursor-pointer"
-                            title="Move Section Up"
-                          >
-                            <ArrowUp className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => moveSection(idx, 1)}
-                            disabled={idx === aboutSections.length - 1}
-                            className="p-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 disabled:opacity-40 cursor-pointer"
-                            title="Move Section Down"
-                          >
-                            <ArrowDown className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => updateSectionField(idx, { visible: sec.visible === false })}
-                            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
-                              sec.visible !== false
-                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                                : 'bg-white border-gray-300 text-gray-600'
-                            }`}
-                          >
-                            {sec.visible !== false ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                            <span>{sec.visible !== false ? 'Visible' : 'Hidden'}</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                        <div>
-                          <label className="block font-bold text-gray-700 mb-1">Heading</label>
-                          <input
-                            type="text"
-                            value={sec.heading || ''}
-                            onChange={(e) => updateSectionField(idx, { heading: e.target.value })}
-                            className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-bold text-gray-700 mb-1">Subtitle / Tagline</label>
-                          <input
-                            type="text"
-                            value={sec.subtitle || ''}
-                            onChange={(e) => updateSectionField(idx, { subtitle: e.target.value })}
-                            className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
-                          />
-                        </div>
-                        <div className="md:col-span-2">
-                          <label className="block font-bold text-gray-700 mb-1">Body Content</label>
-                          <textarea
-                            rows={2}
-                            value={sec.body || ''}
-                            onChange={(e) => updateSectionField(idx, { body: e.target.value })}
-                            className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-bold text-gray-700 mb-1">Optional Button Label</label>
-                          <input
-                            type="text"
-                            value={sec.buttonLabel || ''}
-                            onChange={(e) => updateSectionField(idx, { buttonLabel: e.target.value })}
-                            placeholder="e.g. Explore Pure Staples (leave blank to hide)"
-                            className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-bold text-gray-700 mb-1">Optional Button Link</label>
-                          <input
-                            type="text"
-                            value={sec.buttonLink || ''}
-                            onChange={(e) => updateSectionField(idx, { buttonLink: e.target.value })}
-                            placeholder="e.g. /products or /know-your-farms"
-                            className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Image Upload, Limits, Alt Text & Crop Preview */}
-                      <div className="p-3.5 rounded-xl bg-white border border-gray-200 space-y-3 text-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-bold text-[#01422e] flex items-center gap-1.5">
-                            <Crop className="w-3.5 h-3.5 text-agri-gold-dark" />
-                            <span>Image &amp; Crop Settings</span>
-                          </span>
-                          <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-                            {sec.recommendedSpec || 'Recommended: 1280 × 720 px (16:9 — auto-scales on Mobile & Desktop), JPG/PNG/WebP, max 5 MB'}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                          <div className="md:col-span-5">
-                            <label className="block font-bold text-gray-600 mb-1">Image URL</label>
-                            <input
-                              type="text"
-                              value={sec.imageUrl || ''}
-                              onChange={(e) => updateSectionField(idx, { imageUrl: e.target.value })}
-                              placeholder="https://... or upload"
-                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300"
-                            />
-                          </div>
-                          <div className="md:col-span-4">
-                            <label className="block font-bold text-gray-600 mb-1">Image Alt Text</label>
-                            <input
-                              type="text"
-                              value={sec.imageAlt || ''}
-                              onChange={(e) => updateSectionField(idx, { imageAlt: e.target.value })}
-                              placeholder="Descriptive alt text for accessibility"
-                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300"
-                            />
-                          </div>
-                          <div className="md:col-span-3">
-                            <label className="block w-full py-2 px-3 rounded-lg border border-dashed border-[#01422e] bg-[#fcfbf9] text-[#01422e] font-bold text-center cursor-pointer hover:bg-gray-50">
-                              <span>📁 Upload / Replace</span>
-                              <input
-                                type="file"
-                                accept="image/jpeg,image/png,image/webp,image/avif"
-                                onChange={(e) => handleUploadSectionImage(idx, e.target.files?.[0])}
-                                className="hidden"
-                              />
-                            </label>
-                            <p className="text-[10px] text-amber-800 mt-1 font-medium">
-                              <strong>Note:</strong> 1200×675 (16:9), 1000×750 (4:3), or 1000×1000 px (1:1), JPG/PNG/WebP/AVIF, max 5 MB.
-                            </p>
-                          </div>
-                        </div>
-
-                        {sec.imageUrl && (
-                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center pt-2 border-t border-gray-100">
-                            <div className="sm:col-span-5">
-                              <div className={`w-full ${aspectClass} rounded-xl overflow-hidden border border-gray-300 bg-gray-100 relative`}>
-                                <img
-                                  src={sec.imageUrl}
-                                  alt={sec.imageAlt || sec.title}
-                                  style={{
-                                    objectPosition: crop.objectPosition || 'center',
-                                    transform: `scale(${Number(crop.zoom || 1)})`,
-                                  }}
-                                  className="w-full h-full object-cover transition-transform"
-                                />
-                              </div>
-                            </div>
-                            <div className="sm:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                              <div>
-                                <label className="block text-[10px] font-bold text-gray-600 mb-1">Crop Aspect</label>
-                                <select
-                                  value={crop.aspect || '16:9'}
-                                  onChange={(e) => updateSectionField(idx, { cropConfig: { ...crop, aspect: e.target.value } })}
-                                  className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white"
-                                >
-                                  <option value="16:9">16:9 Wide</option>
-                                  <option value="4:3">4:3 Standard</option>
-                                  <option value="1:1">1:1 Square</option>
-                                </select>
-                              </div>
-                              <div>
-                                <label className="block text-[10px] font-bold text-gray-600 mb-1">Focal Position</label>
-                                <select
-                                  value={crop.objectPosition || 'center'}
-                                  onChange={(e) => updateSectionField(idx, { cropConfig: { ...crop, objectPosition: e.target.value } })}
-                                  className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white"
-                                >
-                                  <option value="center">Center</option>
-                                  <option value="top">Top</option>
-                                  <option value="bottom">Bottom</option>
-                                  <option value="left">Left</option>
-                                  <option value="right">Right</option>
-                                </select>
-                              </div>
-                              <div>
-                                <label className="block text-[10px] font-bold text-gray-600 mb-1">Zoom ({Number(crop.zoom || 1).toFixed(2)}x)</label>
-                                <input
-                                  type="range"
-                                  min="1"
-                                  max="1.5"
-                                  step="0.05"
-                                  value={crop.zoom || 1}
-                                  onChange={(e) => updateSectionField(idx, { cropConfig: { ...crop, zoom: Number(e.target.value) } })}
-                                  className="w-full accent-[#01422e]"
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            {/* Story & Headings Card */}
-            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-5">
-              <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
-                <div>
-                  <h3 className="font-serif font-bold text-base text-[#01422e]">
-                    Company Information &amp; Story
-                  </h3>
-                  <p className="text-xs text-gray-500">Only the company story, ethos, and core values shown on /about.</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Section Tag / Badge</label>
-                  <input
-                    type="text"
-                    value={aboutTag}
-                    onChange={(e) => setAboutTag(e.target.value)}
-                    placeholder="e.g. ABOUT AGRIVEDAM"
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Main Heading / Title</label>
-                  <input
-                    type="text"
-                    value={aboutTitle}
-                    onChange={(e) => setAboutTitle(e.target.value)}
-                    placeholder="e.g. Pure Farm-to-Kitchen Vedic Staples"
-                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Subtitle / Tagline Line</label>
-                <input
-                  type="text"
-                  value={aboutSubtitle}
-                  onChange={(e) => setAboutSubtitle(e.target.value)}
-                  placeholder="Short tagline shown below the title"
-                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Company Story &amp; Ethos</label>
-                <textarea
-                  rows="4"
-                  value={aboutStory}
-                  onChange={(e) => setAboutStory(e.target.value)}
-                  placeholder="Tell customers about the company, why it was founded, and why purity matters..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs leading-relaxed"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Core Principles / Highlights (Comma-Separated)
-                </label>
-                <input
-                  type="text"
-                  value={aboutValuesText}
-                  onChange={(e) => setAboutValuesText(e.target.value)}
-                  placeholder="e.g. 100% Pure &amp; Natural, Zero Chemicals, Direct Farm Sourcing"
-                  className="w-full px-3.5 py-2 rounded-xl border border-gray-300 text-xs"
-                />
-              </div>
-            </div>
+            <AboutLayoutEditor
+              value={aboutPageLayout}
+              onChange={setAboutPageLayout}
+              onOpenPreview={() => setPreviewOpen(true)}
+              onFeedback={setFeedback}
+            />
 
             {/* Corporate Info PDF Manager Card (/corporate Download Info Button) */}
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-5">
@@ -1452,106 +1147,6 @@ export default function AdminAboutPage() {
                   )}
                 </div>
               )}
-            </div>
-
-            {/* Photo Gallery Manager Card with Live Previews */}
-            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-6">
-              <div className="pb-3 border-b border-gray-100 flex items-center justify-between">
-                <div>
-                  <h3 className="font-serif font-bold text-base text-[#01422e]">
-                    Company Image Gallery ({aboutGallery.length} Photos)
-                  </h3>
-                  <p className="text-xs text-gray-500">Upload or add photos showcasing the farm, packaging, and store.</p>
-                </div>
-              </div>
-
-              {/* Add New Photo Form with Instant Preview */}
-              <div className="p-4 rounded-2xl bg-[#fcfaf7] border border-[#dfcbba] space-y-3">
-                <span className="text-xs font-bold text-[#01422e] block">Add New Gallery Photo:</span>
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                  <div className="sm:col-span-5">
-                    <label className="block text-[11px] font-bold text-gray-600 mb-1">Image URL or Upload File</label>
-                    <input
-                      type="text"
-                      value={newGalleryUrl}
-                      onChange={(e) => setNewGalleryUrl(e.target.value)}
-                      placeholder="https://... or upload below"
-                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-4">
-                    <label className="block text-[11px] font-bold text-gray-600 mb-1">Caption / Label</label>
-                    <input
-                      type="text"
-                      value={newGalleryCaption}
-                      onChange={(e) => setNewGalleryCaption(e.target.value)}
-                      placeholder="e.g. Organic Farm Harvest"
-                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-3 flex items-center gap-2">
-                    <label className="flex-1 py-2 px-3 rounded-lg border border-dashed border-[#01422e] bg-white text-[#01422e] text-xs font-bold text-center cursor-pointer hover:bg-gray-50 transition truncate">
-                      <span>{uploadingImage ? 'Uploading...' : '📁 Upload'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleUploadGalleryImage}
-                        disabled={uploadingImage}
-                        className="hidden"
-                      />
-                    </label>
-
-                    <button
-                      type="button"
-                      onClick={handleAddGalleryItem}
-                      className="py-2 px-4 bg-[#01422e] text-white rounded-lg text-xs font-bold hover:bg-[#025a3f] transition cursor-pointer flex items-center gap-1"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add</span>
-                    </button>
-                  </div>
-                </div>
-                <p className="text-[10.5px] text-amber-800 font-medium">
-                  <strong>Note:</strong> Recommended Gallery Image Size: <strong>800 × 800 px</strong> (1:1 Square — uniform auto-fit grid on Mobile, Tablet &amp; Desktop), JPG / PNG / WebP, max 5 MB.
-                </p>
-
-                {/* Live Preview Before Adding */}
-                {newGalleryUrl && (
-                  <div className="mt-3 flex items-center gap-3 p-2 bg-white rounded-xl border border-gray-200 shadow-xs">
-                    <div className="w-20 h-14 rounded-lg overflow-hidden border border-gray-300 shrink-0 bg-stone-100">
-                      <img src={newGalleryUrl} alt="Preview" className="w-full h-full object-cover" />
-                    </div>
-                    <div>
-                      <span className="text-[11px] text-gray-700 font-bold block">
-                        Live Preview: {newGalleryCaption || 'Ready to add to gallery'}
-                      </span>
-                      <span className="text-[10px] text-emerald-700">Click &quot;Add&quot; to append this image</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Photos List Grid with Output Previews */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                {aboutGallery.map((img, idx) => (
-                  <div key={idx} className="relative aspect-square rounded-2xl overflow-hidden bg-gray-100 border border-gray-200 group shadow-xs">
-                    <img src={img.url} alt={img.caption || 'Gallery Photo'} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                    <div className="absolute inset-x-0 bottom-0 bg-black/70 p-2 text-white text-[10px] font-semibold truncate">
-                      {img.caption || 'No caption'}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveGalleryItem(idx)}
-                      className="absolute top-2 right-2 p-1.5 bg-red-600 text-white rounded-full opacity-90 hover:opacity-100 shadow-md cursor-pointer transition hover:scale-110"
-                      title="Remove Photo"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
             </div>
           </div>
         )}
@@ -2967,64 +2562,15 @@ export default function AdminAboutPage() {
 
               <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-stone-200 flex justify-center">
                 <div
-                  className={`transition-all rounded-2xl border shadow-xl overflow-hidden ${
+                  className={`transition-all rounded-2xl border shadow-xl overflow-y-auto max-h-[75vh] ${
                     previewDevice === 'mobile' ? 'w-[375px] max-w-full' : 'w-full'
                   } ${
                     previewTheme === 'dark'
-                      ? 'bg-[#0b130f] text-stone-100 border-emerald-950'
-                      : 'bg-[#fcfbf9] text-gray-900 border-[#dfcbba]'
+                      ? 'about-preview-dark border-[#EEDCCD]/20'
+                      : 'about-preview-light border-[#01422E]/20'
                   }`}
                 >
-                  <div className="p-5 sm:p-8 space-y-6">
-                    {aboutSections.filter((s) => s.visible !== false).map((sec, sIdx) => {
-                      const crop = sec.cropConfig || { aspect: '16:9', objectPosition: 'center', zoom: 1 };
-                      const aspectCls = crop.aspect === '1:1' ? 'aspect-square' : crop.aspect === '4:3' ? 'aspect-[4/3]' : 'aspect-video';
-                      return (
-                        <div
-                          key={sec.id || sIdx}
-                          className={`rounded-2xl p-5 border space-y-3 ${
-                            previewTheme === 'dark'
-                              ? 'bg-[#121d17] border-emerald-900'
-                              : 'bg-white border-[#dfcbba]'
-                          }`}
-                        >
-                          {sec.subtitle && (
-                            <span className="inline-block text-[10px] font-bold uppercase tracking-widest px-3 py-0.5 rounded-full bg-agri-gold/25 text-agri-gold-dark">
-                              {sec.subtitle}
-                            </span>
-                          )}
-                          {sec.heading && (
-                            <h4 className={`font-serif font-bold text-lg sm:text-2xl ${previewTheme === 'dark' ? 'text-emerald-300' : 'text-[#01422e]'}`}>
-                              {sec.heading}
-                            </h4>
-                          )}
-                          {sec.imageUrl && (
-                            <div className={`w-full ${aspectCls} rounded-xl overflow-hidden border border-black/10`}>
-                              <img
-                                src={sec.imageUrl}
-                                alt={sec.imageAlt || sec.heading || ''}
-                                style={{
-                                  objectPosition: crop.objectPosition || 'center',
-                                  transform: `scale(${Number(crop.zoom || 1)})`,
-                                }}
-                                className="w-full h-full object-cover"
-                              />
-                            </div>
-                          )}
-                          {sec.body && (
-                            <p className={`text-xs sm:text-sm leading-relaxed ${previewTheme === 'dark' ? 'text-gray-300' : 'text-gray-700'}`}>
-                              {sec.body}
-                            </p>
-                          )}
-                          {sec.buttonLabel && (
-                            <span className="inline-block px-4 py-2 rounded-xl bg-[#01422e] text-agri-gold text-xs font-bold">
-                              {sec.buttonLabel} →
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <AboutPageSections layout={aboutPageLayout} isPreview />
                 </div>
               </div>
             </div>

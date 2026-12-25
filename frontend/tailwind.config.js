@@ -19,11 +19,14 @@ module.exports = {
           cream: "#eedccd",
           'cream-light': "#fbf8f5",
           'cream-dark': "#dfcbba",
+          'deep-dark': "#0c1410",
         }
       },
       fontFamily: {
-        serif: ['Georgia', 'Cambria', 'serif'],
-        sans: ['system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        heading: ['Merriweather', 'Georgia', 'Cambria', 'serif'],
+        serif: ['Merriweather', 'Georgia', 'Cambria', 'serif'],
+        body: ['"Source Sans 3"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+        sans: ['"Source Sans 3"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
       }
     },
   },
