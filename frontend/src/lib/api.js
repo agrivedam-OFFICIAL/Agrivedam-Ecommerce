@@ -158,6 +158,11 @@ export async function fetchAPI(endpoint, options = {}) {
 
 export const api = {
   // Auth
+  sendOtp: (data) => fetchAPI('/auth/send-otp', { method: 'POST', body: JSON.stringify(data) }),
+  resendOtp: (data) => fetchAPI('/auth/resend-otp', { method: 'POST', body: JSON.stringify(data) }),
+  verifyOtp: (data) => fetchAPI('/auth/verify-otp', { method: 'POST', body: JSON.stringify(data) }),
+  completeOtpProfile: (data) => fetchAPI('/auth/complete-profile', { method: 'POST', body: JSON.stringify(data) }),
+  logoutSession: () => fetchAPI('/auth/logout', { method: 'POST' }),
   login: (credentials) => fetchAPI('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
   adminLogin: (credentials) => fetchAPI('/auth/admin-login', { method: 'POST', body: JSON.stringify(credentials) }),
   register: (userData) => fetchAPI('/auth/register', { method: 'POST', body: JSON.stringify(userData) }),

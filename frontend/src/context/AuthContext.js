@@ -465,6 +465,7 @@ export function AuthProvider({ children }) {
 
   // Customer Logout (Website Store)
   const logout = () => {
+    api.logoutSession().catch(() => {});
     deleteCookie('agrivedam_token');
     try {
       localStorage.removeItem('agrivedam_token');
@@ -541,7 +542,46 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // OTP Login & Registration Methods (Supports Email OTP & SMS OTP)
+  // Unified Passwordless Mobile OTP Flow (2Factor.in AUTOGEN/VERIFY)
+  const persistCustomerSession = (sessionToken, rawUser) => {
+    const userData = rawUser?._doc || rawUser;
+    setCookie('agrivedam_token', sessionToken);
+    try {
+      localStorage.setItem('agrivedam_token', sessionToken);
+      localStorage.setItem('agrivedam_user', JSON.stringify(userData));
+    } catch (e) {}
+    setToken(sessionToken);
+    setUser(userData);
+    return userData;
+  };
+
+  const sendOtp = async (phone) => {
+    return await api.sendOtp({ phone });
+  };
+
+  const resendOtp = async (phone) => {
+    return await api.resendOtp({ phone });
+  };
+
+  const verifyOtp = async (phone, otp) => {
+    const res = await api.verifyOtp({ phone, otp });
+    if (res && res.success && !res.requiresProfile && res.token && res.user) {
+      const userData = persistCustomerSession(res.token, res.user);
+      return { ...res, user: userData };
+    }
+    return res || { success: false, message: 'OTP verification failed.' };
+  };
+
+  const completeOtpProfile = async ({ registrationToken, fullName, email }) => {
+    const res = await api.completeOtpProfile({ registrationToken, fullName, email });
+    if (res && res.success && res.token && res.user) {
+      const userData = persistCustomerSession(res.token, res.user);
+      return { ...res, user: userData };
+    }
+    return res || { success: false, message: 'Could not create account.' };
+  };
+
+  // OTP Login & Registration Methods (Legacy Email OTP & SMS OTP)
   const sendLoginOtp = async ({ identifier, type = 'email' }) => {
     return await api.sendLoginOtp({ identifier, type });
   };
@@ -661,6 +701,10 @@ export function AuthProvider({ children }) {
         logout,
         requireAuth,
         updateUserProfile,
+        sendOtp,
+        resendOtp,
+        verifyOtp,
+        completeOtpProfile,
         sendLoginOtp,
         verifyLoginOtp,
         sendRegisterOtp,

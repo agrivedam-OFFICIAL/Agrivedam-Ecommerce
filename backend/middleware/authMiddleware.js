@@ -11,11 +11,27 @@ const {
   isUserAccessExpired,
 } = require('../utils/rbac');
 
+function parseCookieHeader(cookieHeader, name) {
+  if (!cookieHeader || typeof cookieHeader !== 'string') return '';
+  const pairs = cookieHeader.split(';');
+  for (const part of pairs) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const k = part.slice(0, idx).trim();
+    if (k === name) return decodeURIComponent(part.slice(idx + 1).trim());
+  }
+  return '';
+}
+
 const protect = async (req, res, next) => {
   let token;
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+    token = req.headers.authorization.split(' ')[1];
+  } else if (req.headers.cookie) {
+    token = parseCookieHeader(req.headers.cookie, 'agrivedam_session');
+  }
+  if (token) {
     try {
-      token = req.headers.authorization.split(' ')[1];
       const decoded = jwt.verify(
         token,
         process.env.JWT_SECRET || 'agrivedam_super_secret_jwt_key_2026_vedic_purity'

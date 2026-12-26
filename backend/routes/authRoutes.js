@@ -4,20 +4,362 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const Storage = require('../services/storage');
+const OtpService = require('../services/otpService');
+const UserModel = require('../models/User');
+const { getIsConnected } = require('../config/db');
 const { sendPasswordResetOtpEmail } = require('../services/emailService');
 const { sendSmsOtp } = require('../services/smsService');
 const { protect, adminOnly, headOnly, requirePermission } = require('../middleware/authMiddleware');
 const { isHeadRole, isAdminRole, resolveUserStatus, isUserAccessExpired } = require('../utils/rbac');
 const { verifyTotp } = require('../utils/totp');
 
+const JWT_SECRET = () => process.env.JWT_SECRET || 'agrivedam_super_secret_jwt_key_2026_vedic_purity';
+
 const generateToken = (idOrUser, expiresIn = '365d') => {
   const id = typeof idOrUser === 'object' && idOrUser !== null ? String(idOrUser._id) : String(idOrUser);
   const tv = typeof idOrUser === 'object' && idOrUser !== null ? Number(idOrUser.tokenVersion || 0) : 0;
   const sid = crypto.randomBytes(8).toString('hex');
-  return jwt.sign({ id, tv, sid }, process.env.JWT_SECRET || 'agrivedam_super_secret_jwt_key_2026_vedic_purity', {
+  return jwt.sign({ id, tv, sid }, JWT_SECRET(), {
     expiresIn,
   });
 };
+
+function setSessionCookie(res, token) {
+  const isProd = process.env.NODE_ENV === 'production';
+  res.cookie('agrivedam_session', token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isProd,
+    path: '/',
+    maxAge: 365 * 24 * 60 * 60 * 1000,
+  });
+}
+
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
+  return String(req.socket?.remoteAddress || req.ip || 'unknown');
+}
+
+function sanitizeUser(u) {
+  if (!u) return null;
+  const obj = typeof u.toObject === 'function' ? u.toObject() : { ...u };
+  delete obj.password;
+  delete obj.loginOtp;
+  delete obj.resetOtp;
+  delete obj.resetOtpExpires;
+  delete obj.mfaSecret;
+  delete obj.invitationTokenHash;
+  return obj;
+}
+
+async function findAllUsersByNormalizedPhone(cleanPhone) {
+  if (!cleanPhone || cleanPhone.length !== 10) return [];
+  const phoneRegex = new RegExp(`${cleanPhone.split('').join('[\\s-]*')}\\s*$`);
+
+  if (getIsConnected()) {
+    try {
+      const docs = await UserModel.find({
+        $or: [
+          { phoneNormalized: cleanPhone },
+          { phone: cleanPhone },
+          { phone: { $regex: phoneRegex } },
+        ],
+      });
+      if (Array.isArray(docs) && docs.length > 0) return docs;
+    } catch (err) {
+      console.warn('[AuthRoutes] Mongo phone lookup failed, using Storage fallback:', err.message);
+    }
+  }
+
+  const fallback = await Storage.findUserByIdentifier(cleanPhone);
+  return fallback ? [fallback] : [];
+}
+
+// =====================================================================
+// PASSWORDLESS MOBILE OTP LOGIN & REGISTRATION (2Factor.in AUTOGEN/VERIFY)
+// =====================================================================
+
+// @route POST /api/auth/send-otp
+router.post('/send-otp', async (req, res) => {
+  try {
+    const rawPhone = req.body?.phone || req.body?.mobile || req.body?.identifier;
+    const cleanPhone = OtpService.extractIndianPhone10(rawPhone);
+    if (!OtpService.isValidIndianMobile(cleanPhone)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid 10-digit Indian mobile number.',
+      });
+    }
+
+    // Keep stronger auth for Admin accounts (never allow SMS-only admin login)
+    const matches = await findAllUsersByNormalizedPhone(cleanPhone);
+    if (matches.some((u) => isAdminRole(u.role))) {
+      return res.status(403).json({
+        success: false,
+        message: 'Admin accounts must sign in via the Admin Dashboard.',
+      });
+    }
+    if (matches.length === 1 && matches[0].isBlocked) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account is temporarily blocked. Please contact support.',
+      });
+    }
+
+    const result = await OtpService.requestOtp({ phone: cleanPhone, ipAddress: getClientIp(req) });
+    return res.status(result.status || (result.success ? 200 : 400)).json(result);
+  } catch (error) {
+    console.error('[Auth] send-otp error:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to send OTP right now. Please try again.' });
+  }
+});
+
+// @route POST /api/auth/resend-otp
+router.post('/resend-otp', async (req, res) => {
+  try {
+    const rawPhone = req.body?.phone || req.body?.mobile || req.body?.identifier;
+    const cleanPhone = OtpService.extractIndianPhone10(rawPhone);
+    if (!OtpService.isValidIndianMobile(cleanPhone)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid 10-digit Indian mobile number.',
+      });
+    }
+
+    const matches = await findAllUsersByNormalizedPhone(cleanPhone);
+    if (matches.some((u) => isAdminRole(u.role))) {
+      return res.status(403).json({
+        success: false,
+        message: 'Admin accounts must sign in via the Admin Dashboard.',
+      });
+    }
+
+    const result = await OtpService.requestOtp({ phone: cleanPhone, ipAddress: getClientIp(req) });
+    return res.status(result.status || (result.success ? 200 : 400)).json(result);
+  } catch (error) {
+    console.error('[Auth] resend-otp error:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to resend OTP right now. Please try again.' });
+  }
+});
+
+// @route POST /api/auth/verify-otp
+router.post('/verify-otp', async (req, res) => {
+  try {
+    const rawPhone = req.body?.phone || req.body?.mobile || req.body?.identifier;
+    const otp = req.body?.otp;
+    const verifyResult = await OtpService.verifyOtp({ phone: rawPhone, otp });
+    if (!verifyResult.success) {
+      return res.status(verifyResult.status || 400).json(verifyResult);
+    }
+
+    const cleanPhone = verifyResult.phone;
+    const matches = await findAllUsersByNormalizedPhone(cleanPhone);
+
+    if (matches.some((u) => isAdminRole(u.role))) {
+      return res.status(403).json({
+        success: false,
+        message: 'Admin accounts must sign in via the Admin Dashboard.',
+      });
+    }
+
+    // Account-linking safety: prefer single verified match; reject ambiguous duplicate unverified records
+    let matchedUser = null;
+    if (matches.length === 1) {
+      matchedUser = matches[0];
+    } else if (matches.length > 1) {
+      const verifiedMatches = matches.filter((u) => u.isPhoneVerified);
+      if (verifiedMatches.length === 1) {
+        matchedUser = verifiedMatches[0];
+      } else {
+        return res.status(409).json({
+          success: false,
+          code: 'DUPLICATE_PHONE',
+          message:
+            'Multiple accounts are associated with this mobile number. Please continue with Email or contact support to link your account.',
+        });
+      }
+    }
+
+    // Existing customer -> Update verification & lastLoginAt, log in directly
+    if (matchedUser) {
+      if (resolveUserStatus(matchedUser) !== 'active' || matchedUser.isBlocked) {
+        return res.status(403).json({
+          success: false,
+          message: 'Your account is temporarily blocked or inactive. Please contact support.',
+        });
+      }
+
+      const now = new Date();
+      if (getIsConnected() && typeof matchedUser.save === 'function') {
+        try {
+          matchedUser.isPhoneVerified = true;
+          matchedUser.phoneNormalized = cleanPhone;
+          if (!matchedUser.phoneVerifiedAt) matchedUser.phoneVerifiedAt = now;
+          matchedUser.lastLoginAt = now;
+          await matchedUser.save();
+        } catch (saveErr) {
+          console.warn('[Auth] Could not persist verified phone metadata:', saveErr.message);
+        }
+      } else {
+        await Storage.recordOtpLoginMetadata(matchedUser._id, cleanPhone).catch(() => {});
+      }
+
+      const token = generateToken(matchedUser);
+      setSessionCookie(res, token);
+      return res.json({
+        success: true,
+        isNewUser: false,
+        requiresProfile: false,
+        message: 'Mobile number verified! Welcome back to Agrivedam.',
+        token,
+        user: sanitizeUser(matchedUser),
+      });
+    }
+
+    // New customer -> NEVER create an account before profile completion; issue short-lived registration token
+    const registrationToken = jwt.sign(
+      { purpose: 'otp_register', phone: cleanPhone },
+      JWT_SECRET(),
+      { expiresIn: '15m' }
+    );
+
+    return res.json({
+      success: true,
+      isNewUser: true,
+      requiresProfile: true,
+      phone: cleanPhone,
+      maskedPhone: OtpService.maskIndianPhone(cleanPhone),
+      registrationToken,
+      message: 'Mobile number verified! Please complete your profile to create your account.',
+    });
+  } catch (error) {
+    console.error('[Auth] verify-otp error:', error.message);
+    return res.status(500).json({ success: false, message: 'Verification failed. Please try again.' });
+  }
+});
+
+// @route POST /api/auth/complete-profile
+router.post('/complete-profile', async (req, res) => {
+  try {
+    const { registrationToken, fullName, name, email } = req.body || {};
+    if (!registrationToken) {
+      return res.status(401).json({
+        success: false,
+        message: 'Mobile verification session missing. Please verify your mobile number again.',
+      });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(registrationToken, JWT_SECRET());
+    } catch {
+      return res.status(401).json({
+        success: false,
+        message: 'Your verification session has expired. Please verify your mobile number again.',
+      });
+    }
+
+    if (decoded.purpose !== 'otp_register' || !OtpService.isValidIndianMobile(decoded.phone)) {
+      return res.status(401).json({ success: false, message: 'Invalid verification session.' });
+    }
+
+    const cleanPhone = decoded.phone;
+    const cleanName = String(fullName || name || '').trim();
+    if (cleanName.length < 2) {
+      return res.status(400).json({ success: false, message: 'Please enter your full name.' });
+    }
+
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
+    }
+
+    // Prevent duplicate accounts (race-safe check on phone & optional email)
+    const phoneMatches = await findAllUsersByNormalizedPhone(cleanPhone);
+    if (phoneMatches.length > 0) {
+      return res.status(409).json({
+        success: false,
+        message: 'An account with this mobile number already exists. Please log in instead.',
+      });
+    }
+
+    if (cleanEmail) {
+      const existingEmail = await Storage.getUserByEmail(cleanEmail);
+      if (existingEmail) {
+        return res.status(409).json({
+          success: false,
+          message:
+            'This email is already linked to another account. Please leave email blank or sign in with Email to link accounts.',
+        });
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const userData = {
+      name: cleanName,
+      phone: cleanPhone,
+      phoneNormalized: cleanPhone,
+      ...(cleanEmail ? { email: cleanEmail } : {}),
+      password: '',
+      address: { street: '', city: '', state: '', pincode: '', country: 'India' },
+      addresses: [],
+      isPhoneVerified: true,
+      phoneVerifiedAt: nowIso,
+      isEmailVerified: false,
+      lastLoginAt: nowIso,
+      wallet: {
+        balance: 250,
+        transactions: [
+          {
+            id: 'wt_' + Date.now() + '_welcome',
+            type: 'credit',
+            amount: 250,
+            description: 'Welcome Store Credit - Agrivedam Pure Living',
+            date: nowIso,
+          },
+        ],
+      },
+      gstDetails: { gstin: '', businessName: '', billingAddress: '' },
+      privacySettings: {
+        emailConsent: Boolean(cleanEmail),
+        smsConsent: true,
+        whatsappConsent: true,
+        marketingConsent: false,
+      },
+      themePreference: 'light',
+      role: 'user',
+      createdAt: nowIso,
+    };
+
+    const created = await Storage.createUser(userData);
+    const token = generateToken(created);
+    setSessionCookie(res, token);
+
+    return res.status(201).json({
+      success: true,
+      isNewUser: true,
+      message: 'Account created! Welcome to Agrivedam.',
+      token,
+      user: sanitizeUser(created),
+    });
+  } catch (error) {
+    console.error('[Auth] complete-profile error:', error.message);
+    if (error && error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'An account with this mobile number or email already exists. Please log in instead.',
+      });
+    }
+    return res.status(500).json({ success: false, message: 'Could not create account. Please try again.' });
+  }
+});
+
+// @route POST /api/auth/logout
+router.post('/logout', (req, res) => {
+  res.clearCookie('agrivedam_session', { path: '/' });
+  return res.json({ success: true, message: 'Logged out successfully.' });
+});
 
 // @route GET /api/auth/admin-status
 // Checks if Head/Admin is already registered in the system

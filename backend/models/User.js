@@ -39,6 +39,19 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
+  phoneNormalized: {
+    type: String,
+    default: undefined,
+    trim: true,
+  },
+  phoneVerifiedAt: {
+    type: Date,
+    default: null,
+  },
+  lastLoginAt: {
+    type: Date,
+    default: null,
+  },
   role: {
     type: String,
     enum: ['user', 'admin', 'head', 'manager'],
@@ -206,7 +219,20 @@ const userSchema = new mongoose.Schema({
   }
 });
 
+userSchema.index(
+  { phoneNormalized: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { phoneNormalized: { $type: 'string', $gt: '' } },
+    name: 'unique_verified_phone_normalized',
+  }
+);
+
 userSchema.pre('save', async function(next) {
+  if (this.isModified('phone')) {
+    const digits = String(this.phone || '').replace(/\D/g, '');
+    this.phoneNormalized = digits.length >= 10 ? digits.slice(-10) : undefined;
+  }
   if (!this.password || !this.isModified('password')) return next();
   if (
     typeof this.password === 'string' &&

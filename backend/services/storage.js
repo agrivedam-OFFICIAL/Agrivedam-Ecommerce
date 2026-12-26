@@ -578,6 +578,9 @@ const Storage = {
       addresses: userData.addresses || [],
       isPhoneVerified: userData.isPhoneVerified !== undefined ? Boolean(userData.isPhoneVerified) : true,
       isEmailVerified: userData.isEmailVerified !== undefined ? Boolean(userData.isEmailVerified) : true,
+      phoneNormalized: userData.phoneNormalized || (userData.phone ? this.normalizePhone(userData.phone) : undefined),
+      phoneVerifiedAt: userData.phoneVerifiedAt || null,
+      lastLoginAt: userData.lastLoginAt || null,
       wallet: userData.wallet || {
         balance: 250,
         transactions: [
@@ -609,6 +612,20 @@ const Storage = {
     saveLocalDB(localDB);
     const { password, ...safeUser } = newUser;
     return safeUser;
+  },
+
+  async recordOtpLoginMetadata(userId, cleanPhone) {
+    const nowIso = new Date().toISOString();
+    const idx = (localDB.users || []).findIndex(
+      (u) => String(u._id) === String(userId) || String(u.id) === String(userId)
+    );
+    if (idx !== -1) {
+      localDB.users[idx].isPhoneVerified = true;
+      localDB.users[idx].phoneNormalized = cleanPhone;
+      if (!localDB.users[idx].phoneVerifiedAt) localDB.users[idx].phoneVerifiedAt = nowIso;
+      localDB.users[idx].lastLoginAt = nowIso;
+      saveLocalDB(localDB);
+    }
   },
 
   async updateUserProfile(userId, { name, email, password, phone, address, addresses, gstDetails, privacySettings, themePreference }) {
