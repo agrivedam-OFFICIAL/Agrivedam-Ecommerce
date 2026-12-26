@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
 import AdminSidebar from '../../components/AdminSidebar';
@@ -19,27 +18,21 @@ import {
   CheckCircle2,
   AlertCircle,
   Sparkles,
-  Phone
 } from 'lucide-react';
 
 export default function AdminLayout({ children }) {
-  const router = useRouter();
   const {
     user,
     adminUser,
-    isAdmin,
     loading,
     adminExists,
     checkingAdmin,
     checkAdminStatus,
     adminLogin,
     adminRegister,
-    forgotPassword,
-    verifyOtpLogin,
-    resetPassword
   } = useAuth();
 
-  // Auth View States: 'login' | 'register' | 'forgot' | 'otp' | 'manager-reset'
+  // Auth View States: 'login' | 'register' | 'manager-reset' | 'accept-invite'
   const [authView, setAuthView] = useState('login');
   const [showPassword, setShowPassword] = useState(false);
 
@@ -47,9 +40,6 @@ export default function AdminLayout({ children }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [otp, setOtp] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [generatedOtpHint, setGeneratedOtpHint] = useState('');
   const [bootstrapOtp, setBootstrapOtp] = useState('');
   const [bootstrapOtpSent, setBootstrapOtpSent] = useState('');
   const [managerResetToken, setManagerResetToken] = useState('');
@@ -120,12 +110,6 @@ export default function AdminLayout({ children }) {
       return () => window.removeEventListener('agrivedam_admin_session_expired', handleExpired);
     }
   }, []);
-
-  useEffect(() => {
-    if (authView === 'otp') {
-      setOtp('');
-    }
-  }, [authView]);
 
   useEffect(() => {
     if (!errorMsg) return;
@@ -274,62 +258,6 @@ export default function AdminLayout({ children }) {
       }
     } catch (err) {
       setErrorMsg('Failed to complete password reset.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // Handle Request OTP for Forgot Password
-  const handleSendOtp = async (e) => {
-    e.preventDefault();
-    setErrorMsg('');
-    setSuccessMsg('');
-    setSubmitting(true);
-    setOtp('');
-
-    try {
-      const res = await forgotPassword(email);
-      if (res.success) {
-        setSuccessMsg(res.message || 'Verification OTP sent to your Gmail inbox.');
-        setOtp('');
-        setAuthView('otp');
-      } else {
-        setErrorMsg(res.message || 'Email not found');
-      }
-    } catch (err) {
-      setErrorMsg('Could not send OTP. Please try again.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // Handle Verify OTP and Direct Login (User can change password from profile anytime)
-  const handleVerifyOtpLogin = async (e) => {
-    e.preventDefault();
-    setErrorMsg('');
-    setSuccessMsg('');
-
-    const cleanOtp = String(otp || '').replace(/\D/g, '').trim();
-    if (cleanOtp.length !== 6) {
-      setErrorMsg('Please enter the 6-digit numeric OTP sent to your Gmail inbox.');
-      return;
-    }
-
-    setSubmitting(true);
-
-    try {
-      const res = await verifyOtpLogin({ email, otp: cleanOtp });
-      if (res.success) {
-        setSuccessMsg('OTP verified successfully! Welcome back.');
-        setPassword('');
-        setOtp('');
-        setAuthView('login');
-        router.push('/admin/profile');
-      } else {
-        setErrorMsg(res.message || 'Invalid or expired OTP. Please check your Gmail.');
-      }
-    } catch (err) {
-      setErrorMsg('OTP verification failed. Please check your connection.');
     } finally {
       setSubmitting(false);
     }
@@ -574,7 +502,7 @@ export default function AdminLayout({ children }) {
                   </div>
                 )}
 
-                {/* Forgot Password / Manager Reset Token / Activate Invitation links */}
+                {/* Manager Reset Token / Activate Invitation links */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
@@ -598,17 +526,6 @@ export default function AdminLayout({ children }) {
                   >
                     Activate Invite?
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setErrorMsg('');
-                      setSuccessMsg('');
-                      setAuthView('forgot');
-                    }}
-                    className="text-xs text-agri-green font-bold hover:underline cursor-pointer"
-                  >
-                    Forgot Password? (Head OTP)
-                  </button>
                 </div>
 
                 <button
@@ -619,139 +536,6 @@ export default function AdminLayout({ children }) {
                   {submitting ? 'Verifying...' : 'Sign In to Admin Dashboard'}
                   <ArrowRight className="w-4 h-4 text-agri-gold" />
                 </button>
-              </form>
-            </div>
-          )}
-
-          {/* VIEW 3: FORGOT PASSWORD (STEP 1: ENTER EMAIL TO SEND OTP) */}
-          {authView === 'forgot' && (
-            <div>
-              <div className="mb-4 text-center">
-                <div className="w-10 h-10 rounded-full bg-agri-cream mx-auto flex items-center justify-center text-agri-green mb-2">
-                  <KeyRound className="w-5 h-5" />
-                </div>
-                <h3 className="font-serif font-bold text-base text-agri-green">Forgot Admin Password</h3>
-                <p className="text-xs text-gray-500 mt-1">
-                  Enter your registered admin email to receive a 6-digit OTP
-                </p>
-              </div>
-
-              <form onSubmit={handleSendOtp} className="space-y-4 text-xs">
-                <div>
-                  <label className="block font-bold text-gray-700 mb-1">Registered Email</label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 absolute left-3 top-2.5 text-gray-400" />
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="admin@agrivedam.com"
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 font-medium"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full py-2.5 bg-agri-green hover:bg-agri-green-light text-white font-bold rounded-xl shadow transition"
-                >
-                  {submitting ? 'Sending OTP...' : 'Send Verification OTP'}
-                </button>
-
-                <div className="text-center pt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setErrorMsg('');
-                      setSuccessMsg('');
-                      setAuthView('login');
-                    }}
-                    className="text-xs text-gray-500 hover:text-agri-green font-semibold"
-                  >
-                    Back to Login
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          {/* VIEW 4: VERIFY OTP AND SIGN IN (STEP 2) */}
-          {authView === 'otp' && (
-            <div>
-              <div className="mb-4 text-center">
-                <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-2">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <h3 className="font-serif font-bold text-base text-agri-green">Enter 6-Digit OTP</h3>
-                <p className="text-xs text-gray-500 mt-1">
-                  OTP sent to <strong>{email}</strong>
-                </p>
-              </div>
-
-              <form onSubmit={handleVerifyOtpLogin} className="space-y-4 text-xs" autoComplete="off">
-                {/* Fake inputs to prevent browser autofill capturing OTP input */}
-                <input type="text" style={{ display: 'none' }} tabIndex={-1} autoComplete="username" />
-                <input type="password" style={{ display: 'none' }} tabIndex={-1} autoComplete="current-password" />
-
-                <div>
-                  <label className="block font-bold text-gray-700 mb-1">Enter 6-Digit OTP</label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      name="agri_otp_code"
-                      id="agri_admin_otp_input"
-                      autoComplete="off"
-                      data-lpignore="true"
-                      autoFocus
-                      value={otp}
-                      onChange={(e) => setOtp(e.target.value)}
-                      onFocus={() => {
-                        if (otp && !/^\d+$/.test(otp)) {
-                          setOtp('');
-                        }
-                      }}
-                      placeholder="e.g. 123456"
-                      className="w-full pl-4 pr-14 py-2.5 rounded-xl border border-gray-300 font-mono text-center tracking-widest text-lg font-bold bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-agri-green/30"
-                      required
-                    />
-                    {otp && (
-                      <button
-                        type="button"
-                        onClick={() => setOtp('')}
-                        className="absolute right-3 top-2.5 text-xs text-gray-400 hover:text-gray-600 font-sans font-semibold cursor-pointer"
-                      >
-                        Clear
-                      </button>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-gray-500 mt-1.5 text-center">
-                    Please check your Gmail inbox (and Spam folder) for the 6-digit verification code.
-                  </p>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full py-2.5 bg-agri-green hover:bg-agri-green-light text-white font-bold rounded-xl shadow transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  {submitting ? 'Verifying & Signing In...' : 'Verify OTP & Sign In'}
-                </button>
-
-                <div className="text-center pt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setErrorMsg('');
-                      setSuccessMsg('');
-                      setAuthView('login');
-                    }}
-                    className="text-xs text-gray-500 hover:text-agri-green font-semibold"
-                  >
-                    Back to Login
-                  </button>
-                </div>
               </form>
             </div>
           )}
