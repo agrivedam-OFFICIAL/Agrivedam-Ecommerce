@@ -10,11 +10,14 @@ import { useAuth } from '../../../context/AuthContext';
 import { api } from '../../../lib/api';
 import {
   DEFAULT_HOME_SECTION_ORDER,
+  DESKTOP_CATALOGUE_KEYS,
+  DESKTOP_SPACING_OPTIONS,
   HOME_SECTION_META,
   compressImageForUpload,
   createEmptyHomeLayout,
   cropStyle,
   mergeHomeLayout,
+  resolveCatalogueProducts,
 } from '../../../lib/homeLayout';
 import {
   ArrowDown,
@@ -249,6 +252,239 @@ function SectionPanel({ title, tag, desc, visible, onToggleVisible, children }) 
   );
 }
 
+function DesktopCatalogueEditor({ index, secKey, sec, categories, products, productById, onUpdate }) {
+  const [search, setSearch] = useState('');
+  const matched = useMemo(() => resolveCatalogueProducts(sec, products), [sec, products]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter(
+      (p) =>
+        String(p.name || '').toLowerCase().includes(q) ||
+        String(p.category || '').toLowerCase().includes(q)
+    );
+  }, [products, search]);
+
+  const toggleProduct = (pid) => {
+    const id = String(pid);
+    const list = sec.selectedProductIds || [];
+    onUpdate({
+      selectedProductIds: list.includes(id) ? list.filter((x) => x !== id) : [...list, id],
+    });
+  };
+
+  const moveProduct = (idx, dir) => {
+    const copy = [...(sec.selectedProductIds || [])];
+    const target = idx + dir;
+    if (target < 0 || target >= copy.length) return;
+    [copy[idx], copy[target]] = [copy[target], copy[idx]];
+    onUpdate({ selectedProductIds: copy });
+  };
+
+  const hintExamples = ['e.g. Atta', 'e.g. Ghee', 'e.g. Pulses', 'e.g. Spices'];
+
+  return (
+    <SectionPanel
+      title={`Desktop Catalogue 0${index + 1} (${hintExamples[index] || 'Category'})`}
+      tag={`Desktop Only • H2 + H3 • ${matched.length} products`}
+      desc="4 products per row with horizontal navigation arrows when more than 4 products are shown. Hidden on mobile and tablet."
+      visible={sec.visible}
+      onToggleVisible={() => onUpdate({ visible: sec.visible === false })}
+    >
+      <ColorOverrides
+        bgColor={sec.bgColor}
+        textColor={sec.textColor}
+        onChangeBg={(bgColor) => onUpdate({ bgColor })}
+        onChangeText={(textColor) => onUpdate({ textColor })}
+      />
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div>
+          <label className="block font-bold text-gray-700 mb-1">Section Heading (H2)</label>
+          <input
+            type="text"
+            value={sec.heading || ''}
+            onChange={(e) => onUpdate({ heading: e.target.value })}
+            placeholder={`Heading (${hintExamples[index] || 'H2'})`}
+            className="w-full px-3 py-2 rounded-xl border border-gray-300 font-semibold"
+          />
+        </div>
+        <div>
+          <label className="block font-bold text-gray-700 mb-1">Desktop Vertical Spacing</label>
+          <select
+            value={sec.spacingY || 'compact'}
+            onChange={(e) => onUpdate({ spacingY: e.target.value })}
+            className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
+          >
+            {DESKTOP_SPACING_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="block font-bold text-gray-700 mb-1">Max Products Shown</label>
+          <input
+            type="number"
+            min={1}
+            max={24}
+            value={sec.maxItems || 8}
+            onChange={(e) => onUpdate({ maxItems: Number(e.target.value) })}
+            className="w-full px-3 py-2 rounded-xl border border-gray-300"
+          />
+        </div>
+        <div className="sm:col-span-3">
+          <label className="block font-bold text-gray-700 mb-1">Short Description</label>
+          <input
+            type="text"
+            value={sec.description || ''}
+            onChange={(e) => onUpdate({ description: e.target.value })}
+            placeholder="Brief subtitle below section heading (optional)"
+            className="w-full px-3 py-2 rounded-xl border border-gray-300"
+          />
+        </div>
+        <div>
+          <label className="block font-bold text-gray-700 mb-1">View All Button Label</label>
+          <input
+            type="text"
+            value={sec.viewAllText || ''}
+            onChange={(e) => onUpdate({ viewAllText: e.target.value })}
+            placeholder="e.g. View All"
+            className="w-full px-3 py-2 rounded-xl border border-gray-300"
+          />
+        </div>
+        <div className="sm:col-span-2">
+          <label className="block font-bold text-gray-700 mb-1">View All Link URL</label>
+          <input
+            type="text"
+            value={sec.viewAllLink || ''}
+            onChange={(e) => onUpdate({ viewAllLink: e.target.value })}
+            placeholder="/products?category=..."
+            className="w-full px-3 py-2 rounded-xl border border-gray-300"
+          />
+        </div>
+      </div>
+
+      {/* Product Source Mode: Auto by Category vs Manual */}
+      <div className="p-3.5 rounded-2xl bg-[#fbf8f5] border border-[#dfcbba] space-y-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-bold text-[#01422e]">Product Source</span>
+          <div className="inline-flex rounded-xl bg-white border border-gray-200 p-0.5">
+            <button
+              type="button"
+              onClick={() => onUpdate({ mode: 'auto' })}
+              className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${
+                sec.mode !== 'manual' ? 'bg-[#01422e] text-[#EEDCCD]' : 'text-gray-600'
+              }`}
+            >
+              Auto (By Category)
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdate({ mode: 'manual' })}
+              className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${
+                sec.mode === 'manual' ? 'bg-[#01422e] text-[#EEDCCD]' : 'text-gray-600'
+              }`}
+            >
+              Manual Selection &amp; Order
+            </button>
+          </div>
+        </div>
+
+        {sec.mode !== 'manual' ? (
+          <div className="space-y-2">
+            <label className="block font-semibold text-gray-700">Fetch Products From Category</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={sec.categoryName || ''}
+                onChange={(e) => {
+                  const name = e.target.value;
+                  onUpdate({
+                    categoryName: name,
+                    ...(name && !sec.viewAllLink ? { viewAllLink: `/products?category=${encodeURIComponent(name)}` } : {}),
+                  });
+                }}
+                className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-gray-300 bg-white"
+              >
+                <option value="">— Select category —</option>
+                {categories.map((c) => (
+                  <option key={c._id || c.name} value={c.name || ''}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <span className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+                {matched.length} matching
+              </span>
+            </div>
+            <p className="text-[11px] text-gray-500">
+              Automatically displays products assigned to the selected category in your product database.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {(sec.selectedProductIds || []).length > 0 && (
+              <div className="p-2.5 rounded-xl bg-white border border-gray-200 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-[#01422e]">Selected Order ({sec.selectedProductIds.length})</span>
+                  <button
+                    type="button"
+                    onClick={() => onUpdate({ selectedProductIds: [] })}
+                    className="text-red-600 underline cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                </div>
+                {sec.selectedProductIds.map((pid, idx) => {
+                  const p = productById.get(String(pid));
+                  if (!p) return null;
+                  return (
+                    <div key={`${secKey}-${pid}`} className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-stone-50 border border-gray-200">
+                      <span className="truncate"><strong className="text-[#01422e] mr-1.5">{idx + 1}.</strong>{p.name}</span>
+                      <div className="flex gap-1">
+                        <button type="button" onClick={() => moveProduct(idx, -1)} className="p-1 rounded border bg-white cursor-pointer"><ArrowUp className="w-3 h-3" /></button>
+                        <button type="button" onClick={() => moveProduct(idx, 1)} className="p-1 rounded border bg-white cursor-pointer"><ArrowDown className="w-3 h-3" /></button>
+                        <button type="button" onClick={() => toggleProduct(pid)} className="p-1 rounded bg-red-50 text-red-600 cursor-pointer"><Trash2 className="w-3 h-3" /></button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search products to add/remove..."
+              className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
+            />
+            <div className="max-h-44 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+              {filtered.map((p) => {
+                const pid = String(p._id || p.id);
+                const picked = (sec.selectedProductIds || []).includes(pid);
+                return (
+                  <button
+                    key={`${secKey}-pick-${pid}`}
+                    type="button"
+                    onClick={() => toggleProduct(pid)}
+                    className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-left cursor-pointer ${
+                      picked ? 'border-[#01422e] bg-[#01422e]/10 text-[#01422e] font-bold' : 'border-gray-200 bg-white text-gray-700'
+                    }`}
+                  >
+                    <span className="truncate">{p.name}</span>
+                    {picked && <Check className="w-3.5 h-3.5 flex-shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    </SectionPanel>
+  );
+}
+
 export default function AdminHomeLayoutPage() {
   const { isHead, canAccessModule, canPerformAction } = useAuth();
   const canView = isHead || canAccessModule('content');
@@ -427,7 +663,7 @@ export default function AdminHomeLayoutPage() {
     <div className="min-h-screen bg-[#fcfbf9] pb-24">
       <AdminHeader
         title="Homepage Layout & SEO Builder"
-        subtitle="Control all 10 homepage content sections, drag-and-drop ordering, desktop/mobile media, image cropping, colors, product priority, FAQs, and full SEO metadata. Zero hardcoded content."
+        subtitle="Control desktop section ordering, reduced-height hero, compact category row, 4 independent desktop product catalogues, media, colors, product priority, FAQs, and full SEO metadata. Zero hardcoded content."
       />
 
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -567,7 +803,7 @@ export default function AdminHomeLayoutPage() {
                   <Layers className="w-4 h-4 text-amber-700" />
                   <span>Section Ordering &amp; Visibility (Drag &amp; Drop)</span>
                 </h3>
-                <p className="text-[11px] text-gray-500">Announcement Bar (01), Navbar (02), and Footer (13) stay pinned around these 10 ordered sections.</p>
+                <p className="text-[11px] text-gray-500">Header/Navbar and Footer stay pinned. Drag to customize desktop section order (tablet keeps its original layout order and hides desktop-only catalogues).</p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                 {layout.sectionOrder.map((key, idx) => (
@@ -606,13 +842,29 @@ export default function AdminHomeLayoutPage() {
 
             {/* 03. HERO BANNER — Managed Exclusively in Hero Sliders */}
             <SectionPanel
-              title="03. Hero Banner Carousel"
+              title="Hero Banner Carousel"
               tag="Managed in Hero Slider"
-              desc="Upload and manage Desktop & Mobile Hero Banners only under Hero Slider."
+              desc="Upload and manage Desktop & Mobile Hero Banners only under Hero Slider. Adjust desktop banner height below (< 1600 × 450 px)."
               visible={layout.hero.visible}
               onToggleVisible={() => updateSec('hero', { visible: layout.hero.visible === false })}
             >
               <ColorOverrides bgColor={layout.hero.bgColor} textColor={layout.hero.textColor} onChangeBg={(bgColor) => updateSec('hero', { bgColor })} onChangeText={(textColor) => updateSec('hero', { textColor })} />
+              <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <label className="flex items-center gap-3 flex-1 min-w-[240px]">
+                  <span className="font-bold text-[#01422e] whitespace-nowrap">Desktop Max Height:</span>
+                  <input
+                    type="range"
+                    min="280"
+                    max="440"
+                    step="10"
+                    value={Number(layout.hero.desktopMaxHeight) || 380}
+                    onChange={(e) => updateSec('hero', { desktopMaxHeight: Number(e.target.value) })}
+                    className="flex-1 accent-[#01422e]"
+                  />
+                  <span className="font-bold text-[#01422e] w-14 text-right">{Number(layout.hero.desktopMaxHeight) || 380} px</span>
+                </label>
+                <span className="text-[11px] text-gray-500">Recommended &lt; 1600 × 450 px (desktop only)</span>
+              </div>
               <div className="p-4 rounded-2xl bg-[#EEDCCD]/40 border border-[#01422e]/20 flex flex-wrap items-center justify-between gap-3 text-xs text-[#01422e]">
                 <p>Desktop and Mobile hero banner uploads are centralized in <strong>Hero Slider</strong> so there is only one place to upload hero banners.</p>
                 <Link href="/admin/hero" className="px-4 py-2 rounded-xl bg-[#01422e] text-[#EEDCCD] font-bold whitespace-nowrap">
@@ -685,17 +937,22 @@ export default function AdminHomeLayoutPage() {
 
             {/* 06. SHOP BY CATEGORY */}
             <SectionPanel
-              title="06. Shop by Category"
-              tag="H2"
-              desc="Circular category images linking directly to category pages."
+              title="Shop by Category"
+              tag="H2 • Desktop Single Row"
+              desc="Compact single horizontal row on desktop (100–120 px circular images). Mobile and tablet layouts remain unchanged."
               visible={layout.categories.visible}
               onToggleVisible={() => updateSec('categories', { visible: layout.categories.visible === false })}
             >
               <ColorOverrides bgColor={layout.categories.bgColor} textColor={layout.categories.textColor} onChangeBg={(bgColor) => updateSec('categories', { bgColor })} onChangeText={(textColor) => updateSec('categories', { textColor })} />
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
                 <input type="text" value={layout.categories.eyebrow || ''} onChange={(e) => updateSec('categories', { eyebrow: e.target.value })} placeholder="Eyebrow" className="px-3 py-2 rounded-xl border border-gray-300" />
                 <input type="text" value={layout.categories.heading || ''} onChange={(e) => updateSec('categories', { heading: e.target.value })} placeholder="Shop by Category (H2)" className="px-3 py-2 rounded-xl border border-gray-300 font-semibold" />
                 <input type="text" value={layout.categories.subtitle || ''} onChange={(e) => updateSec('categories', { subtitle: e.target.value })} placeholder="Subtitle" className="px-3 py-2 rounded-xl border border-gray-300" />
+                <select value={layout.categories.spacingY || 'compact'} onChange={(e) => updateSec('categories', { spacingY: e.target.value })} className="px-3 py-2 rounded-xl border border-gray-300 bg-white" title="Desktop vertical spacing">
+                  {DESKTOP_SPACING_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>Desktop Spacing: {opt.label}</option>
+                  ))}
+                </select>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <button type="button" onClick={syncCategories} className="px-3 py-1.5 rounded-xl bg-[#f5efe6] border border-[#dfcbba] text-[#01422e] font-bold cursor-pointer">
@@ -718,6 +975,20 @@ export default function AdminHomeLayoutPage() {
                 </div>
               )}
             </SectionPanel>
+
+            {/* FOUR INDEPENDENT DESKTOP PRODUCT CATALOGUES (01..04) */}
+            {DESKTOP_CATALOGUE_KEYS.map((catKey, idx) => (
+              <DesktopCatalogueEditor
+                key={catKey}
+                index={idx}
+                secKey={catKey}
+                sec={layout[catKey]}
+                categories={categories}
+                products={products}
+                productById={productById}
+                onUpdate={(patch) => updateSec(catKey, patch)}
+              />
+            ))}
 
             {/* 07. FEATURED SPOTLIGHT & 10. KNOW YOUR FARMER */}
             {[

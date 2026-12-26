@@ -1041,3 +1041,30 @@ html.dark .home-seo-root details.home-faq-item,
 .home-preview-dark h3 {
   font-family: "Merriweather", Georgia, Cambria, serif;
 }
+
+/* Desktop-only homepage ordering & compact hero height (< 1600x450px).
+   Mobile (<768px) and tablet (768-1023px) keep their original layout & order. */
+.home-ordered-section {
+  order: var(--tab-order, 99);
+}
+
+@media (min-width: 1024px) {
+  .home-ordered-section {
+    order: var(--desk-order, 99);
+  }
+  .home-hero-media-frame {
+    aspect-ratio: 1600 / 380;
+    max-height: var(--hero-desk-max-h, 380px);
+    min-height: 240px;
+  }
+}
+
+.home-ordered-section-desk-preview {
+  order: var(--desk-order, 99);
+}
+
+.home-hero-desk-preview {
+  aspect-ratio: 1600 / 380;
+  max-height: var(--hero-desk-max-h, 380px);
+  min-height: 220px;
+}

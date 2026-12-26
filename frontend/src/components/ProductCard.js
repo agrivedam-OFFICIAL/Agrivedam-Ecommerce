@@ -25,7 +25,7 @@ function formatCompactPackLabel(rawLabel) {
     .trim();
 }
 
-export default function ProductCard({ product, isWishlist = false }) {
+export default function ProductCard({ product, isWishlist = false, headingTag = null }) {
   const { addToCart, toggleWishlist, isInWishlist } = useCart();
   const isWish = isInWishlist(product._id || product.id);
 
@@ -156,12 +156,23 @@ export default function ProductCard({ product, isWishlist = false }) {
       <div className="p-1.5 sm:p-2.5 flex-1 flex flex-col justify-between">
         <div>
           {/* Product Name immediately under image */}
-          <Link
-            href={productHref}
-            className="block font-serif font-bold text-xs sm:text-sm text-gray-900 hover:text-agri-green line-clamp-2 min-h-0 sm:min-h-[2.45rem] transition-colors mb-0.5 sm:mb-1 leading-tight sm:leading-snug"
-          >
-            {product.name}
-          </Link>
+          {headingTag === 'h3' ? (
+            <h3 className="m-0 p-0 text-xs sm:text-sm leading-tight sm:leading-snug mb-0.5 sm:mb-1">
+              <Link
+                href={productHref}
+                className="block font-heading font-bold text-xs sm:text-sm text-gray-900 hover:text-agri-green line-clamp-2 min-h-0 sm:min-h-[2.45rem] transition-colors leading-tight sm:leading-snug"
+              >
+                {product.name}
+              </Link>
+            </h3>
+          ) : (
+            <Link
+              href={productHref}
+              className="block font-serif font-bold text-xs sm:text-sm text-gray-900 hover:text-agri-green line-clamp-2 min-h-0 sm:min-h-[2.45rem] transition-colors mb-0.5 sm:mb-1 leading-tight sm:leading-snug"
+            >
+              {product.name}
+            </Link>
+          )}
 
           {/* Category & Rating */}
           <div className="flex items-center justify-between text-[10px] sm:text-[11px] mb-0.5 sm:mb-1 gap-1">

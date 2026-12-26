@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -13,8 +13,12 @@ import {
 } from 'lucide-react';
 import ProductCard from './ProductCard';
 import {
+  DESKTOP_CATALOGUE_KEYS,
+  LEGACY_TABLET_SECTION_ORDER,
   cropStyle,
+  desktopSpacingClass,
   mergeHomeLayout,
+  resolveCatalogueProducts,
   safeHref,
   sortProductsByPriority,
 } from '../lib/homeLayout';
@@ -48,7 +52,7 @@ function EmptySlot({ className = '', iconSize = 'w-7 h-7', label = '' }) {
   );
 }
 
-function SectionTitle({ id, eyebrow, heading, subtitle, align = 'center', textColor }) {
+function SectionTitle({ id, eyebrow, heading, subtitle, align = 'center', textColor, compactDesktop = false }) {
   if (!eyebrow && !heading && !subtitle) return null;
   const alignCls =
     align === 'left'
@@ -57,16 +61,16 @@ function SectionTitle({ id, eyebrow, heading, subtitle, align = 'center', textCo
       ? 'text-right'
       : 'text-center mx-auto';
   return (
-    <div className={`max-w-3xl mb-8 sm:mb-10 space-y-2 ${alignCls}`}>
+    <div className={`max-w-3xl mb-8 sm:mb-10 space-y-2 ${compactDesktop ? 'lg:mb-3 lg:space-y-0.5' : ''} ${alignCls}`}>
       {eyebrow && (
-        <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.2em] text-[#B8862D]">
+        <p className={`text-[11px] sm:text-xs font-semibold uppercase tracking-[0.2em] text-[#B8862D] ${compactDesktop ? 'lg:text-[10.5px]' : ''}`}>
           {eyebrow}
         </p>
       )}
       {heading && (
         <h2
           id={id}
-          className="font-heading font-bold text-2xl sm:text-3xl lg:text-[2.15rem] leading-[1.24] tracking-tight text-[#01422E]"
+          className={`font-heading font-bold text-2xl sm:text-3xl ${compactDesktop ? 'lg:text-[1.45rem]' : 'lg:text-[2.15rem]'} leading-[1.24] tracking-tight text-[#01422E]`}
           style={textColor ? { color: textColor } : undefined}
         >
           {heading}
@@ -74,13 +78,223 @@ function SectionTitle({ id, eyebrow, heading, subtitle, align = 'center', textCo
       )}
       {subtitle && (
         <p
-          className="home-muted-copy text-sm sm:text-[15px] leading-relaxed text-[#01422E]/78"
+          className={`home-muted-copy text-sm sm:text-[15px] ${compactDesktop ? 'lg:text-[13px]' : ''} leading-relaxed text-[#01422E]/78`}
           style={textColor ? { color: textColor, opacity: 0.85 } : undefined}
         >
           {subtitle}
         </p>
       )}
     </div>
+  );
+}
+
+function DesktopCatalogueSection({
+  secKey,
+  sec,
+  products,
+  containerCls,
+  bandCls,
+  orderStyle,
+  orderCls,
+  isPreview = false,
+  isDesktopPreview = false,
+  primaryGreen = '#01422E',
+}) {
+  const trackRef = useRef(null);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(false);
+
+  const items = useMemo(() => resolveCatalogueProducts(sec, products), [sec, products]);
+  const hasOverflow = items.length > 4;
+
+  const updateScrollButtons = () => {
+    const el = trackRef.current;
+    if (!el) return;
+    setCanPrev(el.scrollLeft > 4);
+    setCanNext(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+
+  useEffect(() => {
+    updateScrollButtons();
+    const el = trackRef.current;
+    if (!el) return;
+    const onResize = () => updateScrollButtons();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [items.length]);
+
+  if (!sec || sec.visible === false) return null;
+  if (!isPreview && items.length === 0) return null;
+
+  const scrollByStep = (dir) => {
+    const el = trackRef.current;
+    if (!el) return;
+    // Scroll roughly one card width (1/4 of row) or half viewport for smooth browsing
+    const step = Math.max(260, Math.round(el.clientWidth * 0.5));
+    el.scrollBy({ left: dir * step, behavior: 'smooth' });
+  };
+
+  const viewAllHref = safeHref(
+    sec.viewAllLink || (sec.categoryName ? `/products?category=${encodeURIComponent(sec.categoryName)}` : '')
+  );
+  const headingId = `home-${secKey}-heading`;
+  const spacingCls = desktopSpacingClass(sec.spacingY, 'lg:py-6');
+  const styleObj = {
+    ...orderStyle,
+    ...(sec.bgColor ? { backgroundColor: sec.bgColor } : {}),
+    ...(sec.textColor ? { color: sec.textColor } : {}),
+  };
+
+  return (
+    <section
+      key={`sec-${secKey}`}
+      aria-labelledby={sec.heading ? headingId : undefined}
+      className={`${isDesktopPreview ? 'block' : 'hidden lg:block'} ${orderCls} ${bandCls} py-6 ${spacingCls}`}
+      style={styleObj}
+    >
+      <div className={containerCls}>
+        <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+          <div className="min-w-0 max-w-2xl space-y-0.5">
+            {sec.heading ? (
+              <h2
+                id={headingId}
+                className="font-heading font-bold text-[1.6rem] leading-tight tracking-tight text-[#01422E]"
+                style={sec.textColor ? { color: sec.textColor } : undefined}
+              >
+                {sec.heading}
+              </h2>
+            ) : isPreview ? (
+              <p className="text-xs font-semibold text-[#01422E]/45 italic">
+                Heading (H2) — configure in Homepage Layout Builder
+              </p>
+            ) : null}
+            {sec.description && (
+              <p
+                className="home-muted-copy text-sm leading-snug text-[#01422E]/78"
+                style={sec.textColor ? { color: sec.textColor, opacity: 0.85 } : undefined}
+              >
+                {sec.description}
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {hasOverflow && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => scrollByStep(-1)}
+                  disabled={!canPrev}
+                  aria-label={`Scroll ${sec.heading || 'catalogue'} left`}
+                  className="w-8 h-8 rounded-full border border-[#01422E]/25 bg-white text-[#01422E] hover:bg-[#01422E] hover:text-[#EEDCCD] disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-[#01422E] flex items-center justify-center transition cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollByStep(1)}
+                  disabled={!canNext}
+                  aria-label={`Scroll ${sec.heading || 'catalogue'} right`}
+                  className="w-8 h-8 rounded-full border border-[#01422E]/25 bg-white text-[#01422E] hover:bg-[#01422E] hover:text-[#EEDCCD] disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-[#01422E] flex items-center justify-center transition cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {sec.viewAllText && viewAllHref && (
+              isPreview ? (
+                <span
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold border border-[#01422E]/25 text-[#01422E]"
+                  style={sec.textColor ? { color: sec.textColor, borderColor: sec.textColor } : undefined}
+                >
+                  <span>{sec.viewAllText}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              ) : (
+                <SmartLink
+                  href={viewAllHref}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold border border-[#01422E]/25 text-[#01422E] hover:bg-[#01422E] hover:text-[#EEDCCD] transition"
+                  style={sec.textColor ? { color: sec.textColor, borderColor: primaryGreen } : undefined}
+                >
+                  <span>{sec.viewAllText}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </SmartLink>
+              )
+            )}
+          </div>
+        </div>
+
+        {items.length === 0 ? (
+          <div className="grid grid-cols-4 gap-5">
+            {[0, 1, 2, 3].map((i) => (
+              <EmptySlot key={i} className="aspect-[4/5] rounded-2xl" label={isPreview && i === 0 ? 'Select category or products' : ''} />
+            ))}
+          </div>
+        ) : hasOverflow ? (
+          <div
+            ref={trackRef}
+            onScroll={updateScrollButtons}
+            className="flex gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1"
+            style={{ scrollbarWidth: 'none' }}
+          >
+            {items.map((product) => {
+              const pid = product._id || product.id;
+              if (isPreview) {
+                const img = product.primaryImage?.url || product.images?.[0] || product.image || '';
+                return (
+                  <div
+                    key={`${secKey}-${pid}`}
+                    className="w-[calc((100%-60px)/4)] flex-shrink-0 snap-start home-surface-card rounded-2xl overflow-hidden border border-[#01422E]/12 bg-white flex flex-col"
+                  >
+                    <div className="aspect-[10/9] bg-[#EEDCCD]/40 overflow-hidden flex items-center justify-center">
+                      {img ? <img src={img} alt={product.name || ''} className="w-full h-full object-cover" /> : <ImageIcon className="w-5 h-5 text-[#01422E]/30" />}
+                    </div>
+                    <div className="p-3 space-y-1">
+                      <h3 className="font-heading font-bold text-sm text-[#01422E] line-clamp-2">{product.name}</h3>
+                      <p className="text-xs font-bold text-[#01422E]">₹{product.price}</p>
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <div key={`${secKey}-${pid}`} className="w-[calc((100%-60px)/4)] flex-shrink-0 snap-start flex">
+                  <ProductCard product={product} headingTag="h3" />
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-4 gap-5">
+            {items.map((product) => {
+              const pid = product._id || product.id;
+              if (isPreview) {
+                const img = product.primaryImage?.url || product.images?.[0] || product.image || '';
+                return (
+                  <div
+                    key={`${secKey}-${pid}`}
+                    className="home-surface-card rounded-2xl overflow-hidden border border-[#01422E]/12 bg-white flex flex-col"
+                  >
+                    <div className="aspect-[10/9] bg-[#EEDCCD]/40 overflow-hidden flex items-center justify-center">
+                      {img ? <img src={img} alt={product.name || ''} className="w-full h-full object-cover" /> : <ImageIcon className="w-5 h-5 text-[#01422E]/30" />}
+                    </div>
+                    <div className="p-3 space-y-1">
+                      <h3 className="font-heading font-bold text-sm text-[#01422E] line-clamp-2">{product.name}</h3>
+                      <p className="text-xs font-bold text-[#01422E]">₹{product.price}</p>
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <div key={`${secKey}-${pid}`} className="flex">
+                  <ProductCard product={product} headingTag="h3" />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -139,6 +353,17 @@ export default function HomePageSections({
   const layout = useMemo(() => mergeHomeLayout(rawLayout), [rawLayout]);
   const { sectionOrder, theme } = layout;
   const isMobilePreview = isPreview && previewMode === 'mobile';
+  const isDesktopPreview = isPreview && previewMode === 'desktop';
+  const orderCls = isDesktopPreview ? 'home-ordered-section-desk-preview' : 'home-ordered-section';
+
+  const getOrderStyle = (key) => {
+    const deskIdx = sectionOrder.indexOf(key);
+    const tabIdx = LEGACY_TABLET_SECTION_ORDER.indexOf(key);
+    return {
+      '--desk-order': deskIdx >= 0 ? deskIdx : 99,
+      '--tab-order': tabIdx >= 0 ? tabIdx : 99,
+    };
+  };
 
   const primaryGreen = theme.primaryGreen || '#01422E';
   const brandCream = theme.brandCream || '#EEDCCD';
@@ -210,8 +435,8 @@ export default function HomePageSections({
     ? 'px-4'
     : 'max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8';
 
-  const sectionBgStyle = (sec) => {
-    const st = {};
+  const sectionBgStyle = (sec, key) => {
+    const st = getOrderStyle(key);
     if (sec?.bgColor) st.backgroundColor = sec.bgColor;
     if (sec?.textColor) st.color = sec.textColor;
     return st;
@@ -220,6 +445,26 @@ export default function HomePageSections({
   const renderSection = (key, orderIdx) => {
     const isAltBand = orderIdx % 2 === 1;
     const bandCls = isAltBand ? 'home-alt-band bg-[#EEDCCD]/45' : 'home-std-band bg-[#FBF6F1]';
+
+    // Desktop-only independent product catalogues (01..04)
+    if (DESKTOP_CATALOGUE_KEYS.includes(key)) {
+      if (isMobilePreview) return null;
+      return (
+        <DesktopCatalogueSection
+          key={`sec-${key}`}
+          secKey={key}
+          sec={layout[key]}
+          products={products}
+          containerCls={containerCls}
+          bandCls={bandCls}
+          orderStyle={getOrderStyle(key)}
+          orderCls={orderCls}
+          isPreview={isPreview}
+          isDesktopPreview={isDesktopPreview}
+          primaryGreen={primaryGreen}
+        />
+      );
+    }
 
     // 03. HERO BANNER CAROUSEL (Single H1 on slide 0; empty layout slot until uploaded in Hero Slider)
     if (key === 'hero') {
@@ -246,17 +491,28 @@ export default function HomePageSections({
           : 'items-start text-left';
       const alpha = Number.isFinite(Number(slide.overlayOpacity)) ? Number(slide.overlayOpacity) : 0.45;
       const ctaHref = safeHref(slide.ctaLink);
+      const desktopMaxH = Number(layout.hero.desktopMaxHeight) || 380;
 
       return (
         <section
           key="sec-hero"
           aria-label="Featured banner"
-          className="relative w-full overflow-hidden"
+          className={`relative w-full overflow-hidden ${orderCls}`}
           style={{
+            ...getOrderStyle(key),
             backgroundColor: layout.hero.bgColor || primaryGreen,
           }}
         >
-          <div className={`relative w-full ${isMobilePreview ? 'aspect-[4/3]' : 'aspect-[4/3] sm:aspect-[16/7] lg:aspect-[16/6] max-h-[540px]'}`}>
+          <div
+            className={`relative w-full ${
+              isMobilePreview
+                ? 'aspect-[4/3]'
+                : isDesktopPreview
+                ? 'home-hero-desk-preview'
+                : 'aspect-[4/3] sm:aspect-[16/7] max-h-[540px] home-hero-media-frame'
+            }`}
+            style={{ '--hero-desk-max-h': `${desktopMaxH}px` }}
+          >
             {slide.desktopImageUrl ? (
               <img
                 src={slide.desktopImageUrl}
@@ -264,11 +520,11 @@ export default function HomePageSections({
                 style={cropStyle(slide.cropConfig)}
                 fetchPriority="high"
                 decoding="async"
-                className={`${isMobilePreview ? 'hidden' : 'hidden sm:block'} w-full h-full object-cover`}
+                className={`${isMobilePreview ? 'hidden' : isDesktopPreview ? 'block' : 'hidden sm:block'} absolute inset-0 w-full h-full object-cover`}
               />
             ) : (
               <EmptySlot
-                className={`${isMobilePreview ? 'hidden' : 'hidden sm:flex'} absolute inset-0 !border-0 !bg-transparent !text-white/25`}
+                className={`${isMobilePreview ? 'hidden' : isDesktopPreview ? 'flex' : 'hidden sm:flex'} absolute inset-0 !border-0 !bg-transparent !text-white/25`}
                 label={isPreview ? '1. Desktop Hero Banner (Upload in Hero Slider)' : ''}
               />
             )}
@@ -279,11 +535,11 @@ export default function HomePageSections({
                 style={cropStyle(slide.cropConfig)}
                 fetchPriority="high"
                 decoding="async"
-                className={`${isMobilePreview ? 'block' : 'sm:hidden block'} w-full h-full object-cover`}
+                className={`${isMobilePreview ? 'block' : isDesktopPreview ? 'hidden' : 'sm:hidden block'} absolute inset-0 w-full h-full object-cover`}
               />
             ) : (
               <EmptySlot
-                className={`${isMobilePreview ? 'flex' : 'sm:hidden flex'} absolute inset-0 !border-0 !bg-transparent !text-white/25`}
+                className={`${isMobilePreview ? 'flex' : isDesktopPreview ? 'hidden' : 'sm:hidden flex'} absolute inset-0 !border-0 !bg-transparent !text-white/25`}
                 label={isPreview ? '2. Mobile Hero Banner (Upload in Hero Slider)' : ''}
               />
             )}
@@ -303,7 +559,7 @@ export default function HomePageSections({
             )}
 
             <div className={`relative z-10 h-full flex items-center ${containerCls}`}>
-              <div className={`max-w-xl flex flex-col ${alignCls} space-y-3 sm:space-y-4 py-8`}>
+              <div className={`max-w-xl flex flex-col ${alignCls} space-y-3 sm:space-y-4 lg:space-y-2.5 py-8 lg:py-4`}>
                 {slide.eyebrow && (
                   <p className="text-[10.5px] sm:text-xs font-semibold uppercase tracking-[0.22em] text-[#F5B91E]">
                     {slide.eyebrow}
@@ -399,8 +655,8 @@ export default function HomePageSections({
         <section
           key="sec-signature"
           aria-labelledby={sec.heading ? 'home-signature-heading' : undefined}
-          className={`${bandCls} py-10 sm:py-14`}
-          style={sectionBgStyle(sec)}
+          className={`${orderCls} ${bandCls} py-10 sm:py-14`}
+          style={sectionBgStyle(sec, key)}
         >
           <div className={containerCls}>
             <SectionTitle
@@ -497,8 +753,8 @@ export default function HomePageSections({
         <section
           key="sec-why"
           aria-labelledby={sec.heading ? 'home-why-heading' : undefined}
-          className={`${bandCls} border-y border-[#01422E]/10 py-8 sm:py-12`}
-          style={sectionBgStyle(sec)}
+          className={`${orderCls} ${bandCls} border-y border-[#01422E]/10 py-8 sm:py-12`}
+          style={sectionBgStyle(sec, key)}
         >
           <div className={containerCls}>
             <SectionTitle
@@ -546,16 +802,17 @@ export default function HomePageSections({
       );
     }
 
-    // 06. SHOP BY CATEGORY (Circular Images)
+    // 06. SHOP BY CATEGORY (Circular Images — Desktop compact ~45% shorter single row, 108px circles)
     if (key === 'categories') {
       const sec = layout.categories;
       if (sec.visible === false) return null;
+      const catDesktopPad = desktopSpacingClass(sec.spacingY, 'lg:py-6');
       return (
         <section
           key="sec-categories"
           aria-labelledby={sec.heading ? 'home-cat-heading' : undefined}
-          className={`${bandCls} py-10 sm:py-14`}
-          style={sectionBgStyle(sec)}
+          className={`${orderCls} ${bandCls} py-10 sm:py-14 ${catDesktopPad}`}
+          style={sectionBgStyle(sec, key)}
         >
           <div className={containerCls}>
             <SectionTitle
@@ -564,23 +821,59 @@ export default function HomePageSections({
               heading={sec.heading}
               subtitle={sec.subtitle}
               textColor={sec.textColor}
+              compactDesktop={!isMobilePreview}
             />
 
             {displayCategories.length === 0 ? (
-              <div className={`grid gap-4 ${isMobilePreview ? 'grid-cols-4' : 'grid-cols-3 sm:grid-cols-5 lg:grid-cols-6'}`}>
+              <div
+                className={
+                  isMobilePreview
+                    ? 'grid gap-4 grid-cols-4'
+                    : isDesktopPreview
+                    ? 'flex flex-nowrap justify-center gap-5 overflow-x-auto pb-0.5'
+                    : 'grid gap-4 grid-cols-3 sm:grid-cols-5 lg:flex lg:flex-nowrap lg:justify-center lg:gap-5 lg:overflow-x-auto lg:pb-0.5'
+                }
+                style={{ scrollbarWidth: 'none' }}
+              >
                 {[0, 1, 2, 3, 4].map((i) => (
-                  <EmptySlot key={i} className="aspect-square rounded-full max-w-[110px] w-full mx-auto" />
+                  <EmptySlot
+                    key={i}
+                    className={`aspect-square rounded-full ${
+                      isMobilePreview
+                        ? 'w-full mx-auto max-w-[110px]'
+                        : isDesktopPreview
+                        ? 'w-[108px] h-[108px] flex-shrink-0'
+                        : 'w-full mx-auto max-w-[110px] lg:w-[108px] lg:h-[108px] lg:flex-shrink-0 lg:mx-0'
+                    }`}
+                  />
                 ))}
               </div>
             ) : (
-              <div className={`grid gap-x-3 gap-y-5 ${isMobilePreview ? 'grid-cols-4' : 'grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7'}`}>
+              <div
+                className={
+                  isMobilePreview
+                    ? 'grid gap-x-3 gap-y-5 grid-cols-4'
+                    : isDesktopPreview
+                    ? 'flex flex-nowrap items-start justify-center gap-5 overflow-x-auto pb-0.5'
+                    : 'grid gap-x-3 gap-y-5 grid-cols-3 sm:grid-cols-5 lg:flex lg:flex-nowrap lg:items-start lg:justify-center lg:gap-5 lg:overflow-x-auto lg:pb-0.5'
+                }
+                style={{ scrollbarWidth: 'none' }}
+              >
                 {displayCategories.map((cat) => (
                   <Link
                     key={cat.id}
                     href={isPreview ? '#' : cat.href}
-                    className="group flex flex-col items-center text-center focus:outline-none"
+                    className={`group flex flex-col items-center text-center focus:outline-none ${
+                      isDesktopPreview ? 'flex-shrink-0 w-[112px]' : 'lg:flex-shrink-0 lg:w-[112px]'
+                    }`}
                   >
-                    <div className="home-surface-card w-20 h-20 sm:w-24 sm:h-24 lg:w-28 lg:h-28 rounded-full overflow-hidden border-2 border-[#EEDCCD] group-hover:border-[#01422E] transition shadow-xs flex items-center justify-center bg-white">
+                    <div
+                      className={`home-surface-card ${
+                        isDesktopPreview
+                          ? 'w-[108px] h-[108px]'
+                          : 'w-20 h-20 sm:w-24 sm:h-24 lg:w-[108px] lg:h-[108px]'
+                      } rounded-full overflow-hidden border-2 border-[#EEDCCD] group-hover:border-[#01422E] transition shadow-xs flex items-center justify-center bg-white`}
+                    >
                       {cat.imageUrl ? (
                         <img
                           src={cat.imageUrl}
@@ -594,7 +887,7 @@ export default function HomePageSections({
                       )}
                     </div>
                     {cat.name && (
-                      <span className="mt-2 text-xs sm:text-sm font-semibold text-[#01422E] group-hover:underline underline-offset-4 line-clamp-1">
+                      <span className="mt-2 lg:mt-1.5 text-xs sm:text-sm lg:text-[13px] font-semibold text-[#01422E] group-hover:underline underline-offset-4 line-clamp-1">
                         {cat.name}
                       </span>
                     )}
@@ -617,8 +910,8 @@ export default function HomePageSections({
         <section
           key={`sec-${key}`}
           aria-labelledby={sec.heading ? `home-${key}-heading` : undefined}
-          className={`${bandCls} py-12 sm:py-16`}
-          style={sectionBgStyle(sec)}
+          className={`${orderCls} ${bandCls} py-12 sm:py-16`}
+          style={sectionBgStyle(sec, key)}
         >
           <div className={containerCls}>
             <div className={`grid grid-cols-1 ${isMobilePreview ? '' : 'lg:grid-cols-12'} gap-6 lg:gap-12 items-center`}>
@@ -693,8 +986,8 @@ export default function HomePageSections({
         <section
           key="sec-atta-range"
           aria-labelledby={sec.heading ? 'home-atta-heading' : undefined}
-          className={`${bandCls} py-12 sm:py-16`}
-          style={sectionBgStyle(sec)}
+          className={`${orderCls} ${bandCls} py-12 sm:py-16`}
+          style={sectionBgStyle(sec, key)}
         >
           <div className={containerCls}>
             <SectionTitle
@@ -777,8 +1070,8 @@ export default function HomePageSections({
         <section
           key="sec-all-products"
           aria-labelledby={sec.heading ? 'home-products-heading' : undefined}
-          className={`${bandCls} py-12 sm:py-16`}
-          style={sectionBgStyle(sec)}
+          className={`${orderCls} ${bandCls} py-12 sm:py-16`}
+          style={sectionBgStyle(sec, key)}
         >
           <div className={containerCls}>
             <div className="flex flex-wrap items-end justify-between gap-3 mb-7 sm:mb-9">
@@ -866,8 +1159,8 @@ export default function HomePageSections({
         <section
           key="sec-reviews"
           aria-labelledby={sec.heading ? 'home-reviews-heading' : undefined}
-          className={`${bandCls} py-12 sm:py-16`}
-          style={sectionBgStyle(sec)}
+          className={`${orderCls} ${bandCls} py-12 sm:py-16`}
+          style={sectionBgStyle(sec, key)}
         >
           <div className={containerCls}>
             <SectionTitle
@@ -981,8 +1274,8 @@ export default function HomePageSections({
         <section
           key="sec-faq"
           aria-labelledby={sec.heading ? 'home-faq-heading' : undefined}
-          className={`${bandCls} py-12 sm:py-16`}
-          style={sectionBgStyle(sec)}
+          className={`${orderCls} ${bandCls} py-12 sm:py-16`}
+          style={sectionBgStyle(sec, key)}
         >
           <div className={`${containerCls} max-w-3xl`}>
             <SectionTitle
@@ -1027,7 +1320,7 @@ export default function HomePageSections({
   };
 
   return (
-    <div className="w-full font-body">
+    <div className="w-full font-body flex flex-col">
       {sectionOrder.map((key, idx) => renderSection(key, idx))}
     </div>
   );

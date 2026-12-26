@@ -552,8 +552,8 @@ export default function AdminHeroPage() {
                   <p className="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200/80 rounded-lg px-3 py-1.5 font-medium">
                     <strong>Desktop Banner Size:</strong>{' '}
                     {mediaType === 'video'
-                      ? '1600 × 450 px or 1920 × 540 px (~3.5:1 Wide), MP4 / WebM, max 60 MB.'
-                      : '1600 × 450 px (or 1920 × 540 px wide landscape), JPG / PNG / WebP, max 5 MB.'}
+                      ? 'Less than 1600 × 450 px (recommended 1600 × 380 px wide), MP4 / WebM, max 60 MB.'
+                      : 'Less than 1600 × 450 px (recommended 1600 × 380 px wide landscape), JPG / PNG / WebP, max 5 MB.'}
                   </p>
 
                   <input
