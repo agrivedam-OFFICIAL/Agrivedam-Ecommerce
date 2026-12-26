@@ -241,17 +241,19 @@ export default function HomePageSections({
               emptyLabel={isPreview ? 'Hero Banner (Upload Desktop 1600×600 / Mobile 1080×810)' : ''}
             />
 
-            {/* Readable dark-green gradient scrim for SEO text overlay */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                background:
-                  slide.cropConfig?.align === 'center'
-                    ? `linear-gradient(180deg, rgba(1,45,32,${alpha}) 0%, rgba(1,45,32,${Math.min(0.85, alpha + 0.15)}) 100%)`
-                    : `linear-gradient(90deg, rgba(1,45,32,${Math.min(0.92, alpha + 0.35)}) 0%, rgba(1,45,32,${alpha}) 55%, rgba(1,45,32,0.12) 100%)`,
-              }}
-            />
+            {/* Readable dark-green gradient scrim (only rendered when image is uploaded) */}
+            {(slide.desktopImageUrl || slide.mobileImageUrl) && (
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background:
+                    slide.cropConfig?.align === 'center'
+                      ? `linear-gradient(180deg, rgba(1,45,32,${alpha}) 0%, rgba(1,45,32,${Math.min(0.85, alpha + 0.15)}) 100%)`
+                      : `linear-gradient(90deg, rgba(1,45,32,${Math.min(0.92, alpha + 0.35)}) 0%, rgba(1,45,32,${alpha}) 55%, rgba(1,45,32,0.12) 100%)`,
+                }}
+              />
+            )}
 
             <div className={`relative z-10 h-full flex items-center ${containerCls}`}>
               <div className={`max-w-xl flex flex-col ${alignCls} space-y-3 sm:space-y-4 py-8`}>

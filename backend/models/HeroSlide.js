@@ -26,7 +26,7 @@ const heroSlideSchema = new mongoose.Schema({
   },
   subheading: {
     type: String,
-    default: '100% PURE & VEDIC CERTIFIED'
+    default: ''
   },
   heading: {
     type: String,
@@ -38,11 +38,11 @@ const heroSlideSchema = new mongoose.Schema({
   },
   buttonText: {
     type: String,
-    default: 'Shop Natural Products'
+    default: ''
   },
   buttonLink: {
     type: String,
-    default: '/products'
+    default: ''
   },
   isActive: {
     type: Boolean,

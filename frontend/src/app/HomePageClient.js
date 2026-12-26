@@ -14,7 +14,6 @@ export default function HomePageClient({
   initialProducts = [],
   initialReviews = [],
   initialVideoReviews = [],
-  initialHeroSlides = [],
 }) {
   const [layout, setLayout] = useState(() => mergeHomeLayout(initialLayout));
   const [mobileLayout, setMobileLayout] = useState(() => mergeMobileLayout(initialMobileLayout));
@@ -22,7 +21,6 @@ export default function HomePageClient({
   const [products, setProducts] = useState(initialProducts);
   const [reviews, setReviews] = useState(initialReviews);
   const [videoReviews, setVideoReviews] = useState(initialVideoReviews);
-  const [heroSlides, setHeroSlides] = useState(initialHeroSlides);
   const [isMobilePhone, setIsMobilePhone] = useState(false);
 
   useEffect(() => {
@@ -42,12 +40,11 @@ export default function HomePageClient({
     let active = true;
     async function refresh() {
       try {
-        const [offerRes, catRes, prodRes, revRes, heroRes] = await Promise.all([
+        const [offerRes, catRes, prodRes, revRes] = await Promise.all([
           api.getOfferSettings().catch(() => null),
           api.getCategories().catch(() => null),
           api.getProducts().catch(() => null),
           api.getHomeReviews().catch(() => null),
-          api.getHeroSlides().catch(() => null),
         ]);
         if (!active) return;
         if (offerRes?.success && offerRes?.settings) {
@@ -68,9 +65,6 @@ export default function HomePageClient({
           setReviews(Array.isArray(revRes.reviews) ? revRes.reviews : []);
           setVideoReviews(Array.isArray(revRes.videoReviews) ? revRes.videoReviews : []);
         }
-        if (heroRes?.success && Array.isArray(heroRes.slides)) {
-          setHeroSlides(heroRes.slides.filter((s) => s.isActive !== false));
-        }
       } catch (err) {
         console.error('Homepage refresh error:', err);
       }
@@ -86,7 +80,6 @@ export default function HomePageClient({
       {isMobilePhone ? (
         <MobileHomeSections
           layout={mobileLayout}
-          heroSlides={heroSlides}
           categories={categories}
           products={products}
           reviews={reviews}
@@ -99,7 +92,6 @@ export default function HomePageClient({
           products={products}
           reviews={reviews}
           videoReviews={videoReviews}
-          fallbackHeroSlides={heroSlides}
         />
       )}
     </main>

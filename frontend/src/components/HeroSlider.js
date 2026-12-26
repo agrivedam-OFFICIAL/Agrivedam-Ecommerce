@@ -58,30 +58,7 @@ export default function HeroSlider({ desktopOverrideUrl = '' }) {
 
   if (!currentSlide) {
     return (
-      <section className="relative w-full h-[240px] sm:h-[280px] md:h-[320px] lg:h-[350px] xl:h-[385px] 2xl:h-[440px] overflow-hidden bg-gradient-to-br from-[#012d20] via-[#01422e] to-[#025a3f] flex items-center justify-center text-center px-4 select-none">
-        <div className="max-w-2xl text-white space-y-1.5 sm:space-y-4 animate-fade-in">
-          <div>
-            <span className="inline-block px-2.5 sm:px-3 py-0.5 rounded-full text-[9px] sm:text-[11px] font-bold tracking-widest uppercase bg-agri-gold text-[#01422e] shadow-md">
-              Agrivedam • Pure Organic Living
-            </span>
-          </div>
-          <h1 className="font-serif text-lg sm:text-3xl md:text-4xl lg:text-5xl font-bold leading-tight tracking-tight text-white drop-shadow-md">
-            Traditional Indian Purity, Direct From Sacred Farms
-          </h1>
-          <p className="text-[11px] sm:text-sm text-white/90 leading-snug sm:leading-relaxed max-w-xl mx-auto drop-shadow-sm font-light line-clamp-2 sm:line-clamp-none">
-            Welcome to Agrivedam. Single-origin Traditional Bilona Ghee, freshly stone-milled Chakki flours, and lab-certified natural spices.
-          </p>
-          <div className="pt-1">
-            <Link
-              href="/products"
-              className="inline-flex items-center gap-2 px-4 sm:px-7 py-1.5 sm:py-3 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] font-bold text-[11px] sm:text-sm rounded-xl sm:rounded-none shadow-xl hover:shadow-2xl transition-all cursor-pointer group"
-            >
-              <span>Explore All Products</span>
-              <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:translate-x-1 transition-transform" />
-            </Link>
-          </div>
-        </div>
-      </section>
+      <section className="relative w-full h-[240px] sm:h-[280px] md:h-[320px] lg:h-[350px] xl:h-[385px] 2xl:h-[440px] overflow-hidden bg-[#01422e] select-none" aria-label="Hero banner slot" />
     );
   }
 

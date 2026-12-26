@@ -45,8 +45,8 @@ router.put('/:slideNumber', protect, adminOnly, requirePermission('media_farms',
       subheading: subheading || '',
       heading,
       description,
-      buttonText: buttonText || 'Shop Natural Products',
-      buttonLink: buttonLink || '/products',
+      buttonText: buttonText || '',
+      buttonLink: buttonLink || '',
       isActive: isActive !== false
     });
 
