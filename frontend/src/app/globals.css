@@ -1068,3 +1068,21 @@ html.dark .home-seo-root details.home-faq-item,
   max-height: var(--hero-desk-max-h, 380px);
   min-height: 220px;
 }
+
+/* Shop by Category rounded card overlay (light & dark mode safe) */
+.home-cat-card-scrim {
+  background: linear-gradient(180deg, rgba(251, 243, 232, 0) 0%, rgba(251, 243, 232, 0.72) 52%, rgba(251, 243, 232, 0.94) 100%);
+}
+html.dark .home-cat-card-scrim,
+.home-preview-dark .home-cat-card-scrim {
+  background: linear-gradient(180deg, rgba(12, 20, 16, 0) 0%, rgba(12, 20, 16, 0.76) 52%, rgba(12, 20, 16, 0.95) 100%);
+}
+.home-cat-card-arrow {
+  background-color: #01422E;
+  color: #FFFFFF;
+}
+html.dark .home-cat-card-arrow,
+.home-preview-dark .home-cat-card-arrow {
+  background-color: #01422E;
+  color: #EEDCCD;
+}

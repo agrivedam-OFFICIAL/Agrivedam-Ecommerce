@@ -263,77 +263,99 @@ export default function MobileHomeSections({
   const renderSection = (key) => {
     if (visibility[key] === false) return null;
 
-    // 04. CATALOGUE SECTION (3-column responsive grid, dashboard-uploaded images only, zero broken/placeholder pictures)
+    // 04. SHOP BY CATEGORY (Horizontal swipe slider showing 2.5 rounded cards at a time, Merriweather Bold heading & circular arrow)
     if (key === 'categories') {
       if (displayCategories.length === 0 && !isPreview) return null;
       return (
         <nav
           key="m-categories"
-          aria-label="Catalogue"
+          aria-label="Shop by Category"
           className="px-3"
-          style={{ paddingTop: '12px', paddingBottom: '8px' }}
+          style={{ paddingTop: '14px', paddingBottom: '10px' }}
         >
           {layout.categories.heading && (
-            <h2
-              className="font-bold text-[1.05rem] leading-tight mb-2.5"
-              style={{ fontFamily: headingFont, color: headingColor }}
-            >
-              {layout.categories.heading}
-            </h2>
+            <div className="flex items-center justify-center gap-2 mb-3">
+              <svg aria-hidden="true" viewBox="0 0 36 16" className="w-5 h-3 text-[#C7923E] flex-shrink-0" fill="none">
+                <path d="M2 14C10 10 20 6 34 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                <ellipse cx="14" cy="7.5" rx="3" ry="1.3" transform="rotate(-24 14 7.5)" fill="currentColor" />
+                <ellipse cx="22" cy="5.2" rx="3" ry="1.3" transform="rotate(-20 22 5.2)" fill="currentColor" />
+                <ellipse cx="18" cy="10.5" rx="2.8" ry="1.2" transform="rotate(-8 18 10.5)" fill="currentColor" />
+              </svg>
+              <h2
+                className="font-heading font-bold text-[1.15rem] leading-tight text-center"
+                style={{ fontFamily: headingFont, color: headingColor }}
+              >
+                {layout.categories.heading}
+              </h2>
+              <svg aria-hidden="true" viewBox="0 0 36 16" className="w-5 h-3 text-[#C7923E] flex-shrink-0 -scale-x-100" fill="none">
+                <path d="M2 14C10 10 20 6 34 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                <ellipse cx="14" cy="7.5" rx="3" ry="1.3" transform="rotate(-24 14 7.5)" fill="currentColor" />
+                <ellipse cx="22" cy="5.2" rx="3" ry="1.3" transform="rotate(-20 22 5.2)" fill="currentColor" />
+                <ellipse cx="18" cy="10.5" rx="2.8" ry="1.2" transform="rotate(-8 18 10.5)" fill="currentColor" />
+              </svg>
+            </div>
           )}
 
           {displayCategories.length === 0 ? (
-            <div className="grid grid-cols-3 gap-2.5">
-              {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div className="flex flex-nowrap gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1" style={{ scrollbarWidth: 'none' }}>
+              {[0, 1, 2, 3].map((i) => (
                 <div
                   key={i}
                   aria-hidden="true"
-                  className="aspect-square border border-dashed border-[#01422E]/20 bg-[#EEDCCD]/25"
-                  style={{ borderRadius: `${Math.min(14, radiusPx)}px` }}
+                  className="w-[calc((100%-20px)/2.5)] flex-shrink-0 snap-start aspect-[220/230] border border-dashed border-[#01422E]/20 bg-[#EEDCCD]/25 rounded-2xl"
                 />
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-2.5">
+            <div
+              className="flex flex-nowrap gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1"
+              style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
+            >
               {displayCategories.map((cat) => {
                 const showImg = Boolean(cat.imageUrl) && !brokenCatIds[cat.id];
                 const inner = (
-                  <>
-                    <div
-                      className="mobile-card-surface w-full aspect-square overflow-hidden border border-[#01422E]/12 bg-[#F8F3ED] flex items-center justify-center"
-                      style={{ borderRadius: `${Math.min(14, radiusPx)}px` }}
-                    >
-                      {showImg ? (
-                        <img
-                          src={cat.imageUrl}
-                          alt={cat.imageAlt || cat.name || ''}
-                          loading="lazy"
-                          decoding="async"
-                          onError={() => setBrokenCatIds((prev) => ({ ...prev, [cat.id]: true }))}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : null}
-                    </div>
-                    {cat.name && (
+                  <div className="relative w-full aspect-[220/230] rounded-2xl overflow-hidden border border-[#01422E]/10 bg-[#F5E8DC] shadow-xs">
+                    {showImg ? (
+                      <img
+                        src={cat.imageUrl}
+                        alt={cat.imageAlt || cat.name || ''}
+                        loading="lazy"
+                        decoding="async"
+                        onError={() => setBrokenCatIds((prev) => ({ ...prev, [cat.id]: true }))}
+                        className="absolute inset-0 w-full h-full object-cover"
+                      />
+                    ) : null}
+
+                    <div className="home-cat-card-scrim absolute inset-x-0 bottom-0 pt-8 pb-2 px-2.5 flex items-center justify-between gap-1.5">
+                      {cat.name ? (
+                        <span
+                          className="font-heading font-bold text-[13px] leading-tight truncate"
+                          style={{ fontFamily: headingFont, color: headingColor }}
+                        >
+                          {cat.name}
+                        </span>
+                      ) : (
+                        <span aria-hidden="true" className="h-3 w-12 rounded bg-[#01422E]/15" />
+                      )}
                       <span
-                        className="mt-1.5 text-[11.5px] font-semibold leading-tight text-center line-clamp-2 w-full"
-                        style={{ fontFamily: bodyFont, color: headingColor }}
+                        aria-hidden="true"
+                        className="home-cat-card-arrow w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0"
                       >
-                        {cat.name}
+                        <ArrowRight className="w-3 h-3" strokeWidth={2.4} />
                       </span>
-                    )}
-                  </>
+                    </div>
+                  </div>
                 );
 
                 return isPreview ? (
-                  <div key={cat.id} className="flex flex-col items-center text-center">
+                  <div key={cat.id} className="w-[calc((100%-20px)/2.5)] flex-shrink-0 snap-start">
                     {inner}
                   </div>
                 ) : (
                   <Link
                     key={cat.id}
                     href={cat.href}
-                    className="flex flex-col items-center text-center min-h-[44px] focus:outline-none active:scale-[0.98] transition"
+                    className="w-[calc((100%-20px)/2.5)] flex-shrink-0 snap-start min-h-[44px] focus:outline-none active:scale-[0.98] transition"
                   >
                     {inner}
                   </Link>

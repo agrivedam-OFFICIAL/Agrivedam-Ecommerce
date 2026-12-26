@@ -802,7 +802,7 @@ export default function HomePageSections({
       );
     }
 
-    // 06. SHOP BY CATEGORY (Circular Images — Desktop compact ~45% shorter single row, 108px circles)
+    // 06. SHOP BY CATEGORY (Rounded 220x230px cards, desktop section height 320-350px, mobile 2.5-card horizontal swipe)
     if (key === 'categories') {
       const sec = layout.categories;
       if (sec.visible === false) return null;
@@ -811,39 +811,73 @@ export default function HomePageSections({
         <section
           key="sec-categories"
           aria-labelledby={sec.heading ? 'home-cat-heading' : undefined}
-          className={`${orderCls} ${bandCls} py-10 sm:py-14 ${catDesktopPad}`}
+          className={`${orderCls} ${bandCls} py-6 sm:py-7 ${catDesktopPad}`}
           style={sectionBgStyle(sec, key)}
         >
           <div className={containerCls}>
-            <SectionTitle
-              id="home-cat-heading"
-              eyebrow={sec.eyebrow}
-              heading={sec.heading}
-              subtitle={sec.subtitle}
-              textColor={sec.textColor}
-              compactDesktop={!isMobilePreview}
-            />
+            {(sec.heading || sec.eyebrow || sec.subtitle) && (
+              <div className="text-center mb-3 sm:mb-4 space-y-0.5">
+                {sec.eyebrow && (
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[#B8862D]">
+                    {sec.eyebrow}
+                  </p>
+                )}
+                {sec.heading && (
+                  <div className="flex items-center justify-center gap-2.5 sm:gap-3.5">
+                    <svg aria-hidden="true" viewBox="0 0 36 16" className="w-6 sm:w-8 h-3.5 text-[#C7923E] flex-shrink-0" fill="none">
+                      <path d="M2 14C10 10 20 6 34 3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                      <ellipse cx="14" cy="7.5" rx="3" ry="1.3" transform="rotate(-24 14 7.5)" fill="currentColor" />
+                      <ellipse cx="22" cy="5.2" rx="3" ry="1.3" transform="rotate(-20 22 5.2)" fill="currentColor" />
+                      <ellipse cx="18" cy="10.5" rx="2.8" ry="1.2" transform="rotate(-8 18 10.5)" fill="currentColor" />
+                      <ellipse cx="26" cy="8.2" rx="2.6" ry="1.2" transform="rotate(-8 26 8.2)" fill="currentColor" />
+                    </svg>
+                    <h2
+                      id="home-cat-heading"
+                      className="font-heading font-bold text-xl sm:text-[1.65rem] lg:text-[2rem] leading-tight tracking-tight text-[#01422E]"
+                      style={sec.textColor ? { color: sec.textColor } : undefined}
+                    >
+                      {sec.heading}
+                    </h2>
+                    <svg aria-hidden="true" viewBox="0 0 36 16" className="w-6 sm:w-8 h-3.5 text-[#C7923E] flex-shrink-0 -scale-x-100" fill="none">
+                      <path d="M2 14C10 10 20 6 34 3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                      <ellipse cx="14" cy="7.5" rx="3" ry="1.3" transform="rotate(-24 14 7.5)" fill="currentColor" />
+                      <ellipse cx="22" cy="5.2" rx="3" ry="1.3" transform="rotate(-20 22 5.2)" fill="currentColor" />
+                      <ellipse cx="18" cy="10.5" rx="2.8" ry="1.2" transform="rotate(-8 18 10.5)" fill="currentColor" />
+                      <ellipse cx="26" cy="8.2" rx="2.6" ry="1.2" transform="rotate(-8 26 8.2)" fill="currentColor" />
+                    </svg>
+                  </div>
+                )}
+                {sec.subtitle && (
+                  <p
+                    className="home-muted-copy text-xs sm:text-[13px] text-[#01422E]/78 max-w-2xl mx-auto"
+                    style={sec.textColor ? { color: sec.textColor, opacity: 0.85 } : undefined}
+                  >
+                    {sec.subtitle}
+                  </p>
+                )}
+              </div>
+            )}
 
             {displayCategories.length === 0 ? (
               <div
                 className={
                   isMobilePreview
-                    ? 'grid gap-4 grid-cols-4'
+                    ? 'flex flex-nowrap gap-3 overflow-x-auto snap-x snap-mandatory pb-1'
                     : isDesktopPreview
-                    ? 'flex flex-nowrap justify-center gap-5 overflow-x-auto pb-0.5'
-                    : 'grid gap-4 grid-cols-3 sm:grid-cols-5 lg:flex lg:flex-nowrap lg:justify-center lg:gap-5 lg:overflow-x-auto lg:pb-0.5'
+                    ? 'flex flex-nowrap justify-center gap-4 overflow-x-auto pb-1'
+                    : 'flex flex-nowrap gap-3 overflow-x-auto snap-x snap-mandatory pb-1 sm:gap-3.5 lg:justify-center lg:gap-4'
                 }
                 style={{ scrollbarWidth: 'none' }}
               >
                 {[0, 1, 2, 3, 4].map((i) => (
                   <EmptySlot
                     key={i}
-                    className={`aspect-square rounded-full ${
+                    className={`rounded-2xl flex-shrink-0 snap-start ${
                       isMobilePreview
-                        ? 'w-full mx-auto max-w-[110px]'
+                        ? 'w-[calc((100%-24px)/2.5)] aspect-[220/230]'
                         : isDesktopPreview
-                        ? 'w-[108px] h-[108px] flex-shrink-0'
-                        : 'w-full mx-auto max-w-[110px] lg:w-[108px] lg:h-[108px] lg:flex-shrink-0 lg:mx-0'
+                        ? 'w-[220px] h-[230px]'
+                        : 'w-[calc((100%-24px)/2.5)] aspect-[220/230] sm:w-[175px] sm:h-[183px] lg:w-[220px] lg:h-[230px]'
                     }`}
                   />
                 ))}
@@ -852,10 +886,10 @@ export default function HomePageSections({
               <div
                 className={
                   isMobilePreview
-                    ? 'grid gap-x-3 gap-y-5 grid-cols-4'
+                    ? 'flex flex-nowrap gap-3 overflow-x-auto snap-x snap-mandatory pb-1'
                     : isDesktopPreview
-                    ? 'flex flex-nowrap items-start justify-center gap-5 overflow-x-auto pb-0.5'
-                    : 'grid gap-x-3 gap-y-5 grid-cols-3 sm:grid-cols-5 lg:flex lg:flex-nowrap lg:items-start lg:justify-center lg:gap-5 lg:overflow-x-auto lg:pb-0.5'
+                    ? 'flex flex-nowrap items-stretch justify-center gap-4 overflow-x-auto pb-1'
+                    : 'flex flex-nowrap items-stretch gap-3 overflow-x-auto snap-x snap-mandatory pb-1 sm:gap-3.5 lg:justify-center lg:gap-4'
                 }
                 style={{ scrollbarWidth: 'none' }}
               >
@@ -863,34 +897,47 @@ export default function HomePageSections({
                   <Link
                     key={cat.id}
                     href={isPreview ? '#' : cat.href}
-                    className={`group flex flex-col items-center text-center focus:outline-none ${
-                      isDesktopPreview ? 'flex-shrink-0 w-[112px]' : 'lg:flex-shrink-0 lg:w-[112px]'
+                    className={`group relative rounded-2xl overflow-hidden flex-shrink-0 snap-start border border-[#01422E]/10 bg-[#F5E8DC] shadow-xs hover:shadow-md transition-all focus:outline-none ${
+                      isMobilePreview
+                        ? 'w-[calc((100%-24px)/2.5)] aspect-[220/230]'
+                        : isDesktopPreview
+                        ? 'w-[220px] h-[230px]'
+                        : 'w-[calc((100%-24px)/2.5)] aspect-[220/230] sm:w-[175px] sm:h-[183px] lg:w-[220px] lg:h-[230px]'
                     }`}
                   >
-                    <div
-                      className={`home-surface-card ${
-                        isDesktopPreview
-                          ? 'w-[108px] h-[108px]'
-                          : 'w-20 h-20 sm:w-24 sm:h-24 lg:w-[108px] lg:h-[108px]'
-                      } rounded-full overflow-hidden border-2 border-[#EEDCCD] group-hover:border-[#01422E] transition shadow-xs flex items-center justify-center bg-white`}
-                    >
-                      {cat.imageUrl ? (
-                        <img
-                          src={cat.imageUrl}
-                          alt={cat.imageAlt || cat.name}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                      ) : (
-                        <ImageIcon className="w-5 h-5 text-[#01422E]/25" strokeWidth={1.5} />
-                      )}
-                    </div>
-                    {cat.name && (
-                      <span className="mt-2 lg:mt-1.5 text-xs sm:text-sm lg:text-[13px] font-semibold text-[#01422E] group-hover:underline underline-offset-4 line-clamp-1">
-                        {cat.name}
-                      </span>
+                    {cat.imageUrl ? (
+                      <img
+                        src={cat.imageUrl}
+                        alt={cat.imageAlt || cat.name}
+                        loading="lazy"
+                        decoding="async"
+                        className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center home-empty-slot">
+                        <ImageIcon className="w-6 h-6 text-[#01422E]/25" strokeWidth={1.5} />
+                      </div>
                     )}
+
+                    {/* Bottom overlay with Merriweather Bold name + circular arrow */}
+                    <div className="home-cat-card-scrim absolute inset-x-0 bottom-0 pt-10 pb-2.5 px-3 sm:px-3.5 flex items-center justify-between gap-2">
+                      {cat.name ? (
+                        <span
+                          className="font-heading font-bold text-[14px] sm:text-[16px] lg:text-[18px] leading-tight text-[#01422E] truncate"
+                          style={sec.textColor ? { color: sec.textColor } : undefined}
+                        >
+                          {cat.name}
+                        </span>
+                      ) : (
+                        <span aria-hidden="true" className="h-3.5 w-16 rounded bg-[#01422E]/15" />
+                      )}
+                      <span
+                        aria-hidden="true"
+                        className="home-cat-card-arrow w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center flex-shrink-0 shadow-xs group-hover:translate-x-0.5 transition-transform"
+                      >
+                        <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={2.2} />
+                      </span>
+                    </div>
                   </Link>
                 ))}
               </div>
