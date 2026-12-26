@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { api } from '../lib/api';
-import { Phone, Mail, MapPin, Facebook, Instagram } from 'lucide-react';
+import { Phone, Mail, MapPin, Facebook, Instagram, ChevronDown } from 'lucide-react';
 
 const WhatsAppIcon = ({ className = "w-4 h-4" }) => (
   <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -191,8 +191,72 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* EXACT SERVICE COLUMN AS PER DEVELOPMENT BRIEF */}
-          <div>
+          {/* MOBILE COLLAPSIBLE FOOTER ACCORDIONS (md:hidden) */}
+          <div className="md:hidden space-y-2">
+            <details className="group border-b border-[#dfcbba]/70 pb-2">
+              <summary className="list-none flex items-center justify-between py-2 text-sm font-bold text-[#01422e] uppercase tracking-wider font-serif cursor-pointer">
+                <span>Service</span>
+                <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" />
+              </summary>
+              <ul className="space-y-2 text-xs text-gray-700 font-medium pt-1 pb-2">
+                <li><Link href="/" className="hover:text-agri-gold-dark transition">Shop</Link></li>
+                <li><Link href="/track" className="hover:text-agri-gold-dark transition">Track Order</Link></li>
+                <li><Link href="/about" className="hover:text-agri-gold-dark transition">Our Story</Link></li>
+                <li><Link href="/blogs" className="hover:text-agri-gold-dark transition">Blog</Link></li>
+                <li><Link href="/corporate" className="hover:text-agri-gold-dark transition">Corporate Info</Link></li>
+                <li><Link href="/contact" className="hover:text-agri-gold-dark transition">Contact Us</Link></li>
+              </ul>
+            </details>
+
+            <details className="group border-b border-[#dfcbba]/70 pb-2">
+              <summary className="list-none flex items-center justify-between py-2 text-sm font-bold text-[#01422e] uppercase tracking-wider font-serif cursor-pointer">
+                <span>Policy</span>
+                <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" />
+              </summary>
+              <ul className="space-y-2 text-xs text-gray-700 font-medium pt-1 pb-2">
+                <li><Link href="/privacy" className="hover:text-agri-gold-dark transition">Privacy Policy</Link></li>
+                <li><Link href="/cancel-order" className="hover:text-agri-gold-dark transition">Cancel Order</Link></li>
+                <li><Link href="/shipping" className="hover:text-agri-gold-dark transition">Shipping</Link></li>
+                <li><Link href="/refund" className="hover:text-agri-gold-dark transition">Refund</Link></li>
+                <li><Link href="/returns" className="hover:text-agri-gold-dark transition">Return Policy</Link></li>
+                <li><Link href="/terms" className="hover:text-agri-gold-dark transition">Terms and Condition</Link></li>
+              </ul>
+            </details>
+
+            <details className="group border-b border-[#dfcbba]/70 pb-2">
+              <summary className="list-none flex items-center justify-between py-2 text-sm font-bold text-[#01422e] uppercase tracking-wider font-serif cursor-pointer">
+                <span>Stay Connected</span>
+                <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="pt-1 pb-2 space-y-2.5">
+                <form onSubmit={handleSubscribe} className="space-y-2">
+                  <input
+                    type="email"
+                    required
+                    value={subscribeEmail}
+                    onChange={(e) => setSubscribeEmail(e.target.value)}
+                    placeholder="Enter your email address"
+                    className="w-full px-3.5 py-2.5 text-xs bg-white text-gray-800 placeholder-gray-400 rounded-xl border border-[#dfcbba] focus:outline-none focus:ring-1 focus:ring-agri-gold"
+                  />
+                  <button
+                    type="submit"
+                    disabled={subscribing}
+                    className="footer-join-btn w-full py-2.5 bg-agri-gold hover:bg-agri-gold-dark text-[#01422e] dark:!text-black font-bold text-xs rounded-xl transition shadow-xs cursor-pointer disabled:opacity-60"
+                  >
+                    {subscribing ? 'Subscribing...' : 'Join Agrivedam Family'}
+                  </button>
+                  {subscribeFeedback.text && (
+                    <p className={`text-[11px] font-semibold leading-snug ${subscribeFeedback.type === 'error' ? 'text-red-600' : 'text-emerald-700'}`}>
+                      {subscribeFeedback.text}
+                    </p>
+                  )}
+                </form>
+              </div>
+            </details>
+          </div>
+
+          {/* EXACT SERVICE COLUMN AS PER DEVELOPMENT BRIEF (Tablet & Desktop untouched) */}
+          <div className="hidden md:block">
             <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wider mb-3.5 font-serif border-b border-[#dfcbba]/70 pb-1.5">
               Service
             </h4>
@@ -231,7 +295,7 @@ export default function Footer() {
           </div>
 
           {/* EXACT POLICY COLUMN AS PER DEVELOPMENT BRIEF */}
-          <div>
+          <div className="hidden md:block">
             <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wider mb-3.5 font-serif border-b border-[#dfcbba]/70 pb-1.5">
               Policy
             </h4>
@@ -270,7 +334,7 @@ export default function Footer() {
           </div>
 
           {/* Newsletter / Purity Guarantee Column */}
-          <div>
+          <div className="hidden md:block">
             <h4 className="text-sm font-bold text-[#01422e] uppercase tracking-wider mb-3.5 font-serif border-b border-[#dfcbba]/70 pb-1.5">
               Stay Connected
             </h4>

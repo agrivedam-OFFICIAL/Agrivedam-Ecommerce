@@ -452,38 +452,29 @@ export default function Navbar() {
             )}
           </Link>
 
-          {/* Right: Account & Cart Icons */}
-          <div className="flex items-center justify-end gap-0.5 w-16 flex-shrink-0">
-            {user && user.role !== 'admin' ? (
-              <Link
-                href="/profile"
-                className="p-2 rounded-full text-[#01422e] hover:bg-agri-cream/60 transition flex items-center justify-center"
-                aria-label="My Account"
-              >
-                <User className="w-5 h-5 stroke-[1.8]" />
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  if (setAuthModalMessage) setAuthModalMessage('');
-                  setAuthModalOpen(true);
-                }}
-                className="p-2 rounded-full text-[#01422e] hover:bg-agri-cream/60 transition flex items-center justify-center cursor-pointer"
-                aria-label="Account Login"
-              >
-                <User className="w-5 h-5 stroke-[1.8]" />
-              </button>
-            )}
+          {/* Right: Wishlist & Cart Icons (min 44x44px touch targets) */}
+          <div className="flex items-center justify-end gap-0 flex-shrink-0">
+            <Link
+              href="/wishlist"
+              className="relative w-11 h-11 rounded-full text-[#01422e] hover:bg-agri-cream/60 transition flex items-center justify-center"
+              aria-label="Wishlist"
+            >
+              <Heart className="w-5 h-5 stroke-[1.8]" />
+              {wishlist.length > 0 && (
+                <span className="absolute top-1.5 right-1 min-w-[16px] h-[16px] px-1 bg-[#01422E] text-white font-bold text-[9px] flex items-center justify-center rounded-full border border-white">
+                  {wishlist.length}
+                </span>
+              )}
+            </Link>
 
             <Link
               href="/cart"
-              className="relative p-2 -mr-1 rounded-full text-[#01422e] hover:bg-agri-cream/60 transition flex items-center justify-center"
+              className="relative w-11 h-11 -mr-1.5 rounded-full text-[#01422e] hover:bg-agri-cream/60 transition flex items-center justify-center"
               aria-label="Shopping Cart"
             >
               <ShoppingCart className="w-5 h-5 stroke-[1.8]" />
               {cartCount > 0 && (
-                <span className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 bg-agri-gold text-[#01422e] font-bold text-[9px] flex items-center justify-center rounded-full border border-white">
+                <span className="absolute top-1.5 right-1 min-w-[16px] h-[16px] px-1 bg-[#01422E] text-white font-bold text-[9px] flex items-center justify-center rounded-full border border-white">
                   {cartCount}
                 </span>
               )}
@@ -990,43 +981,94 @@ export default function Navbar() {
           </div>
         )}
 
-        {/* Mobile Full-Width Search Bar Directly Below Navbar (Admin controlled) */}
+        {/* 02. Mobile Delivery Bar (Single compact strip — Admin controlled) */}
+        {mobileLayout.visibility.deliveryBar !== false && (
+          <div
+            className="flex md:hidden items-center justify-between gap-2 rounded-xl px-3 py-1.5 mb-2 text-[11px] border border-[#01422E]/10"
+            style={{
+              backgroundColor: mobileLayout.deliveryBar?.bgColor || '#EEF3EC',
+              color: mobileLayout.deliveryBar?.textColor || '#01422E',
+              fontFamily: resolveFontStack(mobileLayout.theme?.bodyFont, 'Source Sans 3'),
+            }}
+          >
+            {user && user.role !== 'admin' ? (
+              <Link href="/profile" className="flex items-center gap-1 min-w-0 font-medium truncate">
+                <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="truncate">
+                  {mobileLayout.deliveryBar?.prefixText ? `${mobileLayout.deliveryBar.prefixText} ` : ''}
+                  <strong>{mobileDeliveryLabel}</strong>
+                </span>
+                <ChevronDown className="w-3 h-3 flex-shrink-0 opacity-70" />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (setAuthModalMessage) setAuthModalMessage('Sign in to select your saved delivery address.');
+                  setAuthModalOpen(true);
+                }}
+                className="flex items-center gap-1 min-w-0 font-medium truncate cursor-pointer"
+              >
+                <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="truncate">
+                  {mobileLayout.deliveryBar?.prefixText ? `${mobileLayout.deliveryBar.prefixText} ` : ''}
+                  <strong>{mobileDeliveryLabel}</strong>
+                </span>
+                <ChevronDown className="w-3 h-3 flex-shrink-0 opacity-70" />
+              </button>
+            )}
+
+            {String(mobileLayout.deliveryBar?.deliveryText || topOffer.freeDeliveryText || '').trim() && (
+              <div className="flex items-center gap-1 text-[10.5px] font-semibold flex-shrink-0 truncate max-w-[46%]">
+                <Truck className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="truncate">
+                  {String(mobileLayout.deliveryBar?.deliveryText || '').trim() || topOffer.freeDeliveryText}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 03. Mobile Full-Width Rounded Search Bar Directly Below Delivery Bar (Admin controlled) */}
         {mobileLayout.visibility.search !== false && (
         <div className="md:hidden pb-2.5 pt-0.5 relative">
-          <form onSubmit={handleSearchSubmit} className="relative flex items-center bg-white border border-[#01422E]/35 rounded-xl shadow-2xs focus-within:ring-1 focus-within:ring-[#01422e]">
-            <Search className="w-4 h-4 ml-3 text-[#01422e] flex-shrink-0" />
+          <form onSubmit={handleSearchSubmit} className="relative flex items-center bg-white border border-[#01422E]/35 rounded-full shadow-2xs focus-within:ring-1 focus-within:ring-[#01422e] min-h-[44px]">
+            <Search className="w-4 h-4 ml-3.5 text-[#01422e] flex-shrink-0" />
             <input
+              id="mobile-header-search-input"
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={mobileLayout.search.placeholder || ''}
               aria-label="Search products"
-              className="w-full pl-2.5 pr-2 py-2 text-xs bg-transparent rounded-xl focus:outline-none text-gray-800 placeholder-gray-500"
+              className="w-full pl-2.5 pr-2 py-2.5 text-[13px] bg-transparent rounded-full focus:outline-none text-gray-800 placeholder-gray-500"
               style={{ fontFamily: resolveFontStack(mobileLayout.theme?.bodyFont, 'Source Sans 3') }}
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="p-2 text-gray-400 hover:text-gray-600 flex-shrink-0"
+                className="w-9 h-9 flex items-center justify-center text-gray-400 hover:text-gray-600 flex-shrink-0"
                 aria-label="Clear search"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
-            <button
-              type="button"
-              onClick={handleVoiceSearch}
-              title={isVoiceListening ? 'Listening... Tap to stop' : 'Voice Search'}
-              className={`pl-2 pr-3 py-1.5 flex-shrink-0 rounded-r-xl transition cursor-pointer ${
-                isVoiceListening
-                  ? 'text-red-600 bg-red-50 animate-pulse'
-                  : 'text-[#1f2937] hover:text-[#01422e]'
-              }`}
-              aria-label="Voice search"
-            >
-              <Mic className="w-4 h-4" />
-            </button>
+            {mobileLayout.search.showVoiceSearch !== false && (
+              <button
+                type="button"
+                onClick={handleVoiceSearch}
+                title={isVoiceListening ? 'Listening... Tap to stop' : 'Voice Search'}
+                className={`w-11 h-11 flex items-center justify-center border-l border-gray-200 flex-shrink-0 rounded-r-full transition cursor-pointer ${
+                  isVoiceListening
+                    ? 'text-red-600 bg-red-50 animate-pulse'
+                    : 'text-[#1f2937] hover:text-[#01422e]'
+                }`}
+                aria-label="Voice search"
+              >
+                <Mic className="w-4 h-4" />
+              </button>
+            )}
           </form>
 
           {/* Mobile Instant Live Search Dropdown */}

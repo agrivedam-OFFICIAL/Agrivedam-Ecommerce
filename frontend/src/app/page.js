@@ -1,7 +1,8 @@
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import HomePageClient from './HomePageClient';
-import { createEmptyHomeLayout, mergeHomeLayout } from '../lib/homeLayout';
+import { createEmptyHomeLayout, mergeHomeLayout, sortProductsByPriority } from '../lib/homeLayout';
+import { createEmptyMobileLayout, mergeMobileLayout } from '../lib/mobileLayout';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,9 +31,13 @@ async function fetchHomepageData() {
   const layout = offerData?.settings?.homeLayout
     ? mergeHomeLayout(offerData.settings.homeLayout)
     : createEmptyHomeLayout();
+  const mobileLayout = offerData?.settings?.mobileLayout
+    ? mergeMobileLayout(offerData.settings.mobileLayout)
+    : createEmptyMobileLayout();
 
   return {
     layout,
+    mobileLayout,
     categories: Array.isArray(catData?.categories) ? catData.categories : [],
     products: Array.isArray(prodData?.products)
       ? prodData.products.filter((p) => p.status !== 'draft')
@@ -108,7 +113,7 @@ export async function generateMetadata() {
   };
 }
 
-function buildStructuredData(layout) {
+function buildStructuredData(layout, products = []) {
   const canonicalRaw = layout.seo?.canonicalUrl?.trim() || '/';
   const homeUrl = canonicalRaw.startsWith('http')
     ? canonicalRaw
@@ -135,6 +140,24 @@ function buildStructuredData(layout) {
     },
   ];
 
+  const prioritized = sortProductsByPriority(
+    products,
+    layout.allProducts?.priorityProductIds || [],
+    layout.allProducts?.priorityKeywords || []
+  ).slice(0, 12);
+  if (prioritized.length > 0) {
+    schemas.push({
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      itemListElement: prioritized.map((p, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        url: `${SITE_URL}/products/${encodeURIComponent(p.slug || p._id || p.id)}`,
+        name: p.name,
+      })),
+    });
+  }
+
   const faqItems = (layout.faq?.items || []).filter(
     (it) => String(it.question || '').trim() && String(it.answer || '').trim()
   );
@@ -158,7 +181,7 @@ function buildStructuredData(layout) {
 
 export default async function HomePage() {
   const data = await fetchHomepageData();
-  const structuredData = buildStructuredData(data.layout);
+  const structuredData = buildStructuredData(data.layout, data.products);
 
   return (
     <>
@@ -171,6 +194,7 @@ export default async function HomePage() {
       <Navbar />
       <HomePageClient
         initialLayout={data.layout}
+        initialMobileLayout={data.mobileLayout}
         initialCategories={data.categories}
         initialProducts={data.products}
         initialReviews={data.reviews}

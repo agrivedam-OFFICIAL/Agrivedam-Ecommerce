@@ -7,11 +7,10 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import {
   Home,
-  ShoppingBag,
-  Heart,
+  LayoutGrid,
+  Search,
   ShoppingCart,
   User,
-  ShieldCheck,
   PackageCheck,
   LogOut,
   X,
@@ -36,6 +35,18 @@ export default function MobileBottomNav() {
 
   const isCustomer = user && user.role !== 'admin';
 
+  const handleSearchFocus = () => {
+    if (typeof window !== 'undefined') {
+      const input = document.getElementById('mobile-header-search-input');
+      if (input) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        setTimeout(() => input.focus(), 200);
+        return;
+      }
+      window.location.href = '/products';
+    }
+  };
+
   const navTabs = [
     {
       title: 'Home',
@@ -44,17 +55,17 @@ export default function MobileBottomNav() {
       exact: true
     },
     {
-      title: 'Store',
-      url: '/products',
-      icon: ShoppingBag,
-      exact: true
+      title: 'Categories',
+      url: '/categories',
+      icon: LayoutGrid,
+      exact: false
     },
     {
-      title: 'Wishlist',
-      url: '/wishlist',
-      icon: Heart,
-      badge: wishlist.length,
-      exact: true
+      title: 'Search',
+      ariaLabel: 'Search products',
+      action: handleSearchFocus,
+      icon: Search,
+      exact: false
     },
     {
       title: 'Cart',
@@ -64,7 +75,7 @@ export default function MobileBottomNav() {
       exact: true
     },
     {
-      title: isCustomer ? 'Account' : '',
+      title: 'Account',
       ariaLabel: isCustomer ? 'Account' : 'Login / Sign Up',
       url: isCustomer ? '/profile' : null,
       action: isCustomer ? null : () => {
@@ -170,16 +181,18 @@ export default function MobileBottomNav() {
         </div>
       )}
 
-      <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-white/95 backdrop-blur-xl border-t border-[#dfcbba] shadow-[0_-4px_25px_rgba(0,0,0,0.08)] px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] transition-all">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-white/95 dark:bg-[#0C1410]/95 backdrop-blur-xl border-t border-[#dfcbba] dark:border-[#EEDCCD]/15 shadow-[0_-4px_25px_rgba(0,0,0,0.08)] px-1 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))] min-h-[64px] transition-all">
         <div className="flex items-center justify-around max-w-md mx-auto">
           {navTabs.map((tab) => {
             const isActive = tab.isAccount
               ? (accountMenuOpen || pathname === '/profile' || pathname === '/orders')
-              : (tab.exact ? pathname === tab.url : pathname.startsWith(tab.url) && tab.url !== '/');
+              : tab.url
+              ? (tab.exact ? pathname === tab.url : pathname.startsWith(tab.url) && tab.url !== '/')
+              : false;
             const Icon = tab.icon;
 
             const content = (
-              <div className={`relative flex flex-col items-center justify-center py-1 px-3 rounded-2xl transition-all active:scale-90 select-none ${
+              <div className={`relative flex flex-col items-center justify-center min-w-[52px] min-h-[48px] py-1 px-2 rounded-2xl transition-all active:scale-90 select-none ${
                 isActive
                   ? 'text-[#01422e] font-bold'
                   : 'text-gray-500 hover:text-[#01422e]'

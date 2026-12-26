@@ -1,4 +1,30 @@
-export const DEFAULT_MOBILE_SECTION_ORDER = ['hero', 'welcome', 'categories', 'products'];
+export const DEFAULT_MOBILE_SECTION_ORDER = [
+  'categories',
+  'hero',
+  'trust',
+  'featured',
+  'newArrivals',
+  'gheeBanner',
+  'attaRange',
+  'allProducts',
+  'knowYourFarmer',
+  'reviews',
+  'faq',
+];
+
+export const MOBILE_SECTION_META = {
+  categories: { label: '04. Category Navigation', tag: 'Nav', spec: '5 rounded rectangular tiles (400 × 300 px)' },
+  hero: { label: '05. Hero Banner Carousel', tag: 'H1', spec: 'Mobile carousel (1200 × 420 px)' },
+  trust: { label: '06. Trust Strip', tag: 'Text', spec: '4 compact icons (128 × 128 px)' },
+  featured: { label: '07. Featured Products', tag: 'H2 + H3', spec: '3 priority products (1200 × 1200 px)' },
+  newArrivals: { label: '08. New Arrivals', tag: 'H2 + H3', spec: 'Horizontal scrollable product cards' },
+  gheeBanner: { label: '09. Ghee Promotional Banner', tag: 'H2', spec: 'Dedicated mobile banner (1080 × 810 px)' },
+  attaRange: { label: '10. Speciality Atta Range', tag: 'H2 + H3', spec: '2 promotional cards (800 × 600 px)' },
+  allProducts: { label: '11. All Products', tag: 'H2 + H3', spec: 'Responsive grid with priority sorting' },
+  knowYourFarmer: { label: '12. Know Your Farmer', tag: 'H2', spec: 'Image & sourcing CTA (1080 × 810 px)' },
+  reviews: { label: '13. Customer Reviews', tag: 'H2', spec: 'Swipeable video & review carousel' },
+  faq: { label: '14. FAQs', tag: 'H2 + H3', spec: 'Expandable accordion' },
+};
 
 export const HEADING_FONT_OPTIONS = [
   { label: 'Merriweather', value: 'Merriweather', stack: '"Merriweather", Georgia, Cambria, serif' },
@@ -19,30 +45,44 @@ export function resolveFontStack(name, fallback = 'Source Sans 3') {
   return match ? match.stack : 'system-ui, -apple-system, sans-serif';
 }
 
+function emptyCrop() {
+  return { posX: 50, posY: 50, zoom: 1 };
+}
+
 export function createEmptyMobileLayout() {
   return {
     sectionOrder: [...DEFAULT_MOBILE_SECTION_ORDER],
     visibility: {
       announcement: true,
       navbar: true,
+      deliveryBar: true,
       search: true,
-      hero: true,
-      welcome: true,
       categories: true,
-      products: true,
+      hero: true,
+      trust: true,
+      featured: true,
+      newArrivals: true,
+      gheeBanner: true,
+      attaRange: true,
+      allProducts: true,
+      knowYourFarmer: true,
+      reviews: true,
+      faq: true,
     },
     theme: {
-      pageBg: '#FDFBF9',
+      pageBg: '#FFFFFF',
       surfaceBg: '#FFFFFF',
       accentColor: '#01422E',
-      ctaBg: '#ECAC10',
-      ctaText: '#01422E',
+      brandCream: '#EEDCCD',
+      darkBg: '#0C1410',
+      ctaBg: '#01422E',
+      ctaText: '#FFFFFF',
       headingColor: '#01422E',
       bodyColor: '#374151',
       headingFont: 'Merriweather',
       bodyFont: 'Source Sans 3',
-      sectionSpacing: 18,
-      cardRadius: 14,
+      sectionSpacing: 22,
+      cardRadius: 12,
     },
     announcement: {
       text: '',
@@ -60,8 +100,20 @@ export function createEmptyMobileLayout() {
       useCustomMenu: false,
       menuItems: [],
     },
+    deliveryBar: {
+      deliveryText: '',
+      prefixText: '',
+      bgColor: '#EEF3EC',
+      textColor: '#01422E',
+    },
     search: {
       placeholder: '',
+      showVoiceSearch: true,
+    },
+    categories: {
+      heading: '',
+      itemsPerRow: 5,
+      customItems: [],
     },
     hero: {
       desktopImageUrl: '',
@@ -73,11 +125,90 @@ export function createEmptyMobileLayout() {
       ctaText: '',
       ctaLink: '',
       overlayOpacity: 0.35,
-      cropConfig: {
-        posX: 50,
-        posY: 50,
-        zoom: 1,
-      },
+      cropConfig: emptyCrop(),
+      slides: [
+        {
+          id: 'mhero_1',
+          mobileImageUrl: '',
+          imageAlt: '',
+          badge: '',
+          heading: '',
+          description: '',
+          ctaText: '',
+          ctaLink: '',
+          overlayOpacity: 0.35,
+          cropConfig: emptyCrop(),
+        },
+      ],
+    },
+    trust: {
+      bgColor: '#F6F4EF',
+      items: [
+        { id: 'mtrust_1', iconUrl: '', iconAlt: '', text: '' },
+        { id: 'mtrust_2', iconUrl: '', iconAlt: '', text: '' },
+        { id: 'mtrust_3', iconUrl: '', iconAlt: '', text: '' },
+        { id: 'mtrust_4', iconUrl: '', iconAlt: '', text: '' },
+      ],
+    },
+    featured: {
+      heading: '',
+      subtitle: '',
+      viewAllText: '',
+      viewAllLink: '/products',
+      selectedProductIds: [],
+    },
+    newArrivals: {
+      heading: '',
+      subtitle: '',
+      viewAllText: '',
+      viewAllLink: '/products?section=new_arrival',
+      selectedProductIds: [],
+      maxItems: 8,
+    },
+    gheeBanner: {
+      mobileImageUrl: '',
+      imageAlt: '',
+      badge: '',
+      heading: '',
+      description: '',
+      ctaText: '',
+      ctaLink: '',
+      cropConfig: emptyCrop(),
+    },
+    attaRange: {
+      heading: '',
+      subtitle: '',
+      cards: [
+        { id: 'matta_1', mobileImageUrl: '', imageAlt: '', title: '', description: '', ctaText: '', ctaLink: '', cropConfig: emptyCrop() },
+        { id: 'matta_2', mobileImageUrl: '', imageAlt: '', title: '', description: '', ctaText: '', ctaLink: '', cropConfig: emptyCrop() },
+      ],
+    },
+    products: {
+      heading: '',
+      subtitle: '',
+      viewAllText: '',
+      viewAllLink: '/products',
+      selectedProductIds: [],
+      priorityKeywords: ['a2 bilona cow ghee', 'high protein atta', 'multigrain atta'],
+      maxItems: 12,
+    },
+    knowYourFarmer: {
+      mobileImageUrl: '',
+      imageAlt: '',
+      badge: '',
+      heading: '',
+      description: '',
+      ctaText: '',
+      ctaLink: '/farm-life',
+      cropConfig: emptyCrop(),
+    },
+    reviews: {
+      heading: '',
+      subtitle: '',
+    },
+    faq: {
+      heading: '',
+      items: [],
     },
     welcome: {
       subtitle: '',
@@ -85,18 +216,20 @@ export function createEmptyMobileLayout() {
       description: '',
       badgeBg: '#EEDCCD',
     },
-    categories: {
-      heading: '',
-      itemsPerRow: 5,
-      customItems: [],
-    },
-    products: {
-      heading: '',
-      viewAllText: '',
-      viewAllLink: '/products',
-      selectedProductIds: [],
-      maxItems: 6,
-    },
+  };
+}
+
+function clamp(v, min, max, fb) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fb;
+  return Math.min(max, Math.max(min, n));
+}
+
+function mergeCrop(raw) {
+  return {
+    posX: clamp(raw?.posX, 0, 100, 50),
+    posY: clamp(raw?.posY, 0, 100, 50),
+    zoom: clamp(raw?.zoom, 1, 2, 1),
   };
 }
 
@@ -105,8 +238,9 @@ export function mergeMobileLayout(raw) {
   if (!raw || typeof raw !== 'object') return base;
 
   const incomingOrder = Array.isArray(raw.sectionOrder) ? raw.sectionOrder : [];
+  const mappedOrder = incomingOrder.map((k) => (k === 'products' ? 'allProducts' : k));
   const validOrder = [];
-  for (const key of incomingOrder) {
+  for (const key of mappedOrder) {
     if (DEFAULT_MOBILE_SECTION_ORDER.includes(key) && !validOrder.includes(key)) {
       validOrder.push(key);
     }
@@ -115,89 +249,172 @@ export function mergeMobileLayout(raw) {
     if (!validOrder.includes(key)) validOrder.push(key);
   }
 
-  const rawCrop = raw.hero?.cropConfig || {};
-  const clampNum = (v, min, max, fb) => {
-    const n = Number(v);
-    if (!Number.isFinite(n)) return fb;
-    return Math.min(max, Math.max(min, n));
-  };
+  const vis = { ...base.visibility, ...(raw.visibility || {}) };
+  if (raw.visibility?.products !== undefined && raw.visibility?.allProducts === undefined) {
+    vis.allProducts = raw.visibility.products !== false;
+  }
+
+  const heroSlides =
+    Array.isArray(raw.hero?.slides) && raw.hero.slides.length > 0
+      ? raw.hero.slides.map((s, i) => ({
+          id: s?.id || `mhero_${i + 1}`,
+          mobileImageUrl: s?.mobileImageUrl || '',
+          imageAlt: s?.imageAlt || '',
+          badge: s?.badge || '',
+          heading: s?.heading || '',
+          description: s?.description || '',
+          ctaText: s?.ctaText || '',
+          ctaLink: s?.ctaLink || '',
+          overlayOpacity: clamp(s?.overlayOpacity, 0, 0.85, 0.35),
+          cropConfig: mergeCrop(s?.cropConfig),
+        }))
+      : [
+          {
+            id: 'mhero_1',
+            mobileImageUrl: raw.hero?.mobileImageUrl || '',
+            imageAlt: raw.hero?.imageAlt || '',
+            badge: raw.hero?.badge || '',
+            heading: raw.hero?.heading || '',
+            description: raw.hero?.description || '',
+            ctaText: raw.hero?.ctaText || '',
+            ctaLink: raw.hero?.ctaLink || '',
+            overlayOpacity: clamp(raw.hero?.overlayOpacity, 0, 0.85, 0.35),
+            cropConfig: mergeCrop(raw.hero?.cropConfig),
+          },
+        ];
 
   return {
     sectionOrder: validOrder,
-    visibility: {
-      announcement: raw.visibility?.announcement !== false,
-      navbar: raw.visibility?.navbar !== false,
-      search: raw.visibility?.search !== false,
-      hero: raw.visibility?.hero !== false,
-      welcome: raw.visibility?.welcome !== false,
-      categories: raw.visibility?.categories !== false,
-      products: raw.visibility?.products !== false,
-    },
+    visibility: vis,
     theme: {
       ...base.theme,
       ...(raw.theme || {}),
-      sectionSpacing: clampNum(raw.theme?.sectionSpacing, 0, 48, base.theme.sectionSpacing),
-      cardRadius: clampNum(raw.theme?.cardRadius, 0, 28, base.theme.cardRadius),
+      sectionSpacing: clamp(raw.theme?.sectionSpacing, 12, 40, base.theme.sectionSpacing),
+      cardRadius: clamp(raw.theme?.cardRadius, 6, 22, base.theme.cardRadius),
     },
-    announcement: {
-      ...base.announcement,
-      ...(raw.announcement || {}),
-    },
+    announcement: { ...base.announcement, ...(raw.announcement || {}) },
     navbar: {
       ...base.navbar,
       ...(raw.navbar || {}),
       useCustomMenu: Boolean(raw.navbar?.useCustomMenu),
       menuItems: Array.isArray(raw.navbar?.menuItems)
-        ? raw.navbar.menuItems.map((item, idx) => ({
-            id: item?.id || `menu_${idx + 1}`,
-            title: item?.title || '',
-            url: item?.url || '',
-            visible: item?.visible !== false,
+        ? raw.navbar.menuItems.map((m, i) => ({
+            id: m?.id || `menu_${i + 1}`,
+            title: m?.title || '',
+            url: m?.url || '',
+            visible: m?.visible !== false,
           }))
         : [],
     },
+    deliveryBar: { ...base.deliveryBar, ...(raw.deliveryBar || {}) },
     search: {
-      ...base.search,
-      ...(raw.search || {}),
-    },
-    hero: {
-      ...base.hero,
-      ...(raw.hero || {}),
-      overlayOpacity: clampNum(raw.hero?.overlayOpacity, 0, 0.85, base.hero.overlayOpacity),
-      cropConfig: {
-        posX: clampNum(rawCrop.posX, 0, 100, 50),
-        posY: clampNum(rawCrop.posY, 0, 100, 50),
-        zoom: clampNum(rawCrop.zoom, 1, 2, 1),
-      },
-    },
-    welcome: {
-      ...base.welcome,
-      ...(raw.welcome || {}),
+      placeholder: raw.search?.placeholder || '',
+      showVoiceSearch: raw.search?.showVoiceSearch !== false,
     },
     categories: {
       ...base.categories,
       ...(raw.categories || {}),
-      itemsPerRow: clampNum(raw.categories?.itemsPerRow, 3, 6, 5),
+      itemsPerRow: clamp(raw.categories?.itemsPerRow, 3, 6, 5),
       customItems: Array.isArray(raw.categories?.customItems)
-        ? raw.categories.customItems.map((c, idx) => ({
-            id: c?.id || `mcat_${idx + 1}`,
+        ? raw.categories.customItems.map((c, i) => ({
+            id: c?.id || `mcat_${i + 1}`,
             categoryId: c?.categoryId || '',
             name: c?.name || '',
             imageUrl: c?.imageUrl || '',
+            imageAlt: c?.imageAlt || '',
             link: c?.link || '',
-            order: Number.isFinite(Number(c?.order)) ? Number(c.order) : idx,
+            order: Number.isFinite(Number(c?.order)) ? Number(c.order) : i,
             visible: c?.visible !== false,
           }))
         : [],
+    },
+    hero: {
+      ...base.hero,
+      ...(raw.hero || {}),
+      overlayOpacity: clamp(raw.hero?.overlayOpacity, 0, 0.85, 0.35),
+      cropConfig: mergeCrop(raw.hero?.cropConfig),
+      slides: heroSlides,
+    },
+    trust: {
+      ...base.trust,
+      ...(raw.trust || {}),
+      items:
+        Array.isArray(raw.trust?.items) && raw.trust.items.length > 0
+          ? raw.trust.items.map((it, i) => ({
+              id: it?.id || `mtrust_${i + 1}`,
+              iconUrl: it?.iconUrl || '',
+              iconAlt: it?.iconAlt || '',
+              text: it?.text || '',
+            }))
+          : base.trust.items,
+    },
+    featured: {
+      ...base.featured,
+      ...(raw.featured || {}),
+      selectedProductIds: Array.isArray(raw.featured?.selectedProductIds)
+        ? raw.featured.selectedProductIds.map(String).filter(Boolean)
+        : [],
+    },
+    newArrivals: {
+      ...base.newArrivals,
+      ...(raw.newArrivals || {}),
+      selectedProductIds: Array.isArray(raw.newArrivals?.selectedProductIds)
+        ? raw.newArrivals.selectedProductIds.map(String).filter(Boolean)
+        : [],
+      maxItems: clamp(raw.newArrivals?.maxItems, 2, 16, 8),
+    },
+    gheeBanner: {
+      ...base.gheeBanner,
+      ...(raw.gheeBanner || {}),
+      cropConfig: mergeCrop(raw.gheeBanner?.cropConfig),
+    },
+    attaRange: {
+      ...base.attaRange,
+      ...(raw.attaRange || {}),
+      cards:
+        Array.isArray(raw.attaRange?.cards) && raw.attaRange.cards.length > 0
+          ? raw.attaRange.cards.map((c, i) => ({
+              id: c?.id || `matta_${i + 1}`,
+              mobileImageUrl: c?.mobileImageUrl || '',
+              imageAlt: c?.imageAlt || '',
+              title: c?.title || '',
+              description: c?.description || '',
+              ctaText: c?.ctaText || '',
+              ctaLink: c?.ctaLink || '',
+              cropConfig: mergeCrop(c?.cropConfig),
+            }))
+          : base.attaRange.cards,
     },
     products: {
       ...base.products,
       ...(raw.products || {}),
       selectedProductIds: Array.isArray(raw.products?.selectedProductIds)
-        ? raw.products.selectedProductIds.map((id) => String(id)).filter(Boolean)
+        ? raw.products.selectedProductIds.map(String).filter(Boolean)
         : [],
-      maxItems: clampNum(raw.products?.maxItems, 2, 24, 6),
+      priorityKeywords:
+        Array.isArray(raw.products?.priorityKeywords) && raw.products.priorityKeywords.length > 0
+          ? raw.products.priorityKeywords.map((k) => String(k).trim().toLowerCase()).filter(Boolean)
+          : base.products.priorityKeywords,
+      maxItems: clamp(raw.products?.maxItems, 2, 24, 12),
     },
+    knowYourFarmer: {
+      ...base.knowYourFarmer,
+      ...(raw.knowYourFarmer || {}),
+      cropConfig: mergeCrop(raw.knowYourFarmer?.cropConfig),
+    },
+    reviews: { ...base.reviews, ...(raw.reviews || {}) },
+    faq: {
+      ...base.faq,
+      ...(raw.faq || {}),
+      items: Array.isArray(raw.faq?.items)
+        ? raw.faq.items.map((it, i) => ({
+            id: it?.id || `mfaq_${i + 1}`,
+            question: it?.question || '',
+            answer: it?.answer || '',
+          }))
+        : [],
+    },
+    welcome: { ...base.welcome, ...(raw.welcome || {}) },
   };
 }
 
@@ -215,9 +432,9 @@ export function safeMobileHref(url) {
 }
 
 export function heroCropStyle(cropConfig) {
-  const posX = Number.isFinite(Number(cropConfig?.posX)) ? Number(cropConfig.posX) : 50;
-  const posY = Number.isFinite(Number(cropConfig?.posY)) ? Number(cropConfig.posY) : 50;
-  const zoom = Number.isFinite(Number(cropConfig?.zoom)) ? Math.min(2, Math.max(1, Number(cropConfig.zoom))) : 1;
+  const posX = clamp(cropConfig?.posX, 0, 100, 50);
+  const posY = clamp(cropConfig?.posY, 0, 100, 50);
+  const zoom = clamp(cropConfig?.zoom, 1, 2, 1);
   return {
     objectPosition: `${posX}% ${posY}%`,
     transform: zoom > 1 ? `scale(${zoom})` : undefined,

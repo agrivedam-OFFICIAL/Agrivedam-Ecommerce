@@ -1,9 +1,18 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Image as ImageIcon } from 'lucide-react';
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Image as ImageIcon,
+  Play,
+  Star,
+} from 'lucide-react';
 import ProductCard from './ProductCard';
+import { sortProductsByPriority } from '../lib/homeLayout';
 import {
   heroCropStyle,
   mergeMobileLayout,
@@ -11,462 +20,942 @@ import {
   safeMobileHref,
 } from '../lib/mobileLayout';
 
+function SmartLink({ href, className, style, children }) {
+  const safe = safeMobileHref(href);
+  if (!safe) return null;
+  if (safe.startsWith('/') || safe.startsWith('#')) {
+    return (
+      <Link href={safe} className={className} style={style}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <a href={safe} target="_blank" rel="noopener noreferrer" className={className} style={style}>
+      {children}
+    </a>
+  );
+}
+
+function EmptySlot({ className = '', iconCls = 'w-5 h-5', label = '' }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`mobile-empty-slot flex flex-col items-center justify-center gap-1 border border-dashed border-[#01422E]/25 bg-[#EEDCCD]/35 text-[#01422E]/35 ${className}`}
+    >
+      <ImageIcon className={iconCls} strokeWidth={1.5} />
+      {label && <span className="text-[9.5px] font-medium">{label}</span>}
+    </div>
+  );
+}
+
+function MobileSectionHeader({ id, heading, subtitle, viewAllText, viewAllHref, accentColor, headingColor, bodyColor, headingFont, bodyFont, isPreview }) {
+  if (!heading && !subtitle && !viewAllText) return null;
+  return (
+    <div className="flex items-start justify-between gap-2 mb-3">
+      <div className="min-w-0 space-y-0.5">
+        {heading && (
+          <div className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="w-1 h-5 rounded-full flex-shrink-0"
+              style={{ backgroundColor: accentColor || '#01422E' }}
+            />
+            <h2
+              id={id}
+              className="font-bold text-[1.15rem] sm:text-[1.3rem] leading-tight tracking-tight"
+              style={{ fontFamily: headingFont, color: headingColor || '#01422E' }}
+            >
+              {heading}
+            </h2>
+          </div>
+        )}
+        {subtitle && (
+          <p
+            className="text-[12.5px] leading-snug pl-3"
+            style={{ fontFamily: bodyFont, color: bodyColor || '#4B5563' }}
+          >
+            {subtitle}
+          </p>
+        )}
+      </div>
+
+      {viewAllText && viewAllHref && (
+        isPreview ? (
+          <span
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[#01422E]/30 text-[10.5px] font-bold whitespace-nowrap flex-shrink-0"
+            style={{ color: accentColor || '#01422E' }}
+          >
+            <span>{viewAllText}</span>
+            <ArrowRight className="w-3 h-3" />
+          </span>
+        ) : (
+          <SmartLink
+            href={viewAllHref}
+            className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[34px] rounded-full border border-[#01422E]/30 text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 active:scale-95 transition"
+            style={{ color: accentColor || '#01422E' }}
+          >
+            <span>{viewAllText}</span>
+            <ArrowRight className="w-3 h-3" />
+          </SmartLink>
+        )
+      )}
+    </div>
+  );
+}
+
+function PreviewMiniCard({ product, radiusPx, surfaceBg, headingFont, bodyFont, headingColor, accentColor }) {
+  const img = product.primaryImage?.url || product.images?.[0] || product.image || '';
+  return (
+    <div
+      className="mobile-card-surface border border-[#01422E]/12 overflow-hidden flex flex-col h-full"
+      style={{ backgroundColor: surfaceBg || '#FFFFFF', borderRadius: `${radiusPx}px` }}
+    >
+      <div className="aspect-square bg-[#EEDCCD]/30 overflow-hidden flex items-center justify-center">
+        {img ? (
+          <img src={img} alt={product.name || ''} className="w-full h-full object-cover" />
+        ) : (
+          <ImageIcon className="w-5 h-5 text-stone-400" />
+        )}
+      </div>
+      <div className="p-2 space-y-1 flex-1 flex flex-col justify-between">
+        <h3
+          className="text-[11px] font-bold leading-snug line-clamp-2"
+          style={{ fontFamily: headingFont, color: headingColor || '#01422E' }}
+        >
+          {product.name}
+        </h3>
+        <div className="space-y-1">
+          <p className="text-xs font-bold" style={{ fontFamily: bodyFont, color: accentColor || '#01422E' }}>
+            ₹{product.price}
+          </p>
+          <span
+            className="block w-full py-1 rounded-lg text-center text-[10px] font-bold text-white"
+            style={{ backgroundColor: accentColor || '#01422E' }}
+          >
+            Add to Cart
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function MobileHomeSections({
   layout: rawLayout,
-  heroSlide = null,
-  sectionHeadings = {},
+  heroSlides: fallbackHeroSlides = [],
   categories = [],
   products = [],
-  allCategoryTitle = '',
-  selectedCategory = '',
-  onSelectCategory = null,
+  reviews = [],
+  videoReviews = [],
   isPreview = false,
 }) {
-  const layout = mergeMobileLayout(rawLayout);
-  const { theme, visibility, sectionOrder, hero, welcome, categories: catCfg, products: prodCfg } = layout;
+  const layout = useMemo(() => mergeMobileLayout(rawLayout), [rawLayout]);
+  const { theme, visibility, sectionOrder } = layout;
 
   const headingFont = resolveFontStack(theme.headingFont, 'Merriweather');
   const bodyFont = resolveFontStack(theme.bodyFont, 'Source Sans 3');
-  const spacingPx = Number(theme.sectionSpacing ?? 18);
-  const radiusPx = Number(theme.cardRadius ?? 14);
+  const accentColor = theme.accentColor || '#01422E';
+  const headingColor = theme.headingColor || '#01422E';
+  const bodyColor = theme.bodyColor || '#374151';
+  const surfaceBg = theme.surfaceBg || '#FFFFFF';
+  const radiusPx = Number(theme.cardRadius ?? 12);
+  const spacingPx = Number(theme.sectionSpacing ?? 22);
 
-  // Hero resolution: Admin mobileLayout overrides > Active HeroSlide from /api/hero (zero hardcoded copy/images)
-  const heroBgUrl =
-    String(hero.mobileImageUrl || '').trim() ||
-    String(heroSlide?.mobileMediaUrl || '').trim() ||
-    String(heroSlide?.mediaUrl || '').trim();
-  const isHeroVideo =
-    !hero.mobileImageUrl &&
-    ((heroSlide?.mobileMediaUrl && heroSlide?.mobileMediaType === 'video') ||
-      (!heroSlide?.mobileMediaUrl && heroSlide?.mediaType === 'video'));
-  const heroBadge = String(hero.badge || '').trim() || String(heroSlide?.subheading || '').trim();
-  const heroHeading = String(hero.heading || '').trim() || String(heroSlide?.heading || '').trim();
-  const heroDesc = String(hero.description || '').trim() || String(heroSlide?.description || '').trim();
-  const heroCtaText = String(hero.ctaText || '').trim() || String(heroSlide?.buttonText || '').trim();
-  const heroCtaLink = safeMobileHref(String(hero.ctaLink || '').trim() || String(heroSlide?.buttonLink || '').trim());
-  const overlayAlpha = Number.isFinite(Number(hero.overlayOpacity)) ? Number(hero.overlayOpacity) : 0.35;
+  // Hero slides: Mobile-configured slides > fallback /api/hero slides (zero hardcoded copy/images)
+  const slides = useMemo(() => {
+    const custom = Array.isArray(layout.hero?.slides) ? layout.hero.slides : [];
+    const hasCustom = custom.some((s) => s.mobileImageUrl || s.heading || s.description || s.badge);
+    if (hasCustom) return custom;
+    if (Array.isArray(fallbackHeroSlides) && fallbackHeroSlides.length > 0) {
+      return fallbackHeroSlides.map((s, idx) => ({
+        id: String(s._id || s.slideNumber || idx),
+        mobileImageUrl: s.mobileMediaUrl || s.mediaUrl || '',
+        imageAlt: s.heading || '',
+        badge: s.subheading || '',
+        heading: s.heading || '',
+        description: s.description || '',
+        ctaText: s.buttonText || '',
+        ctaLink: s.buttonLink || '',
+        overlayOpacity: 0.35,
+        cropConfig: { posX: 50, posY: 50, zoom: 1 },
+      }));
+    }
+    return custom;
+  }, [layout.hero?.slides, fallbackHeroSlides]);
 
-  // Welcome resolution: Admin mobileLayout overrides > OfferSettings homeIntro* (zero hardcoded copy)
-  const welcomeSubtitle = String(welcome.subtitle || '').trim() || String(sectionHeadings.homeIntroTag || '').trim();
-  const welcomeHeading = String(welcome.heading || '').trim() || String(sectionHeadings.homeIntroTitle || '').trim();
-  const welcomeDesc = String(welcome.description || '').trim() || String(sectionHeadings.homeIntroSubtitle || '').trim();
+  const [slideIdx, setSlideIdx] = useState(0);
+  const safeSlideIdx = slides.length > 0 ? slideIdx % slides.length : 0;
 
-  // Categories resolution: Custom mobile category items > Active /api/categories sorted by order
-  const activeMobileCategories =
-    Array.isArray(catCfg.customItems) && catCfg.customItems.length > 0
-      ? catCfg.customItems
-          .filter((c) => c && c.visible !== false)
-          .slice()
-          .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
-          .map((c, idx) => ({
-            id: c.id || c.categoryId || `mcat_${idx}`,
-            name: c.name || '',
-            imageUrl: c.imageUrl || '',
-            link: safeMobileHref(c.link),
-          }))
-      : (Array.isArray(categories) ? categories : [])
-          .filter((c) => c && c.isActive !== false)
-          .slice()
-          .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
-          .map((c, idx) => ({
-            id: String(c._id || c.id || c.name || idx),
-            name: c.name || '',
-            imageUrl: c.image || '',
-            link: '',
-          }));
+  useEffect(() => {
+    if (isPreview || slides.length <= 1) return;
+    const t = setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % slides.length);
+    }, 5000);
+    return () => clearInterval(t);
+  }, [slides.length, isPreview]);
 
-  const categoriesHeading =
-    String(catCfg.heading || '').trim() || String(sectionHeadings.categoriesTitle || '').trim();
-  const itemsPerRow = Math.min(6, Math.max(3, Number(catCfg.itemsPerRow || 5)));
+  // Reviews carousel
+  const [revIdx, setRevIdx] = useState(0);
 
-  // Products resolution: Selected & ordered IDs > Passed catalog list
-  const maxProducts = Math.min(24, Math.max(2, Number(prodCfg.maxItems || 6)));
-  const productMap = new Map(
-    (Array.isArray(products) ? products : []).map((p) => [String(p._id || p.id), p])
-  );
-  const selectedIds = Array.isArray(prodCfg.selectedProductIds) ? prodCfg.selectedProductIds : [];
-  const curatedProducts =
-    selectedIds.length > 0
-      ? selectedIds.map((id) => productMap.get(String(id))).filter(Boolean)
-      : Array.isArray(products)
-      ? products
-      : [];
-  const visibleProducts = curatedProducts.slice(0, maxProducts);
-
-  const isFilteredByCat =
-    selectedCategory &&
-    selectedCategory.toLowerCase() !== 'all products' &&
-    selectedCategory.toLowerCase() !== String(allCategoryTitle || '').toLowerCase();
-
-  const productsHeading = isFilteredByCat
-    ? selectedCategory
-    : String(prodCfg.heading || '').trim() || String(allCategoryTitle || '').trim();
-  const viewAllText = String(prodCfg.viewAllText || '').trim();
-  const viewAllHref = safeMobileHref(
-    isFilteredByCat
-      ? `/products?category=${encodeURIComponent(selectedCategory)}`
-      : prodCfg.viewAllLink || '/products'
+  // Priority-sorted product pool (default: A2 Bilona Cow Ghee -> High Protein Atta -> Multigrain Atta -> remaining)
+  const prioritizedPool = useMemo(
+    () =>
+      sortProductsByPriority(
+        products,
+        layout.products.selectedProductIds,
+        layout.products.priorityKeywords
+      ),
+    [products, layout.products.selectedProductIds, layout.products.priorityKeywords]
   );
 
-  const gridColsStyle = {
-    gridTemplateColumns: `repeat(${itemsPerRow}, minmax(0, 1fr))`,
-  };
+  const productById = useMemo(
+    () => new Map((products || []).map((p) => [String(p._id || p.id), p])),
+    [products]
+  );
+
+  // Featured products (3 priority items by default)
+  const featuredProducts = useMemo(() => {
+    const sel = layout.featured.selectedProductIds || [];
+    if (sel.length > 0) {
+      return sel.map((id) => productById.get(String(id))).filter(Boolean).slice(0, 3);
+    }
+    return prioritizedPool.slice(0, 3);
+  }, [layout.featured.selectedProductIds, productById, prioritizedPool]);
+
+  // New arrivals (horizontal scroll)
+  const newArrivalProducts = useMemo(() => {
+    const sel = layout.newArrivals.selectedProductIds || [];
+    if (sel.length > 0) {
+      return sel.map((id) => productById.get(String(id))).filter(Boolean);
+    }
+    const tagged = (products || []).filter(
+      (p) => p.section === 'new_arrival' || p.section === 'new' || p.section === 'both' || p.isNewArrival
+    );
+    return (tagged.length > 0 ? tagged : [...(products || [])].reverse()).slice(
+      0,
+      Number(layout.newArrivals.maxItems || 8)
+    );
+  }, [layout.newArrivals.selectedProductIds, layout.newArrivals.maxItems, productById, products]);
+
+  // Categories list (5 rounded rectangular tiles, horizontal scroll)
+  const displayCategories = useMemo(() => {
+    if (layout.categories.customItems.length > 0) {
+      return layout.categories.customItems
+        .filter((c) => c && c.visible !== false)
+        .slice()
+        .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
+        .map((c, idx) => ({
+          id: c.id || `mcat_${idx}`,
+          name: c.name || '',
+          imageUrl: c.imageUrl || '',
+          imageAlt: c.imageAlt || c.name || '',
+          href: safeMobileHref(c.link) || (c.name ? `/products?category=${encodeURIComponent(c.name)}` : '/products'),
+        }));
+    }
+    return (categories || [])
+      .filter((c) => c && c.isActive !== false)
+      .slice()
+      .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
+      .map((c, idx) => ({
+        id: String(c._id || c.id || idx),
+        name: c.name || '',
+        imageUrl: c.image || '',
+        imageAlt: c.name || '',
+        href: `/products?category=${encodeURIComponent(c.name || '')}`,
+      }));
+  }, [layout.categories.customItems, categories]);
+
+  const allProductsList = useMemo(
+    () => prioritizedPool.slice(0, Number(layout.products.maxItems || 12)),
+    [prioritizedPool, layout.products.maxItems]
+  );
 
   const renderSection = (key) => {
     if (visibility[key] === false) return null;
 
-    if (key === 'hero') {
-      const hasAnyHeroText = heroBadge || heroHeading || heroDesc || (heroCtaText && heroCtaLink);
-      if (!heroBgUrl && !hasAnyHeroText && !isPreview) return null;
-
-      return (
-        <section
-          key="mobile-hero"
-          className="relative w-full aspect-[4/3] overflow-hidden flex items-center justify-center text-center"
-          style={{ backgroundColor: theme.accentColor || '#01422E' }}
-        >
-          {heroBgUrl ? (
-            isHeroVideo ? (
-              <video
-                src={heroBgUrl}
-                autoPlay
-                loop
-                muted
-                playsInline
-                style={heroCropStyle(hero.cropConfig)}
-                className="absolute inset-0 w-full h-full object-cover"
-              />
-            ) : (
-              <img
-                src={heroBgUrl}
-                alt={hero.imageAlt || heroHeading || ''}
-                style={heroCropStyle(hero.cropConfig)}
-                className="absolute inset-0 w-full h-full object-cover"
-              />
-            )
-          ) : isPreview ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-white/30 gap-1 pointer-events-none">
-              <ImageIcon className="w-8 h-8" strokeWidth={1.5} />
-              <span className="text-[10px] font-medium">1080 × 810 px</span>
-            </div>
-          ) : null}
-
-          {/* Subtle contrast overlay */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background: `linear-gradient(180deg, rgba(1,45,32,${overlayAlpha}) 0%, rgba(1,45,32,${Math.min(
-                0.85,
-                overlayAlpha + 0.15
-              )}) 55%, rgba(0,0,0,${Math.min(0.75, overlayAlpha + 0.25)}) 100%)`,
-            }}
-          />
-
-          <div className="relative z-10 px-5 py-6 max-w-sm mx-auto flex flex-col items-center space-y-2.5">
-            {heroBadge && (
-              <span
-                className="inline-block px-3.5 py-1 rounded-full text-[9.5px] font-bold uppercase tracking-[0.14em] shadow-sm"
-                style={{ backgroundColor: theme.ctaBg || '#ECAC10', color: theme.ctaText || '#01422E' }}
-              >
-                {heroBadge}
-              </span>
-            )}
-
-            {heroHeading && (
-              <h1
-                className="font-bold text-[1.6rem] leading-[1.18] tracking-tight text-white drop-shadow-md"
-                style={{ fontFamily: headingFont }}
-              >
-                {heroHeading}
-              </h1>
-            )}
-
-            {heroDesc && (
-              <p
-                className="text-[12.5px] leading-snug text-white/90 drop-shadow-sm max-w-[290px]"
-                style={{ fontFamily: bodyFont }}
-              >
-                {heroDesc}
-              </p>
-            )}
-
-            {heroCtaText && heroCtaLink && (
-              <div className="pt-1">
-                {isPreview ? (
-                  <span
-                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold shadow-lg"
-                    style={{ backgroundColor: theme.ctaBg || '#ECAC10', color: theme.ctaText || '#01422E' }}
-                  >
-                    <span>{heroCtaText}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
-                ) : (
-                  <Link
-                    href={heroCtaLink}
-                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold shadow-lg active:scale-[0.98] transition"
-                    style={{ backgroundColor: theme.ctaBg || '#ECAC10', color: theme.ctaText || '#01422E' }}
-                  >
-                    <span>{heroCtaText}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                )}
-              </div>
-            )}
-          </div>
-        </section>
-      );
-    }
-
-    if (key === 'welcome') {
-      if (!welcomeSubtitle && !welcomeHeading && !welcomeDesc && !isPreview) return null;
-      return (
-        <section
-          key="mobile-welcome"
-          className="px-4 text-center"
-          style={{ paddingTop: `${Math.max(8, spacingPx)}px`, paddingBottom: `${Math.max(4, Math.round(spacingPx * 0.5))}px` }}
-        >
-          <div className="max-w-sm mx-auto space-y-2">
-            {welcomeSubtitle && (
-              <span
-                className="inline-block px-3 py-1 rounded-full text-[9.5px] font-bold uppercase tracking-[0.14em]"
-                style={{
-                  backgroundColor: welcome.badgeBg || '#EEDCCD',
-                  color: theme.headingColor || '#01422E',
-                }}
-              >
-                {welcomeSubtitle}
-              </span>
-            )}
-            {welcomeHeading && (
-              <h2
-                className="font-bold text-[1.2rem] leading-snug tracking-tight"
-                style={{ fontFamily: headingFont, color: theme.headingColor || '#01422E' }}
-              >
-                {welcomeHeading}
-              </h2>
-            )}
-            {welcomeDesc && (
-              <p
-                className="text-xs leading-relaxed"
-                style={{ fontFamily: bodyFont, color: theme.bodyColor || '#374151' }}
-              >
-                {welcomeDesc}
-              </p>
-            )}
-            {!welcomeSubtitle && !welcomeHeading && !welcomeDesc && isPreview && (
-              <div className="py-3 border border-dashed border-stone-300 rounded-xl text-[10px] text-stone-400">
-                Welcome Section
-              </div>
-            )}
-          </div>
-        </section>
-      );
-    }
-
+    // 04. CATEGORY NAVIGATION (5 rounded rectangular tiles, horizontal scroll)
     if (key === 'categories') {
-      if (activeMobileCategories.length === 0 && !isPreview) return null;
+      if (displayCategories.length === 0 && !isPreview) return null;
       return (
-        <section
-          key="mobile-categories"
-          className="px-3.5"
-          style={{ paddingTop: `${Math.max(8, Math.round(spacingPx * 0.75))}px`, paddingBottom: `${Math.max(4, Math.round(spacingPx * 0.5))}px` }}
+        <nav
+          key="m-categories"
+          aria-label="Product categories"
+          className="px-3"
+          style={{ paddingTop: '10px', paddingBottom: '6px' }}
         >
-          {categoriesHeading && (
-            <h2
-              className="font-bold text-[1.05rem] leading-tight mb-3"
-              style={{ fontFamily: headingFont, color: theme.headingColor || '#01422E' }}
-            >
-              {categoriesHeading}
-            </h2>
-          )}
-
-          {activeMobileCategories.length === 0 ? (
-            <div className="py-4 border border-dashed border-stone-300 rounded-xl text-center text-[10px] text-stone-400">
-              Shop by Category ({itemsPerRow} per row)
-            </div>
-          ) : (
-            <div className="grid gap-x-2 gap-y-3" style={gridColsStyle}>
-              {activeMobileCategories.map((cat) => {
-                const isSelected =
-                  !cat.link &&
-                  selectedCategory &&
-                  cat.name &&
-                  selectedCategory.toLowerCase() === cat.name.toLowerCase();
-
-                const inner = (
-                  <>
-                    <div
-                      className={`w-full aspect-square rounded-full overflow-hidden flex items-center justify-center border transition ${
-                        isSelected ? 'ring-2 ring-offset-1' : ''
-                      }`}
-                      style={{
-                        backgroundColor: theme.surfaceBg || '#FFFFFF',
-                        borderColor: isSelected ? theme.accentColor || '#01422E' : 'rgba(1,66,46,0.14)',
-                        ['--tw-ring-color']: theme.accentColor || '#01422E',
-                      }}
-                    >
-                      {cat.imageUrl ? (
-                        <img
-                          src={cat.imageUrl}
-                          alt={cat.name || ''}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <ImageIcon className="w-4 h-4 text-stone-300" strokeWidth={1.5} />
-                      )}
-                    </div>
-                    {cat.name && (
-                      <span
-                        className="mt-1.5 text-[10.5px] font-semibold leading-tight text-center line-clamp-1 w-full"
-                        style={{
-                          fontFamily: bodyFont,
-                          color: isSelected ? theme.accentColor || '#01422E' : theme.bodyColor || '#1F2937',
-                        }}
-                      >
-                        {cat.name}
-                      </span>
-                    )}
-                  </>
-                );
-
-                if (cat.link && !isPreview) {
-                  return (
-                    <Link
-                      key={cat.id}
-                      href={cat.link}
-                      className="flex flex-col items-center text-center focus:outline-none"
-                    >
-                      {inner}
-                    </Link>
-                  );
-                }
-
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => {
-                      if (!isPreview && onSelectCategory && cat.name) {
-                        onSelectCategory(isSelected ? 'All Products' : cat.name);
-                      }
-                    }}
-                    className="flex flex-col items-center text-center cursor-pointer focus:outline-none"
-                  >
-                    {inner}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      );
-    }
-
-    if (key === 'products') {
-      if (visibleProducts.length === 0 && !isPreview) return null;
-      return (
-        <section
-          key="mobile-products"
-          className="px-3.5"
-          style={{ paddingTop: `${Math.max(8, Math.round(spacingPx * 0.75))}px`, paddingBottom: `${Math.max(12, spacingPx)}px` }}
-        >
-          {(productsHeading || (viewAllText && viewAllHref)) && (
-            <div className="flex items-center justify-between gap-2 mb-3">
-              {productsHeading ? (
-                <h2
-                  className="font-bold text-[1.05rem] leading-tight truncate"
-                  style={{ fontFamily: headingFont, color: theme.headingColor || '#01422E' }}
-                >
-                  {productsHeading}
-                </h2>
-              ) : (
-                <span />
-              )}
-
-              {viewAllText && viewAllHref &&
-                (isPreview ? (
-                  <span
-                    className="inline-flex items-center gap-1 text-[11px] font-bold flex-shrink-0"
-                    style={{ color: theme.accentColor || '#01422E' }}
-                  >
-                    <span>{viewAllText}</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </span>
-                ) : (
-                  <Link
-                    href={viewAllHref}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold flex-shrink-0"
-                    style={{ color: theme.accentColor || '#01422E' }}
-                  >
-                    <span>{viewAllText}</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </Link>
-                ))}
-            </div>
-          )}
-
-          {visibleProducts.length === 0 ? (
-            <div className="grid grid-cols-2 gap-3">
-              {[0, 1].map((slot) => (
-                <div
-                  key={slot}
-                  className="aspect-square border border-dashed border-stone-300 flex items-center justify-center text-stone-300"
-                  style={{ borderRadius: `${radiusPx}px` }}
-                >
-                  <ImageIcon className="w-6 h-6" strokeWidth={1.5} />
-                </div>
+          {displayCategories.length === 0 ? (
+            <div className="grid grid-cols-5 gap-2">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <EmptySlot key={i} className="aspect-[4/3] rounded-xl" iconCls="w-4 h-4" />
               ))}
-            </div>
-          ) : isPreview ? (
-            <div className="grid grid-cols-2 gap-3">
-              {visibleProducts.slice(0, 4).map((prod) => {
-                const imgUrl = prod.primaryImage?.url || prod.images?.[0] || prod.image || '';
-                return (
-                  <div
-                    key={prod._id || prod.id}
-                    className="overflow-hidden border border-[#dfcbba]/70 flex flex-col"
-                    style={{
-                      backgroundColor: theme.surfaceBg || '#FFFFFF',
-                      borderRadius: `${radiusPx}px`,
-                    }}
-                  >
-                    <div className="aspect-square bg-[#ece8e0] overflow-hidden flex items-center justify-center">
-                      {imgUrl ? (
-                        <img src={imgUrl} alt={prod.name || ''} className="w-full h-full object-cover" />
-                      ) : (
-                        <ImageIcon className="w-5 h-5 text-stone-400" />
-                      )}
-                    </div>
-                    <div className="p-2 space-y-0.5">
-                      <p
-                        className="text-[11px] font-bold line-clamp-1"
-                        style={{ fontFamily: headingFont, color: theme.headingColor || '#01422E' }}
-                      >
-                        {prod.name}
-                      </p>
-                      <p
-                        className="text-[11px] font-bold"
-                        style={{ fontFamily: bodyFont, color: theme.accentColor || '#01422E' }}
-                      >
-                        ₹{prod.price}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
             </div>
           ) : (
             <div
-              className="grid grid-cols-2 gap-3 mobile-products-grid"
-              style={{ ['--mobile-card-radius']: `${radiusPx}px` }}
+              className="flex items-start gap-2.5 overflow-x-auto scrollbar-none pb-1 snap-x"
+              style={{ scrollbarWidth: 'none' }}
             >
-              {visibleProducts.map((product) => (
-                <div key={`mprod-${product._id || product.id}`} className="flex">
+              {displayCategories.map((cat) => (
+                <Link
+                  key={cat.id}
+                  href={isPreview ? '#' : cat.href}
+                  className="flex-shrink-0 w-[calc((100%-2.5rem)/5)] min-w-[66px] snap-start flex flex-col items-center text-center group focus:outline-none"
+                >
+                  <div
+                    className="mobile-card-surface w-full aspect-[4/3] overflow-hidden border border-[#EEDCCD] bg-white shadow-2xs flex items-center justify-center"
+                    style={{ borderRadius: `${Math.min(12, radiusPx)}px` }}
+                  >
+                    {cat.imageUrl ? (
+                      <img
+                        src={cat.imageUrl}
+                        alt={cat.imageAlt || cat.name}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <ImageIcon className="w-4 h-4 text-[#01422E]/30" strokeWidth={1.5} />
+                    )}
+                  </div>
+                  {cat.name && (
+                    <span
+                      className="mt-1.5 text-[11px] font-bold leading-tight inline-flex items-center gap-0.5 max-w-full"
+                      style={{ fontFamily: bodyFont, color: headingColor }}
+                    >
+                      <span className="truncate">{cat.name}</span>
+                      <ChevronRight className="w-3 h-3 flex-shrink-0 opacity-70" />
+                    </span>
+                  )}
+                </Link>
+              ))}
+            </div>
+          )}
+        </nav>
+      );
+    }
+
+    // 05. HERO BANNER CAROUSEL (1200 × 420 px / rounded corners, single H1)
+    if (key === 'hero') {
+      const slide = slides[safeSlideIdx] || slides[0];
+      if (!slide) return null;
+      const ctaHref = safeMobileHref(slide.ctaLink);
+      const alpha = Number.isFinite(Number(slide.overlayOpacity)) ? Number(slide.overlayOpacity) : 0.35;
+
+      return (
+        <section key="m-hero" className="px-3 pt-1.5" style={{ paddingBottom: '8px' }}>
+          <div
+            className="relative w-full aspect-[16/7.5] min-h-[168px] overflow-hidden shadow-sm"
+            style={{
+              backgroundColor: accentColor,
+              borderRadius: `${radiusPx}px`,
+            }}
+          >
+            {slide.mobileImageUrl ? (
+              <img
+                src={slide.mobileImageUrl}
+                alt={slide.imageAlt || slide.heading || ''}
+                style={heroCropStyle(slide.cropConfig)}
+                fetchPriority="high"
+                decoding="async"
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+            ) : isPreview ? (
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-white/30 gap-1 pointer-events-none">
+                <ImageIcon className="w-7 h-7" strokeWidth={1.5} />
+                <span className="text-[10px]">1200 × 420 px</span>
+              </div>
+            ) : null}
+
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: `linear-gradient(90deg, rgba(1,45,32,${Math.min(0.88, alpha + 0.35)}) 0%, rgba(1,45,32,${alpha}) 58%, rgba(1,45,32,0.08) 100%)`,
+              }}
+            />
+
+            <div className="relative z-10 h-full px-4 py-4 flex flex-col justify-center items-start max-w-[78%] space-y-1.5">
+              {slide.badge && (
+                <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#EEDCCD]">
+                  {slide.badge}
+                </p>
+              )}
+
+              {slide.heading &&
+                (safeSlideIdx === 0 ? (
+                  <h1
+                    className="font-bold text-[1.45rem] sm:text-[1.75rem] leading-[1.16] text-white drop-shadow-sm"
+                    style={{ fontFamily: headingFont }}
+                  >
+                    {slide.heading}
+                  </h1>
+                ) : (
+                  <p
+                    className="font-bold text-[1.45rem] sm:text-[1.75rem] leading-[1.16] text-white drop-shadow-sm"
+                    style={{ fontFamily: headingFont }}
+                  >
+                    {slide.heading}
+                  </p>
+                ))}
+
+              {slide.description && (
+                <p
+                  className="text-[11.5px] leading-snug text-white/92 line-clamp-2"
+                  style={{ fontFamily: bodyFont }}
+                >
+                  {slide.description}
+                </p>
+              )}
+
+              {slide.ctaText && ctaHref && (
+                <div className="pt-1">
+                  {isPreview ? (
+                    <span
+                      className="inline-flex items-center gap-1 px-4 py-1.5 rounded-full text-[11px] font-bold shadow"
+                      style={{ backgroundColor: theme.ctaBg || '#01422E', color: theme.ctaText || '#FFFFFF' }}
+                    >
+                      <span>{slide.ctaText}</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </span>
+                  ) : (
+                    <SmartLink
+                      href={ctaHref}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[36px] rounded-full text-[11.5px] font-bold shadow active:scale-95 transition"
+                      style={{ backgroundColor: theme.ctaBg || '#01422E', color: theme.ctaText || '#FFFFFF' }}
+                    >
+                      <span>{slide.ctaText}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </SmartLink>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {slides.length > 1 && (
+              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-black/30 px-2.5 py-1 rounded-full">
+                {slides.map((s, idx) => (
+                  <button
+                    key={s.id || idx}
+                    type="button"
+                    onClick={() => setSlideIdx(idx)}
+                    aria-label={`Slide ${idx + 1}`}
+                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                      idx === safeSlideIdx ? 'w-4 bg-[#EEDCCD]' : 'w-1.5 bg-white/55'
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      );
+    }
+
+    // 06. TRUST STRIP (4 compact icons with descriptions)
+    if (key === 'trust') {
+      const items = (layout.trust?.items || []).slice(0, 4);
+      const hasAny = items.some((it) => it.iconUrl || it.text);
+      if (!hasAny && !isPreview) return null;
+      return (
+        <section key="m-trust" className="px-3 py-1.5">
+          <div
+            className="mobile-trust-strip grid grid-cols-4 divide-x divide-[#01422E]/12 border border-[#01422E]/10 px-1 py-2.5"
+            style={{
+              backgroundColor: layout.trust?.bgColor || '#F6F4EF',
+              borderRadius: `${radiusPx}px`,
+            }}
+          >
+            {items.map((it, idx) => (
+              <div key={it.id || idx} className="flex flex-col items-center text-center px-1 gap-1">
+                {it.iconUrl ? (
+                  <img
+                    src={it.iconUrl}
+                    alt={it.iconAlt || it.text || ''}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-7 h-7 object-contain"
+                  />
+                ) : (
+                  <EmptySlot className="w-7 h-7 rounded-full" iconCls="w-3.5 h-3.5" />
+                )}
+                {it.text && (
+                  <span
+                    className="text-[9.5px] font-semibold leading-tight line-clamp-2"
+                    style={{ fontFamily: bodyFont, color: headingColor }}
+                  >
+                    {it.text}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
+    // 07. FEATURED PRODUCTS (3 priority products + View All)
+    if (key === 'featured') {
+      if (featuredProducts.length === 0 && !isPreview) return null;
+      return (
+        <section
+          key="m-featured"
+          className="px-3"
+          style={{ paddingTop: `${spacingPx}px` }}
+        >
+          <MobileSectionHeader
+            id="m-featured-heading"
+            heading={layout.featured.heading}
+            subtitle={layout.featured.subtitle}
+            viewAllText={layout.featured.viewAllText}
+            viewAllHref={layout.featured.viewAllLink || '/products'}
+            accentColor={accentColor}
+            headingColor={headingColor}
+            bodyColor={bodyColor}
+            headingFont={headingFont}
+            bodyFont={bodyFont}
+            isPreview={isPreview}
+          />
+          {featuredProducts.length === 0 ? (
+            <div className="grid grid-cols-3 gap-2">
+              {[0, 1, 2].map((i) => <EmptySlot key={i} className="aspect-[3/4] rounded-xl" />)}
+            </div>
+          ) : isPreview ? (
+            <div className="grid grid-cols-3 gap-2">
+              {featuredProducts.map((p) => (
+                <PreviewMiniCard
+                  key={p._id || p.id}
+                  product={p}
+                  radiusPx={radiusPx}
+                  surfaceBg={surfaceBg}
+                  headingFont={headingFont}
+                  bodyFont={bodyFont}
+                  headingColor={headingColor}
+                  accentColor={accentColor}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="mobile-featured-list mobile-products-grid" style={{ ['--mobile-card-radius']: `${radiusPx}px` }}>
+              {featuredProducts.map((product) => (
+                <div key={`mfeat-${product._id || product.id}`} className="flex">
                   <ProductCard product={product} />
                 </div>
+              ))}
+            </div>
+          )}
+        </section>
+      );
+    }
+
+    // 08. NEW ARRIVALS (Horizontally scrollable product cards)
+    if (key === 'newArrivals') {
+      if (newArrivalProducts.length === 0 && !isPreview) return null;
+      return (
+        <section
+          key="m-new-arrivals"
+          className="px-3"
+          style={{ paddingTop: `${spacingPx}px` }}
+        >
+          <MobileSectionHeader
+            id="m-new-heading"
+            heading={layout.newArrivals.heading}
+            subtitle={layout.newArrivals.subtitle}
+            viewAllText={layout.newArrivals.viewAllText}
+            viewAllHref={layout.newArrivals.viewAllLink || '/products?section=new_arrival'}
+            accentColor={accentColor}
+            headingColor={headingColor}
+            bodyColor={bodyColor}
+            headingFont={headingFont}
+            bodyFont={bodyFont}
+            isPreview={isPreview}
+          />
+          {newArrivalProducts.length === 0 ? (
+            <div className="grid grid-cols-2 gap-2">
+              {[0, 1].map((i) => <EmptySlot key={i} className="aspect-[3/4] rounded-xl" />)}
+            </div>
+          ) : isPreview ? (
+            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none" style={{ scrollbarWidth: 'none' }}>
+              {newArrivalProducts.slice(0, 4).map((p) => (
+                <div key={p._id || p.id} className="w-[46%] flex-shrink-0">
+                  <PreviewMiniCard
+                    product={p}
+                    radiusPx={radiusPx}
+                    surfaceBg={surfaceBg}
+                    headingFont={headingFont}
+                    bodyFont={bodyFont}
+                    headingColor={headingColor}
+                    accentColor={accentColor}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div
+              className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1 scrollbar-none mobile-products-grid"
+              style={{ scrollbarWidth: 'none', ['--mobile-card-radius']: `${radiusPx}px` }}
+            >
+              {newArrivalProducts.map((product) => (
+                <div key={`mnew-${product._id || product.id}`} className="w-[46.5%] flex-shrink-0 snap-start flex">
+                  <ProductCard product={product} />
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      );
+    }
+
+    // 09. GHEE PROMOTIONAL BANNER & 12. KNOW YOUR FARMER
+    if (key === 'gheeBanner' || key === 'knowYourFarmer') {
+      const sec = layout[key];
+      if (!sec?.mobileImageUrl && !sec?.heading && !sec?.description && !isPreview) return null;
+      const href = safeMobileHref(sec.ctaLink);
+      return (
+        <section
+          key={`m-${key}`}
+          className="px-3"
+          style={{ paddingTop: `${spacingPx}px` }}
+        >
+          <article
+            className="mobile-card-surface overflow-hidden border border-[#01422E]/12 bg-[#F8F3ED]"
+            style={{ borderRadius: `${radiusPx}px` }}
+          >
+            <div className="relative w-full aspect-[4/3] overflow-hidden bg-[#01422E]/10">
+              {sec.mobileImageUrl ? (
+                <img
+                  src={sec.mobileImageUrl}
+                  alt={sec.imageAlt || sec.heading || ''}
+                  style={heroCropStyle(sec.cropConfig)}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <EmptySlot className="w-full h-full border-0" label="1080 × 810 px" />
+              )}
+            </div>
+            {(sec.badge || sec.heading || sec.description || (sec.ctaText && href)) && (
+              <div className="p-4 space-y-2">
+                {sec.badge && (
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#B8862D]">
+                    {sec.badge}
+                  </p>
+                )}
+                {sec.heading && (
+                  <h2
+                    className="font-bold text-[1.2rem] leading-snug"
+                    style={{ fontFamily: headingFont, color: headingColor }}
+                  >
+                    {sec.heading}
+                  </h2>
+                )}
+                {sec.description && (
+                  <p
+                    className="text-[13.5px] leading-relaxed"
+                    style={{ fontFamily: bodyFont, color: bodyColor }}
+                  >
+                    {sec.description}
+                  </p>
+                )}
+                {sec.ctaText && href && (
+                  <div className="pt-1">
+                    {isPreview ? (
+                      <span
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-[#EEDCCD]"
+                        style={{ backgroundColor: accentColor }}
+                      >
+                        <span>{sec.ctaText}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </span>
+                    ) : (
+                      <SmartLink
+                        href={href}
+                        className="inline-flex items-center gap-1.5 px-5 py-2.5 min-h-[44px] rounded-xl text-xs font-bold text-[#EEDCCD]"
+                        style={{ backgroundColor: accentColor }}
+                      >
+                        <span>{sec.ctaText}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </SmartLink>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </article>
+        </section>
+      );
+    }
+
+    // 10. SPECIALITY ATTA RANGE (Two promotional cards)
+    if (key === 'attaRange') {
+      const cards = layout.attaRange?.cards || [];
+      const hasAny = layout.attaRange?.heading || cards.some((c) => c.mobileImageUrl || c.title || c.description);
+      if (!hasAny && !isPreview) return null;
+      return (
+        <section
+          key="m-atta-range"
+          className="px-3"
+          style={{ paddingTop: `${spacingPx}px` }}
+        >
+          <MobileSectionHeader
+            id="m-atta-heading"
+            heading={layout.attaRange.heading}
+            subtitle={layout.attaRange.subtitle}
+            accentColor={accentColor}
+            headingColor={headingColor}
+            bodyColor={bodyColor}
+            headingFont={headingFont}
+            bodyFont={bodyFont}
+            isPreview={isPreview}
+          />
+          <div className="grid grid-cols-2 gap-2.5">
+            {cards.map((card, idx) => {
+              const href = safeMobileHref(card.ctaLink);
+              return (
+                <article
+                  key={card.id || idx}
+                  className="mobile-card-surface border border-[#01422E]/12 bg-white overflow-hidden flex flex-col"
+                  style={{ borderRadius: `${radiusPx}px` }}
+                >
+                  <div className="aspect-[4/3] bg-[#EEDCCD]/35 overflow-hidden">
+                    {card.mobileImageUrl ? (
+                      <img
+                        src={card.mobileImageUrl}
+                        alt={card.imageAlt || card.title || ''}
+                        style={heroCropStyle(card.cropConfig)}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <EmptySlot className="w-full h-full border-0" label="800×600" />
+                    )}
+                  </div>
+                  <div className="p-2.5 flex-1 flex flex-col justify-between space-y-1.5">
+                    <div className="space-y-1">
+                      {card.title && (
+                        <h3
+                          className="font-bold text-[13.5px] leading-snug"
+                          style={{ fontFamily: headingFont, color: headingColor }}
+                        >
+                          {card.title}
+                        </h3>
+                      )}
+                      {card.description && (
+                        <p
+                          className="text-[11.5px] leading-snug line-clamp-2"
+                          style={{ fontFamily: bodyFont, color: bodyColor }}
+                        >
+                          {card.description}
+                        </p>
+                      )}
+                    </div>
+                    {card.ctaText && href && (
+                      isPreview ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold" style={{ color: accentColor }}>
+                          <span>{card.ctaText}</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </span>
+                      ) : (
+                        <SmartLink
+                          href={href}
+                          className="inline-flex items-center gap-1 min-h-[36px] text-[11.5px] font-bold"
+                          style={{ color: accentColor }}
+                        >
+                          <span>{card.ctaText}</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </SmartLink>
+                      )
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      );
+    }
+
+    // 11. ALL PRODUCTS (Adaptive responsive grid with priority sorting)
+    if (key === 'allProducts') {
+      if (allProductsList.length === 0 && !isPreview) return null;
+      return (
+        <section
+          key="m-all-products"
+          className="px-3"
+          style={{ paddingTop: `${spacingPx}px` }}
+        >
+          <MobileSectionHeader
+            id="m-all-products-heading"
+            heading={layout.products.heading}
+            subtitle={layout.products.subtitle}
+            viewAllText={layout.products.viewAllText}
+            viewAllHref={layout.products.viewAllLink || '/products'}
+            accentColor={accentColor}
+            headingColor={headingColor}
+            bodyColor={bodyColor}
+            headingFont={headingFont}
+            bodyFont={bodyFont}
+            isPreview={isPreview}
+          />
+          {allProductsList.length === 0 ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              {[0, 1].map((i) => <EmptySlot key={i} className="aspect-[3/4] rounded-xl" />)}
+            </div>
+          ) : isPreview ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              {allProductsList.slice(0, 4).map((p) => (
+                <PreviewMiniCard
+                  key={p._id || p.id}
+                  product={p}
+                  radiusPx={radiusPx}
+                  surfaceBg={surfaceBg}
+                  headingFont={headingFont}
+                  bodyFont={bodyFont}
+                  headingColor={headingColor}
+                  accentColor={accentColor}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="mobile-adaptive-grid mobile-products-grid" style={{ ['--mobile-card-radius']: `${radiusPx}px` }}>
+              {allProductsList.map((product) => (
+                <div key={`mall-${product._id || product.id}`} className="flex">
+                  <ProductCard product={product} />
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      );
+    }
+
+    // 13. CUSTOMER REVIEWS (Swipeable video & review carousel)
+    if (key === 'reviews') {
+      const hasReviews = Array.isArray(reviews) && reviews.length > 0;
+      const hasVideos = Array.isArray(videoReviews) && videoReviews.length > 0;
+      if (!hasReviews && !hasVideos && !isPreview) return null;
+      return (
+        <section
+          key="m-reviews"
+          className="px-3"
+          style={{ paddingTop: `${spacingPx}px` }}
+        >
+          <MobileSectionHeader
+            id="m-reviews-heading"
+            heading={layout.reviews.heading}
+            subtitle={layout.reviews.subtitle}
+            accentColor={accentColor}
+            headingColor={headingColor}
+            bodyColor={bodyColor}
+            headingFont={headingFont}
+            bodyFont={bodyFont}
+            isPreview={isPreview}
+          />
+          {hasVideos && (
+            <div className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory pb-3 scrollbar-none" style={{ scrollbarWidth: 'none' }}>
+              {videoReviews.map((vid, idx) => (
+                <div
+                  key={vid._id || idx}
+                  className="w-[180px] flex-shrink-0 snap-start overflow-hidden bg-[#0C1410] relative aspect-[9/14]"
+                  style={{ borderRadius: `${radiusPx}px` }}
+                >
+                  {vid.videoUrl ? (
+                    <video src={vid.videoUrl} poster={vid.thumbnailUrl || undefined} controls preload="none" playsInline className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-white/40"><Play className="w-6 h-6" /></div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {hasReviews ? (
+            <div className="space-y-2.5">
+              <div className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1 scrollbar-none" style={{ scrollbarWidth: 'none' }}>
+                {reviews.slice(revIdx, revIdx + 6).map((rev, idx) => (
+                  <article
+                    key={rev._id || idx}
+                    className="mobile-card-surface w-[84%] flex-shrink-0 snap-start border border-[#01422E]/12 bg-white p-4 space-y-2"
+                    style={{ borderRadius: `${radiusPx}px` }}
+                  >
+                    <div className="flex items-center gap-0.5 text-[#F5B91E]">
+                      {Array.from({ length: Math.min(5, Math.max(1, Number(rev.rating || 5))) }).map((_, i) => (
+                        <Star key={i} className="w-3.5 h-3.5 fill-current" />
+                      ))}
+                    </div>
+                    {(rev.comment || rev.review) && (
+                      <p className="text-[13px] leading-relaxed line-clamp-4" style={{ fontFamily: bodyFont, color: bodyColor }}>
+                        &ldquo;{rev.comment || rev.review}&rdquo;
+                      </p>
+                    )}
+                    <p className="text-xs font-bold" style={{ color: headingColor }}>
+                      {rev.userName || rev.name || ''}
+                    </p>
+                  </article>
+                ))}
+              </div>
+              {reviews.length > 1 && (
+                <div className="flex justify-center gap-2">
+                  <button type="button" onClick={() => setRevIdx((p) => Math.max(0, p - 1))} aria-label="Previous review" className="w-10 h-10 rounded-full border border-[#01422E]/20 flex items-center justify-center"><ChevronLeft className="w-4 h-4" /></button>
+                  <button type="button" onClick={() => setRevIdx((p) => (p + 1 >= reviews.length ? 0 : p + 1))} aria-label="Next review" className="w-10 h-10 rounded-full border border-[#01422E]/20 flex items-center justify-center"><ChevronRight className="w-4 h-4" /></button>
+                </div>
+              )}
+            </div>
+          ) : !hasVideos && isPreview ? (
+            <EmptySlot className="py-6 rounded-xl" label="Reviews & Videos from Feedback Manager" />
+          ) : null}
+        </section>
+      );
+    }
+
+    // 14. FAQs (Expandable accordion)
+    if (key === 'faq') {
+      const items = (layout.faq?.items || []).filter((it) => it.question || it.answer);
+      if (items.length === 0 && !isPreview) return null;
+      return (
+        <section
+          key="m-faq"
+          className="px-3"
+          style={{ paddingTop: `${spacingPx}px`, paddingBottom: `${spacingPx}px` }}
+        >
+          <MobileSectionHeader
+            id="m-faq-heading"
+            heading={layout.faq.heading}
+            accentColor={accentColor}
+            headingColor={headingColor}
+            bodyColor={bodyColor}
+            headingFont={headingFont}
+            bodyFont={bodyFont}
+            isPreview={isPreview}
+          />
+          {items.length === 0 ? (
+            <EmptySlot className="py-5 rounded-xl" label="Add Mobile FAQs in Admin" />
+          ) : (
+            <div className="space-y-2">
+              {items.map((item, idx) => (
+                <details
+                  key={item.id || idx}
+                  className="mobile-card-surface group border border-[#01422E]/14 bg-white overflow-hidden"
+                  style={{ borderRadius: `${radiusPx}px` }}
+                >
+                  <summary className="list-none flex items-center justify-between gap-3 px-3.5 py-3 min-h-[44px] cursor-pointer">
+                    <h3
+                      className="font-bold text-[14px] leading-snug"
+                      style={{ fontFamily: headingFont, color: headingColor }}
+                    >
+                      {item.question}
+                    </h3>
+                    <ChevronDown className="w-4 h-4 flex-shrink-0 transition-transform group-open:rotate-180" />
+                  </summary>
+                  {item.answer && (
+                    <div
+                      className="px-3.5 pb-3 pt-2 text-[13px] leading-relaxed border-t border-[#01422E]/10"
+                      style={{ fontFamily: bodyFont, color: bodyColor }}
+                    >
+                      {item.answer}
+                    </div>
+                  )}
+                </details>
               ))}
             </div>
           )}
@@ -479,9 +968,9 @@ export default function MobileHomeSections({
 
   return (
     <div
-      className="w-full"
+      className="mobile-home-root w-full pb-4"
       style={{
-        backgroundColor: theme.pageBg || '#FDFBF9',
+        backgroundColor: theme.pageBg || '#FFFFFF',
         fontFamily: bodyFont,
       }}
     >

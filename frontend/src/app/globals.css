@@ -829,12 +829,105 @@ html.dark .about-page-root .about-empty-slot,
 }
 
 /* Mobile-only dynamic card radius from Admin Mobile Layout Builder */
-@media (max-width: 639px) {
+@media (max-width: 767px) {
+  .mobile-home-root {
+    overflow-x: clip;
+    max-width: 100vw;
+    font-family: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .mobile-home-root h1,
+  .mobile-home-root h2,
+  .mobile-home-root h3 {
+    font-family: "Merriweather", Georgia, Cambria, serif;
+  }
+  html.dark .mobile-home-root {
+    background-color: #0C1410 !important;
+    color: #EEDCCD !important;
+  }
+  html.dark .mobile-home-root h1,
+  html.dark .mobile-home-root h2,
+  html.dark .mobile-home-root h3 {
+    color: #EEDCCD !important;
+  }
+  html.dark .mobile-home-root .mobile-card-surface {
+    background-color: #14211B !important;
+    border-color: rgba(238, 220, 205, 0.16) !important;
+  }
+  html.dark .mobile-home-root .mobile-trust-strip {
+    background-color: #121D17 !important;
+    border-color: rgba(238, 220, 205, 0.14) !important;
+  }
+  html.dark .mobile-home-root .mobile-empty-slot {
+    background-color: #121E18 !important;
+    border-color: rgba(238, 220, 205, 0.22) !important;
+  }
   .mobile-products-grid > div > div {
-    border-radius: var(--mobile-card-radius, 14px) !important;
+    border-radius: var(--mobile-card-radius, 12px) !important;
   }
   .mobile-products-grid > div > div > a:first-of-type {
-    border-radius: var(--mobile-card-radius, 14px) var(--mobile-card-radius, 14px) 0 0 !important;
+    border-radius: var(--mobile-card-radius, 12px) var(--mobile-card-radius, 12px) 0 0 !important;
+  }
+  /* 320-359px: 2 product cards per row */
+  .mobile-adaptive-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .mobile-featured-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+/* 360-389px: 2 product cards with horizontal swipe for Featured; 2-col grid for All Products */
+@media (min-width: 360px) and (max-width: 389px) {
+  .mobile-featured-list {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 10px;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .mobile-featured-list > * {
+    flex: 0 0 47.5%;
+    scroll-snap-align: start;
+  }
+  .mobile-adaptive-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+/* 390-429px: 2-3 readable cards (3-card compact featured row, 2-col full products) */
+@media (min-width: 390px) and (max-width: 429px) {
+  .mobile-featured-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .mobile-adaptive-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+/* 430-479px: 3 compact product cards */
+@media (min-width: 430px) and (max-width: 479px) {
+  .mobile-featured-list,
+  .mobile-adaptive-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+  }
+}
+/* 480-767px: adaptive 3-column layout for larger phones */
+@media (min-width: 480px) and (max-width: 767px) {
+  .mobile-featured-list,
+  .mobile-adaptive-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
   }
 }
 
