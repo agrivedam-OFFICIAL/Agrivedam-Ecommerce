@@ -1039,7 +1039,7 @@ export default function Navbar() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={mobileLayout.search.placeholder || ''}
+              placeholder={mobileLayout.search.placeholder || 'Search'}
               aria-label="Search products"
               className="w-full pl-2.5 pr-2 py-2.5 text-[13px] bg-transparent rounded-full focus:outline-none text-gray-800 placeholder-gray-500"
               style={{ fontFamily: resolveFontStack(mobileLayout.theme?.bodyFont, 'Source Sans 3') }}

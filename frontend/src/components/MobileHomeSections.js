@@ -197,6 +197,8 @@ export default function MobileHomeSections({
 
   // Reviews carousel
   const [revIdx, setRevIdx] = useState(0);
+  // Track any broken catalogue image URLs so broken icons are never displayed
+  const [brokenCatIds, setBrokenCatIds] = useState({});
 
   // Priority-sorted product pool (default: A2 Bilona Cow Ghee -> High Protein Atta -> Multigrain Atta -> remaining)
   const prioritizedPool = useMemo(
@@ -238,33 +240,23 @@ export default function MobileHomeSections({
     );
   }, [layout.newArrivals.selectedProductIds, layout.newArrivals.maxItems, productById, products]);
 
-  // Categories list (5 rounded rectangular tiles, horizontal scroll)
+  // Catalogue list: STRICTLY from dashboard mobileLayout.categories.customItems (no fallback to existing category pictures)
   const displayCategories = useMemo(() => {
-    if (layout.categories.customItems.length > 0) {
-      return layout.categories.customItems
-        .filter((c) => c && c.visible !== false)
-        .slice()
-        .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
-        .map((c, idx) => ({
-          id: c.id || `mcat_${idx}`,
-          name: c.name || '',
-          imageUrl: c.imageUrl || '',
-          imageAlt: c.imageAlt || c.name || '',
-          href: safeMobileHref(c.link) || (c.name ? `/products?category=${encodeURIComponent(c.name)}` : '/products'),
-        }));
+    if (!Array.isArray(layout.categories.customItems) || layout.categories.customItems.length === 0) {
+      return [];
     }
-    return (categories || [])
-      .filter((c) => c && c.isActive !== false)
+    return layout.categories.customItems
+      .filter((c) => c && c.visible !== false)
       .slice()
       .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
       .map((c, idx) => ({
-        id: String(c._id || c.id || idx),
+        id: c.id || `mcat_${idx}`,
         name: c.name || '',
-        imageUrl: c.image || '',
-        imageAlt: c.name || '',
-        href: `/products?category=${encodeURIComponent(c.name || '')}`,
+        imageUrl: String(c.imageUrl || '').trim(),
+        imageAlt: c.imageAlt || c.name || '',
+        href: safeMobileHref(c.link) || (c.name ? `/products?category=${encodeURIComponent(c.name)}` : '/products'),
       }));
-  }, [layout.categories.customItems, categories]);
+  }, [layout.categories.customItems]);
 
   const allProductsList = useMemo(
     () => prioritizedPool.slice(0, Number(layout.products.maxItems || 12)),
@@ -274,60 +266,82 @@ export default function MobileHomeSections({
   const renderSection = (key) => {
     if (visibility[key] === false) return null;
 
-    // 04. CATEGORY NAVIGATION (5 rounded rectangular tiles, horizontal scroll)
+    // 04. CATALOGUE SECTION (3-column responsive grid, dashboard-uploaded images only, zero broken/placeholder pictures)
     if (key === 'categories') {
       if (displayCategories.length === 0 && !isPreview) return null;
       return (
         <nav
           key="m-categories"
-          aria-label="Product categories"
+          aria-label="Catalogue"
           className="px-3"
-          style={{ paddingTop: '10px', paddingBottom: '6px' }}
+          style={{ paddingTop: '12px', paddingBottom: '8px' }}
         >
+          {layout.categories.heading && (
+            <h2
+              className="font-bold text-[1.05rem] leading-tight mb-2.5"
+              style={{ fontFamily: headingFont, color: headingColor }}
+            >
+              {layout.categories.heading}
+            </h2>
+          )}
+
           {displayCategories.length === 0 ? (
-            <div className="grid grid-cols-5 gap-2">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <EmptySlot key={i} className="aspect-[4/3] rounded-xl" iconCls="w-4 h-4" />
+            <div className="grid grid-cols-3 gap-2.5">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <div
+                  key={i}
+                  aria-hidden="true"
+                  className="aspect-square border border-dashed border-[#01422E]/20 bg-[#EEDCCD]/25"
+                  style={{ borderRadius: `${Math.min(14, radiusPx)}px` }}
+                />
               ))}
             </div>
           ) : (
-            <div
-              className="flex items-start gap-2.5 overflow-x-auto scrollbar-none pb-1 snap-x"
-              style={{ scrollbarWidth: 'none' }}
-            >
-              {displayCategories.map((cat) => (
-                <Link
-                  key={cat.id}
-                  href={isPreview ? '#' : cat.href}
-                  className="flex-shrink-0 w-[calc((100%-2.5rem)/5)] min-w-[66px] snap-start flex flex-col items-center text-center group focus:outline-none"
-                >
-                  <div
-                    className="mobile-card-surface w-full aspect-[4/3] overflow-hidden border border-[#EEDCCD] bg-white shadow-2xs flex items-center justify-center"
-                    style={{ borderRadius: `${Math.min(12, radiusPx)}px` }}
-                  >
-                    {cat.imageUrl ? (
-                      <img
-                        src={cat.imageUrl}
-                        alt={cat.imageAlt || cat.name}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <ImageIcon className="w-4 h-4 text-[#01422E]/30" strokeWidth={1.5} />
-                    )}
-                  </div>
-                  {cat.name && (
-                    <span
-                      className="mt-1.5 text-[11px] font-bold leading-tight inline-flex items-center gap-0.5 max-w-full"
-                      style={{ fontFamily: bodyFont, color: headingColor }}
+            <div className="grid grid-cols-3 gap-2.5">
+              {displayCategories.map((cat) => {
+                const showImg = Boolean(cat.imageUrl) && !brokenCatIds[cat.id];
+                const inner = (
+                  <>
+                    <div
+                      className="mobile-card-surface w-full aspect-square overflow-hidden border border-[#01422E]/12 bg-[#F8F3ED] flex items-center justify-center"
+                      style={{ borderRadius: `${Math.min(14, radiusPx)}px` }}
                     >
-                      <span className="truncate">{cat.name}</span>
-                      <ChevronRight className="w-3 h-3 flex-shrink-0 opacity-70" />
-                    </span>
-                  )}
-                </Link>
-              ))}
+                      {showImg ? (
+                        <img
+                          src={cat.imageUrl}
+                          alt={cat.imageAlt || cat.name || ''}
+                          loading="lazy"
+                          decoding="async"
+                          onError={() => setBrokenCatIds((prev) => ({ ...prev, [cat.id]: true }))}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : null}
+                    </div>
+                    {cat.name && (
+                      <span
+                        className="mt-1.5 text-[11.5px] font-semibold leading-tight text-center line-clamp-2 w-full"
+                        style={{ fontFamily: bodyFont, color: headingColor }}
+                      >
+                        {cat.name}
+                      </span>
+                    )}
+                  </>
+                );
+
+                return isPreview ? (
+                  <div key={cat.id} className="flex flex-col items-center text-center">
+                    {inner}
+                  </div>
+                ) : (
+                  <Link
+                    key={cat.id}
+                    href={cat.href}
+                    className="flex flex-col items-center text-center min-h-[44px] focus:outline-none active:scale-[0.98] transition"
+                  >
+                    {inner}
+                  </Link>
+                );
+              })}
             </div>
           )}
         </nav>

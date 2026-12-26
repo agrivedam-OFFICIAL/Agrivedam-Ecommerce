@@ -13,7 +13,7 @@ export const DEFAULT_MOBILE_SECTION_ORDER = [
 ];
 
 export const MOBILE_SECTION_META = {
-  categories: { label: '04. Category Navigation', tag: 'Nav', spec: '5 rounded rectangular tiles (400 × 300 px)' },
+  categories: { label: '04. Catalogue Section', tag: 'Nav', spec: '3-column grid with All Products option (400 × 400 px)' },
   hero: { label: '05. Hero Banner Carousel', tag: 'H1', spec: 'Mobile carousel (1200 × 420 px)' },
   trust: { label: '06. Trust Strip', tag: 'Text', spec: '4 compact icons (128 × 128 px)' },
   featured: { label: '07. Featured Products', tag: 'H2 + H3', spec: '3 priority products (1200 × 1200 px)' },
@@ -107,12 +107,12 @@ export function createEmptyMobileLayout() {
       textColor: '#01422E',
     },
     search: {
-      placeholder: '',
+      placeholder: 'Search',
       showVoiceSearch: true,
     },
     categories: {
       heading: '',
-      itemsPerRow: 5,
+      itemsPerRow: 3,
       customItems: [],
     },
     hero: {
@@ -308,13 +308,15 @@ export function mergeMobileLayout(raw) {
     },
     deliveryBar: { ...base.deliveryBar, ...(raw.deliveryBar || {}) },
     search: {
-      placeholder: raw.search?.placeholder || '',
+      placeholder: raw.search?.placeholder !== undefined && String(raw.search.placeholder).trim() !== ''
+        ? String(raw.search.placeholder)
+        : 'Search',
       showVoiceSearch: raw.search?.showVoiceSearch !== false,
     },
     categories: {
       ...base.categories,
       ...(raw.categories || {}),
-      itemsPerRow: clamp(raw.categories?.itemsPerRow, 3, 6, 5),
+      itemsPerRow: clamp(raw.categories?.itemsPerRow, 2, 4, 3),
       customItems: Array.isArray(raw.categories?.customItems)
         ? raw.categories.customItems.map((c, i) => ({
             id: c?.id || `mcat_${i + 1}`,

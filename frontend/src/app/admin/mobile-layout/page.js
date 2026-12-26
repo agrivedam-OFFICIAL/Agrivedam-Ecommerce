@@ -292,7 +292,7 @@ function PhonePreview({ layout, heroSlides, categories, products, reviews, video
         {layout.visibility.search !== false && (
           <div className="px-3 py-2">
             <div className="flex items-center justify-between px-3 py-1.5 rounded-full border border-[#01422E]/35 text-[10.5px] text-gray-500">
-              <span className="inline-flex items-center gap-1.5 truncate"><Search className="w-3 h-3 text-[#01422E]" />{layout.search.placeholder || 'Search placeholder...'}</span>
+              <span className="inline-flex items-center gap-1.5 truncate"><Search className="w-3 h-3 text-[#01422E]" />{layout.search.placeholder || 'Search'}</span>
               {layout.search.showVoiceSearch !== false && <Mic className="w-3 h-3 text-[#01422E]" />}
             </div>
           </div>
@@ -444,14 +444,32 @@ export default function MobileLayoutBuilderPage() {
         id: `mcat_${c._id || idx}`,
         categoryId: String(c._id || ''),
         name: c.name || '',
-        imageUrl: c.image || '',
-        imageAlt: c.name || '',
+        imageUrl: '', // Existing category pictures intentionally excluded on mobile
+        imageAlt: '',
         link: `/products?category=${encodeURIComponent(c.name || '')}`,
         order: idx,
         visible: c.isActive !== false,
       }));
     updatePart('categories', { customItems: synced });
-    setFeedback({ text: 'Synced live categories for mobile management.', type: 'success' });
+    setFeedback({ text: 'Imported category names & links without pictures. Upload 400×400 images below.', type: 'success' });
+  };
+
+  const addAllProductsTile = () => {
+    const items = layout.categories.customItems || [];
+    const next = [
+      { id: `mcat_all_${Date.now()}`, categoryId: 'all', name: 'All Products', imageUrl: '', imageAlt: '', link: '/products', order: 0, visible: true },
+      ...items,
+    ].map((c, i) => ({ ...c, order: i }));
+    updatePart('categories', { customItems: next });
+    setFeedback({ text: 'Added All Products slot at position 1. Upload its 400×400 image and edit label if desired.', type: 'success' });
+  };
+
+  const moveCategoryTile = (idx, dir) => {
+    const copy = [...(layout.categories.customItems || [])];
+    const t = idx + dir;
+    if (t < 0 || t >= copy.length) return;
+    [copy[idx], copy[t]] = [copy[t], copy[idx]];
+    updatePart('categories', { customItems: copy.map((c, i) => ({ ...c, order: i })) });
   };
 
   const importNav = () => {
@@ -507,7 +525,7 @@ export default function MobileLayoutBuilderPage() {
         <div className="rounded-2xl border border-[#01422e]/20 bg-[#EEDCCD]/40 p-3 text-[11px] text-[#01422e] flex flex-wrap gap-x-4 gap-y-1">
           <strong>Recommended Sizes:</strong>
           <span>Hero: 1200×420</span>
-          <span>Categories: 400×300</span>
+          <span>Catalogue: 400×400</span>
           <span>Trust Icons: 128×128</span>
           <span>Products: 1200×1200</span>
           <span>Ghee Banner: 1080×810</span>
@@ -577,7 +595,7 @@ export default function MobileLayoutBuilderPage() {
               {/* 03. Search Bar */}
               <CardShell title="03. Search Bar" spec="Full-width rounded search bar with optional voice search" visible={layout.visibility.search} onToggleVisible={() => toggleVis('search')}>
                 <div className="flex flex-wrap items-center gap-3 text-xs">
-                  <input type="text" value={layout.search.placeholder || ''} onChange={(e) => updatePart('search', { placeholder: e.target.value })} placeholder="Search placeholder text..." className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border" />
+                  <input type="text" value={layout.search.placeholder || ''} onChange={(e) => updatePart('search', { placeholder: e.target.value })} placeholder="Search" className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border" />
                   <label className="inline-flex items-center gap-1.5 font-bold text-[#01422e] cursor-pointer">
                     <input type="checkbox" checked={layout.search.showVoiceSearch !== false} onChange={(e) => updatePart('search', { showVoiceSearch: e.target.checked })} className="accent-[#01422e]" />
                     Show Voice Search
@@ -585,22 +603,48 @@ export default function MobileLayoutBuilderPage() {
                 </div>
               </CardShell>
 
-              {/* 04. Category Navigation */}
-              <CardShell title="04. Category Navigation" spec="5 rounded rectangular tiles (400 × 300 px), horizontal scroll" visible={layout.visibility.categories} onToggleVisible={() => toggleVis('categories')}>
-                <div className="flex gap-2 text-xs">
-                  <button type="button" onClick={syncCategories} className="px-3 py-1.5 rounded-lg bg-[#f5efe6] border border-[#dfcbba] text-[#01422e] font-bold cursor-pointer">Sync Live Categories ({categories.length})</button>
-                  <button type="button" onClick={() => updatePart('categories', { customItems: [...layout.categories.customItems, { id: `mcat_${Date.now()}`, name: '', imageUrl: '', imageAlt: '', link: '', order: layout.categories.customItems.length, visible: true }] })} className="px-3 py-1.5 rounded-lg bg-[#01422e] text-[#EEDCCD] font-bold cursor-pointer">+ Add Tile</button>
+              {/* 04. Catalogue Section (3-Column Responsive Grid) */}
+              <CardShell title="04. Catalogue Section (3-Column Grid)" spec="Upload individual 400 × 400 px images. Existing category pictures are removed on mobile." visible={layout.visibility.categories} onToggleVisible={() => toggleVis('categories')}>
+                <input
+                  type="text"
+                  value={layout.categories.heading || ''}
+                  onChange={(e) => updatePart('categories', { heading: e.target.value })}
+                  placeholder="Optional catalogue heading (leave blank to hide)"
+                  className="w-full px-3 py-1.5 rounded-lg border text-xs font-semibold"
+                />
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <button type="button" onClick={addAllProductsTile} className="px-3 py-1.5 rounded-lg bg-[#EEDCCD] border border-[#01422e]/25 text-[#01422e] font-bold cursor-pointer">
+                    + Add &ldquo;All Products&rdquo; Slot
+                  </button>
+                  <button type="button" onClick={syncCategories} className="px-3 py-1.5 rounded-lg bg-[#f5efe6] border border-[#dfcbba] text-[#01422e] font-bold cursor-pointer">
+                    Import Names Only ({categories.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updatePart('categories', { customItems: [...layout.categories.customItems, { id: `mcat_${Date.now()}`, name: '', imageUrl: '', imageAlt: '', link: '', order: layout.categories.customItems.length, visible: true }] })}
+                    className="px-3 py-1.5 rounded-lg bg-[#01422e] text-[#EEDCCD] font-bold cursor-pointer"
+                  >
+                    + Add Tile
+                  </button>
                 </div>
-                <div className="space-y-2 text-xs">
+                <div className="space-y-2.5 text-xs">
                   {layout.categories.customItems.map((cat, idx) => (
-                    <div key={cat.id || idx} className="p-2.5 rounded-xl border bg-[#fcfbf9] space-y-2">
-                      <div className="flex flex-wrap gap-1.5 items-center">
-                        <input type="text" value={cat.name || ''} onChange={(e) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, name: e.target.value } : c)) })} placeholder="Name" className="flex-1 min-w-[90px] px-2 py-1 rounded border bg-white" />
-                        <input type="text" value={cat.imageAlt || ''} onChange={(e) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, imageAlt: e.target.value } : c)) })} placeholder="ALT text" className="flex-1 min-w-[90px] px-2 py-1 rounded border bg-white" />
-                        <input type="text" value={cat.link || ''} onChange={(e) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, link: e.target.value } : c)) })} placeholder="/products?category=..." className="flex-1 min-w-[120px] px-2 py-1 rounded border bg-white" />
-                        <button type="button" onClick={() => updatePart('categories', { customItems: layout.categories.customItems.filter((_, i) => i !== idx) })} className="p-1 text-red-600 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
+                    <div key={cat.id || idx} className={`p-3 rounded-xl border space-y-2 ${cat.visible !== false ? 'bg-[#fcfbf9] border-[#dfcbba]' : 'bg-stone-50 border-stone-300 opacity-75'}`}>
+                      <div className="flex flex-wrap gap-1.5 items-center justify-between">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#01422e] text-[#EEDCCD]">#{idx + 1}</span>
+                        <div className="flex items-center gap-1">
+                          <button type="button" onClick={() => moveCategoryTile(idx, -1)} disabled={idx === 0} className="p-1 rounded border bg-white disabled:opacity-30 cursor-pointer" title="Move Up"><ArrowUp className="w-3 h-3" /></button>
+                          <button type="button" onClick={() => moveCategoryTile(idx, 1)} disabled={idx === layout.categories.customItems.length - 1} className="p-1 rounded border bg-white disabled:opacity-30 cursor-pointer" title="Move Down"><ArrowDown className="w-3 h-3" /></button>
+                          <VisBtn visible={cat.visible} onToggle={() => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, visible: c.visible === false } : c)) })} />
+                          <button type="button" onClick={() => updatePart('categories', { customItems: layout.categories.customItems.filter((_, i) => i !== idx) })} className="p-1 rounded bg-red-50 text-red-600 cursor-pointer" title="Remove Tile"><Trash2 className="w-3.5 h-3.5" /></button>
+                        </div>
                       </div>
-                      <UploadBox compact label="Tile Image" spec="400 × 300 px" url={cat.imageUrl} onChange={(imageUrl) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, imageUrl } : c)) })} onFeedback={setFeedback} maxWidth={600} />
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                        <input type="text" value={cat.name || ''} onChange={(e) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, name: e.target.value } : c)) })} placeholder="Category Name" className="px-2.5 py-1.5 rounded border bg-white font-semibold" />
+                        <input type="text" value={cat.link || ''} onChange={(e) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, link: e.target.value } : c)) })} placeholder="/products?category=..." className="px-2.5 py-1.5 rounded border bg-white" />
+                        <input type="text" value={cat.imageAlt || ''} onChange={(e) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, imageAlt: e.target.value } : c)) })} placeholder="Image ALT text (SEO)" className="px-2.5 py-1.5 rounded border bg-white" />
+                      </div>
+                      <UploadBox compact label="Catalogue Image" spec="400 × 400 px (1:1)" url={cat.imageUrl} onChange={(imageUrl) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, imageUrl } : c)) })} onFeedback={setFeedback} maxWidth={600} />
                     </div>
                   ))}
                 </div>
