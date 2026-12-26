@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { api } from '../lib/api';
 import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 
-export default function HeroSlider() {
+export default function HeroSlider({ desktopOverrideUrl = '' }) {
   const [slides, setSlides] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -121,7 +121,13 @@ export default function HeroSlider() {
             )}
 
             {/* Primary Desktop / Laptop Banner (and Mobile fallback when no override is set) */}
-            {slide.mediaType === 'video' ? (
+            {desktopOverrideUrl ? (
+              <img
+                src={desktopOverrideUrl}
+                alt={slide.heading || 'Hero Slide'}
+                className={`${hasMobileOverride ? 'hidden sm:block' : 'block'} w-full h-full object-cover object-center`}
+              />
+            ) : slide.mediaType === 'video' ? (
               <video
                 src={slide.mediaUrl}
                 autoPlay

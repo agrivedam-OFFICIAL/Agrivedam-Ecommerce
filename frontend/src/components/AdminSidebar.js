@@ -32,7 +32,8 @@ import {
   RotateCcw,
   HelpCircle,
   Mail,
-  Copyright
+  Copyright,
+  Smartphone
 } from 'lucide-react';
 
 export default function AdminSidebar() {
@@ -63,6 +64,20 @@ export default function AdminSidebar() {
       icon: Sparkles,
       moduleKey: 'media_farms',
       desc: 'Video & photo full-width banner'
+    },
+    {
+      title: 'Homepage Layout & SEO',
+      url: '/admin/home-layout',
+      icon: LayoutDashboard,
+      moduleKey: 'content',
+      desc: 'SEO, sections, banners, order & priority'
+    },
+    {
+      title: 'Mobile Layout Builder',
+      url: '/admin/mobile-layout',
+      icon: Smartphone,
+      moduleKey: 'content',
+      desc: 'Mobile homepage, banners, menu & theme'
     },
     {
       title: 'Category Division',

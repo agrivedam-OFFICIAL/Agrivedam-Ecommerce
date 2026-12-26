@@ -827,3 +827,124 @@ html.dark .about-page-root .about-empty-slot,
   --about-cta-text: #EEDCCD;
   --about-gold: #D9A94E;
 }
+
+/* Mobile-only dynamic card radius from Admin Mobile Layout Builder */
+@media (max-width: 639px) {
+  .mobile-products-grid > div > div {
+    border-radius: var(--mobile-card-radius, 14px) !important;
+  }
+  .mobile-products-grid > div > div > a:first-of-type {
+    border-radius: var(--mobile-card-radius, 14px) var(--mobile-card-radius, 14px) 0 0 !important;
+  }
+}
+
+/* ===================================================
+   HOMEPAGE SEO LAYOUT — SCOPED BRAND SYSTEM
+   Follows About Us design tokens (Merriweather + Source Sans 3)
+   Light: #01422E primary green, #EEDCCD cream, #F5B91E CTA gold
+   Dark:  #0C1410 deep green-black canvas, #EEDCCD cream ink
+   =================================================== */
+.home-seo-root {
+  --home-bg: #FBF6F1;
+  --home-bg-alt: #EEDCCD;
+  --home-surface: #FFFFFF;
+  --home-primary: #01422E;
+  --home-cream: #EEDCCD;
+  --home-cta-gold: #F5B91E;
+  --home-text: #01422E;
+  --home-text-muted: rgba(1, 66, 46, 0.8);
+  --home-border: rgba(1, 66, 46, 0.14);
+  background-color: var(--home-bg);
+  color: var(--home-text);
+  font-family: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.home-seo-root h1,
+.home-seo-root h2,
+.home-seo-root h3 {
+  font-family: "Merriweather", Georgia, Cambria, serif;
+}
+
+html.dark .home-seo-root,
+.home-preview-dark {
+  --home-bg: #0C1410;
+  --home-bg-alt: #101A15;
+  --home-surface: #14211B;
+  --home-text: #EEDCCD;
+  --home-text-muted: rgba(238, 220, 205, 0.8);
+  --home-border: rgba(238, 220, 205, 0.16);
+  background-color: #0C1410 !important;
+  color: #EEDCCD !important;
+}
+
+html.dark .home-seo-root .home-surface-card,
+.home-preview-dark .home-surface-card {
+  background-color: #14211B !important;
+  border-color: rgba(238, 220, 205, 0.16) !important;
+}
+
+html.dark .home-seo-root .home-alt-band,
+.home-preview-dark .home-alt-band {
+  background-color: #101A15 !important;
+}
+
+html.dark .home-seo-root .home-std-band,
+.home-preview-dark .home-std-band {
+  background-color: #0C1410 !important;
+}
+
+html.dark .home-seo-root h2,
+html.dark .home-seo-root h3,
+.home-preview-dark h2,
+.home-preview-dark h3 {
+  color: #EEDCCD !important;
+}
+
+html.dark .home-seo-root .home-muted-copy,
+.home-preview-dark .home-muted-copy {
+  color: rgba(238, 220, 205, 0.78) !important;
+}
+
+html.dark .home-seo-root .home-empty-slot,
+.home-preview-dark .home-empty-slot {
+  background-color: #121E18 !important;
+  border-color: rgba(238, 220, 205, 0.22) !important;
+  color: rgba(238, 220, 205, 0.42) !important;
+}
+
+html.dark .home-seo-root details.home-faq-item,
+.home-preview-dark details.home-faq-item {
+  background-color: #14211B !important;
+  border-color: rgba(238, 220, 205, 0.18) !important;
+}
+
+.home-preview-light {
+  --home-bg: #FBF6F1;
+  --home-bg-alt: #EEDCCD;
+  --home-surface: #FFFFFF;
+  --home-primary: #01422E;
+  --home-cream: #EEDCCD;
+  --home-cta-gold: #F5B91E;
+  --home-text: #01422E;
+  --home-text-muted: rgba(1, 66, 46, 0.8);
+  --home-border: rgba(1, 66, 46, 0.14);
+  background-color: #FBF6F1;
+  color: #01422E;
+  font-family: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.home-preview-light h1,
+.home-preview-light h2,
+.home-preview-light h3 {
+  font-family: "Merriweather", Georgia, Cambria, serif;
+}
+
+.home-preview-dark {
+  font-family: "Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.home-preview-dark h1,
+.home-preview-dark h2,
+.home-preview-dark h3 {
+  font-family: "Merriweather", Georgia, Cambria, serif;
+}

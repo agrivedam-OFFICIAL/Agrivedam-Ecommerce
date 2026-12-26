@@ -3399,7 +3399,9 @@ const Storage = {
       'corporateMetric3Title', 'corporateMetric3Desc',
       'corporateName', 'corporateAddress', 'corporateCin',
       'corporateFssai', 'corporateGstin', 'corporateCategory',
-      'corporateB2bTag', 'corporateB2bTitle', 'corporateB2bDesc', 'corporateB2bBtnText'
+      'corporateB2bTag', 'corporateB2bTitle', 'corporateB2bDesc', 'corporateB2bBtnText',
+      'mobileLayout', 'mobileLayoutDraft',
+      'homeLayout', 'homeLayoutDraft'
     ];
 
     if (getIsConnected()) {
