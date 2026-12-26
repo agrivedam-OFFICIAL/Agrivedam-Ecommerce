@@ -40,8 +40,6 @@ export default function AdminLayout({ children }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [bootstrapOtp, setBootstrapOtp] = useState('');
-  const [bootstrapOtpSent, setBootstrapOtpSent] = useState('');
   const [managerResetToken, setManagerResetToken] = useState('');
   const [managerResetNewPassword, setManagerResetNewPassword] = useState('');
   const [mfaRequired, setMfaRequired] = useState(false);
@@ -181,27 +179,7 @@ export default function AdminLayout({ children }) {
     }
   };
 
-  // Handle Send Bootstrap Official Company Email OTP (Only when no Head exists)
-  const handleSendBootstrapOtp = async () => {
-    setErrorMsg('');
-    setSuccessMsg('');
-    setSubmitting(true);
-    try {
-      const res = await api.requestBootstrapHeadOtp({ name });
-      if (res && res.success) {
-        setBootstrapOtpSent(res.maskedEmail || 'registered official email');
-        setSuccessMsg(res.message || 'Verification OTP sent to official company email.');
-      } else {
-        setErrorMsg(res?.message || 'Failed to issue official email OTP.');
-      }
-    } catch (err) {
-      setErrorMsg('Failed to request official OTP.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // Handle First-Time Head Setup (Only accessible when no Head exists + Official Email OTP verified)
+  // Handle First-Time Head Setup (Only accessible when no Head exists; permanently locks once created)
   const handleAdminRegister = async (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -211,19 +189,15 @@ export default function AdminLayout({ children }) {
       setErrorMsg('Admin password must be at least 6 characters long.');
       return;
     }
-    if (!bootstrapOtp || String(bootstrapOtp).trim().length !== 6) {
-      setErrorMsg('Please request and enter the 6-digit Official Company Email OTP.');
-      return;
-    }
 
     setSubmitting(true);
 
     try {
-      const res = await adminRegister({ name, email, password, otp: String(bootstrapOtp).trim() });
+      const res = await adminRegister({ name, email, password });
       if (!res.success) {
         setErrorMsg(res.message || 'Admin setup failed');
       } else {
-        setSuccessMsg('Head Administrator verified & created successfully!');
+        setSuccessMsg('Head Administrator created successfully!');
       }
     } catch (err) {
       setErrorMsg('Registration failed. Please check connection.');
@@ -395,42 +369,12 @@ export default function AdminLayout({ children }) {
                   <p className="text-[11px] text-gray-500 mt-1">Minimum 6 characters (digits, letters, or symbols).</p>
                 </div>
 
-                {/* Official Company Email OTP Verification */}
-                <div className="p-3 rounded-2xl bg-[#faf7f2] border border-[#dfcbba] space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#01422e] text-[11px]">
-                      Official Company Email OTP Verification
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleSendBootstrapOtp}
-                      disabled={submitting}
-                      className="px-2.5 py-1 rounded-lg bg-[#01422e] text-white text-[10px] font-bold hover:bg-agri-green-light cursor-pointer disabled:opacity-50"
-                    >
-                      {bootstrapOtpSent ? 'Resend OTP' : 'Send Official OTP'}
-                    </button>
-                  </div>
-                  {bootstrapOtpSent && (
-                    <p className="text-[10px] text-emerald-700 font-semibold">
-                      OTP issued to {bootstrapOtpSent}
-                    </p>
-                  )}
-                  <input
-                    type="text"
-                    value={bootstrapOtp}
-                    onChange={(e) => setBootstrapOtp(e.target.value)}
-                    placeholder="Enter 6-digit Official Company OTP"
-                    className="w-full px-3 py-2 rounded-xl border border-gray-300 font-mono text-center tracking-widest font-bold"
-                    required
-                  />
-                </div>
-
                 <button
                   type="submit"
                   disabled={submitting}
                   className="w-full py-3 bg-agri-green hover:bg-agri-green-light text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  {submitting ? 'Setting up Master Head...' : 'Verify & Activate Head Account'}
+                  {submitting ? 'Setting up Master Head...' : 'Create & Activate Head Account'}
                   <ArrowRight className="w-4 h-4 text-agri-gold" />
                 </button>
               </form>
@@ -451,14 +395,15 @@ export default function AdminLayout({ children }) {
 
               <form onSubmit={handleLogin} className="space-y-4 text-xs">
                 <div>
-                  <label className="block font-bold text-gray-700 mb-1">Admin Email Address</label>
+                  <label className="block font-bold text-gray-700 mb-1">Username or Email Address</label>
                   <div className="relative">
                     <Mail className="w-4 h-4 absolute left-3 top-2.5 text-gray-400" />
                     <input
-                      type="email"
+                      type="text"
+                      autoComplete="username"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="admin@agrivedam.com"
+                      placeholder="admin@agrivedam.com or username"
                       className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-agri-green/30 font-medium"
                       required
                     />

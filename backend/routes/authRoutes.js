@@ -399,7 +399,7 @@ router.post('/bootstrap-head-otp', async (req, res) => {
 });
 
 // @route POST /api/auth/admin-register
-// Strictly locked once any Head exists; even initial setup requires Official Company Email OTP
+// Strictly locked once any Head exists; initial setup uses Name, Email & Password only
 router.post('/admin-register', async (req, res) => {
   try {
     const adminExists = await Storage.hasAdmin();
@@ -417,32 +417,34 @@ router.post('/admin-register', async (req, res) => {
       }).catch(() => {});
       return res.status(403).json({
         success: false,
-        message: 'Public Head registration is permanently disabled. Existing Head Administrators must create additional Heads after Official Company Email OTP verification.',
+        message: 'Public Head registration is permanently disabled. Existing Head Administrators must create additional Heads from Access Control.',
       });
     }
 
-    const { name, email, password, otp, phone, employeeId } = req.body || {};
-    if (!name || !email || !password || !otp) {
+    const { name, email, password, phone, employeeId } = req.body || {};
+    if (!name || !email || !password) {
       return res.status(400).json({
         success: false,
-        message: 'Full Name, Email, Password, and Official Company Email OTP are required for Head setup.'
+        message: 'Full Name, Email, and Password are required for Head setup.'
       });
     }
 
-    const otpCheck = await Storage.verifyOfficialCompanyOtp({ otp, purpose: 'BOOTSTRAP_HEAD' });
-    if (!otpCheck.success) {
-      return res.status(403).json({ success: false, message: otpCheck.message });
+    if (String(password).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 6 characters long.'
+      });
     }
 
     const newHead = await Storage.createHeadAdministrator(
       { name, email, password, phone, employeeId },
-      { name: 'Initial Verified Setup', role: 'head' }
+      { name: 'Initial Setup', role: 'head' }
     );
 
     const token = generateToken(newHead, '24h');
     return res.status(201).json({
       success: true,
-      message: 'Initial Head Administrator verified & activated successfully.',
+      message: 'Initial Head Administrator created & activated successfully.',
       token,
       user: newHead
     });
@@ -687,12 +689,35 @@ router.post('/login', async (req, res) => {
 // @route POST /api/auth/admin-login (Admin Dashboard Portal Login only)
 router.post('/admin-login', async (req, res) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ success: false, message: 'Please enter registered admin email and password.' });
+    const rawIdentifier = String(req.body?.email || req.body?.username || req.body?.identifier || '').trim();
+    const password = req.body?.password;
+    if (!rawIdentifier || !password) {
+      return res.status(400).json({ success: false, message: 'Please enter registered username/email and password.' });
     }
 
-    const user = await Storage.getUserByEmail(email);
+    let user = await Storage.getUserByEmail(rawIdentifier);
+    if (!user && !rawIdentifier.includes('@')) {
+      const targetLower = rawIdentifier.toLowerCase();
+      if (getIsConnected()) {
+        try {
+          const allAdmins = await UserModel.find({ role: { $in: ['admin', 'head', 'manager'] } });
+          const matched = allAdmins.filter(
+            (u) => String(u.name || '').trim().toLowerCase() === targetLower
+          );
+          if (matched.length === 1) user = matched[0];
+        } catch {}
+      }
+      if (!user) {
+        const allUsers = await Storage.getAllUsers().catch(() => []);
+        const matched = (allUsers || []).filter(
+          (u) => isAdminRole(u.role) && String(u.name || '').trim().toLowerCase() === targetLower
+        );
+        if (matched.length === 1) {
+          user = await Storage.getUserByEmail(matched[0].email);
+        }
+      }
+    }
+    const email = rawIdentifier;
     if (!user) {
       await Storage.logAdminActivity({
         actionType: 'ADMIN_LOGIN_FAILED',
