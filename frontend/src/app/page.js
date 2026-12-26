@@ -20,11 +20,12 @@ async function fetchJsonSafe(path) {
 }
 
 async function fetchHomepageData() {
-  const [offerData, catData, prodData, revData] = await Promise.all([
+  const [offerData, catData, prodData, revData, heroData] = await Promise.all([
     fetchJsonSafe('/offers'),
     fetchJsonSafe('/categories'),
     fetchJsonSafe('/products'),
     fetchJsonSafe('/feedback/home'),
+    fetchJsonSafe('/hero'),
   ]);
 
   const layout = offerData?.settings?.homeLayout
@@ -43,6 +44,9 @@ async function fetchHomepageData() {
       : [],
     reviews: Array.isArray(revData?.reviews) ? revData.reviews : [],
     videoReviews: Array.isArray(revData?.videoReviews) ? revData.videoReviews : [],
+    heroSlides: Array.isArray(heroData?.slides)
+      ? heroData.slides.filter((s) => s.isActive !== false)
+      : [],
   };
 }
 
@@ -195,6 +199,7 @@ export default async function HomePage() {
         initialProducts={data.products}
         initialReviews={data.reviews}
         initialVideoReviews={data.videoReviews}
+        initialHeroSlides={data.heroSlides}
       />
       <Footer />
     </>

@@ -162,10 +162,24 @@ export default function MobileHomeSections({
   const radiusPx = Number(theme.cardRadius ?? 12);
   const spacingPx = Number(theme.sectionSpacing ?? 22);
 
-  // Hero slides: STRICTLY from dashboard mobileLayout.hero.slides (no hardcoded or fallback stock images)
+  // Hero slides: STRICTLY managed under Hero Slider (/api/hero) — uses Section 2 Mobile Banner only
   const slides = useMemo(() => {
-    return Array.isArray(layout.hero?.slides) ? layout.hero.slides : [];
-  }, [layout.hero?.slides]);
+    const list = Array.isArray(fallbackHeroSlides) ? fallbackHeroSlides : [];
+    return list
+      .filter((s) => s && s.isActive !== false)
+      .map((s, idx) => ({
+        id: String(s._id || s.slideNumber || idx),
+        mobileImageUrl: String(s.mobileMediaUrl || '').trim(),
+        imageAlt: String(s.heading || '').trim(),
+        badge: String(s.subheading || '').trim(),
+        heading: String(s.heading || '').trim(),
+        description: String(s.description || '').trim(),
+        ctaText: String(s.buttonText || '').trim(),
+        ctaLink: String(s.buttonLink || '').trim(),
+        overlayOpacity: 0.35,
+        cropConfig: { posX: 50, posY: 50, zoom: 1 },
+      }));
+  }, [fallbackHeroSlides]);
 
   const [slideIdx, setSlideIdx] = useState(0);
   const safeSlideIdx = slides.length > 0 ? slideIdx % slides.length : 0;
@@ -331,10 +345,20 @@ export default function MobileHomeSections({
       );
     }
 
-    // 05. HERO BANNER CAROUSEL (1200 × 420 px / rounded corners, single H1)
+    // 05. HERO BANNER CAROUSEL (Managed in Hero Slider; empty layout space until uploaded)
     if (key === 'hero') {
-      const slide = slides[safeSlideIdx] || slides[0];
-      if (!slide) return null;
+      const slide = slides[safeSlideIdx] || {
+        id: 'empty_mhero',
+        mobileImageUrl: '',
+        imageAlt: '',
+        badge: '',
+        heading: '',
+        description: '',
+        ctaText: '',
+        ctaLink: '',
+        overlayOpacity: 0.35,
+        cropConfig: { posX: 50, posY: 50, zoom: 1 },
+      };
       const ctaHref = safeMobileHref(slide.ctaLink);
       const alpha = Number.isFinite(Number(slide.overlayOpacity)) ? Number(slide.overlayOpacity) : 0.35;
 
@@ -363,13 +387,15 @@ export default function MobileHomeSections({
               </div>
             ) : null}
 
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                background: `linear-gradient(90deg, rgba(1,45,32,${Math.min(0.88, alpha + 0.35)}) 0%, rgba(1,45,32,${alpha}) 58%, rgba(1,45,32,0.08) 100%)`,
-              }}
-            />
+            {slide.mobileImageUrl && (
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background: `linear-gradient(90deg, rgba(1,45,32,${Math.min(0.88, alpha + 0.35)}) 0%, rgba(1,45,32,${alpha}) 58%, rgba(1,45,32,0.08) 100%)`,
+                }}
+              />
+            )}
 
             <div className="relative z-10 h-full px-4 py-4 flex flex-col justify-center items-start max-w-[78%] space-y-1.5">
               {slide.badge && (

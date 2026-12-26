@@ -13,7 +13,7 @@ const heroSlideSchema = new mongoose.Schema({
   },
   mediaUrl: {
     type: String,
-    required: true
+    default: ''
   },
   mobileMediaType: {
     type: String,
@@ -30,11 +30,11 @@ const heroSlideSchema = new mongoose.Schema({
   },
   heading: {
     type: String,
-    required: true
+    default: ''
   },
   description: {
     type: String,
-    required: true
+    default: ''
   },
   buttonText: {
     type: String,

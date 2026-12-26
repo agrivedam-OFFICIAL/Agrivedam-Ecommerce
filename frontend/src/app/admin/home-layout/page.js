@@ -255,6 +255,7 @@ export default function AdminHomeLayoutPage() {
   const canEdit = isHead || canPerformAction('content', 'edit');
 
   const [layout, setLayout] = useState(() => createEmptyHomeLayout());
+  const [heroSlides, setHeroSlides] = useState([]);
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
   const [reviews, setReviews] = useState([]);
@@ -281,12 +282,14 @@ export default function AdminHomeLayoutPage() {
     async function load() {
       try {
         setLoading(true);
-        const [offerRes, catRes, prodRes, revRes] = await Promise.all([
+        const [offerRes, catRes, prodRes, revRes, heroRes] = await Promise.all([
           api.getOfferSettings().catch(() => null),
           api.getCategories().catch(() => null),
           api.getProducts().catch(() => null),
           api.getHomeReviews().catch(() => null),
+          api.getHeroSlides().catch(() => null),
         ]);
+        if (Array.isArray(heroRes?.slides)) setHeroSlides(heroRes.slides.filter((s) => s.isActive !== false));
         if (offerRes?.settings) {
           if (offerRes.settings.homeLayoutDraft) {
             setHasDraft(true);
@@ -601,71 +604,20 @@ export default function AdminHomeLayoutPage() {
               </div>
             </div>
 
-            {/* 03. HERO BANNER CAROUSEL */}
+            {/* 03. HERO BANNER — Managed Exclusively in Hero Sliders */}
             <SectionPanel
               title="03. Hero Banner Carousel"
-              tag="H1 (Slide 1 only)"
-              desc="Keep A2 Bilona Cow Ghee as Slide 1. Text overlays are SEO-readable HTML (never embedded in images)."
+              tag="Managed in Hero Slider"
+              desc="Upload and manage Desktop & Mobile Hero Banners only under Hero Slider."
               visible={layout.hero.visible}
               onToggleVisible={() => updateSec('hero', { visible: layout.hero.visible === false })}
             >
               <ColorOverrides bgColor={layout.hero.bgColor} textColor={layout.hero.textColor} onChangeBg={(bgColor) => updateSec('hero', { bgColor })} onChangeText={(textColor) => updateSec('hero', { textColor })} />
-              <div className="space-y-4">
-                {layout.hero.slides.map((slide, idx) => (
-                  <div key={slide.id || idx} className="p-4 rounded-2xl border border-[#dfcbba] bg-[#fbf8f5]/70 space-y-3 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-[#01422e]">Slide {idx + 1} {idx === 0 ? '(Renders single H1)' : ''}</span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const copy = [...layout.hero.slides];
-                            if (idx === 0) return;
-                            [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
-                            updateSec('hero', { slides: copy });
-                          }}
-                          disabled={idx === 0}
-                          className="p-1 rounded border bg-white disabled:opacity-30 cursor-pointer"
-                        >
-                          <ArrowUp className="w-3.5 h-3.5" />
-                        </button>
-                        {layout.hero.slides.length > 1 && (
-                          <button type="button" onClick={() => updateSec('hero', { slides: layout.hero.slides.filter((_, i) => i !== idx) })} className="p-1 rounded bg-red-50 text-red-600 cursor-pointer">
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <ImgUpload label="Desktop Banner" spec="1600 × 600 px (auto WebP)" url={slide.desktopImageUrl} onChange={(desktopImageUrl) => updateSec('hero', { slides: layout.hero.slides.map((s, i) => (i === idx ? { ...s, desktopImageUrl } : s)) })} onFeedback={setFeedback} maxWidth={1800} />
-                      <ImgUpload label="Mobile Banner" spec="1080 × 810 px (auto WebP)" url={slide.mobileImageUrl} onChange={(mobileImageUrl) => updateSec('hero', { slides: layout.hero.slides.map((s, i) => (i === idx ? { ...s, mobileImageUrl } : s)) })} onFeedback={setFeedback} maxWidth={1200} />
-                    </div>
-
-                    <CropControls
-                      crop={slide.cropConfig}
-                      previewUrl={slide.desktopImageUrl || slide.mobileImageUrl}
-                      showAlign
-                      onChange={(cropConfig) => updateSec('hero', { slides: layout.hero.slides.map((s, i) => (i === idx ? { ...s, cropConfig } : s)) })}
-                    />
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <input type="text" value={slide.eyebrow || ''} onChange={(e) => updateSec('hero', { slides: layout.hero.slides.map((s, i) => (i === idx ? { ...s, eyebrow: e.target.value } : s)) })} placeholder="Eyebrow e.g. TRADITIONALLY HAND-CHURNED" className="px-3 py-2 rounded-xl border border-gray-300 bg-white" />
-                      <input type="text" value={slide.imageAlt || ''} onChange={(e) => updateSec('hero', { slides: layout.hero.slides.map((s, i) => (i === idx ? { ...s, imageAlt: e.target.value } : s)) })} placeholder="Image ALT text (SEO)" className="px-3 py-2 rounded-xl border border-gray-300 bg-white" />
-                      <input type="text" value={slide.heading || ''} onChange={(e) => updateSec('hero', { slides: layout.hero.slides.map((s, i) => (i === idx ? { ...s, heading: e.target.value } : s)) })} placeholder={idx === 0 ? 'A2 Bilona Cow Ghee (H1)' : 'Slide Heading'} className="sm:col-span-2 px-3 py-2 rounded-xl border border-gray-300 bg-white font-semibold" />
-                      <textarea rows={2} value={slide.description || ''} onChange={(e) => updateSec('hero', { slides: layout.hero.slides.map((s, i) => (i === idx ? { ...s, description: e.target.value } : s)) })} placeholder="From curd to golden ghee, the traditional way." className="sm:col-span-2 px-3 py-2 rounded-xl border border-gray-300 bg-white" />
-                      <input type="text" value={slide.ctaText || ''} onChange={(e) => updateSec('hero', { slides: layout.hero.slides.map((s, i) => (i === idx ? { ...s, ctaText: e.target.value } : s)) })} placeholder="CTA Text e.g. Shop Ghee" className="px-3 py-2 rounded-xl border border-gray-300 bg-white" />
-                      <input type="text" value={slide.ctaLink || ''} onChange={(e) => updateSec('hero', { slides: layout.hero.slides.map((s, i) => (i === idx ? { ...s, ctaLink: e.target.value } : s)) })} placeholder="/products?category=Ghee" className="px-3 py-2 rounded-xl border border-gray-300 bg-white" />
-                    </div>
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => updateSec('hero', { slides: [...layout.hero.slides, { id: `hero_${Date.now()}`, desktopImageUrl: '', mobileImageUrl: '', imageAlt: '', eyebrow: '', heading: '', description: '', ctaText: '', ctaLink: '', overlayOpacity: 0.45, cropConfig: { posX: 50, posY: 50, zoom: 1, align: 'left' } }] })}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-dashed border-[#01422e] text-[#01422e] text-xs font-bold cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Add Carousel Slide
-                </button>
+              <div className="p-4 rounded-2xl bg-[#EEDCCD]/40 border border-[#01422e]/20 flex flex-wrap items-center justify-between gap-3 text-xs text-[#01422e]">
+                <p>Desktop and Mobile hero banner uploads are centralized in <strong>Hero Slider</strong> so there is only one place to upload hero banners.</p>
+                <Link href="/admin/hero" className="px-4 py-2 rounded-xl bg-[#01422e] text-[#EEDCCD] font-bold whitespace-nowrap">
+                  Open Hero Slider →
+                </Link>
               </div>
             </SectionPanel>
 
@@ -981,6 +933,7 @@ export default function AdminHomeLayoutPage() {
                     products={products}
                     reviews={reviews}
                     videoReviews={videoReviews}
+                    heroSlides={heroSlides}
                     isPreview
                     previewMode={previewDevice}
                   />

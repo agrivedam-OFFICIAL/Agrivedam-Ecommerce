@@ -117,8 +117,8 @@ export default function AdminHeroPage() {
   const [subheading, setSubheading] = useState('');
   const [heading, setHeading] = useState('');
   const [description, setDescription] = useState('');
-  const [buttonText, setButtonText] = useState('Shop Natural Products');
-  const [buttonLink, setButtonLink] = useState('/products');
+  const [buttonText, setButtonText] = useState('');
+  const [buttonLink, setButtonLink] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [categories, setCategories] = useState([]);
 
@@ -517,52 +517,59 @@ export default function AdminHeroPage() {
                 </div>
               </div>
 
-              {/* Upload Media File or Direct URL */}
-              <div className="space-y-2">
-                <label className="block font-bold text-gray-700">
-                  {mediaType === 'video' ? 'Upload Video File (MP4, WebM)' : 'Upload Photo / Image File'}
-                </label>
-                
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                  <label className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-agri-cream/30 hover:bg-agri-cream/60 border border-dashed border-agri-cream-dark rounded-xl font-bold text-[#01422e] cursor-pointer transition">
-                    <Upload className="w-4 h-4 text-agri-gold-dark" />
-                    <span>{uploading ? 'Uploading to Server...' : `Choose ${mediaType === 'video' ? 'Video' : 'Photo'} File`}</span>
-                    <input
-                      type="file"
-                      accept={mediaType === 'video' ? 'video/mp4,video/webm' : 'image/*'}
-                      onChange={handleFileUpload}
-                      disabled={uploading}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
+              {/* Upload Media File or Direct URL — Strictly 2 Sections: Desktop & Mobile */}
+              <div className="space-y-4">
+                <div className="p-4 rounded-2xl border border-[#dfcbba] bg-[#fcfbf9] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block font-bold text-[#01422e] text-xs">
+                      1. Hero Banner for Desktop ({mediaType === 'video' ? 'MP4 / WebM' : 'Image'})
+                    </label>
+                    {mediaUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setMediaUrl('')}
+                        className="text-[11px] font-bold text-red-600 hover:underline cursor-pointer"
+                      >
+                        Remove Desktop Banner
+                      </button>
+                    )}
+                  </div>
+                  
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <label className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-agri-cream/30 hover:bg-agri-cream/60 border border-dashed border-agri-cream-dark rounded-xl font-bold text-[#01422e] cursor-pointer transition">
+                      <Upload className="w-4 h-4 text-agri-gold-dark" />
+                      <span>{uploading ? 'Uploading to Server...' : `Upload Desktop ${mediaType === 'video' ? 'Video' : 'Banner'}`}</span>
+                      <input
+                        type="file"
+                        accept={mediaType === 'video' ? 'video/mp4,video/webm' : 'image/*'}
+                        onChange={handleFileUpload}
+                        disabled={uploading}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
 
-                <p className="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200/80 rounded-lg px-3 py-1.5 font-medium">
-                  <strong>Desktop / Laptop Banner Note:</strong>{' '}
-                  {mediaType === 'video'
-                    ? 'Recommended Video Size: 1600 × 450 px or 1920 × 540 px (~3.5:1 Wide) for balanced laptop/desktop height (no full-screen overflow). MP4 / WebM format, max 60 MB.'
-                    : 'Recommended Desktop/Laptop Image Size: 1600 × 450 px (or 1920 × 540 px, wide landscape so hero stays compact on laptops & aligned on desktops; keep key visuals center/right-safe). JPG / PNG / WebP, max 5 MB.'}
-                </p>
+                  <p className="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200/80 rounded-lg px-3 py-1.5 font-medium">
+                    <strong>Desktop Banner Size:</strong>{' '}
+                    {mediaType === 'video'
+                      ? '1600 × 450 px or 1920 × 540 px (~3.5:1 Wide), MP4 / WebM, max 60 MB.'
+                      : '1600 × 450 px (or 1920 × 540 px wide landscape), JPG / PNG / WebP, max 5 MB.'}
+                  </p>
 
-                <div className="pt-1">
-                  <label className="block font-semibold text-gray-500 text-[11px] mb-1">
-                    Or Direct Desktop/Laptop Media URL / Path
-                  </label>
                   <input
                     type="text"
                     value={mediaUrl}
                     onChange={(e) => setMediaUrl(e.target.value)}
-                    placeholder={mediaType === 'video' ? 'Upload a video or paste URL' : 'Upload an image or paste URL'}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-1 focus:ring-agri-gold"
-                    required
+                    placeholder={mediaType === 'video' ? 'Upload a desktop video or paste URL' : 'Upload a desktop image or paste URL'}
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-1 focus:ring-agri-gold"
                   />
                 </div>
 
-                {/* Optional Separate Mobile Hero Banner (~240 CSS px target) */}
-                <div className="pt-3 mt-2 border-t border-dashed border-agri-cream-dark space-y-2">
+                {/* 2. Hero Banner for Mobile */}
+                <div className="p-4 rounded-2xl border border-[#dfcbba] bg-[#fcfbf9] space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="block font-bold text-[#01422e]">
-                      Mobile Banner Image / Video (Optional Override)
+                    <label className="block font-bold text-[#01422e] text-xs">
+                      2. Hero Banner for Mobile (Image / Video)
                     </label>
                     {mobileMediaUrl && (
                       <button
@@ -573,15 +580,15 @@ export default function AdminHeroPage() {
                         }}
                         className="text-[11px] font-bold text-red-600 hover:underline cursor-pointer"
                       >
-                        Remove Mobile Override
+                        Remove Mobile Banner
                       </button>
                     )}
                   </div>
 
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                    <label className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-[#f5efe6]/70 hover:bg-[#f5efe6] border border-dashed border-[#d8cbb8] rounded-xl font-bold text-[#01422e] cursor-pointer transition">
+                    <label className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-[#f5efe6]/70 hover:bg-[#f5efe6] border border-dashed border-[#d8cbb8] rounded-xl font-bold text-[#01422e] cursor-pointer transition">
                       <Upload className="w-4 h-4 text-agri-gold-dark" />
-                      <span>{uploadingMobile ? 'Uploading Mobile Banner...' : 'Upload Separate Mobile Banner'}</span>
+                      <span>{uploadingMobile ? 'Uploading Mobile Banner...' : 'Upload Mobile Banner'}</span>
                       <input
                         type="file"
                         accept="image/*,video/mp4,video/webm"
@@ -592,17 +599,17 @@ export default function AdminHeroPage() {
                     </label>
                   </div>
 
+                  <p className="text-[11px] text-emerald-900 bg-emerald-50/70 border border-emerald-200/80 rounded-lg px-3 py-1.5 font-medium">
+                    <strong>Mobile Banner Size:</strong> Recommended <strong>1200 × 420 px</strong> or <strong>800 × 480 px</strong>. Uploaded separately from Desktop banner.
+                  </p>
+
                   <input
                     type="text"
                     value={mobileMediaUrl}
                     onChange={(e) => setMobileMediaUrl(e.target.value)}
-                    placeholder="Optional mobile banner URL (leave empty to auto-use Desktop/Laptop banner on mobile)"
+                    placeholder="Upload a mobile image/video or paste URL"
                     className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-1 focus:ring-agri-gold"
                   />
-
-                  <p className="text-[11px] text-emerald-900 bg-emerald-50/70 border border-emerald-200/80 rounded-lg px-3 py-1.5 font-medium">
-                    <strong>Mobile Note (~240 px Banner):</strong> Recommended Mobile Size: <strong>800 × 480 px</strong> or <strong>900 × 500 px</strong> (~5:3 landscape). Keep product &amp; key graphics right-aligned so headline/CTA stay clear inside the 240 px mobile hero.
-                  </p>
                 </div>
               </div>
 
@@ -629,9 +636,8 @@ export default function AdminHeroPage() {
                   type="text"
                   value={heading}
                   onChange={(e) => setHeading(e.target.value)}
-                  placeholder="e.g. Traditional Curd-Churned Purity in Every Drop"
+                  placeholder="Optional heading text overlay"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 font-serif font-bold text-sm focus:outline-none focus:ring-1 focus:ring-agri-gold"
-                  required
                 />
               </div>
 
@@ -644,9 +650,8 @@ export default function AdminHeroPage() {
                   rows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="e.g. Crafted strictly from indigenous Gir cow milk curd using wooden bilonas..."
+                  placeholder="Optional description text overlay"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-1 focus:ring-agri-gold leading-relaxed"
-                  required
                 />
               </div>
 

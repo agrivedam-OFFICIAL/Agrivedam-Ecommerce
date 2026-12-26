@@ -126,7 +126,7 @@ function CropMini({ crop, onChange, previewUrl = '' }) {
     <div className="p-2.5 rounded-xl bg-white border border-gray-200 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center text-[11px]">
       {previewUrl && (
         <div className="sm:col-span-4 aspect-[4/3] rounded-lg overflow-hidden border bg-[#01422E]/10">
-          <img src={previewUrl} alt="Crop" style={cropStyle(c)} className="w-full h-full object-cover" />
+          <img src={previewUrl} alt="Crop" style={heroCropStyle(c)} className="w-full h-full object-cover" />
         </div>
       )}
       <div className={`${previewUrl ? 'sm:col-span-8' : 'sm:col-span-12'} grid grid-cols-3 gap-2`}>
@@ -650,29 +650,14 @@ export default function MobileLayoutBuilderPage() {
                 </div>
               </CardShell>
 
-              {/* 05. Hero Banner Carousel */}
-              <CardShell title="05. Mobile Hero Carousel (H1 on Slide 1)" spec="1200 × 420 px • Priority: Ghee → Protein Atta → Multigrain Atta" visible={layout.visibility.hero} onToggleVisible={() => toggleVis('hero')}>
-                {layout.hero.slides.map((s, idx) => (
-                  <div key={s.id || idx} className="p-3 rounded-2xl border border-[#dfcbba] bg-[#fbf8f5]/70 space-y-2 text-xs">
-                    <div className="flex justify-between items-center">
-                      <strong className="text-[#01422e]">Slide {idx + 1} {idx === 0 ? '(H1)' : ''}</strong>
-                      {layout.hero.slides.length > 1 && (
-                        <button type="button" onClick={() => updatePart('hero', { slides: layout.hero.slides.filter((_, i) => i !== idx) })} className="text-red-600 p-1 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
-                      )}
-                    </div>
-                    <UploadBox label="Mobile Hero Image" spec="1200 × 420 px" url={s.mobileImageUrl} onChange={(mobileImageUrl) => updatePart('hero', { slides: layout.hero.slides.map((x, i) => (i === idx ? { ...x, mobileImageUrl } : x)) })} onFeedback={setFeedback} maxWidth={1200} />
-                    <CropMini crop={s.cropConfig} previewUrl={s.mobileImageUrl} onChange={(cropConfig) => updatePart('hero', { slides: layout.hero.slides.map((x, i) => (i === idx ? { ...x, cropConfig } : x)) })} />
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input type="text" value={s.badge || ''} onChange={(e) => updatePart('hero', { slides: layout.hero.slides.map((x, i) => (i === idx ? { ...x, badge: e.target.value } : x)) })} placeholder="Badge / eyebrow" className="px-2.5 py-1.5 rounded-lg border bg-white" />
-                      <input type="text" value={s.imageAlt || ''} onChange={(e) => updatePart('hero', { slides: layout.hero.slides.map((x, i) => (i === idx ? { ...x, imageAlt: e.target.value } : x)) })} placeholder="ALT text" className="px-2.5 py-1.5 rounded-lg border bg-white" />
-                      <input type="text" value={s.heading || ''} onChange={(e) => updatePart('hero', { slides: layout.hero.slides.map((x, i) => (i === idx ? { ...x, heading: e.target.value } : x)) })} placeholder="Heading (H1 on slide 1)" className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border bg-white font-semibold" />
-                      <input type="text" value={s.description || ''} onChange={(e) => updatePart('hero', { slides: layout.hero.slides.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x)) })} placeholder="Description" className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border bg-white" />
-                      <input type="text" value={s.ctaText || ''} onChange={(e) => updatePart('hero', { slides: layout.hero.slides.map((x, i) => (i === idx ? { ...x, ctaText: e.target.value } : x)) })} placeholder="CTA text" className="px-2.5 py-1.5 rounded-lg border bg-white" />
-                      <input type="text" value={s.ctaLink || ''} onChange={(e) => updatePart('hero', { slides: layout.hero.slides.map((x, i) => (i === idx ? { ...x, ctaLink: e.target.value } : x)) })} placeholder="/products" className="px-2.5 py-1.5 rounded-lg border bg-white" />
-                    </div>
-                  </div>
-                ))}
-                <button type="button" onClick={() => updatePart('hero', { slides: [...layout.hero.slides, { id: `mhero_${Date.now()}`, mobileImageUrl: '', imageAlt: '', badge: '', heading: '', description: '', ctaText: '', ctaLink: '', overlayOpacity: 0.35, cropConfig: { posX: 50, posY: 50, zoom: 1 } }] })} className="px-3 py-1.5 rounded-lg border border-dashed border-[#01422e] text-xs font-bold text-[#01422e] cursor-pointer">+ Add Slide</button>
+              {/* 05. Hero Banner — Managed Exclusively in Hero Sliders */}
+              <CardShell title="05. Mobile Hero Banner" spec="Managed exclusively under Hero Slider" visible={layout.visibility.hero} onToggleVisible={() => toggleVis('hero')}>
+                <div className="p-3.5 rounded-xl bg-[#EEDCCD]/40 border border-[#01422e]/20 flex flex-wrap items-center justify-between gap-2 text-xs text-[#01422e]">
+                  <p>Upload and manage Desktop &amp; Mobile Hero Banners only in <strong>Hero Slider</strong>.</p>
+                  <Link href="/admin/hero" className="px-3.5 py-1.5 rounded-lg bg-[#01422e] text-[#EEDCCD] font-bold whitespace-nowrap">
+                    Open Hero Slider →
+                  </Link>
+                </div>
               </CardShell>
 
               {/* 06. Trust Strip */}

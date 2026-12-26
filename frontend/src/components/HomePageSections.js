@@ -132,7 +132,7 @@ export default function HomePageSections({
   products = [],
   reviews = [],
   videoReviews = [],
-  fallbackHeroSlides = [],
+  heroSlides: apiHeroSlides = [],
   isPreview = false,
   previewMode = 'desktop', // 'desktop' | 'mobile'
 }) {
@@ -144,10 +144,25 @@ export default function HomePageSections({
   const brandCream = theme.brandCream || '#EEDCCD';
   const ctaGold = theme.ctaGold || '#F5B91E';
 
-  // Hero slides: STRICTLY from dashboard homeLayout.hero.slides (no hardcoded or fallback stock images)
+  // Hero slides: STRICTLY managed under Hero Slider (/api/hero) — 1. Desktop banner, 2. Mobile banner
   const heroSlides = useMemo(() => {
-    return Array.isArray(layout.hero.slides) ? layout.hero.slides : [];
-  }, [layout.hero.slides]);
+    const list = Array.isArray(apiHeroSlides) ? apiHeroSlides : [];
+    return list
+      .filter((s) => s && s.isActive !== false)
+      .map((s, idx) => ({
+        id: String(s._id || s.slideNumber || idx),
+        desktopImageUrl: String(s.mediaUrl || '').trim(),
+        mobileImageUrl: String(s.mobileMediaUrl || '').trim(),
+        imageAlt: String(s.heading || '').trim(),
+        eyebrow: String(s.subheading || '').trim(),
+        heading: String(s.heading || '').trim(),
+        description: String(s.description || '').trim(),
+        ctaText: String(s.buttonText || '').trim(),
+        ctaLink: String(s.buttonLink || '').trim(),
+        overlayOpacity: 0.4,
+        cropConfig: { posX: 50, posY: 50, zoom: 1, align: 'left' },
+      }));
+  }, [apiHeroSlides]);
 
   const [slideIdx, setSlideIdx] = useState(0);
   const safeSlideIdx = heroSlides.length > 0 ? slideIdx % heroSlides.length : 0;
@@ -206,11 +221,22 @@ export default function HomePageSections({
     const isAltBand = orderIdx % 2 === 1;
     const bandCls = isAltBand ? 'home-alt-band bg-[#EEDCCD]/45' : 'home-std-band bg-[#FBF6F1]';
 
-    // 03. HERO BANNER CAROUSEL (Single H1 on slide 0)
+    // 03. HERO BANNER CAROUSEL (Single H1 on slide 0; empty layout slot until uploaded in Hero Slider)
     if (key === 'hero') {
       if (layout.hero.visible === false) return null;
-      const slide = heroSlides[safeSlideIdx] || heroSlides[0];
-      if (!slide) return null;
+      const slide = heroSlides[safeSlideIdx] || {
+        id: 'empty_hero',
+        desktopImageUrl: '',
+        mobileImageUrl: '',
+        imageAlt: '',
+        eyebrow: '',
+        heading: '',
+        description: '',
+        ctaText: '',
+        ctaLink: '',
+        overlayOpacity: 0.4,
+        cropConfig: { posX: 50, posY: 50, zoom: 1, align: 'left' },
+      };
 
       const alignCls =
         slide.cropConfig?.align === 'center'
@@ -231,15 +257,36 @@ export default function HomePageSections({
           }}
         >
           <div className={`relative w-full ${isMobilePreview ? 'aspect-[4/3]' : 'aspect-[4/3] sm:aspect-[16/7] lg:aspect-[16/6] max-h-[540px]'}`}>
-            <ResponsiveMedia
-              desktopUrl={slide.desktopImageUrl}
-              mobileUrl={slide.mobileImageUrl}
-              alt={slide.imageAlt || slide.heading || ''}
-              crop={slide.cropConfig}
-              eager
-              emptyClassName="absolute inset-0 !border-0 !bg-transparent !text-white/25"
-              emptyLabel={isPreview ? 'Hero Banner (Upload Desktop 1600×600 / Mobile 1080×810)' : ''}
-            />
+            {slide.desktopImageUrl ? (
+              <img
+                src={slide.desktopImageUrl}
+                alt={slide.imageAlt || slide.heading || ''}
+                style={cropStyle(slide.cropConfig)}
+                fetchPriority="high"
+                decoding="async"
+                className={`${isMobilePreview ? 'hidden' : 'hidden sm:block'} w-full h-full object-cover`}
+              />
+            ) : (
+              <EmptySlot
+                className={`${isMobilePreview ? 'hidden' : 'hidden sm:flex'} absolute inset-0 !border-0 !bg-transparent !text-white/25`}
+                label={isPreview ? '1. Desktop Hero Banner (Upload in Hero Slider)' : ''}
+              />
+            )}
+            {slide.mobileImageUrl ? (
+              <img
+                src={slide.mobileImageUrl}
+                alt={slide.imageAlt || slide.heading || ''}
+                style={cropStyle(slide.cropConfig)}
+                fetchPriority="high"
+                decoding="async"
+                className={`${isMobilePreview ? 'block' : 'sm:hidden block'} w-full h-full object-cover`}
+              />
+            ) : (
+              <EmptySlot
+                className={`${isMobilePreview ? 'flex' : 'sm:hidden flex'} absolute inset-0 !border-0 !bg-transparent !text-white/25`}
+                label={isPreview ? '2. Mobile Hero Banner (Upload in Hero Slider)' : ''}
+              />
+            )}
 
             {/* Readable dark-green gradient scrim (only rendered when image is uploaded) */}
             {(slide.desktopImageUrl || slide.mobileImageUrl) && (
