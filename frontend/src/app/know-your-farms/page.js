@@ -67,7 +67,7 @@ export default function KnowYourFarmsPage() {
     ctaText: rawHero.ctaText || 'Explore our journey',
     ctaLink: rawHero.ctaLink || '#journey',
     videoBtnText: rawHero.videoBtnText || 'Watch Farm Video',
-    image: rawHero.image || 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=1600&q=80',
+    image: rawHero.image || '',
     trustPills: Array.isArray(rawHero.trustPills) && rawHero.trustPills.length > 0
       ? rawHero.trustPills
       : ['100% Chemical-Free', 'Ahimsa Desi Cow Grazing', 'NABL Batch Certified', 'Cold Hand Milled (<35°C)']
@@ -83,8 +83,8 @@ export default function KnowYourFarmsPage() {
     text: rawRoots.text || 'At Agrivedam, our farms are not commercial factories — they are sacred living sanctuaries. We partner exclusively with certified organic generational farmers who treat the soil as mother earth. From ethical Ahimsa cow care where calves drink their fill first, to heritage seed preservation and chemical-free hand harvesting, every grain and drop of ghee carries pure life energy.',
     videoUrl: rawRoots.videoUrl !== undefined
       ? rawRoots.videoUrl
-      : 'https://assets.mixkit.co/videos/preview/mixkit-pouring-fresh-milk-into-a-glass-42994-large.mp4',
-    image: rawRoots.image || 'https://images.unsplash.com/photo-1595974482597-4b8da8879bc5?auto=format&fit=crop&w=1000&q=80',
+      : '',
+    image: rawRoots.image || '',
     videoBadge: rawRoots.videoBadge || 'FARM / FIELD VIDEO',
     videoCluster: rawRoots.videoCluster || 'Sehore & Shekhawati Clusters',
     quote: rawRoots.quote || 'We treat our farm not as an industrial asset, but as mother earth herself. Food grown with love, patience, and solar blessing carries healing energy into your home.',
@@ -112,28 +112,28 @@ export default function KnowYourFarmsPage() {
         {
           category: 'Atta',
           title: 'Grain selection, milling and packing.',
-          image: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80',
+          image: '',
           details: 'Heritage Sharbati and Khapli wheat grains are solar-dried, triple-sieved, and milled on slow emery stones below 35°C to preserve vital bran and wheat germ.',
           certificates: []
         },
         {
           category: 'Ghee',
           title: 'Milk sourcing and preparation process.',
-          image: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=800&q=80',
+          image: '',
           details: 'Pure A2 milk is boiled over cow-dung embers, cultured into curd in clay handis, and churned bi-directionally with wooden bilonas at dawn.',
           certificates: []
         },
         {
           category: 'Oils',
           title: 'Seed sourcing and extraction process.',
-          image: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=800&q=80',
+          image: '',
           details: 'Certified organic mustard, groundnut, and sesame seeds are slowly crushed in traditional wooden kohlus (lakdi ghani) without friction heat.',
           certificates: []
         },
         {
           category: 'Pulses & Spices',
           title: 'Cleaning, sorting and preparation.',
-          image: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80',
+          image: '',
           details: 'Native lentils and sun-dried spices are graded by hand, unpolished, and stone pounded in gentle mortar cycles to retain natural essential oils.',
           certificates: []
         }
@@ -198,8 +198,8 @@ export default function KnowYourFarmsPage() {
     subtitle: rawCloserLook.subtitle !== undefined ? rawCloserLook.subtitle : 'Experience the daily rhythm of our organic Gaushalas and sun-drenched harvest fields.',
     videoUrl: rawCloserLook.videoUrl !== undefined
       ? rawCloserLook.videoUrl
-      : 'https://assets.mixkit.co/videos/preview/mixkit-pouring-fresh-milk-into-a-glass-42994-large.mp4',
-    coverImage: rawCloserLook.coverImage !== undefined ? rawCloserLook.coverImage : 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=1200&q=80',
+      : '',
+    coverImage: rawCloserLook.coverImage !== undefined ? rawCloserLook.coverImage : '',
     playLabel: rawCloserLook.playLabel !== undefined ? rawCloserLook.playLabel : 'PLAY DOCUMENTARY FILM',
     playSubtext: rawCloserLook.playSubtext !== undefined ? rawCloserLook.playSubtext : 'Experience the daily rhythm of our Gaushalas & harvest fields'
   };
@@ -213,7 +213,7 @@ export default function KnowYourFarmsPage() {
           issuer: 'Ministry of Commerce & Industry, Govt. of India',
           certNumber: 'NPOP/NAB/0014/IND-2024',
           description: 'Official national certification guaranteeing 100% chemical-free organic farming practices without synthetic pesticides or GM seeds.',
-          image: 'https://images.unsplash.com/photo-1589365278144-c9e705f843ba?auto=format&fit=crop&w=800&q=80',
+          image: '',
           issuedYear: '2026'
         },
         {
@@ -222,7 +222,7 @@ export default function KnowYourFarmsPage() {
           issuer: 'Food Safety and Standards Authority of India',
           certNumber: 'FSSAI Lic. No. 10022011000452',
           description: 'Government certified food standard ensuring hygienic handling, pure processing, and strict adherence to natural food safety standards.',
-          image: 'https://images.unsplash.com/photo-1450133064473-71024230f91b?auto=format&fit=crop&w=800&q=80',
+          image: '',
           issuedYear: '2026'
         },
         {
@@ -231,7 +231,7 @@ export default function KnowYourFarmsPage() {
           issuer: 'National Accreditation Board for Testing Laboratories',
           certNumber: 'NABL/TC-7892/LAB-2026',
           description: 'Independent laboratory test report confirming zero synthetic preservatives, no pesticide residue, and zero heavy metal contamination (<0.001 ppm).',
-          image: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=800&q=80',
+          image: '',
           issuedYear: '2026'
         },
         {
@@ -240,7 +240,7 @@ export default function KnowYourFarmsPage() {
           issuer: 'National Bureau of Animal Genetic Resources & Vedic Council',
           certNumber: 'NBAGR-A2-DESI-9921',
           description: 'Certified 100% pure indigenous Bos Indicus Gir cow lineage, cruelty-free pasture grazing, and traditional Ahimsa calves-first dairy protocol.',
-          image: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=800&q=80',
+          image: '',
           issuedYear: '2026'
         }
       ];

@@ -144,30 +144,10 @@ export default function HomePageSections({
   const brandCream = theme.brandCream || '#EEDCCD';
   const ctaGold = theme.ctaGold || '#F5B91E';
 
-  // Hero slides: HomeLayout slides (when any image/text entered) > fallbackHeroSlides from /api/hero
+  // Hero slides: STRICTLY from dashboard homeLayout.hero.slides (no hardcoded or fallback stock images)
   const heroSlides = useMemo(() => {
-    const custom = layout.hero.slides || [];
-    const hasCustomData = custom.some(
-      (s) => s.desktopImageUrl || s.mobileImageUrl || s.heading || s.description || s.eyebrow
-    );
-    if (hasCustomData) return custom;
-    if (Array.isArray(fallbackHeroSlides) && fallbackHeroSlides.length > 0) {
-      return fallbackHeroSlides.map((s, idx) => ({
-        id: String(s._id || s.slideNumber || idx),
-        desktopImageUrl: s.mediaUrl || '',
-        mobileImageUrl: s.mobileMediaUrl || '',
-        imageAlt: s.heading || '',
-        eyebrow: s.subheading || '',
-        heading: s.heading || '',
-        description: s.description || '',
-        ctaText: s.buttonText || '',
-        ctaLink: s.buttonLink || '',
-        overlayOpacity: 0.45,
-        cropConfig: { posX: 50, posY: 50, zoom: 1, align: 'left' },
-      }));
-    }
-    return custom;
-  }, [layout.hero.slides, fallbackHeroSlides]);
+    return Array.isArray(layout.hero.slides) ? layout.hero.slides : [];
+  }, [layout.hero.slides]);
 
   const [slideIdx, setSlideIdx] = useState(0);
   const safeSlideIdx = heroSlides.length > 0 ? slideIdx % heroSlides.length : 0;
@@ -183,33 +163,23 @@ export default function HomePageSections({
   // Reviews carousel index
   const [reviewIdx, setReviewIdx] = useState(0);
 
-  // Categories list
+  // Categories list: STRICTLY from dashboard homeLayout.categories.customItems (no fallback images)
   const displayCategories = useMemo(() => {
-    if (layout.categories.customItems.length > 0) {
-      return layout.categories.customItems
-        .filter((c) => c.visible !== false)
-        .slice()
-        .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
-        .map((c, idx) => ({
-          id: c.id || `cat_${idx}`,
-          name: c.name || '',
-          imageUrl: c.imageUrl || '',
-          imageAlt: c.imageAlt || c.name || '',
-          href: safeHref(c.link) || (c.name ? `/products?category=${encodeURIComponent(c.name)}` : '/products'),
-        }));
+    if (!Array.isArray(layout.categories.customItems) || layout.categories.customItems.length === 0) {
+      return [];
     }
-    return (Array.isArray(categories) ? categories : [])
-      .filter((c) => c && c.isActive !== false)
+    return layout.categories.customItems
+      .filter((c) => c.visible !== false)
       .slice()
       .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
       .map((c, idx) => ({
-        id: String(c._id || c.id || idx),
+        id: c.id || `cat_${idx}`,
         name: c.name || '',
-        imageUrl: c.image || '',
-        imageAlt: c.name || '',
-        href: `/products?category=${encodeURIComponent(c.name || '')}`,
+        imageUrl: String(c.imageUrl || '').trim(),
+        imageAlt: c.imageAlt || c.name || '',
+        href: safeHref(c.link) || (c.name ? `/products?category=${encodeURIComponent(c.name)}` : '/products'),
       }));
-  }, [layout.categories.customItems, categories]);
+  }, [layout.categories.customItems]);
 
   // Priority-sorted products
   const prioritizedProducts = useMemo(() => {

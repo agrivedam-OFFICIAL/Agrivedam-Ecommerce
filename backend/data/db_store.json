@@ -109,7 +109,7 @@
       "name": "Atta",
       "slug": "atta",
       "description": "Cold Stone Ground Sharbati, Khapli and Heritage Whole Wheat Flours",
-      "image": "https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=600&q=80",
+      "image": "",
       "subcategories": [
         "Khapli Wheat Atta",
         "MP Sharbati Chakki Atta",
@@ -126,7 +126,7 @@
       "name": "Ghee",
       "slug": "ghee",
       "description": "Traditional Vedic Bilona Churned A2 Gir Cow & Buffalo Ghee",
-      "image": "https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=600&q=80",
+      "image": "",
       "subcategories": [
         "A2 Gir Cow Bilona Ghee",
         "Cultured Wooden Churned",
@@ -142,7 +142,7 @@
       "name": "Oils",
       "slug": "oils",
       "description": "Cold Wood Pressed Kachi Ghani Mustard, Sesame & Coconut Oils",
-      "image": "https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=600&q=80",
+      "image": "",
       "subcategories": [
         "Mustard (Kachi Ghani)",
         "Wood-Pressed Sesame Oil",
@@ -158,7 +158,7 @@
       "name": "Dal",
       "slug": "dal",
       "description": "Unpolished Native Dals & Organic Protein Legumes",
-      "image": "https://images.unsplash.com/photo-1585994112830-4e17ef74ea0a?auto=format&fit=crop&w=600&q=80",
+      "image": "",
       "subcategories": [
         "Toor Dal (Unpolished)",
         "Organic Yellow Moong Dal",
@@ -174,7 +174,7 @@
       "name": "Spices",
       "slug": "spices",
       "description": "Cold Pounded Sun-Dried Authentic Indian Spices & Turmeric",
-      "image": "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=600&q=80",
+      "image": "",
       "subcategories": [
         "Lakadong Turmeric (High Curcumin)",
         "Stone-Pounded Red Chilli",
@@ -190,7 +190,7 @@
       "name": "Combos",
       "slug": "combos",
       "description": "Curated Family Pantry Packs & Vedic Nutrition Bundles",
-      "image": "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=80",
+      "image": "",
       "subcategories": [
         "Monthly Household Pantry Saver",
         "Vedic Breakfast Super Combo",
@@ -205,7 +205,7 @@
       "name": "50% Deals",
       "slug": "50-deals",
       "description": "Limited Harvest Clearance & Special Promotional Offers",
-      "image": "https://images.unsplash.com/photo-1607344645866-009c320c5ab8?auto=format&fit=crop&w=600&q=80",
+      "image": "",
       "subcategories": [
         "50% Flash Harvest Deals",
         "Clearance Farm Batch"

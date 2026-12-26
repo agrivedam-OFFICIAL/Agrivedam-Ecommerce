@@ -15,7 +15,7 @@ const aboutContentSchema = new mongoose.Schema({
   },
   bannerImage: {
     type: String,
-    default: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80'
+    default: ''
   },
   
   // Story Section
@@ -33,7 +33,7 @@ const aboutContentSchema = new mongoose.Schema({
   },
   storyImage: {
     type: String,
-    default: 'https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=1000&q=80'
+    default: ''
   },
 
   // The 3 Core Pillars
@@ -47,7 +47,7 @@ const aboutContentSchema = new mongoose.Schema({
   },
   pillar1Image: {
     type: String,
-    default: 'https://images.unsplash.com/photo-1628088062854-d1870b4553da?auto=format&fit=crop&w=800&q=80'
+    default: ''
   },
 
   pillar2Title: {
@@ -60,7 +60,7 @@ const aboutContentSchema = new mongoose.Schema({
   },
   pillar2Image: {
     type: String,
-    default: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80'
+    default: ''
   },
 
   pillar3Title: {
@@ -73,7 +73,7 @@ const aboutContentSchema = new mongoose.Schema({
   },
   pillar3Image: {
     type: String,
-    default: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80'
+    default: ''
   },
 
   // Laboratory / Trust Section
@@ -87,7 +87,7 @@ const aboutContentSchema = new mongoose.Schema({
   },
   promiseImage: {
     type: String,
-    default: 'https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=800&q=80'
+    default: ''
   },
 
   // Home Page: Pure Soil & Native Wisdom / Know Your Farms Overview

@@ -40,7 +40,7 @@ export default function AdminCategoriesPage() {
 
   // Editable "All Products" Card State (persisted via Offer Settings)
   const DEFAULT_ALL_CAT_TITLE = 'All Products';
-  const DEFAULT_ALL_CAT_IMAGE = 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=400&q=85';
+  const DEFAULT_ALL_CAT_IMAGE = '';
   const [allCatModalOpen, setAllCatModalOpen] = useState(false);
   const [allCatTitle, setAllCatTitle] = useState(DEFAULT_ALL_CAT_TITLE);
   const [allCatImage, setAllCatImage] = useState(DEFAULT_ALL_CAT_IMAGE);

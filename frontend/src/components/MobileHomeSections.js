@@ -162,27 +162,10 @@ export default function MobileHomeSections({
   const radiusPx = Number(theme.cardRadius ?? 12);
   const spacingPx = Number(theme.sectionSpacing ?? 22);
 
-  // Hero slides: Mobile-configured slides > fallback /api/hero slides (zero hardcoded copy/images)
+  // Hero slides: STRICTLY from dashboard mobileLayout.hero.slides (no hardcoded or fallback stock images)
   const slides = useMemo(() => {
-    const custom = Array.isArray(layout.hero?.slides) ? layout.hero.slides : [];
-    const hasCustom = custom.some((s) => s.mobileImageUrl || s.heading || s.description || s.badge);
-    if (hasCustom) return custom;
-    if (Array.isArray(fallbackHeroSlides) && fallbackHeroSlides.length > 0) {
-      return fallbackHeroSlides.map((s, idx) => ({
-        id: String(s._id || s.slideNumber || idx),
-        mobileImageUrl: s.mobileMediaUrl || s.mediaUrl || '',
-        imageAlt: s.heading || '',
-        badge: s.subheading || '',
-        heading: s.heading || '',
-        description: s.description || '',
-        ctaText: s.buttonText || '',
-        ctaLink: s.buttonLink || '',
-        overlayOpacity: 0.35,
-        cropConfig: { posX: 50, posY: 50, zoom: 1 },
-      }));
-    }
-    return custom;
-  }, [layout.hero?.slides, fallbackHeroSlides]);
+    return Array.isArray(layout.hero?.slides) ? layout.hero.slides : [];
+  }, [layout.hero?.slides]);
 
   const [slideIdx, setSlideIdx] = useState(0);
   const safeSlideIdx = slides.length > 0 ? slideIdx % slides.length : 0;

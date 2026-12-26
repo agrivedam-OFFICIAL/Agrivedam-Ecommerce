@@ -552,7 +552,7 @@ export default function AdminHeroPage() {
                     type="text"
                     value={mediaUrl}
                     onChange={(e) => setMediaUrl(e.target.value)}
-                    placeholder={mediaType === 'video' ? 'https://.../video.mp4 or /uploads/video.mp4' : 'https://images.unsplash.com/...'}
+                    placeholder={mediaType === 'video' ? 'Upload a video or paste URL' : 'Upload an image or paste URL'}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-1 focus:ring-agri-gold"
                     required
                   />
