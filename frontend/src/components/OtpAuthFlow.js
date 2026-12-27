@@ -99,7 +99,7 @@ export default function OtpAuthFlow({ onSuccess, onLinkNavigate }) {
         setResendCooldown(Number(res.resendInSeconds) || 30);
         setOtpDigits(['', '', '', '', '', '']);
         setStep('otp');
-        setSuccess(res.message || `We've sent a 6-digit OTP.`);
+        setSuccess(res.message || `We've sent a 6-digit SMS OTP.`);
         setTimeout(() => otpInputRefs.current[0]?.focus(), 120);
       } else {
         setError(res?.message || 'Unable to send OTP. Please try again.');
@@ -124,7 +124,7 @@ export default function OtpAuthFlow({ onSuccess, onLinkNavigate }) {
       if (res && res.success) {
         setOtpDigits(['', '', '', '', '', '']);
         setResendCooldown(Number(res.resendInSeconds) || 30);
-        setSuccess('A new 6-digit OTP has been sent to your mobile number.');
+        setSuccess('A new 6-digit SMS OTP has been sent to your mobile number.');
         setTimeout(() => otpInputRefs.current[0]?.focus(), 120);
       } else {
         setError(res?.message || 'Unable to resend OTP right now.');
@@ -301,7 +301,7 @@ export default function OtpAuthFlow({ onSuccess, onLinkNavigate }) {
               Welcome to Agrivedam
             </h2>
             <p className="text-sm text-[#01422E]/75 dark:text-[#EEDCCD]/75">
-              Login or sign up to continue.
+              Login or sign up with SMS OTP to continue.
             </p>
           </div>
 
@@ -382,7 +382,7 @@ export default function OtpAuthFlow({ onSuccess, onLinkNavigate }) {
               Verify Your Mobile Number
             </h2>
             <p className="text-sm text-[#01422E]/78 dark:text-[#EEDCCD]/75">
-              We&apos;ve sent a 6-digit OTP to <strong className="font-semibold text-[#01422E] dark:text-[#EEDCCD]">{maskedPhone}</strong>.
+              We&apos;ve sent a 6-digit SMS OTP to <strong className="font-semibold text-[#01422E] dark:text-[#EEDCCD]">{maskedPhone}</strong>.
             </p>
           </div>
 

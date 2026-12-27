@@ -39,7 +39,10 @@ function resolveTwoFactorConfig() {
   const envPath = path.join(__dirname, '..', '.env');
   const getCfg = () => ({
     apiKey: readEnvClean(['TWOFACTOR_API_KEY', 'TWO_FACTOR_API_KEY', 'TWO_FACTOR_SMS_API_KEY', 'OTP_API_KEY']),
-    templateName: readEnvClean(['TWOFACTOR_TEMPLATE_NAME', 'TWO_FACTOR_TEMPLATE_NAME']),
+    // Approved DLT-linked 2Factor SMS OTP template (AGRIVEDAM_OTP / Sender ID: AGRIVD)
+    templateName:
+      readEnvClean(['TWOFACTOR_TEMPLATE_NAME', 'TWO_FACTOR_TEMPLATE_NAME', 'TWO_FACTOR_SMS_TEMPLATE_NAME']) ||
+      'AGRIVEDAM_OTP',
     baseUrl: (readEnvClean(['TWOFACTOR_BASE_URL', 'TWO_FACTOR_BASE_URL']) || 'https://2factor.in/API/V1').replace(/\/+$/, ''),
   });
 
@@ -132,7 +135,9 @@ async function sendAutogenOtp(phone) {
 
   const parsed = result.data || {};
   if (String(parsed.Status || '').toLowerCase() === 'success' && parsed.Details) {
-    console.log(`[SmsService] AUTOGEN OTP dispatched to ${maskIndianPhone(tenDigit)} [session redacted]`);
+    console.log(
+      `[SmsService] SMS AUTOGEN OTP dispatched to ${maskIndianPhone(tenDigit)} [template=${templateName || 'DEFAULT'}] [session redacted]`
+    );
     return {
       success: true,
       sessionId: String(parsed.Details),
@@ -140,7 +145,7 @@ async function sendAutogenOtp(phone) {
   }
 
   const details = String(parsed.Details || parsed.message || 'SMS dispatch failed');
-  console.error(`[SmsService] AUTOGEN rejected for ${maskIndianPhone(tenDigit)}: HTTP ${result.status}`);
+  console.error(`[SmsService] AUTOGEN rejected for ${maskIndianPhone(tenDigit)}: HTTP ${result.status} - ${details}`);
   const isBalance = /balance|credit|insufficient/i.test(details);
   return {
     success: false,
@@ -231,7 +236,9 @@ async function sendSmsOtp(phone, otp, purpose = 'Verification') {
 
   const parsed = result.data || {};
   if (String(parsed.Status || '').toLowerCase() === 'success') {
-    console.log(`[SmsService] ${purpose} SMS OTP sent to ${maskIndianPhone(tenDigit)} [session redacted]`);
+    console.log(
+      `[SmsService] ${purpose} SMS OTP sent to ${maskIndianPhone(tenDigit)} [template=${templateName || 'DEFAULT'}] [session redacted]`
+    );
     return {
       success: true,
       sessionId: parsed.Details || '',
