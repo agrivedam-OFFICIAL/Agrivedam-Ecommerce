@@ -867,6 +867,14 @@ html.dark .about-page-root .about-empty-slot,
   .mobile-products-grid > div > div > a:first-of-type {
     border-radius: var(--mobile-card-radius, 12px) var(--mobile-card-radius, 12px) 0 0 !important;
   }
+  /* Mobile 2.5-card horizontal catalogue rows: strict 1:1 image ratio & 12px card radius */
+  .mobile-catalogue-row > div > div {
+    border-radius: 12px !important;
+  }
+  .mobile-catalogue-row > div > div > a:first-of-type {
+    aspect-ratio: 1 / 1 !important;
+    border-radius: 12px 12px 0 0 !important;
+  }
   /* 320-359px: 2 product cards per row */
   .mobile-adaptive-grid {
     display: grid;

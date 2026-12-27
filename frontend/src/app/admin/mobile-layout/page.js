@@ -8,7 +8,7 @@ import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
 import MobileHomeSections from '../../../components/MobileHomeSections';
 import { useAuth } from '../../../context/AuthContext';
 import { api } from '../../../lib/api';
-import { compressImageForUpload, mergeHomeLayout, resolveCatalogueProducts } from '../../../lib/homeLayout';
+import { compressImageForUpload, mergeHomeLayout, resolveCatalogueProducts, sortProductsByPriority } from '../../../lib/homeLayout';
 import {
   BODY_FONT_OPTIONS,
   DEFAULT_MOBILE_SECTION_ORDER,
@@ -252,20 +252,24 @@ function ProductOrderPicker({ products, selectedIds, onChange }) {
   );
 }
 
-function MobileCatalogueEditor({ index, secKey, sec, homeFallback, categories, products, visible, onToggleVisible, onUpdate }) {
-  const isConfigured = Boolean(
-    String(sec?.heading || '').trim() ||
-    String(sec?.categoryName || '').trim() ||
-    (Array.isArray(sec?.selectedProductIds) && sec.selectedProductIds.length > 0)
-  );
-  const effective = isConfigured ? sec : (homeFallback || sec);
-  const matched = useMemo(() => resolveCatalogueProducts(effective, products), [effective, products]);
-  const hintExamples = ['e.g. Atta', 'e.g. Ghee', 'e.g. Pulses', 'e.g. Spices'];
+function MobileCatalogueEditor({ index, secKey, sec, categories, products, visible, onToggleVisible, onUpdate }) {
+  const matched = useMemo(() => {
+    if (sec?.mode === 'all') {
+      return sortProductsByPriority(
+        products,
+        sec.selectedProductIds || [],
+        sec.priorityKeywords || ['a2 bilona cow ghee', 'high protein atta', 'multigrain atta']
+      ).slice(0, Number(sec.maxItems || 10));
+    }
+    return resolveCatalogueProducts(sec, products);
+  }, [sec, products]);
+
+  const hintExamples = ['e.g. All Products', 'e.g. Atta', 'e.g. Ghee', 'e.g. Pulses', 'e.g. Oil', 'e.g. Spices'];
 
   return (
     <CardShell
       title={`Mobile Catalogue 0${index + 1} (${hintExamples[index] || 'Category'})`}
-      spec={isConfigured ? `${matched.length} matching products` : (homeFallback?.categoryName || homeFallback?.heading ? `Mirroring Desktop (${matched.length} products)` : 'Leave blank to mirror Desktop Catalogue')}
+      spec={`2.5-card horizontal swipe • 1:1 image • 12px radius • ${matched.length} products`}
       visible={visible}
       onToggleVisible={onToggleVisible}
     >
@@ -280,10 +284,10 @@ function MobileCatalogueEditor({ index, secKey, sec, homeFallback, categories, p
         <input
           type="number"
           min={1}
-          max={24}
-          value={sec.maxItems || 8}
+          max={30}
+          value={sec.maxItems || 10}
           onChange={(e) => onUpdate({ maxItems: Number(e.target.value) })}
-          placeholder="Max products (default 8)"
+          placeholder="Max products (default 10)"
           className="px-3 py-1.5 rounded-lg border"
         />
         <input
@@ -304,7 +308,7 @@ function MobileCatalogueEditor({ index, secKey, sec, homeFallback, categories, p
           type="text"
           value={sec.viewAllLink || ''}
           onChange={(e) => onUpdate({ viewAllLink: e.target.value })}
-          placeholder="/products?category=..."
+          placeholder={sec.mode === 'all' ? '/products' : '/products?category=...'}
           className="px-3 py-1.5 rounded-lg border"
         />
       </div>
@@ -312,13 +316,20 @@ function MobileCatalogueEditor({ index, secKey, sec, homeFallback, categories, p
       <div className="p-3 rounded-xl bg-[#fcfbf9] border border-[#dfcbba] space-y-2.5 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-bold text-[#01422e]">Product Source</span>
-          <div className="inline-flex rounded-lg bg-white border border-gray-200 p-0.5">
+          <div className="inline-flex flex-wrap rounded-lg bg-white border border-gray-200 p-0.5 gap-0.5">
+            <button
+              type="button"
+              onClick={() => onUpdate({ mode: 'all' })}
+              className={`px-2.5 py-1 rounded font-bold cursor-pointer ${sec.mode === 'all' ? 'bg-[#01422e] text-[#EEDCCD]' : 'text-gray-600'}`}
+            >
+              All (Priority)
+            </button>
             <button
               type="button"
               onClick={() => onUpdate({ mode: 'auto' })}
-              className={`px-2.5 py-1 rounded font-bold cursor-pointer ${sec.mode !== 'manual' ? 'bg-[#01422e] text-[#EEDCCD]' : 'text-gray-600'}`}
+              className={`px-2.5 py-1 rounded font-bold cursor-pointer ${sec.mode === 'auto' || !sec.mode ? 'bg-[#01422e] text-[#EEDCCD]' : 'text-gray-600'}`}
             >
-              Auto (By Category)
+              Auto (Category)
             </button>
             <button
               type="button"
@@ -330,7 +341,24 @@ function MobileCatalogueEditor({ index, secKey, sec, homeFallback, categories, p
           </div>
         </div>
 
-        {sec.mode !== 'manual' ? (
+        {sec.mode === 'all' ? (
+          <div className="space-y-2">
+            <p className="text-[11px] text-gray-600">
+              Shows all products sorted by pinned order below (default priority keywords: Ghee, High Protein Atta, Multigrain Atta, then remaining).
+            </p>
+            <ProductOrderPicker
+              products={products}
+              selectedIds={sec.selectedProductIds || []}
+              onChange={(selectedProductIds) => onUpdate({ selectedProductIds })}
+            />
+          </div>
+        ) : sec.mode === 'manual' ? (
+          <ProductOrderPicker
+            products={products}
+            selectedIds={sec.selectedProductIds || []}
+            onChange={(selectedProductIds) => onUpdate({ selectedProductIds })}
+          />
+        ) : (
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={sec.categoryName || ''}
@@ -343,7 +371,7 @@ function MobileCatalogueEditor({ index, secKey, sec, homeFallback, categories, p
               }}
               className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border bg-white"
             >
-              <option value="">— Mirror Desktop / Select category —</option>
+              <option value="">— Select category —</option>
               {categories.map((c) => (
                 <option key={`${secKey}-${c._id || c.name}`} value={c.name || ''}>
                   {c.name}
@@ -354,12 +382,6 @@ function MobileCatalogueEditor({ index, secKey, sec, homeFallback, categories, p
               {matched.length} matching
             </span>
           </div>
-        ) : (
-          <ProductOrderPicker
-            products={products}
-            selectedIds={sec.selectedProductIds || []}
-            onChange={(selectedProductIds) => onUpdate({ selectedProductIds })}
-          />
         )}
       </div>
     </CardShell>
@@ -750,8 +772,8 @@ export default function MobileLayoutBuilderPage() {
                 </div>
               </CardShell>
 
-              {/* 05. Shop by Category (3-Column × 2-Row Grid Below Hero Banner) */}
-              <CardShell title="05. Shop by Category (3×2 Grid Below Hero)" spec="Upload 400 × 400 px images (12px radius, 10px gap, 16px side padding). Drag tiles to reorder. Suggested: All Products, Atta, Ghee / Pulses, Oil, Spices." visible={layout.visibility.categories} onToggleVisible={() => toggleVis('categories')}>
+              {/* 06. Shop by Category (3.5-card horizontal swipe row below Hero Banner) */}
+              <CardShell title="06. Shop by Category (3.5-Card Swipe Row)" spec="Single horizontal row, 3.5 cards visible (12px side pad, 8px gap, 12px radius, 1:1 image). Drag tiles to reorder. Suggested: All Products, Atta, Ghee, Pulses, Oil, Spices." visible={layout.visibility.categories} onToggleVisible={() => toggleVis('categories')}>
                 <input
                   type="text"
                   value={layout.categories.heading || ''}
@@ -814,14 +836,13 @@ export default function MobileLayoutBuilderPage() {
                 </div>
               </CardShell>
 
-              {/* CATEGORY-WISE PRODUCT CATALOGUES (01..04) — Mirrors Desktop when left blank */}
+              {/* SIX INDEPENDENT MOBILE PRODUCT CATALOGUES (01..06) — 2.5-card horizontal swipe */}
               {MOBILE_CATALOGUE_KEYS.map((catKey, idx) => (
                 <MobileCatalogueEditor
                   key={catKey}
                   index={idx}
                   secKey={catKey}
                   sec={layout[catKey]}
-                  homeFallback={homeLayout?.[catKey]}
                   categories={categories}
                   products={products}
                   visible={layout.visibility[catKey]}

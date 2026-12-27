@@ -3,17 +3,21 @@ export const MOBILE_CATALOGUE_KEYS = [
   'catalogue2',
   'catalogue3',
   'catalogue4',
+  'catalogue5',
+  'catalogue6',
 ];
 
 export const DEFAULT_MOBILE_SECTION_ORDER = [
   'hero',
   'categories',
-  'trust',
-  'featured',
   'catalogue1',
   'catalogue2',
   'catalogue3',
   'catalogue4',
+  'catalogue5',
+  'catalogue6',
+  'trust',
+  'featured',
   'newArrivals',
   'gheeBanner',
   'attaRange',
@@ -24,21 +28,23 @@ export const DEFAULT_MOBILE_SECTION_ORDER = [
 ];
 
 export const MOBILE_SECTION_META = {
-  hero: { label: '04. Hero Banner Carousel', tag: 'H1', spec: 'Mobile carousel (1200 × 420 px)' },
-  categories: { label: '05. Shop by Category', tag: 'H2', spec: '3-col × 2-row grid below hero (400 × 400 px)' },
-  trust: { label: '06. Trust Strip', tag: 'Text', spec: '4 compact icons (128 × 128 px)' },
-  featured: { label: '07. Featured Products', tag: 'H2 + H3', spec: '3 priority products (1200 × 1200 px)' },
-  catalogue1: { label: 'Product Catalogue 01 (Mobile)', tag: 'H2 + H3', spec: 'Category-wise product row (auto or manual)' },
-  catalogue2: { label: 'Product Catalogue 02 (Mobile)', tag: 'H2 + H3', spec: 'Category-wise product row (auto or manual)' },
-  catalogue3: { label: 'Product Catalogue 03 (Mobile)', tag: 'H2 + H3', spec: 'Category-wise product row (auto or manual)' },
-  catalogue4: { label: 'Product Catalogue 04 (Mobile)', tag: 'H2 + H3', spec: 'Category-wise product row (auto or manual)' },
-  newArrivals: { label: '08. New Arrivals', tag: 'H2 + H3', spec: 'Horizontal scrollable product cards' },
-  gheeBanner: { label: '09. Ghee Promotional Banner', tag: 'H2', spec: 'Dedicated mobile banner (1080 × 810 px)' },
-  attaRange: { label: '10. Speciality Atta Range', tag: 'H2 + H3', spec: '2 promotional cards (800 × 600 px)' },
-  allProducts: { label: '11. All Products', tag: 'H2 + H3', spec: 'Responsive grid with priority sorting' },
-  knowYourFarmer: { label: '12. Know Your Farmer', tag: 'H2', spec: 'Image & sourcing CTA (1080 × 810 px)' },
-  reviews: { label: '13. Customer Reviews', tag: 'H2', spec: 'Swipeable video & review carousel' },
-  faq: { label: '14. FAQs', tag: 'H2 + H3', spec: 'Expandable accordion' },
+  hero: { label: '05. Hero Banner Carousel', tag: 'H1', spec: 'Mobile carousel (1200 × 420 px)' },
+  categories: { label: '06. Shop by Category', tag: 'H2', spec: '3.5-card horizontal swipe row (1:1, 12px radius, 8px gap)' },
+  catalogue1: { label: '07. Catalogue 01 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. All Products — priority sorted, 2.5 visible' },
+  catalogue2: { label: '08. Catalogue 02 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. Atta — auto by category or manual, 2.5 visible' },
+  catalogue3: { label: '09. Catalogue 03 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. Ghee — auto by category or manual, 2.5 visible' },
+  catalogue4: { label: '10. Catalogue 04 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. Pulses — auto by category or manual, 2.5 visible' },
+  catalogue5: { label: '11. Catalogue 05 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. Oil — auto by category or manual, 2.5 visible' },
+  catalogue6: { label: '12. Catalogue 06 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. Spices — auto by category or manual, 2.5 visible' },
+  trust: { label: '13. Trust Strip', tag: 'Text', spec: '4 compact icons (128 × 128 px)' },
+  featured: { label: '14. Featured Products', tag: 'H2 + H3', spec: '3 priority products (1200 × 1200 px)' },
+  newArrivals: { label: '15. New Arrivals', tag: 'H2 + H3', spec: 'Horizontal scrollable product cards' },
+  gheeBanner: { label: '16. Ghee Promotional Banner', tag: 'H2', spec: 'Dedicated mobile banner (1080 × 810 px)' },
+  attaRange: { label: '17. Speciality Atta Range', tag: 'H2 + H3', spec: '2 promotional cards (800 × 600 px)' },
+  allProducts: { label: '18. All Products Grid', tag: 'H2 + H3', spec: 'Responsive grid with priority sorting' },
+  knowYourFarmer: { label: '19. Know Your Farmer', tag: 'H2', spec: 'Image & sourcing CTA (1080 × 810 px)' },
+  reviews: { label: '20. Customer Reviews', tag: 'H2', spec: 'Swipeable video & review carousel' },
+  faq: { label: '21. FAQs', tag: 'H2 + H3', spec: 'Expandable accordion' },
 };
 
 export const HEADING_FONT_OPTIONS = [
@@ -64,16 +70,17 @@ function emptyCrop() {
   return { posX: 50, posY: 50, zoom: 1 };
 }
 
-function createEmptyMobileCatalogue() {
+function createEmptyMobileCatalogue(defaultMode = 'auto') {
   return {
     heading: '',
     description: '',
     viewAllText: '',
     viewAllLink: '',
-    mode: 'auto', // 'auto' | 'manual'
+    mode: defaultMode, // 'all' | 'auto' | 'manual'
     categoryName: '',
     selectedProductIds: [],
-    maxItems: 8,
+    priorityKeywords: ['a2 bilona cow ghee', 'high protein atta', 'multigrain atta'],
+    maxItems: 10,
   };
 }
 
@@ -91,6 +98,8 @@ export function createEmptyMobileLayout() {
       catalogue2: true,
       catalogue3: true,
       catalogue4: true,
+      catalogue5: true,
+      catalogue6: true,
       trust: true,
       featured: true,
       newArrivals: true,
@@ -147,10 +156,12 @@ export function createEmptyMobileLayout() {
       itemsPerRow: 3,
       customItems: [],
     },
-    catalogue1: createEmptyMobileCatalogue(),
-    catalogue2: createEmptyMobileCatalogue(),
-    catalogue3: createEmptyMobileCatalogue(),
-    catalogue4: createEmptyMobileCatalogue(),
+    catalogue1: createEmptyMobileCatalogue('all'),
+    catalogue2: createEmptyMobileCatalogue('auto'),
+    catalogue3: createEmptyMobileCatalogue('auto'),
+    catalogue4: createEmptyMobileCatalogue('auto'),
+    catalogue5: createEmptyMobileCatalogue('auto'),
+    catalogue6: createEmptyMobileCatalogue('auto'),
     hero: {
       desktopImageUrl: '',
       mobileImageUrl: '',
@@ -269,18 +280,23 @@ function mergeCrop(raw) {
   };
 }
 
-function mergeMobileCatalogue(rawCat) {
-  const base = createEmptyMobileCatalogue();
+function mergeMobileCatalogue(rawCat, defaultMode = 'auto') {
+  const base = createEmptyMobileCatalogue(defaultMode);
   if (!rawCat || typeof rawCat !== 'object') return base;
+  const mode = ['all', 'auto', 'manual'].includes(rawCat.mode) ? rawCat.mode : defaultMode;
   return {
     ...base,
     ...rawCat,
-    mode: rawCat.mode === 'manual' ? 'manual' : 'auto',
+    mode,
     categoryName: String(rawCat.categoryName || '').trim(),
     selectedProductIds: Array.isArray(rawCat.selectedProductIds)
       ? rawCat.selectedProductIds.map(String).filter(Boolean)
       : [],
-    maxItems: clamp(rawCat.maxItems, 1, 24, 8),
+    priorityKeywords:
+      Array.isArray(rawCat.priorityKeywords) && rawCat.priorityKeywords.length > 0
+        ? rawCat.priorityKeywords.map((k) => String(k).trim().toLowerCase()).filter(Boolean)
+        : base.priorityKeywords,
+    maxItems: clamp(rawCat.maxItems, 1, 30, 10),
   };
 }
 
@@ -290,9 +306,9 @@ export function mergeMobileLayout(raw) {
 
   const incomingOrder = Array.isArray(raw.sectionOrder) ? raw.sectionOrder : [];
   const mappedOrder = incomingOrder.map((k) => (k === 'products' ? 'allProducts' : k));
-  const hasCatalogues = MOBILE_CATALOGUE_KEYS.some((k) => mappedOrder.includes(k));
+  const hasAllSixCatalogues = mappedOrder.includes('catalogue5') || mappedOrder.includes('catalogue6');
   const validOrder = [];
-  if (hasCatalogues) {
+  if (hasAllSixCatalogues) {
     for (const key of mappedOrder) {
       if (DEFAULT_MOBILE_SECTION_ORDER.includes(key) && !validOrder.includes(key)) {
         validOrder.push(key);
@@ -302,14 +318,14 @@ export function mergeMobileLayout(raw) {
       if (!validOrder.includes(key)) validOrder.push(key);
     }
   } else {
-    // Migrate legacy saved order cleanly: hero -> categories -> trust -> featured -> catalogue1..4 -> remaining
-    const baseWithoutPlaced = mappedOrder.filter(
+    // Migrate legacy order cleanly: hero -> categories -> catalogue1..6 -> remaining sections
+    const remaining = mappedOrder.filter(
       (k) =>
         DEFAULT_MOBILE_SECTION_ORDER.includes(k) &&
-        !['hero', 'categories', 'trust', 'featured', ...MOBILE_CATALOGUE_KEYS].includes(k)
+        !['hero', 'categories', ...MOBILE_CATALOGUE_KEYS].includes(k)
     );
-    validOrder.push('hero', 'categories', 'trust', 'featured', ...MOBILE_CATALOGUE_KEYS);
-    for (const key of baseWithoutPlaced) {
+    validOrder.push('hero', 'categories', ...MOBILE_CATALOGUE_KEYS);
+    for (const key of remaining) {
       if (!validOrder.includes(key)) validOrder.push(key);
     }
     for (const key of DEFAULT_MOBILE_SECTION_ORDER) {
@@ -398,10 +414,12 @@ export function mergeMobileLayout(raw) {
           }))
         : [],
     },
-    catalogue1: mergeMobileCatalogue(raw.catalogue1),
-    catalogue2: mergeMobileCatalogue(raw.catalogue2),
-    catalogue3: mergeMobileCatalogue(raw.catalogue3),
-    catalogue4: mergeMobileCatalogue(raw.catalogue4),
+    catalogue1: mergeMobileCatalogue(raw.catalogue1, 'all'),
+    catalogue2: mergeMobileCatalogue(raw.catalogue2, 'auto'),
+    catalogue3: mergeMobileCatalogue(raw.catalogue3, 'auto'),
+    catalogue4: mergeMobileCatalogue(raw.catalogue4, 'auto'),
+    catalogue5: mergeMobileCatalogue(raw.catalogue5, 'auto'),
+    catalogue6: mergeMobileCatalogue(raw.catalogue6, 'auto'),
     hero: {
       ...base.hero,
       ...(raw.hero || {}),

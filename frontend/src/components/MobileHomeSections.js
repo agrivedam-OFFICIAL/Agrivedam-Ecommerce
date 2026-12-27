@@ -265,28 +265,34 @@ export default function MobileHomeSections({
   const renderSection = (key) => {
     if (visibility[key] === false) return null;
 
-    // CATEGORY-WISE PRODUCT CATALOGUES (01..04) — matches Desktop catalogues; falls back to Desktop config if mobile slot is left blank
+    // SIX SEPARATE PRODUCT CATALOGUES (01..06) — 2.5 product cards visible horizontally, 1:1 image ratio, 12px radius, 10px gap, 20px section spacing
     if (MOBILE_CATALOGUE_KEYS.includes(key)) {
-      const mCat = layout[key] || {};
-      const mConfigured = Boolean(
-        String(mCat.heading || '').trim() ||
-        String(mCat.categoryName || '').trim() ||
-        (Array.isArray(mCat.selectedProductIds) && mCat.selectedProductIds.length > 0)
-      );
-      const sec = mConfigured ? mCat : (homeLayout?.[key] || mCat);
-      const items = resolveCatalogueProducts(sec, products);
+      const sec = layout[key] || {};
+      const items =
+        sec.mode === 'all'
+          ? sortProductsByPriority(
+              products,
+              sec.selectedProductIds || [],
+              sec.priorityKeywords || ['a2 bilona cow ghee', 'high protein atta', 'multigrain atta']
+            ).slice(0, Number(sec.maxItems || 10))
+          : resolveCatalogueProducts(sec, products);
+
+      // On live site, only render when products exist (prevents empty blank rows before admin setup)
       if (items.length === 0 && !isPreview) return null;
 
       const viewAllHref =
         safeMobileHref(sec.viewAllLink) ||
-        (sec.categoryName ? `/products?category=${encodeURIComponent(sec.categoryName)}` : '/products');
+        (sec.mode === 'all'
+          ? '/products'
+          : sec.categoryName
+          ? `/products?category=${encodeURIComponent(sec.categoryName)}`
+          : '/products');
 
       return (
         <section
           key={`m-${key}`}
           aria-labelledby={sec.heading ? `m-${key}-heading` : undefined}
-          className="px-3"
-          style={{ paddingTop: `${spacingPx}px` }}
+          className="px-3 pt-[20px] pb-1 bg-white dark:bg-[#0C1410]"
         >
           <MobileSectionHeader
             id={`m-${key}-heading`}
@@ -303,62 +309,47 @@ export default function MobileHomeSections({
           />
 
           {items.length === 0 ? (
-            <div className="grid grid-cols-2 gap-2.5">
-              {[0, 1].map((i) => (
-                <EmptySlot key={i} className="aspect-[3/4] rounded-xl" label={i === 0 ? 'Select category' : ''} />
+            <div
+              className="flex flex-nowrap gap-[10px] overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1"
+              style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
+            >
+              {[0, 1, 2].map((i) => (
+                <EmptySlot
+                  key={i}
+                  className="w-[calc((100%-20px)/2.5)] flex-shrink-0 snap-start aspect-[3/4] rounded-[12px]"
+                  label={i === 0 ? 'Configure in builder' : ''}
+                />
               ))}
             </div>
           ) : isPreview ? (
-            items.length <= 2 ? (
-              <div className="grid grid-cols-2 gap-2.5">
-                {items.map((p) => (
+            <div
+              className="flex flex-nowrap gap-[10px] overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1"
+              style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
+            >
+              {items.slice(0, 8).map((p) => (
+                <div key={`${key}-${p._id || p.id}`} className="w-[calc((100%-20px)/2.5)] flex-shrink-0 snap-start">
                   <PreviewMiniCard
-                    key={`${key}-${p._id || p.id}`}
                     product={p}
-                    radiusPx={radiusPx}
+                    radiusPx={12}
                     surfaceBg={surfaceBg}
                     headingFont={headingFont}
                     bodyFont={bodyFont}
                     headingColor={headingColor}
                     accentColor={accentColor}
                   />
-                ))}
-              </div>
-            ) : (
-              <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none" style={{ scrollbarWidth: 'none' }}>
-                {items.slice(0, 6).map((p) => (
-                  <div key={`${key}-${p._id || p.id}`} className="w-[46.5%] flex-shrink-0">
-                    <PreviewMiniCard
-                      product={p}
-                      radiusPx={radiusPx}
-                      surfaceBg={surfaceBg}
-                      headingFont={headingFont}
-                      bodyFont={bodyFont}
-                      headingColor={headingColor}
-                      accentColor={accentColor}
-                    />
-                  </div>
-                ))}
-              </div>
-            )
-          ) : items.length <= 2 ? (
-            <div
-              className="grid grid-cols-2 gap-2.5 mobile-products-grid"
-              style={{ ['--mobile-card-radius']: `${radiusPx}px` }}
-            >
-              {items.map((product) => (
-                <div key={`mcat-${key}-${product._id || product.id}`} className="flex">
-                  <ProductCard product={product} headingTag="h3" />
                 </div>
               ))}
             </div>
           ) : (
             <div
-              className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1 scrollbar-none mobile-products-grid"
-              style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', ['--mobile-card-radius']: `${radiusPx}px` }}
+              className="flex flex-nowrap gap-[10px] overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1 mobile-products-grid mobile-catalogue-row"
+              style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', ['--mobile-card-radius']: '12px' }}
             >
               {items.map((product) => (
-                <div key={`mcat-${key}-${product._id || product.id}`} className="w-[46.5%] flex-shrink-0 snap-start flex">
+                <div
+                  key={`mcat-${key}-${product._id || product.id}`}
+                  className="w-[calc((100%-20px)/2.5)] flex-shrink-0 snap-start flex"
+                >
                   <ProductCard product={product} headingTag="h3" />
                 </div>
               ))}
@@ -368,7 +359,7 @@ export default function MobileHomeSections({
       );
     }
 
-    // 05. SHOP BY CATEGORY (3-column x 2-row grid immediately below Hero Banner; 12px radius, 10px gap, 16px side padding)
+    // 06. SHOP BY CATEGORY (Single horizontal scrollable row — 3.5 cards visible, 12px side pad, 8px gap, 12px radius, 1:1 images)
     if (key === 'categories') {
       if (displayCategories.length === 0 && !isPreview) return null;
       return (
@@ -376,12 +367,12 @@ export default function MobileHomeSections({
           key="m-categories"
           aria-labelledby={layout.categories.heading ? 'm-categories-heading' : undefined}
           aria-label={layout.categories.heading ? undefined : 'Shop by Category'}
-          className="px-4 py-3 bg-white dark:bg-[#0C1410]"
+          className="px-3 pt-[20px] pb-1 bg-white dark:bg-[#0C1410]"
         >
           {layout.categories.heading && (
             <h2
               id="m-categories-heading"
-              className="font-heading font-bold text-[20px] leading-tight mb-2.5"
+              className="font-heading font-bold text-[19px] leading-tight mb-2.5"
               style={{ fontFamily: headingFont, color: headingColor }}
             >
               {layout.categories.heading}
@@ -389,9 +380,12 @@ export default function MobileHomeSections({
           )}
 
           {displayCategories.length === 0 ? (
-            <div className="grid grid-cols-3 gap-[10px]">
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="flex flex-col items-center">
+            <div
+              className="flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1"
+              style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
+            >
+              {[0, 1, 2, 3, 4].map((i) => (
+                <div key={i} className="w-[calc((100%-24px)/3.5)] flex-shrink-0 snap-start flex flex-col items-center">
                   <div
                     aria-hidden="true"
                     className="w-full aspect-square rounded-[12px] border border-dashed border-[#01422E]/20 bg-[#EEDCCD]/25"
@@ -400,7 +394,10 @@ export default function MobileHomeSections({
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-[10px]">
+            <div
+              className="flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1"
+              style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
+            >
               {displayCategories.map((cat) => {
                 const showImg = Boolean(cat.imageUrl) && !brokenCatIds[cat.id];
                 const inner = (
@@ -419,7 +416,7 @@ export default function MobileHomeSections({
                     </div>
                     {cat.name && (
                       <span
-                        className="mt-1.5 text-[14px] font-semibold leading-snug text-center line-clamp-1 w-full"
+                        className="mt-1.5 text-[12.5px] font-semibold leading-tight text-center line-clamp-1 w-full"
                         style={{ fontFamily: bodyFont, color: headingColor }}
                       >
                         {cat.name}
@@ -429,14 +426,14 @@ export default function MobileHomeSections({
                 );
 
                 return isPreview ? (
-                  <div key={cat.id} className="flex flex-col items-center text-center">
+                  <div key={cat.id} className="w-[calc((100%-24px)/3.5)] flex-shrink-0 snap-start flex flex-col items-center text-center">
                     {inner}
                   </div>
                 ) : (
                   <Link
                     key={cat.id}
                     href={cat.href}
-                    className="flex flex-col items-center text-center min-h-[44px] focus:outline-none active:scale-[0.98] transition"
+                    className="w-[calc((100%-24px)/3.5)] flex-shrink-0 snap-start flex flex-col items-center text-center min-h-[44px] focus:outline-none active:scale-[0.98] transition"
                   >
                     {inner}
                   </Link>
