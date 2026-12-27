@@ -456,6 +456,7 @@ export default function MobileLayoutBuilderPage() {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
   const [dragKey, setDragKey] = useState(null);
+  const [dragCatIdx, setDragCatIdx] = useState(null);
   const [showPreview, setShowPreview] = useState(true);
 
   useEffect(() => {
@@ -592,6 +593,22 @@ export default function MobileLayoutBuilderPage() {
     updatePart('categories', { customItems: copy.map((c, i) => ({ ...c, order: i })) });
   };
 
+  const handleDropCategoryTile = (targetIdx) => {
+    if (dragCatIdx === null || dragCatIdx === targetIdx) {
+      setDragCatIdx(null);
+      return;
+    }
+    const copy = [...(layout.categories.customItems || [])];
+    const [moved] = copy.splice(dragCatIdx, 1);
+    if (!moved) {
+      setDragCatIdx(null);
+      return;
+    }
+    copy.splice(targetIdx, 0, moved);
+    updatePart('categories', { customItems: copy.map((c, i) => ({ ...c, order: i })) });
+    setDragCatIdx(null);
+  };
+
   const importNav = () => {
     updatePart('navbar', {
       useCustomMenu: true,
@@ -723,13 +740,23 @@ export default function MobileLayoutBuilderPage() {
                 </div>
               </CardShell>
 
+              {/* 04. Hero Banner — Managed Exclusively in Hero Sliders */}
+              <CardShell title="04. Mobile Hero Banner" spec="Managed exclusively under Hero Slider" visible={layout.visibility.hero} onToggleVisible={() => toggleVis('hero')}>
+                <div className="p-3.5 rounded-xl bg-[#EEDCCD]/40 border border-[#01422e]/20 flex flex-wrap items-center justify-between gap-2 text-xs text-[#01422e]">
+                  <p>Upload and manage Desktop &amp; Mobile Hero Banners only in <strong>Hero Slider</strong>.</p>
+                  <Link href="/admin/hero" className="px-3.5 py-1.5 rounded-lg bg-[#01422e] text-[#EEDCCD] font-bold whitespace-nowrap">
+                    Open Hero Slider →
+                  </Link>
+                </div>
+              </CardShell>
+
               {/* 05. Shop by Category (3-Column × 2-Row Grid Below Hero Banner) */}
-              <CardShell title="05. Shop by Category (3×2 Grid Below Hero)" spec="Upload 400 × 400 px images (12px radius, 10px gap, 16px side padding). Suggested order: All Products, Atta, Ghee / Pulses, Spices, Oils." visible={layout.visibility.categories} onToggleVisible={() => toggleVis('categories')}>
+              <CardShell title="05. Shop by Category (3×2 Grid Below Hero)" spec="Upload 400 × 400 px images (12px radius, 10px gap, 16px side padding). Drag tiles to reorder. Suggested: All Products, Atta, Ghee / Pulses, Oil, Spices." visible={layout.visibility.categories} onToggleVisible={() => toggleVis('categories')}>
                 <input
                   type="text"
                   value={layout.categories.heading || ''}
                   onChange={(e) => updatePart('categories', { heading: e.target.value })}
-                  placeholder="Optional catalogue heading (leave blank to hide)"
+                  placeholder="Section Heading (H2) — e.g. Shop by Category"
                   className="w-full px-3 py-1.5 rounded-lg border text-xs font-semibold"
                 />
                 <div className="flex flex-wrap gap-2 text-xs">
@@ -749,9 +776,26 @@ export default function MobileLayoutBuilderPage() {
                 </div>
                 <div className="space-y-2.5 text-xs">
                   {layout.categories.customItems.map((cat, idx) => (
-                    <div key={cat.id || idx} className={`p-3 rounded-xl border space-y-2 ${cat.visible !== false ? 'bg-[#fcfbf9] border-[#dfcbba]' : 'bg-stone-50 border-stone-300 opacity-75'}`}>
+                    <div
+                      key={cat.id || idx}
+                      draggable
+                      onDragStart={() => setDragCatIdx(idx)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => handleDropCategoryTile(idx)}
+                      onDragEnd={() => setDragCatIdx(null)}
+                      className={`p-3 rounded-xl border space-y-2 cursor-grab active:cursor-grabbing transition ${
+                        dragCatIdx === idx
+                          ? 'border-[#01422e] bg-[#EEDCCD]/40'
+                          : cat.visible !== false
+                          ? 'bg-[#fcfbf9] border-[#dfcbba]'
+                          : 'bg-stone-50 border-stone-300 opacity-75'
+                      }`}
+                    >
                       <div className="flex flex-wrap gap-1.5 items-center justify-between">
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#01422e] text-[#EEDCCD]">#{idx + 1}</span>
+                        <div className="flex items-center gap-1.5">
+                          <GripVertical className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#01422e] text-[#EEDCCD]">#{idx + 1}</span>
+                        </div>
                         <div className="flex items-center gap-1">
                           <button type="button" onClick={() => moveCategoryTile(idx, -1)} disabled={idx === 0} className="p-1 rounded border bg-white disabled:opacity-30 cursor-pointer" title="Move Up"><ArrowUp className="w-3 h-3" /></button>
                           <button type="button" onClick={() => moveCategoryTile(idx, 1)} disabled={idx === layout.categories.customItems.length - 1} className="p-1 rounded border bg-white disabled:opacity-30 cursor-pointer" title="Move Down"><ArrowDown className="w-3 h-3" /></button>
@@ -767,16 +811,6 @@ export default function MobileLayoutBuilderPage() {
                       <UploadBox compact label="Catalogue Image" spec="400 × 400 px (1:1)" url={cat.imageUrl} onChange={(imageUrl) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, imageUrl } : c)) })} onFeedback={setFeedback} maxWidth={600} />
                     </div>
                   ))}
-                </div>
-              </CardShell>
-
-              {/* 05. Hero Banner — Managed Exclusively in Hero Sliders */}
-              <CardShell title="05. Mobile Hero Banner" spec="Managed exclusively under Hero Slider" visible={layout.visibility.hero} onToggleVisible={() => toggleVis('hero')}>
-                <div className="p-3.5 rounded-xl bg-[#EEDCCD]/40 border border-[#01422e]/20 flex flex-wrap items-center justify-between gap-2 text-xs text-[#01422e]">
-                  <p>Upload and manage Desktop &amp; Mobile Hero Banners only in <strong>Hero Slider</strong>.</p>
-                  <Link href="/admin/hero" className="px-3.5 py-1.5 rounded-lg bg-[#01422e] text-[#EEDCCD] font-bold whitespace-nowrap">
-                    Open Hero Slider →
-                  </Link>
                 </div>
               </CardShell>
 

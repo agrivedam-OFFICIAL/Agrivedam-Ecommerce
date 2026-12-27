@@ -376,7 +376,7 @@ export default function MobileHomeSections({
           key="m-categories"
           aria-labelledby={layout.categories.heading ? 'm-categories-heading' : undefined}
           aria-label={layout.categories.heading ? undefined : 'Shop by Category'}
-          className="px-4 py-3"
+          className="px-4 py-3 bg-white dark:bg-[#0C1410]"
         >
           {layout.categories.heading && (
             <h2
