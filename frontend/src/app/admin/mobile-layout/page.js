@@ -8,11 +8,12 @@ import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
 import MobileHomeSections from '../../../components/MobileHomeSections';
 import { useAuth } from '../../../context/AuthContext';
 import { api } from '../../../lib/api';
-import { compressImageForUpload } from '../../../lib/homeLayout';
+import { compressImageForUpload, mergeHomeLayout, resolveCatalogueProducts } from '../../../lib/homeLayout';
 import {
   BODY_FONT_OPTIONS,
   DEFAULT_MOBILE_SECTION_ORDER,
   HEADING_FONT_OPTIONS,
+  MOBILE_CATALOGUE_KEYS,
   MOBILE_SECTION_META,
   createEmptyMobileLayout,
   heroCropStyle,
@@ -251,7 +252,121 @@ function ProductOrderPicker({ products, selectedIds, onChange }) {
   );
 }
 
-function PhonePreview({ layout, heroSlides, categories, products, reviews, videoReviews }) {
+function MobileCatalogueEditor({ index, secKey, sec, homeFallback, categories, products, visible, onToggleVisible, onUpdate }) {
+  const isConfigured = Boolean(
+    String(sec?.heading || '').trim() ||
+    String(sec?.categoryName || '').trim() ||
+    (Array.isArray(sec?.selectedProductIds) && sec.selectedProductIds.length > 0)
+  );
+  const effective = isConfigured ? sec : (homeFallback || sec);
+  const matched = useMemo(() => resolveCatalogueProducts(effective, products), [effective, products]);
+  const hintExamples = ['e.g. Atta', 'e.g. Ghee', 'e.g. Pulses', 'e.g. Spices'];
+
+  return (
+    <CardShell
+      title={`Mobile Catalogue 0${index + 1} (${hintExamples[index] || 'Category'})`}
+      spec={isConfigured ? `${matched.length} matching products` : (homeFallback?.categoryName || homeFallback?.heading ? `Mirroring Desktop (${matched.length} products)` : 'Leave blank to mirror Desktop Catalogue')}
+      visible={visible}
+      onToggleVisible={onToggleVisible}
+    >
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        <input
+          type="text"
+          value={sec.heading || ''}
+          onChange={(e) => onUpdate({ heading: e.target.value })}
+          placeholder={`Section Heading H2 (${hintExamples[index] || 'Category'})`}
+          className="px-3 py-1.5 rounded-lg border font-semibold"
+        />
+        <input
+          type="number"
+          min={1}
+          max={24}
+          value={sec.maxItems || 8}
+          onChange={(e) => onUpdate({ maxItems: Number(e.target.value) })}
+          placeholder="Max products (default 8)"
+          className="px-3 py-1.5 rounded-lg border"
+        />
+        <input
+          type="text"
+          value={sec.description || ''}
+          onChange={(e) => onUpdate({ description: e.target.value })}
+          placeholder="Short description (optional)"
+          className="sm:col-span-2 px-3 py-1.5 rounded-lg border"
+        />
+        <input
+          type="text"
+          value={sec.viewAllText || ''}
+          onChange={(e) => onUpdate({ viewAllText: e.target.value })}
+          placeholder="View All button label"
+          className="px-3 py-1.5 rounded-lg border"
+        />
+        <input
+          type="text"
+          value={sec.viewAllLink || ''}
+          onChange={(e) => onUpdate({ viewAllLink: e.target.value })}
+          placeholder="/products?category=..."
+          className="px-3 py-1.5 rounded-lg border"
+        />
+      </div>
+
+      <div className="p-3 rounded-xl bg-[#fcfbf9] border border-[#dfcbba] space-y-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-bold text-[#01422e]">Product Source</span>
+          <div className="inline-flex rounded-lg bg-white border border-gray-200 p-0.5">
+            <button
+              type="button"
+              onClick={() => onUpdate({ mode: 'auto' })}
+              className={`px-2.5 py-1 rounded font-bold cursor-pointer ${sec.mode !== 'manual' ? 'bg-[#01422e] text-[#EEDCCD]' : 'text-gray-600'}`}
+            >
+              Auto (By Category)
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdate({ mode: 'manual' })}
+              className={`px-2.5 py-1 rounded font-bold cursor-pointer ${sec.mode === 'manual' ? 'bg-[#01422e] text-[#EEDCCD]' : 'text-gray-600'}`}
+            >
+              Manual Order
+            </button>
+          </div>
+        </div>
+
+        {sec.mode !== 'manual' ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={sec.categoryName || ''}
+              onChange={(e) => {
+                const name = e.target.value;
+                onUpdate({
+                  categoryName: name,
+                  ...(name && !sec.viewAllLink ? { viewAllLink: `/products?category=${encodeURIComponent(name)}` } : {}),
+                });
+              }}
+              className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border bg-white"
+            >
+              <option value="">— Mirror Desktop / Select category —</option>
+              {categories.map((c) => (
+                <option key={`${secKey}-${c._id || c.name}`} value={c.name || ''}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <span className="px-2 py-1 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+              {matched.length} matching
+            </span>
+          </div>
+        ) : (
+          <ProductOrderPicker
+            products={products}
+            selectedIds={sec.selectedProductIds || []}
+            onChange={(selectedProductIds) => onUpdate({ selectedProductIds })}
+          />
+        )}
+      </div>
+    </CardShell>
+  );
+}
+
+function PhonePreview({ layout, homeLayout, heroSlides, categories, products, reviews, videoReviews }) {
   return (
     <div className="mx-auto w-[348px] max-w-full rounded-[36px] border-[8px] border-stone-900 bg-stone-900 shadow-2xl overflow-hidden flex flex-col">
       <div className="h-5 bg-stone-900 flex items-center justify-center flex-shrink-0">
@@ -301,6 +416,7 @@ function PhonePreview({ layout, heroSlides, categories, products, reviews, video
         {/* 04-14. Reorderable Sections */}
         <MobileHomeSections
           layout={layout}
+          homeLayout={homeLayout}
           heroSlides={heroSlides}
           categories={categories}
           products={products}
@@ -328,6 +444,7 @@ export default function MobileLayoutBuilderPage() {
   const canEdit = isHead || canPerformAction('content', 'edit');
 
   const [layout, setLayout] = useState(() => createEmptyMobileLayout());
+  const [homeLayout, setHomeLayout] = useState(null);
   const [heroSlides, setHeroSlides] = useState([]);
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
@@ -360,6 +477,9 @@ export default function MobileLayoutBuilderPage() {
           api.getNavbarSections().catch(() => null),
         ]);
         if (offerRes?.settings) {
+          if (offerRes.settings.homeLayout) {
+            setHomeLayout(mergeHomeLayout(offerRes.settings.homeLayout));
+          }
           if (offerRes.settings.mobileLayoutDraft) {
             setHasDraft(true);
             setLayout(mergeMobileLayout(offerRes.settings.mobileLayoutDraft));
@@ -603,8 +723,8 @@ export default function MobileLayoutBuilderPage() {
                 </div>
               </CardShell>
 
-              {/* 04. Catalogue Section (3-Column Responsive Grid) */}
-              <CardShell title="04. Catalogue Section (3-Column Grid)" spec="Upload individual 400 × 400 px images. Existing category pictures are removed on mobile." visible={layout.visibility.categories} onToggleVisible={() => toggleVis('categories')}>
+              {/* 05. Shop by Category (3-Column × 2-Row Grid Below Hero Banner) */}
+              <CardShell title="05. Shop by Category (3×2 Grid Below Hero)" spec="Upload 400 × 400 px images (12px radius, 10px gap, 16px side padding). Suggested order: All Products, Atta, Ghee / Pulses, Spices, Oils." visible={layout.visibility.categories} onToggleVisible={() => toggleVis('categories')}>
                 <input
                   type="text"
                   value={layout.categories.heading || ''}
@@ -659,6 +779,22 @@ export default function MobileLayoutBuilderPage() {
                   </Link>
                 </div>
               </CardShell>
+
+              {/* CATEGORY-WISE PRODUCT CATALOGUES (01..04) — Mirrors Desktop when left blank */}
+              {MOBILE_CATALOGUE_KEYS.map((catKey, idx) => (
+                <MobileCatalogueEditor
+                  key={catKey}
+                  index={idx}
+                  secKey={catKey}
+                  sec={layout[catKey]}
+                  homeFallback={homeLayout?.[catKey]}
+                  categories={categories}
+                  products={products}
+                  visible={layout.visibility[catKey]}
+                  onToggleVisible={() => toggleVis(catKey)}
+                  onUpdate={(patch) => updatePart(catKey, patch)}
+                />
+              ))}
 
               {/* 06. Trust Strip */}
               <CardShell title="06. Trust Strip" spec="4 compact icons (128 × 128 px) with short text" visible={layout.visibility.trust} onToggleVisible={() => toggleVis('trust')}>
@@ -808,6 +944,7 @@ export default function MobileLayoutBuilderPage() {
                 <p className="text-center text-xs font-bold text-[#01422e] uppercase tracking-wider">Live Mobile Preview</p>
                 <PhonePreview
                   layout={layout}
+                  homeLayout={homeLayout}
                   heroSlides={heroSlides}
                   categories={categories}
                   products={products}

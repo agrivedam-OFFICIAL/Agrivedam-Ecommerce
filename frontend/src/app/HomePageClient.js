@@ -86,6 +86,7 @@ export default function HomePageClient({
       {isMobilePhone ? (
         <MobileHomeSections
           layout={mobileLayout}
+          homeLayout={layout}
           heroSlides={heroSlides}
           categories={categories}
           products={products}

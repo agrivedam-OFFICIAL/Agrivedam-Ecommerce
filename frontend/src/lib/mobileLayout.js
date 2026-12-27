@@ -1,8 +1,19 @@
+export const MOBILE_CATALOGUE_KEYS = [
+  'catalogue1',
+  'catalogue2',
+  'catalogue3',
+  'catalogue4',
+];
+
 export const DEFAULT_MOBILE_SECTION_ORDER = [
-  'categories',
   'hero',
+  'categories',
   'trust',
   'featured',
+  'catalogue1',
+  'catalogue2',
+  'catalogue3',
+  'catalogue4',
   'newArrivals',
   'gheeBanner',
   'attaRange',
@@ -13,10 +24,14 @@ export const DEFAULT_MOBILE_SECTION_ORDER = [
 ];
 
 export const MOBILE_SECTION_META = {
-  categories: { label: '04. Catalogue Section', tag: 'Nav', spec: '3-column grid with All Products option (400 × 400 px)' },
-  hero: { label: '05. Hero Banner Carousel', tag: 'H1', spec: 'Mobile carousel (1200 × 420 px)' },
+  hero: { label: '04. Hero Banner Carousel', tag: 'H1', spec: 'Mobile carousel (1200 × 420 px)' },
+  categories: { label: '05. Shop by Category', tag: 'H2', spec: '3-col × 2-row grid below hero (400 × 400 px)' },
   trust: { label: '06. Trust Strip', tag: 'Text', spec: '4 compact icons (128 × 128 px)' },
   featured: { label: '07. Featured Products', tag: 'H2 + H3', spec: '3 priority products (1200 × 1200 px)' },
+  catalogue1: { label: 'Product Catalogue 01 (Mobile)', tag: 'H2 + H3', spec: 'Category-wise product row (auto or manual)' },
+  catalogue2: { label: 'Product Catalogue 02 (Mobile)', tag: 'H2 + H3', spec: 'Category-wise product row (auto or manual)' },
+  catalogue3: { label: 'Product Catalogue 03 (Mobile)', tag: 'H2 + H3', spec: 'Category-wise product row (auto or manual)' },
+  catalogue4: { label: 'Product Catalogue 04 (Mobile)', tag: 'H2 + H3', spec: 'Category-wise product row (auto or manual)' },
   newArrivals: { label: '08. New Arrivals', tag: 'H2 + H3', spec: 'Horizontal scrollable product cards' },
   gheeBanner: { label: '09. Ghee Promotional Banner', tag: 'H2', spec: 'Dedicated mobile banner (1080 × 810 px)' },
   attaRange: { label: '10. Speciality Atta Range', tag: 'H2 + H3', spec: '2 promotional cards (800 × 600 px)' },
@@ -49,6 +64,19 @@ function emptyCrop() {
   return { posX: 50, posY: 50, zoom: 1 };
 }
 
+function createEmptyMobileCatalogue() {
+  return {
+    heading: '',
+    description: '',
+    viewAllText: '',
+    viewAllLink: '',
+    mode: 'auto', // 'auto' | 'manual'
+    categoryName: '',
+    selectedProductIds: [],
+    maxItems: 8,
+  };
+}
+
 export function createEmptyMobileLayout() {
   return {
     sectionOrder: [...DEFAULT_MOBILE_SECTION_ORDER],
@@ -59,6 +87,10 @@ export function createEmptyMobileLayout() {
       search: true,
       categories: true,
       hero: true,
+      catalogue1: true,
+      catalogue2: true,
+      catalogue3: true,
+      catalogue4: true,
       trust: true,
       featured: true,
       newArrivals: true,
@@ -115,6 +147,10 @@ export function createEmptyMobileLayout() {
       itemsPerRow: 3,
       customItems: [],
     },
+    catalogue1: createEmptyMobileCatalogue(),
+    catalogue2: createEmptyMobileCatalogue(),
+    catalogue3: createEmptyMobileCatalogue(),
+    catalogue4: createEmptyMobileCatalogue(),
     hero: {
       desktopImageUrl: '',
       mobileImageUrl: '',
@@ -233,20 +269,52 @@ function mergeCrop(raw) {
   };
 }
 
+function mergeMobileCatalogue(rawCat) {
+  const base = createEmptyMobileCatalogue();
+  if (!rawCat || typeof rawCat !== 'object') return base;
+  return {
+    ...base,
+    ...rawCat,
+    mode: rawCat.mode === 'manual' ? 'manual' : 'auto',
+    categoryName: String(rawCat.categoryName || '').trim(),
+    selectedProductIds: Array.isArray(rawCat.selectedProductIds)
+      ? rawCat.selectedProductIds.map(String).filter(Boolean)
+      : [],
+    maxItems: clamp(rawCat.maxItems, 1, 24, 8),
+  };
+}
+
 export function mergeMobileLayout(raw) {
   const base = createEmptyMobileLayout();
   if (!raw || typeof raw !== 'object') return base;
 
   const incomingOrder = Array.isArray(raw.sectionOrder) ? raw.sectionOrder : [];
   const mappedOrder = incomingOrder.map((k) => (k === 'products' ? 'allProducts' : k));
+  const hasCatalogues = MOBILE_CATALOGUE_KEYS.some((k) => mappedOrder.includes(k));
   const validOrder = [];
-  for (const key of mappedOrder) {
-    if (DEFAULT_MOBILE_SECTION_ORDER.includes(key) && !validOrder.includes(key)) {
-      validOrder.push(key);
+  if (hasCatalogues) {
+    for (const key of mappedOrder) {
+      if (DEFAULT_MOBILE_SECTION_ORDER.includes(key) && !validOrder.includes(key)) {
+        validOrder.push(key);
+      }
     }
-  }
-  for (const key of DEFAULT_MOBILE_SECTION_ORDER) {
-    if (!validOrder.includes(key)) validOrder.push(key);
+    for (const key of DEFAULT_MOBILE_SECTION_ORDER) {
+      if (!validOrder.includes(key)) validOrder.push(key);
+    }
+  } else {
+    // Migrate legacy saved order cleanly: hero -> categories -> trust -> featured -> catalogue1..4 -> remaining
+    const baseWithoutPlaced = mappedOrder.filter(
+      (k) =>
+        DEFAULT_MOBILE_SECTION_ORDER.includes(k) &&
+        !['hero', 'categories', 'trust', 'featured', ...MOBILE_CATALOGUE_KEYS].includes(k)
+    );
+    validOrder.push('hero', 'categories', 'trust', 'featured', ...MOBILE_CATALOGUE_KEYS);
+    for (const key of baseWithoutPlaced) {
+      if (!validOrder.includes(key)) validOrder.push(key);
+    }
+    for (const key of DEFAULT_MOBILE_SECTION_ORDER) {
+      if (!validOrder.includes(key)) validOrder.push(key);
+    }
   }
 
   const vis = { ...base.visibility, ...(raw.visibility || {}) };
@@ -330,6 +398,10 @@ export function mergeMobileLayout(raw) {
           }))
         : [],
     },
+    catalogue1: mergeMobileCatalogue(raw.catalogue1),
+    catalogue2: mergeMobileCatalogue(raw.catalogue2),
+    catalogue3: mergeMobileCatalogue(raw.catalogue3),
+    catalogue4: mergeMobileCatalogue(raw.catalogue4),
     hero: {
       ...base.hero,
       ...(raw.hero || {}),

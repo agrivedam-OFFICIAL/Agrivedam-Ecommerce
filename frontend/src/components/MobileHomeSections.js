@@ -12,8 +12,9 @@ import {
   Star,
 } from 'lucide-react';
 import ProductCard from './ProductCard';
-import { sortProductsByPriority } from '../lib/homeLayout';
+import { resolveCatalogueProducts, sortProductsByPriority } from '../lib/homeLayout';
 import {
+  MOBILE_CATALOGUE_KEYS,
   heroCropStyle,
   mergeMobileLayout,
   resolveFontStack,
@@ -143,6 +144,7 @@ function PreviewMiniCard({ product, radiusPx, surfaceBg, headingFont, bodyFont, 
 
 export default function MobileHomeSections({
   layout: rawLayout,
+  homeLayout = null,
   heroSlides: fallbackHeroSlides = [],
   categories = [],
   products = [],
@@ -263,99 +265,178 @@ export default function MobileHomeSections({
   const renderSection = (key) => {
     if (visibility[key] === false) return null;
 
-    // 04. SHOP BY CATEGORY (Horizontal swipe slider showing 2.5 rounded cards at a time, Merriweather Bold heading & circular arrow)
-    if (key === 'categories') {
-      if (displayCategories.length === 0 && !isPreview) return null;
-      return (
-        <nav
-          key="m-categories"
-          aria-label="Shop by Category"
-          className="px-3"
-          style={{ paddingTop: '14px', paddingBottom: '10px' }}
-        >
-          {layout.categories.heading && (
-            <div className="flex items-center justify-center gap-2 mb-3">
-              <svg aria-hidden="true" viewBox="0 0 36 16" className="w-5 h-3 text-[#C7923E] flex-shrink-0" fill="none">
-                <path d="M2 14C10 10 20 6 34 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <ellipse cx="14" cy="7.5" rx="3" ry="1.3" transform="rotate(-24 14 7.5)" fill="currentColor" />
-                <ellipse cx="22" cy="5.2" rx="3" ry="1.3" transform="rotate(-20 22 5.2)" fill="currentColor" />
-                <ellipse cx="18" cy="10.5" rx="2.8" ry="1.2" transform="rotate(-8 18 10.5)" fill="currentColor" />
-              </svg>
-              <h2
-                className="font-heading font-bold text-[1.15rem] leading-tight text-center"
-                style={{ fontFamily: headingFont, color: headingColor }}
-              >
-                {layout.categories.heading}
-              </h2>
-              <svg aria-hidden="true" viewBox="0 0 36 16" className="w-5 h-3 text-[#C7923E] flex-shrink-0 -scale-x-100" fill="none">
-                <path d="M2 14C10 10 20 6 34 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <ellipse cx="14" cy="7.5" rx="3" ry="1.3" transform="rotate(-24 14 7.5)" fill="currentColor" />
-                <ellipse cx="22" cy="5.2" rx="3" ry="1.3" transform="rotate(-20 22 5.2)" fill="currentColor" />
-                <ellipse cx="18" cy="10.5" rx="2.8" ry="1.2" transform="rotate(-8 18 10.5)" fill="currentColor" />
-              </svg>
-            </div>
-          )}
+    // CATEGORY-WISE PRODUCT CATALOGUES (01..04) — matches Desktop catalogues; falls back to Desktop config if mobile slot is left blank
+    if (MOBILE_CATALOGUE_KEYS.includes(key)) {
+      const mCat = layout[key] || {};
+      const mConfigured = Boolean(
+        String(mCat.heading || '').trim() ||
+        String(mCat.categoryName || '').trim() ||
+        (Array.isArray(mCat.selectedProductIds) && mCat.selectedProductIds.length > 0)
+      );
+      const sec = mConfigured ? mCat : (homeLayout?.[key] || mCat);
+      const items = resolveCatalogueProducts(sec, products);
+      if (items.length === 0 && !isPreview) return null;
 
-          {displayCategories.length === 0 ? (
-            <div className="flex flex-nowrap gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1" style={{ scrollbarWidth: 'none' }}>
-              {[0, 1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  aria-hidden="true"
-                  className="w-[calc((100%-20px)/2.5)] flex-shrink-0 snap-start aspect-[220/230] border border-dashed border-[#01422E]/20 bg-[#EEDCCD]/25 rounded-2xl"
-                />
+      const viewAllHref =
+        safeMobileHref(sec.viewAllLink) ||
+        (sec.categoryName ? `/products?category=${encodeURIComponent(sec.categoryName)}` : '/products');
+
+      return (
+        <section
+          key={`m-${key}`}
+          aria-labelledby={sec.heading ? `m-${key}-heading` : undefined}
+          className="px-3"
+          style={{ paddingTop: `${spacingPx}px` }}
+        >
+          <MobileSectionHeader
+            id={`m-${key}-heading`}
+            heading={sec.heading}
+            subtitle={sec.description || sec.subtitle}
+            viewAllText={sec.viewAllText}
+            viewAllHref={viewAllHref}
+            accentColor={accentColor}
+            headingColor={headingColor}
+            bodyColor={bodyColor}
+            headingFont={headingFont}
+            bodyFont={bodyFont}
+            isPreview={isPreview}
+          />
+
+          {items.length === 0 ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              {[0, 1].map((i) => (
+                <EmptySlot key={i} className="aspect-[3/4] rounded-xl" label={i === 0 ? 'Select category' : ''} />
+              ))}
+            </div>
+          ) : isPreview ? (
+            items.length <= 2 ? (
+              <div className="grid grid-cols-2 gap-2.5">
+                {items.map((p) => (
+                  <PreviewMiniCard
+                    key={`${key}-${p._id || p.id}`}
+                    product={p}
+                    radiusPx={radiusPx}
+                    surfaceBg={surfaceBg}
+                    headingFont={headingFont}
+                    bodyFont={bodyFont}
+                    headingColor={headingColor}
+                    accentColor={accentColor}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none" style={{ scrollbarWidth: 'none' }}>
+                {items.slice(0, 6).map((p) => (
+                  <div key={`${key}-${p._id || p.id}`} className="w-[46.5%] flex-shrink-0">
+                    <PreviewMiniCard
+                      product={p}
+                      radiusPx={radiusPx}
+                      surfaceBg={surfaceBg}
+                      headingFont={headingFont}
+                      bodyFont={bodyFont}
+                      headingColor={headingColor}
+                      accentColor={accentColor}
+                    />
+                  </div>
+                ))}
+              </div>
+            )
+          ) : items.length <= 2 ? (
+            <div
+              className="grid grid-cols-2 gap-2.5 mobile-products-grid"
+              style={{ ['--mobile-card-radius']: `${radiusPx}px` }}
+            >
+              {items.map((product) => (
+                <div key={`mcat-${key}-${product._id || product.id}`} className="flex">
+                  <ProductCard product={product} headingTag="h3" />
+                </div>
               ))}
             </div>
           ) : (
             <div
-              className="flex flex-nowrap gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1"
-              style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
+              className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1 scrollbar-none mobile-products-grid"
+              style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', ['--mobile-card-radius']: `${radiusPx}px` }}
             >
+              {items.map((product) => (
+                <div key={`mcat-${key}-${product._id || product.id}`} className="w-[46.5%] flex-shrink-0 snap-start flex">
+                  <ProductCard product={product} headingTag="h3" />
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      );
+    }
+
+    // 05. SHOP BY CATEGORY (3-column x 2-row grid immediately below Hero Banner; 12px radius, 10px gap, 16px side padding)
+    if (key === 'categories') {
+      if (displayCategories.length === 0 && !isPreview) return null;
+      return (
+        <section
+          key="m-categories"
+          aria-labelledby={layout.categories.heading ? 'm-categories-heading' : undefined}
+          aria-label={layout.categories.heading ? undefined : 'Shop by Category'}
+          className="px-4 py-3"
+        >
+          {layout.categories.heading && (
+            <h2
+              id="m-categories-heading"
+              className="font-heading font-bold text-[20px] leading-tight mb-2.5"
+              style={{ fontFamily: headingFont, color: headingColor }}
+            >
+              {layout.categories.heading}
+            </h2>
+          )}
+
+          {displayCategories.length === 0 ? (
+            <div className="grid grid-cols-3 gap-[10px]">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="flex flex-col items-center">
+                  <div
+                    aria-hidden="true"
+                    className="w-full aspect-square rounded-[12px] border border-dashed border-[#01422E]/20 bg-[#EEDCCD]/25"
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-[10px]">
               {displayCategories.map((cat) => {
                 const showImg = Boolean(cat.imageUrl) && !brokenCatIds[cat.id];
                 const inner = (
-                  <div className="relative w-full aspect-[220/230] rounded-2xl overflow-hidden border border-[#01422E]/10 bg-[#F5E8DC] shadow-xs">
-                    {showImg ? (
-                      <img
-                        src={cat.imageUrl}
-                        alt={cat.imageAlt || cat.name || ''}
-                        loading="lazy"
-                        decoding="async"
-                        onError={() => setBrokenCatIds((prev) => ({ ...prev, [cat.id]: true }))}
-                        className="absolute inset-0 w-full h-full object-cover"
-                      />
-                    ) : null}
-
-                    <div className="home-cat-card-scrim absolute inset-x-0 bottom-0 pt-8 pb-2 px-2.5 flex items-center justify-between gap-1.5">
-                      {cat.name ? (
-                        <span
-                          className="font-heading font-bold text-[13px] leading-tight truncate"
-                          style={{ fontFamily: headingFont, color: headingColor }}
-                        >
-                          {cat.name}
-                        </span>
-                      ) : (
-                        <span aria-hidden="true" className="h-3 w-12 rounded bg-[#01422E]/15" />
-                      )}
-                      <span
-                        aria-hidden="true"
-                        className="home-cat-card-arrow w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0"
-                      >
-                        <ArrowRight className="w-3 h-3" strokeWidth={2.4} />
-                      </span>
+                  <>
+                    <div className="mobile-card-surface w-full aspect-square rounded-[12px] overflow-hidden border border-[#01422E]/10 bg-[#F8F3ED] flex items-center justify-center">
+                      {showImg ? (
+                        <img
+                          src={cat.imageUrl}
+                          alt={cat.imageAlt || cat.name || ''}
+                          loading="lazy"
+                          decoding="async"
+                          onError={() => setBrokenCatIds((prev) => ({ ...prev, [cat.id]: true }))}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : null}
                     </div>
-                  </div>
+                    {cat.name && (
+                      <span
+                        className="mt-1.5 text-[14px] font-semibold leading-snug text-center line-clamp-1 w-full"
+                        style={{ fontFamily: bodyFont, color: headingColor }}
+                      >
+                        {cat.name}
+                      </span>
+                    )}
+                  </>
                 );
 
                 return isPreview ? (
-                  <div key={cat.id} className="w-[calc((100%-20px)/2.5)] flex-shrink-0 snap-start">
+                  <div key={cat.id} className="flex flex-col items-center text-center">
                     {inner}
                   </div>
                 ) : (
                   <Link
                     key={cat.id}
                     href={cat.href}
-                    className="w-[calc((100%-20px)/2.5)] flex-shrink-0 snap-start min-h-[44px] focus:outline-none active:scale-[0.98] transition"
+                    className="flex flex-col items-center text-center min-h-[44px] focus:outline-none active:scale-[0.98] transition"
                   >
                     {inner}
                   </Link>
@@ -363,7 +444,7 @@ export default function MobileHomeSections({
               })}
             </div>
           )}
-        </nav>
+        </section>
       );
     }
 
