@@ -245,7 +245,7 @@ async function requestOtp({ phone, ipAddress = '' }) {
     maskedDestination: maskedPhone,
     resendInSeconds: cfg.resendSeconds,
     expiresInSeconds: cfg.expirySeconds,
-    message: `We've sent a 6-digit OTP to ${maskedPhone}.`,
+    message: `We've sent a 6-digit SMS OTP to ${maskedPhone}.`,
   };
 }
 

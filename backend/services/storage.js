@@ -3972,9 +3972,9 @@ const Storage = {
     return {
       success: true,
       isNewUser: !user,
-      message: `OTP sent via call to ${masked}`,
+      message: `SMS OTP sent to ${masked}`,
       maskedDestination: masked,
-      type: 'voice',
+      type: 'sms',
       expiresInSeconds: 600
     };
   },
