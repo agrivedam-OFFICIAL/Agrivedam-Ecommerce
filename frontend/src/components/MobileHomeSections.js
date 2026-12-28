@@ -12,6 +12,7 @@ import {
   Star,
 } from 'lucide-react';
 import ProductCard from './ProductCard';
+import ScrollableCatalogueSection from './ScrollableCatalogueSection';
 import ShopByCategorySection from './ShopByCategorySection';
 import { resolveCatalogueProducts, sortProductsByPriority } from '../lib/homeLayout';
 import {
@@ -266,9 +267,21 @@ export default function MobileHomeSections({
   const renderSection = (key) => {
     if (visibility[key] === false) return null;
 
-    // SIX SEPARATE PRODUCT CATALOGUES (01..06) — 2.5 product cards visible horizontally, 1:1 image ratio, 12px radius, 10px gap, 20px section spacing
+    // SIX INDEPENDENT SCROLLABLE PRODUCT CATALOGUES (01..06) — 2.5 product cards visible horizontally across all devices
     if (MOBILE_CATALOGUE_KEYS.includes(key)) {
-      const sec = layout[key] || {};
+      const mobSec = layout[key] || {};
+      const homeSec = homeLayout?.[key] || {};
+      const mobHasConfig = Boolean(
+        String(mobSec.heading || '').trim() ||
+        String(mobSec.categoryName || '').trim() ||
+        (Array.isArray(mobSec.selectedProductIds) && mobSec.selectedProductIds.length > 0)
+      );
+      const homeHasConfig = Boolean(
+        String(homeSec.heading || '').trim() ||
+        String(homeSec.categoryName || '').trim() ||
+        (Array.isArray(homeSec.selectedProductIds) && homeSec.selectedProductIds.length > 0)
+      );
+      const sec = !mobHasConfig && homeHasConfig ? { ...mobSec, ...homeSec } : mobSec;
       const items =
         sec.mode === 'all'
           ? sortProductsByPriority(
@@ -277,9 +290,6 @@ export default function MobileHomeSections({
               sec.priorityKeywords || ['a2 bilona cow ghee', 'high protein atta', 'multigrain atta']
             ).slice(0, Number(sec.maxItems || 10))
           : resolveCatalogueProducts(sec, products);
-
-      // On live site, only render when products exist (prevents empty blank rows before admin setup)
-      if (items.length === 0 && !isPreview) return null;
 
       const viewAllHref =
         safeMobileHref(sec.viewAllLink) ||
@@ -290,73 +300,24 @@ export default function MobileHomeSections({
           : '/products');
 
       return (
-        <section
+        <ScrollableCatalogueSection
           key={`m-${key}`}
-          aria-labelledby={sec.heading ? `m-${key}-heading` : undefined}
-          className="px-3 pt-[20px] pb-1 bg-white dark:bg-[#0C1410]"
-        >
-          <MobileSectionHeader
-            id={`m-${key}-heading`}
-            heading={sec.heading}
-            subtitle={sec.description || sec.subtitle}
-            viewAllText={sec.viewAllText}
-            viewAllHref={viewAllHref}
-            accentColor={accentColor}
-            headingColor={headingColor}
-            bodyColor={bodyColor}
-            headingFont={headingFont}
-            bodyFont={bodyFont}
-            isPreview={isPreview}
-          />
-
-          {items.length === 0 ? (
-            <div
-              className="flex flex-nowrap gap-[10px] overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1"
-              style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
-            >
-              {[0, 1, 2].map((i) => (
-                <EmptySlot
-                  key={i}
-                  className="w-[calc((100%-20px)/2.5)] flex-shrink-0 snap-start aspect-[3/4] rounded-[12px]"
-                  label={i === 0 ? 'Configure in builder' : ''}
-                />
-              ))}
-            </div>
-          ) : isPreview ? (
-            <div
-              className="flex flex-nowrap gap-[10px] overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1"
-              style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
-            >
-              {items.slice(0, 8).map((p) => (
-                <div key={`${key}-${p._id || p.id}`} className="w-[calc((100%-20px)/2.5)] flex-shrink-0 snap-start">
-                  <PreviewMiniCard
-                    product={p}
-                    radiusPx={12}
-                    surfaceBg={surfaceBg}
-                    headingFont={headingFont}
-                    bodyFont={bodyFont}
-                    headingColor={headingColor}
-                    accentColor={accentColor}
-                  />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div
-              className="flex flex-nowrap gap-[10px] overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1 mobile-products-grid mobile-catalogue-row"
-              style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', ['--mobile-card-radius']: '12px' }}
-            >
-              {items.map((product) => (
-                <div
-                  key={`mcat-${key}-${product._id || product.id}`}
-                  className="w-[calc((100%-20px)/2.5)] flex-shrink-0 snap-start flex"
-                >
-                  <ProductCard product={product} headingTag="h3" />
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+          id={`m-${key}-heading`}
+          secKey={`m-${key}`}
+          heading={sec.heading}
+          description={sec.description || sec.subtitle}
+          viewAllText={sec.viewAllText}
+          viewAllLink={viewAllHref}
+          items={items}
+          accentColor={accentColor}
+          textColor={headingColor}
+          headingFont={headingFont}
+          bodyFont={bodyFont}
+          containerClassName="px-3"
+          spacingClassName="pt-[20px] pb-1"
+          isPreview={isPreview}
+          previewDevice="mobile"
+        />
       );
     }
 

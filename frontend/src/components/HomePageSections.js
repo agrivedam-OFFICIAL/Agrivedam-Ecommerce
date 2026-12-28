@@ -12,6 +12,7 @@ import {
   Star,
 } from 'lucide-react';
 import ProductCard from './ProductCard';
+import ScrollableCatalogueSection from './ScrollableCatalogueSection';
 import ShopByCategorySection from './ShopByCategorySection';
 import {
   DESKTOP_CATALOGUE_KEYS,
@@ -86,216 +87,6 @@ function SectionTitle({ id, eyebrow, heading, subtitle, align = 'center', textCo
         </p>
       )}
     </div>
-  );
-}
-
-function DesktopCatalogueSection({
-  secKey,
-  sec,
-  products,
-  containerCls,
-  bandCls,
-  orderStyle,
-  orderCls,
-  isPreview = false,
-  isDesktopPreview = false,
-  primaryGreen = '#01422E',
-}) {
-  const trackRef = useRef(null);
-  const [canPrev, setCanPrev] = useState(false);
-  const [canNext, setCanNext] = useState(false);
-
-  const items = useMemo(() => resolveCatalogueProducts(sec, products), [sec, products]);
-  const hasOverflow = items.length > 4;
-
-  const updateScrollButtons = () => {
-    const el = trackRef.current;
-    if (!el) return;
-    setCanPrev(el.scrollLeft > 4);
-    setCanNext(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-  };
-
-  useEffect(() => {
-    updateScrollButtons();
-    const el = trackRef.current;
-    if (!el) return;
-    const onResize = () => updateScrollButtons();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [items.length]);
-
-  if (!sec || sec.visible === false) return null;
-  if (!isPreview && items.length === 0) return null;
-
-  const scrollByStep = (dir) => {
-    const el = trackRef.current;
-    if (!el) return;
-    // Scroll roughly one card width (1/4 of row) or half viewport for smooth browsing
-    const step = Math.max(260, Math.round(el.clientWidth * 0.5));
-    el.scrollBy({ left: dir * step, behavior: 'smooth' });
-  };
-
-  const viewAllHref = safeHref(
-    sec.viewAllLink || (sec.categoryName ? `/products?category=${encodeURIComponent(sec.categoryName)}` : '')
-  );
-  const headingId = `home-${secKey}-heading`;
-  const spacingCls = desktopSpacingClass(sec.spacingY, 'lg:py-6');
-  const styleObj = {
-    ...orderStyle,
-    ...(sec.bgColor ? { backgroundColor: sec.bgColor } : {}),
-    ...(sec.textColor ? { color: sec.textColor } : {}),
-  };
-
-  return (
-    <section
-      key={`sec-${secKey}`}
-      aria-labelledby={sec.heading ? headingId : undefined}
-      className={`${isDesktopPreview ? 'block' : 'hidden lg:block'} ${orderCls} ${bandCls} py-6 ${spacingCls}`}
-      style={styleObj}
-    >
-      <div className={containerCls}>
-        <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
-          <div className="min-w-0 max-w-2xl space-y-0.5">
-            {sec.heading ? (
-              <h2
-                id={headingId}
-                className="font-heading font-bold text-[1.6rem] leading-tight tracking-tight text-[#01422E]"
-                style={sec.textColor ? { color: sec.textColor } : undefined}
-              >
-                {sec.heading}
-              </h2>
-            ) : isPreview ? (
-              <p className="text-xs font-semibold text-[#01422E]/45 italic">
-                Heading (H2) — configure in Homepage Layout Builder
-              </p>
-            ) : null}
-            {sec.description && (
-              <p
-                className="home-muted-copy text-sm leading-snug text-[#01422E]/78"
-                style={sec.textColor ? { color: sec.textColor, opacity: 0.85 } : undefined}
-              >
-                {sec.description}
-              </p>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 flex-shrink-0">
-            {hasOverflow && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => scrollByStep(-1)}
-                  disabled={!canPrev}
-                  aria-label={`Scroll ${sec.heading || 'catalogue'} left`}
-                  className="w-8 h-8 rounded-full border border-[#01422E]/25 bg-white text-[#01422E] hover:bg-[#01422E] hover:text-[#EEDCCD] disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-[#01422E] flex items-center justify-center transition cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollByStep(1)}
-                  disabled={!canNext}
-                  aria-label={`Scroll ${sec.heading || 'catalogue'} right`}
-                  className="w-8 h-8 rounded-full border border-[#01422E]/25 bg-white text-[#01422E] hover:bg-[#01422E] hover:text-[#EEDCCD] disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-[#01422E] flex items-center justify-center transition cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-
-            {sec.viewAllText && viewAllHref && (
-              isPreview ? (
-                <span
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold border border-[#01422E]/25 text-[#01422E]"
-                  style={sec.textColor ? { color: sec.textColor, borderColor: sec.textColor } : undefined}
-                >
-                  <span>{sec.viewAllText}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </span>
-              ) : (
-                <SmartLink
-                  href={viewAllHref}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold border border-[#01422E]/25 text-[#01422E] hover:bg-[#01422E] hover:text-[#EEDCCD] transition"
-                  style={sec.textColor ? { color: sec.textColor, borderColor: primaryGreen } : undefined}
-                >
-                  <span>{sec.viewAllText}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </SmartLink>
-              )
-            )}
-          </div>
-        </div>
-
-        {items.length === 0 ? (
-          <div className="grid grid-cols-4 gap-5">
-            {[0, 1, 2, 3].map((i) => (
-              <EmptySlot key={i} className="aspect-[4/5] rounded-2xl" label={isPreview && i === 0 ? 'Select category or products' : ''} />
-            ))}
-          </div>
-        ) : hasOverflow ? (
-          <div
-            ref={trackRef}
-            onScroll={updateScrollButtons}
-            className="flex gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1"
-            style={{ scrollbarWidth: 'none' }}
-          >
-            {items.map((product) => {
-              const pid = product._id || product.id;
-              if (isPreview) {
-                const img = product.primaryImage?.url || product.images?.[0] || product.image || '';
-                return (
-                  <div
-                    key={`${secKey}-${pid}`}
-                    className="w-[calc((100%-60px)/4)] flex-shrink-0 snap-start home-surface-card rounded-2xl overflow-hidden border border-[#01422E]/12 bg-white flex flex-col"
-                  >
-                    <div className="aspect-[10/9] bg-[#EEDCCD]/40 overflow-hidden flex items-center justify-center">
-                      {img ? <img src={img} alt={product.name || ''} className="w-full h-full object-cover" /> : <ImageIcon className="w-5 h-5 text-[#01422E]/30" />}
-                    </div>
-                    <div className="p-3 space-y-1">
-                      <h3 className="font-heading font-bold text-sm text-[#01422E] line-clamp-2">{product.name}</h3>
-                      <p className="text-xs font-bold text-[#01422E]">₹{product.price}</p>
-                    </div>
-                  </div>
-                );
-              }
-              return (
-                <div key={`${secKey}-${pid}`} className="w-[calc((100%-60px)/4)] flex-shrink-0 snap-start flex">
-                  <ProductCard product={product} headingTag="h3" />
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="grid grid-cols-4 gap-5">
-            {items.map((product) => {
-              const pid = product._id || product.id;
-              if (isPreview) {
-                const img = product.primaryImage?.url || product.images?.[0] || product.image || '';
-                return (
-                  <div
-                    key={`${secKey}-${pid}`}
-                    className="home-surface-card rounded-2xl overflow-hidden border border-[#01422E]/12 bg-white flex flex-col"
-                  >
-                    <div className="aspect-[10/9] bg-[#EEDCCD]/40 overflow-hidden flex items-center justify-center">
-                      {img ? <img src={img} alt={product.name || ''} className="w-full h-full object-cover" /> : <ImageIcon className="w-5 h-5 text-[#01422E]/30" />}
-                    </div>
-                    <div className="p-3 space-y-1">
-                      <h3 className="font-heading font-bold text-sm text-[#01422E] line-clamp-2">{product.name}</h3>
-                      <p className="text-xs font-bold text-[#01422E]">₹{product.price}</p>
-                    </div>
-                  </div>
-                );
-              }
-              return (
-                <div key={`${secKey}-${pid}`} className="flex">
-                  <ProductCard product={product} headingTag="h3" />
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </section>
   );
 }
 
@@ -448,22 +239,52 @@ export default function HomePageSections({
     const isAltBand = orderIdx % 2 === 1;
     const bandCls = isAltBand ? 'home-alt-band bg-[#EEDCCD]/45' : 'home-std-band bg-[#FBF6F1]';
 
-    // Desktop-only independent product catalogues (01..04)
+    // Independent 2.5-card scrollable product catalogues (01..06) across all devices
     if (DESKTOP_CATALOGUE_KEYS.includes(key)) {
-      if (isMobilePreview) return null;
+      const homeSec = layout[key] || {};
+      if (homeSec.visible === false) return null;
+      const mobSec = mobileLayout?.[key] || {};
+      const homeHasOwnConfig = Boolean(
+        String(homeSec.heading || '').trim() ||
+        String(homeSec.categoryName || '').trim() ||
+        (Array.isArray(homeSec.selectedProductIds) && homeSec.selectedProductIds.length > 0) ||
+        homeSec.mode === 'manual'
+      );
+      const mobHasConfig = Boolean(
+        String(mobSec.heading || '').trim() ||
+        String(mobSec.categoryName || '').trim() ||
+        (Array.isArray(mobSec.selectedProductIds) && mobSec.selectedProductIds.length > 0)
+      );
+      const effectiveSec = !homeHasOwnConfig && mobHasConfig ? { ...homeSec, ...mobSec, visible: homeSec.visible, bgColor: homeSec.bgColor, textColor: homeSec.textColor, spacingY: homeSec.spacingY } : homeSec;
+      const catItems = resolveCatalogueProducts(effectiveSec, products);
+      const viewAllHref = safeHref(
+        effectiveSec.viewAllLink ||
+        (effectiveSec.mode === 'all'
+          ? '/products'
+          : effectiveSec.categoryName
+          ? `/products?category=${encodeURIComponent(effectiveSec.categoryName)}`
+          : '')
+      );
+      const spacingCls = desktopSpacingClass(homeSec.spacingY, 'lg:py-7');
       return (
-        <DesktopCatalogueSection
+        <ScrollableCatalogueSection
           key={`sec-${key}`}
+          id={`home-${key}-heading`}
           secKey={key}
-          sec={layout[key]}
-          products={products}
-          containerCls={containerCls}
-          bandCls={bandCls}
-          orderStyle={getOrderStyle(key)}
-          orderCls={orderCls}
+          heading={effectiveSec.heading}
+          description={effectiveSec.description || effectiveSec.subtitle}
+          viewAllText={effectiveSec.viewAllText}
+          viewAllLink={viewAllHref}
+          items={catItems}
+          bgColor={homeSec.bgColor}
+          textColor={homeSec.textColor}
+          accentColor={primaryGreen}
+          className={`${orderCls} ${bandCls}`}
+          containerClassName={containerCls}
+          spacingClassName={`py-5 md:py-6 ${spacingCls}`}
+          style={getOrderStyle(key)}
           isPreview={isPreview}
-          isDesktopPreview={isDesktopPreview}
-          primaryGreen={primaryGreen}
+          previewDevice={isMobilePreview ? 'mobile' : isDesktopPreview ? 'desktop' : 'responsive'}
         />
       );
     }

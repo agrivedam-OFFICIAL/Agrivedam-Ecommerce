@@ -3,16 +3,24 @@ export const DESKTOP_CATALOGUE_KEYS = [
   'catalogue2',
   'catalogue3',
   'catalogue4',
+  'catalogue5',
+  'catalogue6',
 ];
 
 export const LEGACY_TABLET_SECTION_ORDER = [
   'hero',
   'categories',
+  'allProducts',
+  'catalogue1',
+  'catalogue2',
+  'catalogue3',
+  'catalogue4',
+  'catalogue5',
+  'catalogue6',
   'signatureProducts',
   'whyChoose',
   'featuredSpotlight',
   'attaRange',
-  'allProducts',
   'knowYourFarmer',
   'reviews',
   'faq',
@@ -21,15 +29,17 @@ export const LEGACY_TABLET_SECTION_ORDER = [
 export const DEFAULT_HOME_SECTION_ORDER = [
   'hero',
   'categories',
+  'allProducts',
   'catalogue1',
   'catalogue2',
   'catalogue3',
   'catalogue4',
+  'catalogue5',
+  'catalogue6',
   'signatureProducts',
   'whyChoose',
   'featuredSpotlight',
   'attaRange',
-  'allProducts',
   'knowYourFarmer',
   'reviews',
   'faq',
@@ -37,16 +47,18 @@ export const DEFAULT_HOME_SECTION_ORDER = [
 
 export const HOME_SECTION_META = {
   hero: { label: 'Hero Banner Carousel', tag: 'H1', desc: 'Full-width carousel (desktop height < 450px); upload in Hero Slider' },
-  categories: { label: 'Shop by Category', tag: 'H2', desc: 'Compact single-row circles on desktop (100–120 px)' },
-  catalogue1: { label: 'Product Catalogue 01 (Desktop)', tag: 'H2 + H3', desc: 'Independent 4-column desktop catalogue (auto by category or manual)' },
-  catalogue2: { label: 'Product Catalogue 02 (Desktop)', tag: 'H2 + H3', desc: 'Independent 4-column desktop catalogue (auto by category or manual)' },
-  catalogue3: { label: 'Product Catalogue 03 (Desktop)', tag: 'H2 + H3', desc: 'Independent 4-column desktop catalogue (auto by category or manual)' },
-  catalogue4: { label: 'Product Catalogue 04 (Desktop)', tag: 'H2 + H3', desc: 'Independent 4-column desktop catalogue (auto by category or manual)' },
+  categories: { label: 'Shop by Category', tag: 'H2', desc: 'Common category row across Mobile (3.5), Tablet (4.5) & Desktop (6)' },
+  allProducts: { label: 'Shop All Products (Existing)', tag: 'H2 + H3', desc: 'Preserved priority-ordered grid (desktop 4/row, mobile 2/row)' },
+  catalogue1: { label: 'Scrollable Catalogue 01 (2.5 visible)', tag: 'H2 + H3', desc: 'All devices — horizontal swipe + desktop arrows (e.g. All Products)' },
+  catalogue2: { label: 'Scrollable Catalogue 02 (2.5 visible)', tag: 'H2 + H3', desc: 'All devices — horizontal swipe + desktop arrows (e.g. Atta)' },
+  catalogue3: { label: 'Scrollable Catalogue 03 (2.5 visible)', tag: 'H2 + H3', desc: 'All devices — horizontal swipe + desktop arrows (e.g. Ghee)' },
+  catalogue4: { label: 'Scrollable Catalogue 04 (2.5 visible)', tag: 'H2 + H3', desc: 'All devices — horizontal swipe + desktop arrows (e.g. Pulses)' },
+  catalogue5: { label: 'Scrollable Catalogue 05 (2.5 visible)', tag: 'H2 + H3', desc: 'All devices — horizontal swipe + desktop arrows (e.g. Oil)' },
+  catalogue6: { label: 'Scrollable Catalogue 06 (2.5 visible)', tag: 'H2 + H3', desc: 'All devices — horizontal swipe + desktop arrows (e.g. Spices)' },
   signatureProducts: { label: 'Our Signature Products', tag: 'H2 + H3', desc: '3 promo cards (desktop 3/row, mobile swipe carousel)' },
   whyChoose: { label: 'Why Choose Agrivedam', tag: 'H2 + H3', desc: '4 feature icons with descriptions' },
   featuredSpotlight: { label: 'Dedicated Feature Spotlight', tag: 'H2', desc: 'Dedicated image & content split section' },
   attaRange: { label: 'Explore Our Atta Range', tag: 'H2 + H3', desc: '2 side-by-side product promo cards' },
-  allProducts: { label: 'All Products Listing', tag: 'H2 + H3', desc: 'Priority-ordered grid (desktop 4/row, mobile 2/row)' },
   knowYourFarmer: { label: 'Know Your Farmer', tag: 'H2', desc: 'Image, sourcing details & internal CTA' },
   reviews: { label: 'Customer Reviews', tag: 'H2', desc: 'Dynamic video & customer review carousel' },
   faq: { label: 'Frequently Asked Questions', tag: 'H2 + H3', desc: 'Expandable crawlable accordion' },
@@ -68,7 +80,7 @@ function emptyCrop() {
   return { posX: 50, posY: 50, zoom: 1, align: 'left' };
 }
 
-function createEmptyCatalogue() {
+function createEmptyCatalogue(defaultMode = 'auto') {
   return {
     visible: true,
     bgColor: '',
@@ -78,15 +90,17 @@ function createEmptyCatalogue() {
     description: '',
     viewAllText: '',
     viewAllLink: '',
-    mode: 'auto', // 'auto' | 'manual'
+    mode: defaultMode, // 'all' | 'auto' | 'manual'
     categoryName: '',
     selectedProductIds: [],
-    maxItems: 8,
+    priorityKeywords: ['a2 bilona cow ghee', 'high protein atta', 'multigrain atta'],
+    maxItems: 10,
   };
 }
 
 export function createEmptyHomeLayout() {
   return {
+    sectionOrderVersion: 2,
     sectionOrder: [...DEFAULT_HOME_SECTION_ORDER],
     seo: {
       metaTitle: '',
@@ -165,10 +179,12 @@ export function createEmptyHomeLayout() {
       subtitle: '',
       customItems: [],
     },
-    catalogue1: createEmptyCatalogue(),
-    catalogue2: createEmptyCatalogue(),
-    catalogue3: createEmptyCatalogue(),
-    catalogue4: createEmptyCatalogue(),
+    catalogue1: createEmptyCatalogue('all'),
+    catalogue2: createEmptyCatalogue('auto'),
+    catalogue3: createEmptyCatalogue('auto'),
+    catalogue4: createEmptyCatalogue('auto'),
+    catalogue5: createEmptyCatalogue('auto'),
+    catalogue6: createEmptyCatalogue('auto'),
     featuredSpotlight: {
       visible: true,
       bgColor: '',
@@ -271,27 +287,40 @@ function mergeCard(card, fallbackId) {
   };
 }
 
-function mergeCatalogue(rawCat) {
-  const base = createEmptyCatalogue();
+function mergeCatalogue(rawCat, defaultMode = 'auto') {
+  const base = createEmptyCatalogue(defaultMode);
   if (!rawCat || typeof rawCat !== 'object') return base;
+  const resolvedMode = ['all', 'auto', 'manual'].includes(rawCat.mode) ? rawCat.mode : defaultMode;
   return {
     ...base,
     ...rawCat,
     visible: rawCat.visible !== false,
     spacingY: DESKTOP_SPACING_OPTIONS.some((o) => o.value === rawCat.spacingY) ? rawCat.spacingY : 'compact',
-    mode: rawCat.mode === 'manual' ? 'manual' : 'auto',
+    mode: resolvedMode,
     categoryName: String(rawCat.categoryName || '').trim(),
     selectedProductIds: Array.isArray(rawCat.selectedProductIds)
       ? rawCat.selectedProductIds.map((id) => String(id)).filter(Boolean)
       : [],
-    maxItems: clamp(rawCat.maxItems, 1, 24, 8),
+    priorityKeywords:
+      Array.isArray(rawCat.priorityKeywords) && rawCat.priorityKeywords.length > 0
+        ? rawCat.priorityKeywords.map((k) => String(k).trim().toLowerCase()).filter(Boolean)
+        : base.priorityKeywords,
+    maxItems: clamp(rawCat.maxItems, 1, 24, 10),
   };
 }
 
 export function resolveCatalogueProducts(catalogue, products = []) {
   const list = Array.isArray(products) ? products : [];
   if (!catalogue || list.length === 0) return [];
-  const cap = clamp(catalogue.maxItems, 1, 24, 8);
+  const cap = clamp(catalogue.maxItems, 1, 24, 10);
+
+  if (catalogue.mode === 'all') {
+    return sortProductsByPriority(
+      list,
+      catalogue.selectedProductIds || [],
+      catalogue.priorityKeywords || ['a2 bilona cow ghee', 'high protein atta', 'multigrain atta']
+    ).slice(0, cap);
+  }
 
   if (catalogue.mode === 'manual') {
     const ids = Array.isArray(catalogue.selectedProductIds) ? catalogue.selectedProductIds : [];
@@ -324,10 +353,10 @@ export function mergeHomeLayout(raw) {
   if (!raw || typeof raw !== 'object') return base;
 
   const incomingOrder = Array.isArray(raw.sectionOrder) ? raw.sectionOrder : [];
-  const hasCatalogues = DESKTOP_CATALOGUE_KEYS.some((k) => incomingOrder.includes(k));
+  const isV2 = Number(raw.sectionOrderVersion) >= 2 && incomingOrder.includes('catalogue5') && incomingOrder.includes('catalogue6');
   const validOrder = [];
 
-  if (hasCatalogues) {
+  if (isV2) {
     for (const key of incomingOrder) {
       if (DEFAULT_HOME_SECTION_ORDER.includes(key) && !validOrder.includes(key)) {
         validOrder.push(key);
@@ -337,9 +366,9 @@ export function mergeHomeLayout(raw) {
       if (!validOrder.includes(key)) validOrder.push(key);
     }
   } else {
-    // Migrate legacy saved order cleanly to the new desktop default order:
-    // hero -> categories -> catalogue1..4 -> remaining existing sections
-    validOrder.push('hero', 'categories', ...DESKTOP_CATALOGUE_KEYS);
+    // Migrate legacy order cleanly:
+    // hero -> categories -> allProducts -> catalogue1..6 -> remaining existing sections
+    validOrder.push('hero', 'categories', 'allProducts', ...DESKTOP_CATALOGUE_KEYS);
     for (const key of incomingOrder) {
       if (DEFAULT_HOME_SECTION_ORDER.includes(key) && !validOrder.includes(key)) {
         validOrder.push(key);
@@ -351,6 +380,7 @@ export function mergeHomeLayout(raw) {
   }
 
   return {
+    sectionOrderVersion: 2,
     sectionOrder: validOrder,
     seo: { ...base.seo, ...(raw.seo || {}) },
     theme: { ...base.theme, ...(raw.theme || {}) },
@@ -418,10 +448,12 @@ export function mergeHomeLayout(raw) {
           }))
         : [],
     },
-    catalogue1: mergeCatalogue(raw.catalogue1),
-    catalogue2: mergeCatalogue(raw.catalogue2),
-    catalogue3: mergeCatalogue(raw.catalogue3),
-    catalogue4: mergeCatalogue(raw.catalogue4),
+    catalogue1: mergeCatalogue(raw.catalogue1, 'all'),
+    catalogue2: mergeCatalogue(raw.catalogue2, 'auto'),
+    catalogue3: mergeCatalogue(raw.catalogue3, 'auto'),
+    catalogue4: mergeCatalogue(raw.catalogue4, 'auto'),
+    catalogue5: mergeCatalogue(raw.catalogue5, 'auto'),
+    catalogue6: mergeCatalogue(raw.catalogue6, 'auto'),
     featuredSpotlight: {
       ...base.featuredSpotlight,
       ...(raw.featuredSpotlight || {}),

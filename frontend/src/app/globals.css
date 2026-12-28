@@ -1112,3 +1112,12 @@ html.dark .home-cat-card-arrow,
   width: var(--cat-desk-icon, 90px);
   height: var(--cat-desk-icon, 90px);
 }
+
+/* Hide scrollbars cleanly on horizontal swipe/snap tracks */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

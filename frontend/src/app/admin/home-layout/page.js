@@ -282,13 +282,13 @@ function DesktopCatalogueEditor({ index, secKey, sec, categories, products, prod
     onUpdate({ selectedProductIds: copy });
   };
 
-  const hintExamples = ['e.g. Atta', 'e.g. Ghee', 'e.g. Pulses', 'e.g. Spices'];
+  const hintExamples = ['e.g. All Products', 'e.g. Atta', 'e.g. Ghee', 'e.g. Pulses', 'e.g. Oil', 'e.g. Spices'];
 
   return (
     <SectionPanel
-      title={`Desktop Catalogue 0${index + 1} (${hintExamples[index] || 'Category'})`}
-      tag={`Desktop Only • H2 + H3 • ${matched.length} products`}
-      desc="4 products per row with horizontal navigation arrows when more than 4 products are shown. Hidden on mobile and tablet."
+      title={`Scrollable Catalogue 0${index + 1} (${hintExamples[index] || 'Category'})`}
+      tag={`All Devices • 2.5 Cards • H2 + H3 • ${matched.length} products`}
+      desc="2 complete product cards and half of the 3rd card visible horizontally across Mobile, Tablet & Desktop, with smooth swipe, scroll snap, and desktop navigation arrows. Placed directly below Shop All Products."
       visible={sec.visible}
       onToggleVisible={() => onUpdate({ visible: sec.visible === false })}
     >
@@ -365,16 +365,25 @@ function DesktopCatalogueEditor({ index, secKey, sec, categories, products, prod
         </div>
       </div>
 
-      {/* Product Source Mode: Auto by Category vs Manual */}
+      {/* Product Source Mode: All Products vs Auto by Category vs Manual */}
       <div className="p-3.5 rounded-2xl bg-[#fbf8f5] border border-[#dfcbba] space-y-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-bold text-[#01422e]">Product Source</span>
-          <div className="inline-flex rounded-xl bg-white border border-gray-200 p-0.5">
+          <div className="inline-flex flex-wrap rounded-xl bg-white border border-gray-200 p-0.5">
+            <button
+              type="button"
+              onClick={() => onUpdate({ mode: 'all', ...(sec.viewAllLink ? {} : { viewAllLink: '/products' }) })}
+              className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${
+                sec.mode === 'all' ? 'bg-[#01422e] text-[#EEDCCD]' : 'text-gray-600'
+              }`}
+            >
+              All Products (Priority)
+            </button>
             <button
               type="button"
               onClick={() => onUpdate({ mode: 'auto' })}
               className={`px-3 py-1 rounded-lg font-bold cursor-pointer ${
-                sec.mode !== 'manual' ? 'bg-[#01422e] text-[#EEDCCD]' : 'text-gray-600'
+                sec.mode === 'auto' || (!sec.mode) ? 'bg-[#01422e] text-[#EEDCCD]' : 'text-gray-600'
               }`}
             >
               Auto (By Category)
@@ -391,7 +400,11 @@ function DesktopCatalogueEditor({ index, secKey, sec, categories, products, prod
           </div>
         </div>
 
-        {sec.mode !== 'manual' ? (
+        {sec.mode === 'all' ? (
+          <p className="text-[11px] text-gray-600">
+            Displays all active products using priority order ({matched.length} shown). You can optionally add manual priority overrides in Manual Selection mode.
+          </p>
+        ) : sec.mode !== 'manual' ? (
           <div className="space-y-2">
             <label className="block font-semibold text-gray-700">Fetch Products From Category</label>
             <div className="flex flex-wrap items-center gap-2">
@@ -667,7 +680,7 @@ export default function AdminHomeLayoutPage() {
     <div className="min-h-screen bg-[#fcfbf9] pb-24">
       <AdminHeader
         title="Homepage Layout & SEO Builder"
-        subtitle="Control desktop section ordering, reduced-height hero, compact category row, 4 independent desktop product catalogues, media, colors, product priority, FAQs, and full SEO metadata. Zero hardcoded content."
+        subtitle="Control section ordering, hero height, shared Shop by Category row, Shop All Products, 6 independent 2.5-card scrollable catalogues across all devices, media, colors, FAQs, and SEO metadata. Zero hardcoded content."
       />
 
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
@@ -807,7 +820,7 @@ export default function AdminHomeLayoutPage() {
                   <Layers className="w-4 h-4 text-amber-700" />
                   <span>Section Ordering &amp; Visibility (Drag &amp; Drop)</span>
                 </h3>
-                <p className="text-[11px] text-gray-500">Header/Navbar and Footer stay pinned. Drag to customize desktop section order (tablet keeps its original layout order and hides desktop-only catalogues).</p>
+                <p className="text-[11px] text-gray-500">Header/Navbar and Footer stay pinned. Drag to reorder sections across desktop and tablet (default: Hero → Shop by Category → Shop All Products → 6 Scrollable Catalogues → remaining sections).</p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                 {layout.sectionOrder.map((key, idx) => (
@@ -961,7 +974,7 @@ export default function AdminHomeLayoutPage() {
               </div>
             </SectionPanel>
 
-            {/* FOUR INDEPENDENT DESKTOP PRODUCT CATALOGUES (01..04) */}
+            {/* SIX INDEPENDENT SCROLLABLE PRODUCT CATALOGUES (01..06) — 2.5 visible across Mobile, Tablet & Desktop */}
             {DESKTOP_CATALOGUE_KEYS.map((catKey, idx) => (
               <DesktopCatalogueEditor
                 key={catKey}

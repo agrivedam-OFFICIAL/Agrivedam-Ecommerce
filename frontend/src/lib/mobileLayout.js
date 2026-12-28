@@ -10,6 +10,7 @@ export const MOBILE_CATALOGUE_KEYS = [
 export const DEFAULT_MOBILE_SECTION_ORDER = [
   'hero',
   'categories',
+  'allProducts',
   'catalogue1',
   'catalogue2',
   'catalogue3',
@@ -21,7 +22,6 @@ export const DEFAULT_MOBILE_SECTION_ORDER = [
   'newArrivals',
   'gheeBanner',
   'attaRange',
-  'allProducts',
   'knowYourFarmer',
   'reviews',
   'faq',
@@ -29,19 +29,19 @@ export const DEFAULT_MOBILE_SECTION_ORDER = [
 
 export const MOBILE_SECTION_META = {
   hero: { label: '05. Hero Banner Carousel', tag: 'H1', spec: 'Mobile carousel (1200 × 420 px)' },
-  categories: { label: '06. Shop by Category', tag: 'H2', spec: '3.5-card horizontal swipe row (1:1, 12px radius, 8px gap)' },
-  catalogue1: { label: '07. Catalogue 01 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. All Products — priority sorted, 2.5 visible' },
-  catalogue2: { label: '08. Catalogue 02 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. Atta — auto by category or manual, 2.5 visible' },
-  catalogue3: { label: '09. Catalogue 03 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. Ghee — auto by category or manual, 2.5 visible' },
-  catalogue4: { label: '10. Catalogue 04 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. Pulses — auto by category or manual, 2.5 visible' },
-  catalogue5: { label: '11. Catalogue 05 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. Oil — auto by category or manual, 2.5 visible' },
-  catalogue6: { label: '12. Catalogue 06 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. Spices — auto by category or manual, 2.5 visible' },
-  trust: { label: '13. Trust Strip', tag: 'Text', spec: '4 compact icons (128 × 128 px)' },
-  featured: { label: '14. Featured Products', tag: 'H2 + H3', spec: '3 priority products (1200 × 1200 px)' },
-  newArrivals: { label: '15. New Arrivals', tag: 'H2 + H3', spec: 'Horizontal scrollable product cards' },
-  gheeBanner: { label: '16. Ghee Promotional Banner', tag: 'H2', spec: 'Dedicated mobile banner (1080 × 810 px)' },
-  attaRange: { label: '17. Speciality Atta Range', tag: 'H2 + H3', spec: '2 promotional cards (800 × 600 px)' },
-  allProducts: { label: '18. All Products Grid', tag: 'H2 + H3', spec: 'Responsive grid with priority sorting' },
+  categories: { label: '06. Shop by Category', tag: 'H2', spec: 'Common row — Mobile 3.5, Tablet 4.5, Desktop 6' },
+  allProducts: { label: '07. Shop All Products (Existing)', tag: 'H2 + H3', spec: 'Preserved responsive grid with priority sorting' },
+  catalogue1: { label: '08. Catalogue 01 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. All Products — priority sorted, 2.5 visible' },
+  catalogue2: { label: '09. Catalogue 02 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. Atta — auto by category or manual, 2.5 visible' },
+  catalogue3: { label: '10. Catalogue 03 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. Ghee — auto by category or manual, 2.5 visible' },
+  catalogue4: { label: '11. Catalogue 04 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. Pulses — auto by category or manual, 2.5 visible' },
+  catalogue5: { label: '12. Catalogue 05 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. Oil — auto by category or manual, 2.5 visible' },
+  catalogue6: { label: '13. Catalogue 06 (2.5-card swipe)', tag: 'H2 + H3', spec: 'e.g. Spices — auto by category or manual, 2.5 visible' },
+  trust: { label: '14. Trust Strip', tag: 'Text', spec: '4 compact icons (128 × 128 px)' },
+  featured: { label: '15. Featured Products', tag: 'H2 + H3', spec: '3 priority products (1200 × 1200 px)' },
+  newArrivals: { label: '16. New Arrivals', tag: 'H2 + H3', spec: 'Horizontal scrollable product cards' },
+  gheeBanner: { label: '17. Ghee Promotional Banner', tag: 'H2', spec: 'Dedicated mobile banner (1080 × 810 px)' },
+  attaRange: { label: '18. Speciality Atta Range', tag: 'H2 + H3', spec: '2 promotional cards (800 × 600 px)' },
   knowYourFarmer: { label: '19. Know Your Farmer', tag: 'H2', spec: 'Image & sourcing CTA (1080 × 810 px)' },
   reviews: { label: '20. Customer Reviews', tag: 'H2', spec: 'Swipeable video & review carousel' },
   faq: { label: '21. FAQs', tag: 'H2 + H3', spec: 'Expandable accordion' },
@@ -86,6 +86,7 @@ function createEmptyMobileCatalogue(defaultMode = 'auto') {
 
 export function createEmptyMobileLayout() {
   return {
+    sectionOrderVersion: 2,
     sectionOrder: [...DEFAULT_MOBILE_SECTION_ORDER],
     visibility: {
       announcement: true,
@@ -308,9 +309,9 @@ export function mergeMobileLayout(raw) {
 
   const incomingOrder = Array.isArray(raw.sectionOrder) ? raw.sectionOrder : [];
   const mappedOrder = incomingOrder.map((k) => (k === 'products' ? 'allProducts' : k));
-  const hasAllSixCatalogues = mappedOrder.includes('catalogue5') || mappedOrder.includes('catalogue6');
+  const isV2 = Number(raw.sectionOrderVersion) >= 2 && mappedOrder.includes('catalogue5') && mappedOrder.includes('catalogue6');
   const validOrder = [];
-  if (hasAllSixCatalogues) {
+  if (isV2) {
     for (const key of mappedOrder) {
       if (DEFAULT_MOBILE_SECTION_ORDER.includes(key) && !validOrder.includes(key)) {
         validOrder.push(key);
@@ -320,13 +321,13 @@ export function mergeMobileLayout(raw) {
       if (!validOrder.includes(key)) validOrder.push(key);
     }
   } else {
-    // Migrate legacy order cleanly: hero -> categories -> catalogue1..6 -> remaining sections
+    // Migrate legacy order cleanly: hero -> categories -> allProducts -> catalogue1..6 -> remaining sections
     const remaining = mappedOrder.filter(
       (k) =>
         DEFAULT_MOBILE_SECTION_ORDER.includes(k) &&
-        !['hero', 'categories', ...MOBILE_CATALOGUE_KEYS].includes(k)
+        !['hero', 'categories', 'allProducts', ...MOBILE_CATALOGUE_KEYS].includes(k)
     );
-    validOrder.push('hero', 'categories', ...MOBILE_CATALOGUE_KEYS);
+    validOrder.push('hero', 'categories', 'allProducts', ...MOBILE_CATALOGUE_KEYS);
     for (const key of remaining) {
       if (!validOrder.includes(key)) validOrder.push(key);
     }
@@ -370,6 +371,7 @@ export function mergeMobileLayout(raw) {
         ];
 
   return {
+    sectionOrderVersion: 2,
     sectionOrder: validOrder,
     visibility: vis,
     theme: {
