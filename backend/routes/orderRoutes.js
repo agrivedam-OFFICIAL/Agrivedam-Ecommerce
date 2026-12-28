@@ -83,109 +83,29 @@ router.post('/', protect, async (req, res) => {
       verifiedCouponPaise = couponCheck.discountPaise;
     }
 
-    // If multiple items are in cart, create distinct orders with exact 1-paise integer remainder distribution
-    if (items.length > 1) {
-      const createdOrders = [];
-      const totalCartSubtotalPaise = serverSubtotalPaise;
-
-      let remainingCouponPaise = Math.min(totalCartSubtotalPaise, verifiedCouponPaise);
-      let remainingComboPaise = Math.min(
-        Math.max(0, totalCartSubtotalPaise - remainingCouponPaise),
-        toPaise(comboDiscountAmount)
-      );
-      const totalCouponInputPaise = remainingCouponPaise;
-      const totalComboInputPaise = remainingComboPaise;
-
-      const totalDeliveryPaise = toPaise(deliveryCharge);
-      const totalPayableGrossPaise = Math.max(0, totalCartSubtotalPaise - remainingCouponPaise - remainingComboPaise) + totalDeliveryPaise;
-      let remainingWalletPaise = Math.min(totalPayableGrossPaise, toPaise(req.body.walletAmountApplied));
-
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        const isLast = i === items.length - 1;
-        const itemSubPaise = itemSubtotalsPaise[i];
-
-        const itemCouponPaise = isLast
-          ? remainingCouponPaise
-          : (totalCartSubtotalPaise > 0
-            ? Math.min(remainingCouponPaise, Math.round((itemSubPaise / totalCartSubtotalPaise) * totalCouponInputPaise))
-            : 0);
-        remainingCouponPaise = Math.max(0, remainingCouponPaise - itemCouponPaise);
-
-        const itemComboPaise = isLast
-          ? remainingComboPaise
-          : (totalCartSubtotalPaise > 0
-            ? Math.min(remainingComboPaise, Math.round((itemSubPaise / totalCartSubtotalPaise) * totalComboInputPaise))
-            : 0);
-        remainingComboPaise = Math.max(0, remainingComboPaise - itemComboPaise);
-
-        const itemDelPaise = i === 0 ? totalDeliveryPaise : 0;
-        const itemNetBeforeWalletPaise = Math.max(0, itemSubPaise - itemCouponPaise - itemComboPaise) + itemDelPaise;
-
-        const itemWalletPaise = isLast
-          ? Math.min(itemNetBeforeWalletPaise, remainingWalletPaise)
-          : Math.min(itemNetBeforeWalletPaise, remainingWalletPaise);
-        remainingWalletPaise = Math.max(0, remainingWalletPaise - itemWalletPaise);
-
-        const itemTotalPaise = Math.max(0, itemNetBeforeWalletPaise - itemWalletPaise);
-
-        const singleOrderData = {
-          user: req.user._id,
-          customerDetails,
-          items: [item],
-          subtotal: fromPaise(itemSubPaise),
-          discountAmount: fromPaise(itemCouponPaise),
-          comboDiscountAmount: fromPaise(itemComboPaise),
-          appliedComboOffers: i === 0 && Array.isArray(appliedComboOffers) ? appliedComboOffers : [],
-          deliveryCharge: fromPaise(itemDelPaise),
-          walletAmountApplied: fromPaise(itemWalletPaise),
-          couponCode: validatedCoupon ? validatedCoupon.coupon.code : '',
-          totalAmount: fromPaise(itemTotalPaise),
-          paymentMethod: resolvedMethod,
-          paymentStatus: paymentStatus || (resolvedMethod === 'COD' ? 'Pending' : 'Completed'),
-          razorpayOrderId: razorpayOrderId || '',
-          razorpayPaymentId: razorpayPaymentId || '',
-          razorpaySignature: razorpaySignature || '',
-        };
-
-        const singleOrder = await Storage.createOrder(singleOrderData);
-        createdOrders.push(singleOrder);
-      }
-
-      if (validatedCoupon?.couponDoc?._id) {
-        await incrementCouponUsage(validatedCoupon.couponDoc._id);
-      }
-
-      return res.status(201).json({
-        success: true,
-        message: `${createdOrders.length} item orders placed successfully with unique consignment IDs!`,
-        order: createdOrders[0],
-        orders: createdOrders
-      });
-    }
-
-    const singleSubPaise = serverSubtotalPaise > 0
+    // One cart = one combined order ID with coupons, combos, delivery charge, and wallet applied once
+    const orderSubtotalPaise = serverSubtotalPaise > 0
       ? serverSubtotalPaise
       : toPaise(subtotal);
-    const singleCouponPaise = Math.min(singleSubPaise, verifiedCouponPaise);
-    const singleComboPaise = Math.min(Math.max(0, singleSubPaise - singleCouponPaise), toPaise(comboDiscountAmount));
-    const singleDelPaise = toPaise(deliveryCharge);
-    const singleGrossPaise = Math.max(0, singleSubPaise - singleCouponPaise - singleComboPaise) + singleDelPaise;
-    const singleWalletPaise = Math.min(singleGrossPaise, toPaise(req.body.walletAmountApplied));
-    const computedSingleTotalPaise = Math.max(0, singleGrossPaise - singleWalletPaise);
+    const couponPaise = Math.min(orderSubtotalPaise, verifiedCouponPaise);
+    const comboPaise = Math.min(Math.max(0, orderSubtotalPaise - couponPaise), toPaise(comboDiscountAmount));
+    const deliveryPaise = toPaise(deliveryCharge);
+    const grossPaise = Math.max(0, orderSubtotalPaise - couponPaise - comboPaise) + deliveryPaise;
+    const walletPaise = Math.min(grossPaise, toPaise(req.body.walletAmountApplied));
+    const computedTotalPaise = Math.max(0, grossPaise - walletPaise);
 
     const orderData = {
       user: req.user._id,
       customerDetails,
       items,
-      subtotal: fromPaise(singleSubPaise),
-      discountAmount: fromPaise(singleCouponPaise),
-      comboDiscountAmount: fromPaise(singleComboPaise),
+      subtotal: fromPaise(orderSubtotalPaise),
+      discountAmount: fromPaise(couponPaise),
+      comboDiscountAmount: fromPaise(comboPaise),
       appliedComboOffers: Array.isArray(appliedComboOffers) ? appliedComboOffers : [],
-      deliveryCharge: fromPaise(singleDelPaise),
-      walletAmountApplied: fromPaise(singleWalletPaise),
+      deliveryCharge: fromPaise(deliveryPaise),
+      walletAmountApplied: fromPaise(walletPaise),
       couponCode: validatedCoupon ? validatedCoupon.coupon.code : '',
-      totalAmount: fromPaise(computedSingleTotalPaise),
+      totalAmount: fromPaise(computedTotalPaise),
       paymentMethod: resolvedMethod,
       paymentStatus: paymentStatus || (resolvedMethod === 'COD' ? 'Pending' : 'Completed'),
       razorpayOrderId: razorpayOrderId || '',
@@ -200,7 +120,8 @@ router.post('/', protect, async (req, res) => {
     return res.status(201).json({
       success: true,
       message: 'Order placed successfully! Consignment initiated.',
-      order: newOrder
+      order: newOrder,
+      orders: [newOrder]
     });
   } catch (error) {
     console.error('Order creation error:', error);
