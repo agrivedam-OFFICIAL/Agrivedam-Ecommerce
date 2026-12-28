@@ -359,7 +359,7 @@ export default function MobileHomeSections({
       );
     }
 
-    // 06. SHOP BY CATEGORY (Single horizontal scrollable row — 3.5 cards visible, 12px side pad, 8px gap, 12px radius, 1:1 images)
+    // 06. SHOP BY CATEGORY (Single horizontal scrollable row — 3.5 cards visible, 50% compact 1:1 icons, tight vertical spacing)
     if (key === 'categories') {
       if (displayCategories.length === 0 && !isPreview) return null;
       return (
@@ -367,12 +367,12 @@ export default function MobileHomeSections({
           key="m-categories"
           aria-labelledby={layout.categories.heading ? 'm-categories-heading' : undefined}
           aria-label={layout.categories.heading ? undefined : 'Shop by Category'}
-          className="px-3 pt-[20px] pb-1 bg-white dark:bg-[#0C1410]"
+          className="px-3 pt-2.5 pb-0.5 bg-white dark:bg-[#0C1410]"
         >
           {layout.categories.heading && (
             <h2
               id="m-categories-heading"
-              className="font-heading font-bold text-[19px] leading-tight mb-2.5"
+              className="font-heading font-bold text-[16px] leading-tight mb-1.5"
               style={{ fontFamily: headingFont, color: headingColor }}
             >
               {layout.categories.heading}
@@ -381,28 +381,28 @@ export default function MobileHomeSections({
 
           {displayCategories.length === 0 ? (
             <div
-              className="flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1"
+              className="flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-0.5"
               style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
             >
               {[0, 1, 2, 3, 4].map((i) => (
                 <div key={i} className="w-[calc((100%-24px)/3.5)] flex-shrink-0 snap-start flex flex-col items-center">
                   <div
                     aria-hidden="true"
-                    className="w-full aspect-square rounded-[12px] border border-dashed border-[#01422E]/20 bg-[#EEDCCD]/25"
+                    className="w-[50%] aspect-square rounded-[10px] border border-dashed border-[#01422E]/20 bg-[#EEDCCD]/25"
                   />
                 </div>
               ))}
             </div>
           ) : (
             <div
-              className="flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1"
+              className="flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-0.5"
               style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
             >
               {displayCategories.map((cat) => {
                 const showImg = Boolean(cat.imageUrl) && !brokenCatIds[cat.id];
                 const inner = (
                   <>
-                    <div className="mobile-card-surface w-full aspect-square rounded-[12px] overflow-hidden border border-[#01422E]/10 bg-[#F8F3ED] flex items-center justify-center">
+                    <div className="mobile-card-surface w-[50%] aspect-square rounded-[10px] overflow-hidden border border-[#01422E]/10 bg-[#F8F3ED] flex items-center justify-center mx-auto">
                       {showImg ? (
                         <img
                           src={cat.imageUrl}
@@ -416,7 +416,7 @@ export default function MobileHomeSections({
                     </div>
                     {cat.name && (
                       <span
-                        className="mt-1.5 text-[12.5px] font-semibold leading-tight text-center line-clamp-1 w-full"
+                        className="mt-1 text-[11.5px] font-semibold leading-tight text-center line-clamp-1 w-full"
                         style={{ fontFamily: bodyFont, color: headingColor }}
                       >
                         {cat.name}
