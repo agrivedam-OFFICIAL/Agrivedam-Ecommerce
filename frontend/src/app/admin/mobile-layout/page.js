@@ -772,8 +772,8 @@ export default function MobileLayoutBuilderPage() {
                 </div>
               </CardShell>
 
-              {/* 06. Shop by Category (3.5-card horizontal swipe row below Hero Banner) */}
-              <CardShell title="06. Shop by Category (3.5-Card Swipe Row)" spec="Single horizontal row, 3.5 cards visible (12px side pad, 8px gap, 12px radius, 1:1 image). Drag tiles to reorder. Suggested: All Products, Atta, Ghee, Pulses, Oil, Spices." visible={layout.visibility.categories} onToggleVisible={() => toggleVis('categories')}>
+              {/* 06. Shop by Category — Common Manager Across Mobile (3.5), Tablet (4.5, 70px) & Desktop (6, 90px) */}
+              <CardShell title="06. Shop by Category (Common — All Devices)" spec="Shared across Mobile (3.5 visible, compact), Tablet (4.5 visible, 70px) & Desktop (6 visible, 90px). Drag tiles to reorder. Suggested: All Products, Atta, Ghee, Pulses, Oil, Spices." visible={layout.visibility.categories} onToggleVisible={() => toggleVis('categories')}>
                 <input
                   type="text"
                   value={layout.categories.heading || ''}
@@ -781,6 +781,16 @@ export default function MobileLayoutBuilderPage() {
                   placeholder="Section Heading (H2) — e.g. Shop by Category"
                   className="w-full px-3 py-1.5 rounded-lg border text-xs font-semibold"
                 />
+                <div className="grid grid-cols-2 gap-2.5 text-xs p-2.5 rounded-xl bg-stone-50 border border-stone-200">
+                  <label className="block">
+                    <span className="font-bold text-[#01422e] flex justify-between">Tablet Icon Size <span>{Number(layout.categories.tabletIconSize) || 70} px</span></span>
+                    <input type="range" min="40" max="120" step="2" value={Number(layout.categories.tabletIconSize) || 70} onChange={(e) => updatePart('categories', { tabletIconSize: Number(e.target.value) })} className="w-full accent-[#01422e]" />
+                  </label>
+                  <label className="block">
+                    <span className="font-bold text-[#01422e] flex justify-between">Desktop Icon Size <span>{Number(layout.categories.desktopIconSize) || 90} px</span></span>
+                    <input type="range" min="50" max="140" step="2" value={Number(layout.categories.desktopIconSize) || 90} onChange={(e) => updatePart('categories', { desktopIconSize: Number(e.target.value) })} className="w-full accent-[#01422e]" />
+                  </label>
+                </div>
                 <div className="flex flex-wrap gap-2 text-xs">
                   <button type="button" onClick={addAllProductsTile} className="px-3 py-1.5 rounded-lg bg-[#EEDCCD] border border-[#01422e]/25 text-[#01422e] font-bold cursor-pointer">
                     + Add &ldquo;All Products&rdquo; Slot
@@ -790,7 +800,7 @@ export default function MobileLayoutBuilderPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => updatePart('categories', { customItems: [...layout.categories.customItems, { id: `mcat_${Date.now()}`, name: '', imageUrl: '', imageAlt: '', link: '', order: layout.categories.customItems.length, visible: true }] })}
+                    onClick={() => updatePart('categories', { customItems: [...layout.categories.customItems, { id: `mcat_${Date.now()}`, name: '', imageUrl: '', tabletImageUrl: '', desktopImageUrl: '', imageAlt: '', link: '', order: layout.categories.customItems.length, visible: true }] })}
                     className="px-3 py-1.5 rounded-lg bg-[#01422e] text-[#EEDCCD] font-bold cursor-pointer"
                   >
                     + Add Tile
@@ -830,7 +840,16 @@ export default function MobileLayoutBuilderPage() {
                         <input type="text" value={cat.link || ''} onChange={(e) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, link: e.target.value } : c)) })} placeholder="/products?category=..." className="px-2.5 py-1.5 rounded border bg-white" />
                         <input type="text" value={cat.imageAlt || ''} onChange={(e) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, imageAlt: e.target.value } : c)) })} placeholder="Image ALT text (SEO)" className="px-2.5 py-1.5 rounded border bg-white" />
                       </div>
-                      <UploadBox compact label="Catalogue Image" spec="400 × 400 px (1:1)" url={cat.imageUrl} onChange={(imageUrl) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, imageUrl } : c)) })} onFeedback={setFeedback} maxWidth={600} />
+                      <UploadBox compact label="Common Category Image (All Devices)" spec="400 × 400 px (1:1)" url={cat.imageUrl} onChange={(imageUrl) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, imageUrl } : c)) })} onFeedback={setFeedback} maxWidth={600} />
+                      <details className="text-[11px]">
+                        <summary className="cursor-pointer font-semibold text-[#01422e]/80 hover:text-[#01422e] select-none">
+                          Optional Tablet / Desktop Image Overrides
+                        </summary>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                          <UploadBox compact label="Tablet Override (optional)" spec="70×70+ px" url={cat.tabletImageUrl} onChange={(tabletImageUrl) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, tabletImageUrl } : c)) })} onFeedback={setFeedback} maxWidth={600} />
+                          <UploadBox compact label="Desktop Override (optional)" spec="90×90+ px" url={cat.desktopImageUrl} onChange={(desktopImageUrl) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, desktopImageUrl } : c)) })} onFeedback={setFeedback} maxWidth={600} />
+                        </div>
+                      </details>
                     </div>
                   ))}
                 </div>

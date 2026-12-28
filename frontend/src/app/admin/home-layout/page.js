@@ -491,6 +491,7 @@ export default function AdminHomeLayoutPage() {
   const canEdit = isHead || canPerformAction('content', 'edit');
 
   const [layout, setLayout] = useState(() => createEmptyHomeLayout());
+  const [mobileLayout, setMobileLayout] = useState(null);
   const [heroSlides, setHeroSlides] = useState([]);
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
@@ -527,6 +528,9 @@ export default function AdminHomeLayoutPage() {
         ]);
         if (Array.isArray(heroRes?.slides)) setHeroSlides(heroRes.slides.filter((s) => s.isActive !== false));
         if (offerRes?.settings) {
+          if (offerRes.settings.mobileLayout) {
+            setMobileLayout(offerRes.settings.mobileLayout);
+          }
           if (offerRes.settings.homeLayoutDraft) {
             setHasDraft(true);
             setLayout(mergeHomeLayout(offerRes.settings.homeLayoutDraft));
@@ -935,45 +939,26 @@ export default function AdminHomeLayoutPage() {
               </div>
             </SectionPanel>
 
-            {/* 06. SHOP BY CATEGORY */}
+            {/* 06. SHOP BY CATEGORY — Common Manager across Mobile, Tablet & Desktop */}
             <SectionPanel
-              title="Shop by Category"
-              tag="H2 • Desktop Single Row"
-              desc="Compact single horizontal row on desktop (100–120 px circular images). Mobile and tablet layouts remain unchanged."
+              title="Shop by Category (Common — All Devices)"
+              tag="H2 • Mobile 3.5 • Tablet 4.5 • Desktop 6"
+              desc="Automatically reuses the common categories, images, ALT text, and drag-and-drop ordering managed in Mobile Layout Builder (no duplicate uploads)."
               visible={layout.categories.visible}
               onToggleVisible={() => updateSec('categories', { visible: layout.categories.visible === false })}
             >
               <ColorOverrides bgColor={layout.categories.bgColor} textColor={layout.categories.textColor} onChangeBg={(bgColor) => updateSec('categories', { bgColor })} onChangeText={(textColor) => updateSec('categories', { textColor })} />
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-                <input type="text" value={layout.categories.eyebrow || ''} onChange={(e) => updateSec('categories', { eyebrow: e.target.value })} placeholder="Eyebrow" className="px-3 py-2 rounded-xl border border-gray-300" />
-                <input type="text" value={layout.categories.heading || ''} onChange={(e) => updateSec('categories', { heading: e.target.value })} placeholder="Shop by Category (H2)" className="px-3 py-2 rounded-xl border border-gray-300 font-semibold" />
-                <input type="text" value={layout.categories.subtitle || ''} onChange={(e) => updateSec('categories', { subtitle: e.target.value })} placeholder="Subtitle" className="px-3 py-2 rounded-xl border border-gray-300" />
-                <select value={layout.categories.spacingY || 'compact'} onChange={(e) => updateSec('categories', { spacingY: e.target.value })} className="px-3 py-2 rounded-xl border border-gray-300 bg-white" title="Desktop vertical spacing">
-                  {DESKTOP_SPACING_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>Desktop Spacing: {opt.label}</option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <input type="text" value={layout.categories.eyebrow || ''} onChange={(e) => updateSec('categories', { eyebrow: e.target.value })} placeholder="Eyebrow (optional)" className="px-3 py-2 rounded-xl border border-gray-300" />
+                <input type="text" value={layout.categories.heading || ''} onChange={(e) => updateSec('categories', { heading: e.target.value })} placeholder="Heading override (optional H2)" className="px-3 py-2 rounded-xl border border-gray-300 font-semibold" />
+                <input type="text" value={layout.categories.subtitle || ''} onChange={(e) => updateSec('categories', { subtitle: e.target.value })} placeholder="Subtitle (optional)" className="px-3 py-2 rounded-xl border border-gray-300" />
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <button type="button" onClick={syncCategories} className="px-3 py-1.5 rounded-xl bg-[#f5efe6] border border-[#dfcbba] text-[#01422e] font-bold cursor-pointer">
-                  Sync Live Categories ({categories.length})
-                </button>
-                <Link href="/admin/categories" className="text-[#01422e] font-semibold underline">Manage Global Categories →</Link>
+              <div className="p-4 rounded-2xl bg-[#EEDCCD]/40 border border-[#01422e]/20 flex flex-wrap items-center justify-between gap-3 text-xs text-[#01422e]">
+                <p>Manage category names, links, ALT text, drag-and-drop ordering, common images, and optional Tablet/Desktop overrides in one place.</p>
+                <Link href="/admin/mobile-layout" className="px-4 py-2 rounded-xl bg-[#01422e] text-[#EEDCCD] font-bold whitespace-nowrap">
+                  Open Common Category Manager →
+                </Link>
               </div>
-              {layout.categories.customItems.length > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
-                  {layout.categories.customItems.map((c, idx) => (
-                    <div key={c.id || idx} className="p-3 rounded-xl border border-[#dfcbba] bg-[#fcfbf9] space-y-2">
-                      <div className="flex items-center gap-2">
-                        <input type="text" value={c.name || ''} onChange={(e) => updateSec('categories', { customItems: layout.categories.customItems.map((it, i) => (i === idx ? { ...it, name: e.target.value } : it)) })} placeholder="Category name" className="flex-1 px-2.5 py-1.5 rounded border bg-white" />
-                        <input type="text" value={c.imageAlt || ''} onChange={(e) => updateSec('categories', { customItems: layout.categories.customItems.map((it, i) => (i === idx ? { ...it, imageAlt: e.target.value } : it)) })} placeholder="ALT text" className="flex-1 px-2.5 py-1.5 rounded border bg-white" />
-                        <button type="button" onClick={() => updateSec('categories', { customItems: layout.categories.customItems.filter((_, i) => i !== idx) })} className="p-1 text-red-600 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
-                      </div>
-                      <ImgUpload compact label="Category Image" spec="400 × 400 px" url={c.imageUrl} onChange={(imageUrl) => updateSec('categories', { customItems: layout.categories.customItems.map((it, i) => (i === idx ? { ...it, imageUrl } : it)) })} onFeedback={setFeedback} maxWidth={600} />
-                    </div>
-                  ))}
-                </div>
-              )}
             </SectionPanel>
 
             {/* FOUR INDEPENDENT DESKTOP PRODUCT CATALOGUES (01..04) */}
@@ -1200,6 +1185,7 @@ export default function AdminHomeLayoutPage() {
                 <div className={`transition-all rounded-2xl overflow-y-auto max-h-[76vh] shadow-xl border ${previewDevice === 'mobile' ? 'w-[375px] max-w-full' : 'w-full'} ${previewTheme === 'dark' ? 'home-preview-dark border-[#EEDCCD]/20' : 'home-preview-light border-[#01422E]/20'}`}>
                   <HomePageSections
                     layout={layout}
+                    mobileLayout={mobileLayout}
                     categories={categories}
                     products={products}
                     reviews={reviews}

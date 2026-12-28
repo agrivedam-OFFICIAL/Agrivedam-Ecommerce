@@ -12,6 +12,7 @@ import {
   Star,
 } from 'lucide-react';
 import ProductCard from './ProductCard';
+import ShopByCategorySection from './ShopByCategorySection';
 import { resolveCatalogueProducts, sortProductsByPriority } from '../lib/homeLayout';
 import {
   MOBILE_CATALOGUE_KEYS,
@@ -359,89 +360,23 @@ export default function MobileHomeSections({
       );
     }
 
-    // 06. SHOP BY CATEGORY (Single horizontal scrollable row — 3.5 cards visible, 50% compact 1:1 icons, tight vertical spacing)
+    // 06. SHOP BY CATEGORY — Shared single component across Mobile (3.5), Tablet (4.5, 70px), Desktop (6, 90px)
     if (key === 'categories') {
-      if (displayCategories.length === 0 && !isPreview) return null;
       return (
-        <section
+        <ShopByCategorySection
           key="m-categories"
-          aria-labelledby={layout.categories.heading ? 'm-categories-heading' : undefined}
-          aria-label={layout.categories.heading ? undefined : 'Shop by Category'}
-          className="px-3 pt-2.5 pb-0.5 bg-white dark:bg-[#0C1410]"
-        >
-          {layout.categories.heading && (
-            <h2
-              id="m-categories-heading"
-              className="font-heading font-bold text-[16px] leading-tight mb-1.5"
-              style={{ fontFamily: headingFont, color: headingColor }}
-            >
-              {layout.categories.heading}
-            </h2>
-          )}
-
-          {displayCategories.length === 0 ? (
-            <div
-              className="flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-0.5"
-              style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
-            >
-              {[0, 1, 2, 3, 4].map((i) => (
-                <div key={i} className="w-[calc((100%-24px)/3.5)] flex-shrink-0 snap-start flex flex-col items-center">
-                  <div
-                    aria-hidden="true"
-                    className="w-[50%] aspect-square rounded-[10px] border border-dashed border-[#01422E]/20 bg-[#EEDCCD]/25"
-                  />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div
-              className="flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-0.5"
-              style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
-            >
-              {displayCategories.map((cat) => {
-                const showImg = Boolean(cat.imageUrl) && !brokenCatIds[cat.id];
-                const inner = (
-                  <>
-                    <div className="mobile-card-surface w-[50%] aspect-square rounded-[10px] overflow-hidden border border-[#01422E]/10 bg-[#F8F3ED] flex items-center justify-center mx-auto">
-                      {showImg ? (
-                        <img
-                          src={cat.imageUrl}
-                          alt={cat.imageAlt || cat.name || ''}
-                          loading="lazy"
-                          decoding="async"
-                          onError={() => setBrokenCatIds((prev) => ({ ...prev, [cat.id]: true }))}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : null}
-                    </div>
-                    {cat.name && (
-                      <span
-                        className="mt-1 text-[11.5px] font-semibold leading-tight text-center line-clamp-1 w-full"
-                        style={{ fontFamily: bodyFont, color: headingColor }}
-                      >
-                        {cat.name}
-                      </span>
-                    )}
-                  </>
-                );
-
-                return isPreview ? (
-                  <div key={cat.id} className="w-[calc((100%-24px)/3.5)] flex-shrink-0 snap-start flex flex-col items-center text-center">
-                    {inner}
-                  </div>
-                ) : (
-                  <Link
-                    key={cat.id}
-                    href={cat.href}
-                    className="w-[calc((100%-24px)/3.5)] flex-shrink-0 snap-start flex flex-col items-center text-center min-h-[44px] focus:outline-none active:scale-[0.98] transition"
-                  >
-                    {inner}
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </section>
+          id="m-categories-heading"
+          heading={layout.categories.heading}
+          items={layout.categories.customItems}
+          tabletIconSize={layout.categories.tabletIconSize ?? 70}
+          desktopIconSize={layout.categories.desktopIconSize ?? 90}
+          textColor={headingColor}
+          headingFont={headingFont}
+          bodyFont={bodyFont}
+          containerClassName="px-3"
+          isPreview={isPreview}
+          previewDevice="mobile"
+        />
       );
     }
 

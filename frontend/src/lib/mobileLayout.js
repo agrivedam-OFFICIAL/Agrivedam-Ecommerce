@@ -154,6 +154,8 @@ export function createEmptyMobileLayout() {
     categories: {
       heading: '',
       itemsPerRow: 3,
+      tabletIconSize: 70,
+      desktopIconSize: 90,
       customItems: [],
     },
     catalogue1: createEmptyMobileCatalogue('all'),
@@ -401,12 +403,16 @@ export function mergeMobileLayout(raw) {
       ...base.categories,
       ...(raw.categories || {}),
       itemsPerRow: clamp(raw.categories?.itemsPerRow, 2, 4, 3),
+      tabletIconSize: clamp(raw.categories?.tabletIconSize, 40, 120, 70),
+      desktopIconSize: clamp(raw.categories?.desktopIconSize, 50, 140, 90),
       customItems: Array.isArray(raw.categories?.customItems)
         ? raw.categories.customItems.map((c, i) => ({
             id: c?.id || `mcat_${i + 1}`,
             categoryId: c?.categoryId || '',
             name: c?.name || '',
             imageUrl: c?.imageUrl || '',
+            tabletImageUrl: c?.tabletImageUrl || '',
+            desktopImageUrl: c?.desktopImageUrl || '',
             imageAlt: c?.imageAlt || '',
             link: c?.link || '',
             order: Number.isFinite(Number(c?.order)) ? Number(c.order) : i,

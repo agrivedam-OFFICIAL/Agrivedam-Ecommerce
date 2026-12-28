@@ -7,9 +7,9 @@ export const DESKTOP_CATALOGUE_KEYS = [
 
 export const LEGACY_TABLET_SECTION_ORDER = [
   'hero',
+  'categories',
   'signatureProducts',
   'whyChoose',
-  'categories',
   'featuredSpotlight',
   'attaRange',
   'allProducts',

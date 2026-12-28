@@ -1094,3 +1094,21 @@ html.dark .home-cat-card-arrow,
   background-color: #01422E;
   color: #EEDCCD;
 }
+
+/* Shared Shop by Category icon dimensions (overridable from dashboard) */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .shop-cat-icon-responsive {
+    width: var(--cat-tab-icon, 70px);
+    height: var(--cat-tab-icon, 70px);
+  }
+}
+@media (min-width: 1024px) {
+  .shop-cat-icon-responsive {
+    width: var(--cat-desk-icon, 90px);
+    height: var(--cat-desk-icon, 90px);
+  }
+}
+.shop-cat-icon-desk {
+  width: var(--cat-desk-icon, 90px);
+  height: var(--cat-desk-icon, 90px);
+}

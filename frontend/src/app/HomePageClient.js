@@ -96,6 +96,7 @@ export default function HomePageClient({
       ) : (
         <HomePageSections
           layout={layout}
+          mobileLayout={mobileLayout}
           categories={categories}
           products={products}
           reviews={reviews}
