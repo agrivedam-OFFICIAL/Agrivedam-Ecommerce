@@ -113,6 +113,16 @@ export default function AdminHeroPage() {
   const [mediaUrl, setMediaUrl] = useState('');
   const [mobileMediaType, setMobileMediaType] = useState('');
   const [mobileMediaUrl, setMobileMediaUrl] = useState('');
+  const [mobileImageAlt, setMobileImageAlt] = useState('');
+  const [mobileHotspot, setMobileHotspot] = useState({
+    enabled: true,
+    left: 3.8,
+    top: 60.7,
+    width: 16.8,
+    height: 7,
+    link: '/products',
+    ariaLabel: 'Shop Now',
+  });
   const [uploadingMobile, setUploadingMobile] = useState(false);
   const [subheading, setSubheading] = useState('');
   const [heading, setHeading] = useState('');
@@ -248,6 +258,16 @@ export default function AdminHeroPage() {
     setMediaUrl(slide.mediaUrl || '');
     setMobileMediaType(slide.mobileMediaType || '');
     setMobileMediaUrl(slide.mobileMediaUrl || '');
+    setMobileImageAlt(slide.mobileImageAlt || '');
+    setMobileHotspot({
+      enabled: slide.mobileHotspot?.enabled !== false,
+      left: Number.isFinite(Number(slide.mobileHotspot?.left)) ? Number(slide.mobileHotspot.left) : 3.8,
+      top: Number.isFinite(Number(slide.mobileHotspot?.top)) ? Number(slide.mobileHotspot.top) : 60.7,
+      width: Number.isFinite(Number(slide.mobileHotspot?.width)) ? Number(slide.mobileHotspot.width) : 16.8,
+      height: Number.isFinite(Number(slide.mobileHotspot?.height)) ? Number(slide.mobileHotspot.height) : 7,
+      link: slide.mobileHotspot?.link || slide.buttonLink || '/products',
+      ariaLabel: slide.mobileHotspot?.ariaLabel || 'Shop Now',
+    });
     setSubheading(slide.subheading || '');
     setHeading(slide.heading || '');
     setDescription(slide.description || '');
@@ -331,6 +351,8 @@ export default function AdminHeroPage() {
       mediaUrl,
       mobileMediaType,
       mobileMediaUrl,
+      mobileImageAlt,
+      mobileHotspot,
       subheading,
       heading,
       description,
@@ -600,7 +622,11 @@ export default function AdminHeroPage() {
                   </div>
 
                   <p className="text-[11px] text-emerald-900 bg-emerald-50/70 border border-emerald-200/80 rounded-lg px-3 py-1.5 font-medium">
-                    <strong>Mobile Banner Size:</strong> Recommended <strong>1200 × 420 px</strong> or <strong>800 × 480 px</strong>. Uploaded separately from Desktop banner.
+                    {selectedSlideIndex === 0 ? (
+                      <><strong>Mobile Slide 1 Size:</strong> Recommended <strong>800 × 480 px (5:3)</strong>. Displayed completely with no cropping, dark overlay, or extra text overlays.</>
+                    ) : (
+                      <><strong>Mobile Banner Size:</strong> Recommended <strong>1200 × 420 px</strong> or <strong>800 × 480 px</strong>. Uploaded separately from Desktop banner.</>
+                    )}
                   </p>
 
                   <input
@@ -610,6 +636,104 @@ export default function AdminHeroPage() {
                     placeholder="Upload a mobile image/video or paste URL"
                     className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-1 focus:ring-agri-gold"
                   />
+
+                  {/* Mobile Slide 1 Only: ALT Text, Transparent Clickable Hotspot & 5:3 Preview */}
+                  {selectedSlideIndex === 0 && (
+                    <div className="mt-3 p-3.5 rounded-2xl bg-[#fbf8f4] border border-[#dfcbba] space-y-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-[#01422e]">
+                          Mobile Slide 1 — Transparent Shop Now Hotspot
+                        </span>
+                        <label className="inline-flex items-center gap-1.5 font-bold text-[#01422e] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={mobileHotspot.enabled !== false}
+                            onChange={(e) => setMobileHotspot((prev) => ({ ...prev, enabled: e.target.checked }))}
+                            className="accent-[#01422e]"
+                          />
+                          <span>Enable Clickable Area</span>
+                        </label>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block font-bold text-gray-700 mb-1">Mobile Image ALT Text (SEO)</label>
+                          <input
+                            type="text"
+                            value={mobileImageAlt}
+                            onChange={(e) => setMobileImageAlt(e.target.value)}
+                            placeholder="Describe the uploaded mobile banner"
+                            className="w-full px-3 py-1.5 rounded-lg border border-gray-300 bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-gray-700 mb-1">Hotspot Destination URL</label>
+                          <input
+                            type="text"
+                            value={mobileHotspot.link || ''}
+                            onChange={(e) => setMobileHotspot((prev) => ({ ...prev, link: e.target.value }))}
+                            placeholder="/products"
+                            className="w-full px-3 py-1.5 rounded-lg border border-gray-300 bg-white font-mono"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        {[
+                          ['left', 'Left (%)'],
+                          ['top', 'Top (%)'],
+                          ['width', 'Width (%)'],
+                          ['height', 'Height (%)'],
+                        ].map(([field, label]) => (
+                          <div key={field}>
+                            <label className="block font-bold text-gray-700 mb-1">{label}</label>
+                            <input
+                              type="number"
+                              step="0.1"
+                              min="0"
+                              max="100"
+                              value={mobileHotspot[field]}
+                              onChange={(e) => setMobileHotspot((prev) => ({ ...prev, [field]: Number(e.target.value) }))}
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white font-mono"
+                            />
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Live 5:3 Mobile Slide 1 Preview (hotspot outline visible in admin only) */}
+                      <div className="space-y-1">
+                        <p className="text-[10.5px] font-bold text-gray-600">
+                          Mobile Slide 1 Preview (5:3 — dashed outline shows invisible tap area)
+                        </p>
+                        <div className="relative w-full max-w-[400px] aspect-[5/3] rounded-xl overflow-hidden border border-dashed border-[#01422e]/35 bg-white">
+                          {mobileMediaUrl ? (
+                            <img
+                              src={mobileMediaUrl}
+                              alt={mobileImageAlt || 'Mobile Slide 1 Preview'}
+                              className="w-full h-full object-contain block"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 text-[11px] gap-1">
+                              <ImageIcon className="w-6 h-6" strokeWidth={1.5} />
+                              <span>Upload 800 × 480 px (5:3) banner</span>
+                            </div>
+                          )}
+                          {mobileHotspot.enabled !== false && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute border-2 border-dashed border-amber-500 bg-amber-400/20 rounded-md pointer-events-none"
+                              style={{
+                                left: `${mobileHotspot.left}%`,
+                                top: `${mobileHotspot.top}%`,
+                                width: `${mobileHotspot.width}%`,
+                                height: `${mobileHotspot.height}%`,
+                              }}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 

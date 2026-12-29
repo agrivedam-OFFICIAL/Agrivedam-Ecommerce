@@ -25,6 +25,8 @@ router.put('/:slideNumber', protect, adminOnly, requirePermission('media_farms',
       mediaUrl,
       mobileMediaType,
       mobileMediaUrl,
+      mobileImageAlt,
+      mobileHotspot,
       subheading,
       heading,
       description,
@@ -32,12 +34,40 @@ router.put('/:slideNumber', protect, adminOnly, requirePermission('media_farms',
       buttonLink,
       isActive
     } = req.body;
+
+    const clampPct = (val, fallback) => {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.min(100, Math.max(0, Math.round(n * 10) / 10));
+    };
+
+    const sanitizedHotspot = mobileHotspot && typeof mobileHotspot === 'object'
+      ? {
+          enabled: mobileHotspot.enabled !== false,
+          left: clampPct(mobileHotspot.left, 3.8),
+          top: clampPct(mobileHotspot.top, 60.7),
+          width: clampPct(mobileHotspot.width, 16.8),
+          height: clampPct(mobileHotspot.height, 7),
+          link: String(mobileHotspot.link !== undefined ? mobileHotspot.link : '/products').trim() || '/products',
+          ariaLabel: String(mobileHotspot.ariaLabel || 'Shop Now').trim() || 'Shop Now',
+        }
+      : {
+          enabled: true,
+          left: 3.8,
+          top: 60.7,
+          width: 16.8,
+          height: 7,
+          link: '/products',
+          ariaLabel: 'Shop Now',
+        };
     
     const updated = await Storage.updateHeroSlide(slideNumber, {
       mediaType: mediaType || 'image',
       mediaUrl: mediaUrl || '',
       mobileMediaType: mobileMediaType || '',
       mobileMediaUrl: mobileMediaUrl || '',
+      mobileImageAlt: String(mobileImageAlt || '').trim(),
+      mobileHotspot: sanitizedHotspot,
       subheading: subheading || '',
       heading: heading || '',
       description: description || '',

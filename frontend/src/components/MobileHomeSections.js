@@ -173,8 +173,18 @@ export default function MobileHomeSections({
       .filter((s) => s && s.isActive !== false)
       .map((s, idx) => ({
         id: String(s._id || s.slideNumber || idx),
+        slideNumber: Number(s.slideNumber) || idx + 1,
         mobileImageUrl: String(s.mobileMediaUrl || '').trim(),
-        imageAlt: String(s.heading || '').trim(),
+        imageAlt: String(s.mobileImageAlt || s.heading || '').trim(),
+        mobileHotspot: {
+          enabled: s.mobileHotspot?.enabled !== false,
+          left: Number.isFinite(Number(s.mobileHotspot?.left)) ? Number(s.mobileHotspot.left) : 3.8,
+          top: Number.isFinite(Number(s.mobileHotspot?.top)) ? Number(s.mobileHotspot.top) : 60.7,
+          width: Number.isFinite(Number(s.mobileHotspot?.width)) ? Number(s.mobileHotspot.width) : 16.8,
+          height: Number.isFinite(Number(s.mobileHotspot?.height)) ? Number(s.mobileHotspot.height) : 7,
+          link: String(s.mobileHotspot?.link || s.buttonLink || '/products').trim() || '/products',
+          ariaLabel: String(s.mobileHotspot?.ariaLabel || 'Shop Now').trim() || 'Shop Now',
+        },
         badge: String(s.subheading || '').trim(),
         heading: String(s.heading || '').trim(),
         description: String(s.description || '').trim(),
@@ -341,12 +351,22 @@ export default function MobileHomeSections({
       );
     }
 
-    // 05. HERO BANNER CAROUSEL (Managed in Hero Slider; empty layout space until uploaded)
+    // 05. HERO BANNER CAROUSEL (Managed in Hero Slider; Slide 1 mobile is clean 5:3 image + transparent clickable hotspot)
     if (key === 'hero') {
       const slide = slides[safeSlideIdx] || {
         id: 'empty_mhero',
+        slideNumber: 1,
         mobileImageUrl: '',
         imageAlt: '',
+        mobileHotspot: {
+          enabled: true,
+          left: 3.8,
+          top: 60.7,
+          width: 16.8,
+          height: 7,
+          link: '/products',
+          ariaLabel: 'Shop Now',
+        },
         badge: '',
         heading: '',
         description: '',
@@ -355,6 +375,93 @@ export default function MobileHomeSections({
         overlayOpacity: 0.35,
         cropConfig: { posX: 50, posY: 50, zoom: 1 },
       };
+      const isCleanSlide1 = Number(slide.slideNumber) === 1;
+
+      if (isCleanSlide1) {
+        const hs = slide.mobileHotspot || {
+          enabled: true,
+          left: 3.8,
+          top: 60.7,
+          width: 16.8,
+          height: 7,
+          link: '/products',
+          ariaLabel: 'Shop Now',
+        };
+        const hotspotHref = safeMobileHref(hs.link || '/products');
+        const seoH1Text = String(slide.heading || slide.imageAlt || '').trim();
+
+        return (
+          <section key="m-hero" className="px-3 pt-1.5" style={{ paddingBottom: '8px' }}>
+            {seoH1Text && <h1 className="sr-only">{seoH1Text}</h1>}
+            <div
+              className="relative w-full aspect-[5/3] overflow-hidden"
+              style={{ borderRadius: `${radiusPx}px` }}
+            >
+              {slide.mobileImageUrl ? (
+                <img
+                  src={slide.mobileImageUrl}
+                  alt={slide.imageAlt || ''}
+                  fetchPriority="high"
+                  decoding="async"
+                  className="w-full h-full object-contain block"
+                />
+              ) : isPreview ? (
+                <div className="w-full h-full border border-dashed border-[#01422E]/25 bg-[#EEDCCD]/25 flex flex-col items-center justify-center text-[#01422E]/45 gap-1">
+                  <ImageIcon className="w-7 h-7" strokeWidth={1.5} />
+                  <span className="text-[10px] font-semibold">800 × 480 px (5:3)</span>
+                </div>
+              ) : null}
+
+              {/* Transparent responsive clickable hotspot over the uploaded image's Shop Now button */}
+              {hs.enabled !== false && hotspotHref && (slide.mobileImageUrl || isPreview) && (
+                isPreview ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute border-2 border-dashed border-amber-400 bg-amber-300/20 rounded-md pointer-events-none"
+                    style={{
+                      left: `${hs.left}%`,
+                      top: `${hs.top}%`,
+                      width: `${hs.width}%`,
+                      height: `${hs.height}%`,
+                    }}
+                  />
+                ) : (
+                  <SmartLink
+                    href={hotspotHref}
+                    aria-label={hs.ariaLabel || 'Shop Now'}
+                    className="absolute bg-transparent border-0 p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#01422E] before:content-[''] before:absolute before:-inset-y-3 before:-inset-x-2"
+                    style={{
+                      left: `${hs.left}%`,
+                      top: `${hs.top}%`,
+                      width: `${hs.width}%`,
+                      height: `${hs.height}%`,
+                      background: 'transparent',
+                      border: 'none',
+                    }}
+                  />
+                )
+              )}
+
+              {slides.length > 1 && (
+                <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-black/30 px-2.5 py-1 rounded-full">
+                  {slides.map((s, idx) => (
+                    <button
+                      key={s.id || idx}
+                      type="button"
+                      onClick={() => setSlideIdx(idx)}
+                      aria-label={`Slide ${idx + 1}`}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                        idx === safeSlideIdx ? 'w-4 bg-[#EEDCCD]' : 'w-1.5 bg-white/55'
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        );
+      }
+
       const ctaHref = safeMobileHref(slide.ctaLink);
       const alpha = Number.isFinite(Number(slide.overlayOpacity)) ? Number(slide.overlayOpacity) : 0.35;
 

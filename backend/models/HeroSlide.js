@@ -24,6 +24,19 @@ const heroSlideSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  mobileImageAlt: {
+    type: String,
+    default: ''
+  },
+  mobileHotspot: {
+    enabled: { type: Boolean, default: true },
+    left: { type: Number, default: 3.8 },
+    top: { type: Number, default: 60.7 },
+    width: { type: Number, default: 16.8 },
+    height: { type: Number, default: 7 },
+    link: { type: String, default: '/products' },
+    ariaLabel: { type: String, default: 'Shop Now' }
+  },
   subheading: {
     type: String,
     default: ''
