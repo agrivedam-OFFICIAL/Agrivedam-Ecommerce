@@ -6,7 +6,12 @@ import Link from 'next/link';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import { api } from '../../lib/api';
-import { mergeKyfLayout } from '../../lib/knowYourFarmsLayout';
+import {
+  CERT_SLOT_COUNT,
+  isSafeCertUrl,
+  mergeKyfLayout,
+  normalizeCertificateSlots,
+} from '../../lib/knowYourFarmsLayout';
 import {
   Sparkles,
   CheckCircle2,
@@ -26,7 +31,11 @@ import {
   FileText,
   BadgeCheck,
   ExternalLink,
-  Eye
+  Eye,
+  Wheat,
+  Sprout,
+  FlaskConical,
+  Download
 } from 'lucide-react';
 
 export default function KnowYourFarmsPage() {
@@ -34,6 +43,7 @@ export default function KnowYourFarmsPage() {
   const [loading, setLoading] = useState(true);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [inspectCert, setInspectCert] = useState(null);
+  const [activeDocPreview, setActiveDocPreview] = useState(null);
   const [categoryCertModal, setCategoryCertModal] = useState({
     open: false,
     category: '',
@@ -455,7 +465,16 @@ export default function KnowYourFarmsPage() {
 
             {/* Compact Responsive Grid: 4 Cards per Row on Laptop/Desktop (auto-wraps extra cards) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {productJourneys.map((item, idx) => (
+              {productJourneys.map((item, idx) => {
+                const slotsWithMeta = normalizeCertificateSlots(item.certificateLinks).map(
+                  (slot, sIdx) => ({ ...slot, slotIndex: sIdx })
+                );
+                const activeSlots = slotsWithMeta.filter((slot) => isSafeCertUrl(slot.url));
+                const legacyCerts = Array.isArray(item.certificates) ? item.certificates : [];
+                const showLegacyBtn = legacyCerts.length > 0 || activeSlots.length === 0;
+                const INGREDIENT_ICONS = [Wheat, Leaf, Sprout, Wheat, Leaf];
+
+                return (
                 <div
                   key={idx}
                   className="group bg-white dark:bg-[#121c17] rounded-2xl border border-[#dfcbba]/80 dark:border-emerald-950/90 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between hover:-translate-y-1"
@@ -481,35 +500,91 @@ export default function KnowYourFarmsPage() {
                       <h3 className="font-serif text-lg font-bold text-[#01422e] dark:text-white group-hover:text-[#b58107] dark:group-hover:text-amber-400 transition-colors leading-snug">
                         {item.category}
                       </h3>
-                      <p className="text-xs font-semibold text-gray-800 dark:text-gray-200 mt-0.5 leading-snug">
+
+                      {/* 6 Independently Editable Certificate & Lab Report Buttons directly below image & name */}
+                      {activeSlots.length > 0 && (
+                        <ul className="mt-3 divide-y divide-[#01422E]/10 dark:divide-emerald-950">
+                          {activeSlots.map((slot) => {
+                            const isLabRow = slot.slotIndex === CERT_SLOT_COUNT - 1;
+                            const IconComp = isLabRow
+                              ? FlaskConical
+                              : INGREDIENT_ICONS[slot.slotIndex % INGREDIENT_ICONS.length];
+                            const labelText =
+                              slot.name || (isLabRow ? 'Lab Test Report' : `Ingredient ${slot.slotIndex + 1}`);
+                            const btnText =
+                              slot.buttonLabel || (isLabRow ? 'View Report' : 'View Certificate');
+                            const isPdf = slot.url.split('?')[0].toLowerCase().endsWith('.pdf');
+                            return (
+                              <li
+                                key={slot.id || slot.slotIndex}
+                                className={`py-2 flex items-center justify-between gap-2 ${
+                                  isLabRow
+                                    ? 'pt-2.5 mt-1 border-t-2 border-[#01422E]/20 dark:border-emerald-800'
+                                    : ''
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="w-7 h-7 rounded-lg bg-[#f5efe6] dark:bg-[#0c1410] text-[#01422E] dark:text-emerald-400 flex items-center justify-center flex-shrink-0">
+                                    <IconComp className="w-3.5 h-3.5" strokeWidth={1.8} />
+                                  </span>
+                                  <span className={`text-xs truncate ${isLabRow ? 'font-bold text-[#01422E] dark:text-[#EEDCCD]' : 'font-semibold text-gray-800 dark:text-gray-200'}`}>
+                                    {labelText}
+                                  </span>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveDocPreview({
+                                      title: `${item.category ? `${item.category} — ` : ''}${labelText}`,
+                                      url: slot.url,
+                                      isPdf,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#01422E] hover:bg-[#025a3f] text-[#F5B91E] text-[10.5px] font-bold whitespace-nowrap flex-shrink-0 shadow-xs transition active:scale-95 cursor-pointer"
+                                >
+                                  <FileText className="w-3 h-3 text-[#F5B91E]" />
+                                  <span>{btnText}</span>
+                                  <ChevronRight className="w-3 h-3 text-[#F5B91E]" />
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+
+                      <p className="text-xs font-semibold text-gray-800 dark:text-gray-200 mt-2 leading-snug">
                         {item.title}
                       </p>
-                      <p className="text-[11.5px] text-gray-600 dark:text-gray-400 leading-relaxed font-light mt-2">
+                      <p className="text-[11.5px] text-gray-600 dark:text-gray-400 leading-relaxed font-light mt-1.5">
                         {item.details}
                       </p>
                     </div>
 
-                    <div className="pt-3 border-t border-gray-100 dark:border-emerald-950/60 flex items-center justify-end">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCategoryCertModal({
-                            open: true,
-                            category: item.category || 'Category',
-                            title: item.title || '',
-                            certificates: Array.isArray(item.certificates) ? item.certificates : [],
-                          })
-                        }
-                        className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-[#ecac10] text-xs font-bold shadow-xs transition cursor-pointer active:scale-95"
-                      >
-                        <FileText className="w-3.5 h-3.5" />
-                        <span>View Certificates</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    {showLegacyBtn && (
+                      <div className="pt-3 border-t border-gray-100 dark:border-emerald-950/60 flex items-center justify-end">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCategoryCertModal({
+                              open: true,
+                              category: item.category || 'Category',
+                              title: item.title || '',
+                              certificates: legacyCerts,
+                            })
+                          }
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-[#ecac10] text-xs font-bold shadow-xs transition cursor-pointer active:scale-95"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>View Certificates</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
           </div>
@@ -923,6 +998,70 @@ export default function KnowYourFarmsPage() {
               >
                 Close
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Inline Document Viewer Modal (Certificate / Lab Test Report) */}
+      {activeDocPreview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeDocPreview.title}
+          className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-6"
+          onClick={() => setActiveDocPreview(null)}
+        >
+          <div
+            className="bg-white dark:bg-[#121c17] rounded-2xl border border-[#dfcbba] dark:border-emerald-950 shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 bg-[#01422E] text-white flex items-center justify-between gap-3">
+              <h3 className="font-heading font-bold text-sm sm:text-base text-[#F5B91E] truncate">
+                {activeDocPreview.title}
+              </h3>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <a
+                  href={activeDocPreview.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Open</span>
+                </a>
+                <a
+                  href={activeDocPreview.url}
+                  download
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F5B91E] text-[#01422E] text-xs font-bold hover:brightness-105"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Download</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setActiveDocPreview(null)}
+                  aria-label="Close document viewer"
+                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 bg-stone-100 dark:bg-[#0c1410] overflow-auto flex items-center justify-center p-2 sm:p-4 min-h-[60vh]">
+              {activeDocPreview.isPdf ? (
+                <iframe
+                  src={activeDocPreview.url}
+                  title={activeDocPreview.title}
+                  className="w-full h-[72vh] rounded-lg border border-gray-200 bg-white"
+                />
+              ) : (
+                <img
+                  src={activeDocPreview.url}
+                  alt={activeDocPreview.title}
+                  className="max-w-full max-h-[74vh] object-contain rounded-lg shadow bg-white"
+                />
+              )}
             </div>
           </div>
         </div>

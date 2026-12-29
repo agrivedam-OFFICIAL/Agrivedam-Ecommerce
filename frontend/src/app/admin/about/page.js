@@ -7,8 +7,14 @@ import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
 import AboutLayoutEditor from '../../../components/admin/AboutLayoutEditor';
 import AboutPageSections from '../../../components/AboutPageSections';
 import KnowYourFarmsOrderPanel from '../../../components/admin/KnowYourFarmsOrderPanel';
+import CategoryCertSlotsEditor from '../../../components/admin/CategoryCertSlotsEditor';
 import { createEmptyAboutPageLayout, mergeAboutPageLayout } from '../../../lib/aboutLayout';
-import { createEmptyKyfLayout, mergeKyfLayout } from '../../../lib/knowYourFarmsLayout';
+import {
+  createEmptyCertificateSlots,
+  createEmptyKyfLayout,
+  mergeKyfLayout,
+  normalizeCertificateSlots,
+} from '../../../lib/knowYourFarmsLayout';
 import { api, API_BASE } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
 import {
@@ -470,6 +476,7 @@ export default function AdminAboutPage() {
           setProductJourneys(c.productJourneys.map(pj => ({
             ...pj,
             certificates: Array.isArray(pj.certificates) ? pj.certificates : [],
+            certificateLinks: normalizeCertificateSlots(pj.certificateLinks),
           })));
         }
         if (c.qualitySectionHeader) setQualitySectionHeader(prev => ({ ...prev, ...c.qualitySectionHeader }));
@@ -787,7 +794,8 @@ export default function AdminAboutPage() {
         title: 'Sourcing, craft and traditional packing.',
         image: '',
         details: 'Describe how this product category is ethically sourced, crafted, and tested for purity.',
-        certificates: []
+        certificates: [],
+        certificateLinks: createEmptyCertificateSlots(),
       }
     ]);
     setFeedback({ text: 'New category card added! Edit its details, upload PDFs, and click Publish Changes.', type: 'success' });
@@ -1695,6 +1703,20 @@ export default function AdminAboutPage() {
                         </div>
                       )}
                     </div>
+
+                    {/* 6 Independently Editable Certificate & Lab Report Buttons */}
+                    <CategoryCertSlotsEditor
+                      cardName={card.category}
+                      slots={card.certificateLinks}
+                      onChange={(nextSlots) => {
+                        setProductJourneys((prev) =>
+                          prev.map((pj, idxPj) =>
+                            idxPj === pIdx ? { ...pj, certificateLinks: nextSlots } : pj
+                          )
+                        );
+                      }}
+                      onFeedback={setFeedback}
+                    />
 
                     {/* PDF Certificates Manager for this Category */}
                     <div className="mt-4 pt-4 border-t border-stone-200 space-y-2.5">

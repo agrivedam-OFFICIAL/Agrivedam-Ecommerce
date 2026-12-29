@@ -83,3 +83,41 @@ export function mergeKyfLayout(raw) {
     visibility,
   };
 }
+
+export const CERT_SLOT_COUNT = 6;
+
+export function isSafeCertUrl(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return false;
+  if (s.startsWith('/uploads/') || s.startsWith('/')) return true;
+  try {
+    const parsed = new URL(s);
+    return ['https:', 'http:'].includes(parsed.protocol);
+  } catch {
+    return false;
+  }
+}
+
+export function createEmptyCertificateSlots() {
+  return Array.from({ length: CERT_SLOT_COUNT }, (_, idx) => ({
+    id: `cert_slot_${idx + 1}`,
+    name: '',
+    buttonLabel: idx === CERT_SLOT_COUNT - 1 ? 'View Report' : 'View Certificate',
+    url: '',
+  }));
+}
+
+export function normalizeCertificateSlots(raw) {
+  const defaults = createEmptyCertificateSlots();
+  if (!Array.isArray(raw)) return defaults;
+  return defaults.map((base, idx) => {
+    const row = raw[idx];
+    if (!row || typeof row !== 'object') return base;
+    return {
+      id: String(row.id || base.id),
+      name: String(row.name || '').trim(),
+      buttonLabel: String(row.buttonLabel !== undefined ? row.buttonLabel : base.buttonLabel).trim(),
+      url: String(row.url || '').trim(),
+    };
+  });
+}
