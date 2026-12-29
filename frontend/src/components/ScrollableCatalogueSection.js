@@ -252,22 +252,22 @@ export default function ScrollableCatalogueSection({
                   className={`${cardWidthCls} flex-shrink-0 min-w-0 snap-start home-surface-card overflow-hidden border border-[#01422E]/12 bg-white dark:bg-[#121D17] flex flex-col`}
                   style={{ borderRadius: `${cardRadius}px` }}
                 >
-                  <div className={`${isDeskPrev ? 'h-[230px] bg-white p-2' : 'aspect-square bg-[#EEDCCD]/40'} overflow-hidden flex items-center justify-center`}>
+                  <div className={`${isDeskPrev ? 'h-[230px] bg-white p-2' : isMobPrev ? 'aspect-square bg-white p-1.5' : 'aspect-square bg-[#EEDCCD]/40'} overflow-hidden flex items-center justify-center`}>
                     {img ? (
-                      <img src={img} alt={product.name || ''} loading="lazy" className={`w-full h-full ${isDeskPrev ? 'object-contain object-center' : 'object-cover'}`} />
+                      <img src={img} alt={product.name || ''} loading="lazy" className={`w-full h-full ${isDeskPrev || isMobPrev ? 'object-contain object-center' : 'object-cover'}`} />
                     ) : (
                       <ImageIcon className="w-5 h-5 text-[#01422E]/30" />
                     )}
                   </div>
-                  <div className={`${isDeskPrev ? 'p-3' : 'p-2.5'} space-y-1`}>
+                  <div className={`${isDeskPrev ? 'p-3' : isMobPrev ? 'p-2' : 'p-2.5'} space-y-1`}>
                     <h3
-                      className={`font-heading font-bold ${isDeskPrev ? 'text-[16px] leading-snug' : 'text-xs md:text-sm'} text-[#01422E] dark:text-[#EEDCCD] line-clamp-2`}
+                      className={`font-heading font-bold ${isDeskPrev ? 'text-[16px] leading-snug' : isMobPrev ? 'text-[12px] leading-snug min-h-[2.5em]' : 'text-xs md:text-sm'} text-[#01422E] dark:text-[#EEDCCD] line-clamp-2`}
                       style={headingFont ? { fontFamily: headingFont } : undefined}
                     >
                       {product.name}
                     </h3>
                     <p
-                      className={`${isDeskPrev ? 'text-[17px]' : 'text-[11px] md:text-xs'} font-bold text-[#01422E] dark:text-[#EEDCCD]`}
+                      className={`${isDeskPrev ? 'text-[17px]' : isMobPrev ? 'text-[13px]' : 'text-[11px] md:text-xs'} font-bold text-[#01422E] dark:text-[#EEDCCD]`}
                       style={bodyFont ? { fontFamily: bodyFont } : undefined}
                     >
                       ₹{product.price}

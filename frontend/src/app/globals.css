@@ -863,9 +863,58 @@ html.dark .about-page-root .about-empty-slot,
   }
   .mobile-products-grid > div > div {
     border-radius: var(--mobile-card-radius, 12px) !important;
+    min-width: 0;
+    height: 100%;
   }
   .mobile-products-grid > div > div > a:first-of-type {
     border-radius: var(--mobile-card-radius, 12px) var(--mobile-card-radius, 12px) 0 0 !important;
+    background-color: #FFFFFF;
+  }
+  .mobile-products-grid > div > div > a:first-of-type img {
+    object-fit: contain !important;
+    object-position: center !important;
+    padding: 6px;
+  }
+  /* Mobile product card spacing, alignment & uncropped layout (all mobile catalogues) */
+  .mobile-products-grid > div > div > div:last-of-type {
+    padding: 8px !important;
+  }
+  .mobile-products-grid > div > div > div:last-of-type h3,
+  .mobile-products-grid > div > div > div:last-of-type h3 a,
+  .mobile-products-grid > div > div > div:last-of-type > div:first-of-type > a {
+    font-size: 12px !important;
+    line-height: 1.25 !important;
+    min-height: 2.5em !important;
+    margin-bottom: 2px !important;
+  }
+  .mobile-products-grid > div > div > div:last-of-type > div:first-of-type > div {
+    margin-bottom: 3px !important;
+  }
+  .mobile-products-grid > div > div > div:last-of-type > div:last-of-type {
+    padding-top: 2px !important;
+  }
+  .mobile-products-grid > div > div > div:last-of-type > div:last-of-type > div:first-of-type {
+    min-height: 0 !important;
+    margin-bottom: 4px !important;
+  }
+  .mobile-products-grid > div > div > div:last-of-type > div:last-of-type > div:first-of-type > span:first-of-type {
+    font-size: 13px !important;
+    line-height: 1.2 !important;
+  }
+  .mobile-products-grid > div > div > div:last-of-type > div:last-of-type > div:nth-of-type(2) {
+    margin-bottom: 6px !important;
+  }
+  .mobile-products-grid > div > div > div:last-of-type > div:last-of-type > div:nth-of-type(2) select {
+    height: 28px !important;
+    font-size: 10px !important;
+    padding-left: 6px !important;
+    padding-right: 20px !important;
+  }
+  .mobile-products-grid > div > div > div:last-of-type > div:last-of-type > button {
+    height: 34px !important;
+    padding: 0 6px !important;
+    font-size: 10px !important;
+    gap: 4px !important;
   }
   /* Mobile 2.5-card horizontal catalogue rows: strict 1:1 image ratio & dynamic card radius */
   .mobile-catalogue-row > div > div {
@@ -877,11 +926,15 @@ html.dark .about-page-root .about-empty-slot,
     border-radius: var(--mobile-card-radius, 12px) var(--mobile-card-radius, 12px) 0 0 !important;
   }
   /* Prevent Add-to-Cart text clipping inside narrow 2.5-card mobile rows (320px-390px) */
-  .mobile-catalogue-row > div > div > div:last-of-type button {
-    font-size: 9.5px;
-    padding-left: 4px;
-    padding-right: 4px;
-    gap: 3px;
+  .mobile-catalogue-row > div > div > div:last-of-type > div:last-of-type > button {
+    font-size: 9.5px !important;
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+    gap: 3px !important;
+  }
+  .mobile-catalogue-row > div > div > div:last-of-type > div:last-of-type > button svg {
+    width: 12px !important;
+    height: 12px !important;
   }
   /* 320-359px: 2 product cards per row */
   .mobile-adaptive-grid {
