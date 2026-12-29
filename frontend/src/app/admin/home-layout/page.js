@@ -328,8 +328,11 @@ function DesktopCatalogueEditor({ index, secKey, sec, categories, products, prod
             type="number"
             min={1}
             max={24}
-            value={sec.maxItems || 8}
-            onChange={(e) => onUpdate({ maxItems: Number(e.target.value) })}
+            value={sec.maxItems ?? 10}
+            onChange={(e) => {
+              const raw = e.target.value;
+              onUpdate({ maxItems: raw === '' ? '' : Math.min(24, Math.max(1, Number(raw) || 1)) });
+            }}
             className="w-full px-3 py-2 rounded-xl border border-gray-300"
           />
         </div>
@@ -401,9 +404,67 @@ function DesktopCatalogueEditor({ index, secKey, sec, categories, products, prod
         </div>
 
         {sec.mode === 'all' ? (
-          <p className="text-[11px] text-gray-600">
-            Displays all active products using priority order ({matched.length} shown). You can optionally add manual priority overrides in Manual Selection mode.
-          </p>
+          <div className="space-y-2.5">
+            <p className="text-[11px] text-gray-600">
+              Displays all active products sorted by pinned order below ({matched.length} shown), then default priority keywords (Ghee, High Protein Atta, Multigrain Atta), then remaining.
+            </p>
+            {(sec.selectedProductIds || []).filter((pid) => productById.has(String(pid))).length > 0 && (
+              <div className="p-2.5 rounded-xl bg-white border border-gray-200 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-[#01422e]">
+                    Pinned Priority ({(sec.selectedProductIds || []).filter((pid) => productById.has(String(pid))).length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onUpdate({ selectedProductIds: [] })}
+                    className="text-red-600 underline cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                </div>
+                {(sec.selectedProductIds || []).map((pid, idx) => {
+                  const p = productById.get(String(pid));
+                  if (!p) return null;
+                  return (
+                    <div key={`${secKey}-all-${pid}`} className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-stone-50 border border-gray-200">
+                      <span className="truncate"><strong className="text-[#01422e] mr-1.5">{idx + 1}.</strong>{p.name}</span>
+                      <div className="flex gap-1">
+                        <button type="button" onClick={() => moveProduct(idx, -1)} className="p-1 rounded border bg-white cursor-pointer"><ArrowUp className="w-3 h-3" /></button>
+                        <button type="button" onClick={() => moveProduct(idx, 1)} className="p-1 rounded border bg-white cursor-pointer"><ArrowDown className="w-3 h-3" /></button>
+                        <button type="button" onClick={() => toggleProduct(pid)} className="p-1 rounded bg-red-50 text-red-600 cursor-pointer"><Trash2 className="w-3 h-3" /></button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search products to pin first in priority order..."
+              className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
+            />
+            <div className="max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+              {filtered.map((p) => {
+                const pid = String(p._id || p.id);
+                const picked = (sec.selectedProductIds || []).includes(pid);
+                return (
+                  <button
+                    key={`${secKey}-allpick-${pid}`}
+                    type="button"
+                    onClick={() => toggleProduct(pid)}
+                    className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-left cursor-pointer ${
+                      picked ? 'border-[#01422e] bg-[#01422e]/10 text-[#01422e] font-bold' : 'border-gray-200 bg-white text-gray-700'
+                    }`}
+                  >
+                    <span className="truncate">{p.name}</span>
+                    {picked && <Check className="w-3.5 h-3.5 flex-shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ) : sec.mode !== 'manual' ? (
           <div className="space-y-2">
             <label className="block font-semibold text-gray-700">Fetch Products From Category</label>
@@ -412,9 +473,11 @@ function DesktopCatalogueEditor({ index, secKey, sec, categories, products, prod
                 value={sec.categoryName || ''}
                 onChange={(e) => {
                   const name = e.target.value;
+                  const prevAuto = sec.categoryName ? `/products?category=${encodeURIComponent(sec.categoryName)}` : '';
+                  const shouldUpdateLink = !sec.viewAllLink || sec.viewAllLink === prevAuto;
                   onUpdate({
                     categoryName: name,
-                    ...(name && !sec.viewAllLink ? { viewAllLink: `/products?category=${encodeURIComponent(name)}` } : {}),
+                    ...(shouldUpdateLink ? { viewAllLink: name ? `/products?category=${encodeURIComponent(name)}` : '' } : {}),
                   });
                 }}
                 className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-gray-300 bg-white"
@@ -439,7 +502,9 @@ function DesktopCatalogueEditor({ index, secKey, sec, categories, products, prod
             {(sec.selectedProductIds || []).length > 0 && (
               <div className="p-2.5 rounded-xl bg-white border border-gray-200 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-[#01422e]">Selected Order ({sec.selectedProductIds.length})</span>
+                  <span className="font-bold text-[#01422e]">
+                    Selected Order ({(sec.selectedProductIds || []).filter((pid) => productById.has(String(pid))).length})
+                  </span>
                   <button
                     type="button"
                     onClick={() => onUpdate({ selectedProductIds: [] })}

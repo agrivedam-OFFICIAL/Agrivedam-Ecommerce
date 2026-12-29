@@ -48,6 +48,7 @@ export default function ScrollableCatalogueSection({
   className = '',
   containerClassName = 'max-w-[1320px] mx-auto px-3 md:px-6 lg:px-8',
   spacingClassName = 'py-5 md:py-6 lg:py-7',
+  cardRadius = 12,
   style,
   isPreview = false,
   previewDevice = 'responsive', // 'responsive' | 'mobile' | 'desktop'
@@ -59,6 +60,7 @@ export default function ScrollableCatalogueSection({
   const isMobPrev = previewDevice === 'mobile';
   const isDeskPrev = previewDevice === 'desktop';
   const showArrows = items.length > 2 && !isMobPrev;
+  const itemsKey = items.map((p) => String(p?._id || p?.id || '')).join('|');
 
   const updateScrollButtons = () => {
     const el = trackRef.current;
@@ -72,16 +74,28 @@ export default function ScrollableCatalogueSection({
     const el = trackRef.current;
     if (!el) return;
     window.addEventListener('resize', updateScrollButtons);
-    return () => window.removeEventListener('resize', updateScrollButtons);
-  }, [items.length]);
+    let ro;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(updateScrollButtons);
+      ro.observe(el);
+    }
+    return () => {
+      window.removeEventListener('resize', updateScrollButtons);
+      if (ro) ro.disconnect();
+    };
+  }, [itemsKey]);
 
   if (items.length === 0 && !isPreview) return null;
 
   const scrollByCard = (dir) => {
     const el = trackRef.current;
     if (!el) return;
-    // Scroll roughly one full card width (1 / 2.5 of visible track)
-    const step = Math.max(220, Math.round(el.clientWidth * 0.4));
+    const firstCard = el.firstElementChild;
+    const computed = typeof window !== 'undefined' ? window.getComputedStyle(el) : null;
+    const gap = parseFloat(computed?.columnGap || computed?.gap || '0') || 0;
+    const cardW = firstCard ? firstCard.getBoundingClientRect().width : 0;
+    // Scroll exactly one card + gap so scroll-snap always lands cleanly on the next/prev card
+    const step = cardW > 0 ? Math.round(cardW + gap) : Math.max(220, Math.round(el.clientWidth * 0.4));
     el.scrollBy({ left: dir * step, behavior: 'smooth' });
   };
 
@@ -111,10 +125,13 @@ export default function ScrollableCatalogueSection({
     ? 'text-[1.6rem]'
     : 'text-[17px] md:text-[1.35rem] lg:text-[1.6rem]';
 
+  const hasCustomBand = /\b(home-alt-band|home-std-band|bg-)\b/.test(className || '');
+  const baseBgCls = hasCustomBand ? '' : 'bg-white dark:bg-[#0C1410]';
+
   return (
     <section
       aria-labelledby={heading ? id : undefined}
-      className={`bg-white dark:bg-[#0C1410] ${spacingClassName} ${className}`}
+      className={`${baseBgCls} ${spacingClassName} ${className}`.trim()}
       style={mergedStyle}
     >
       <div className={containerClassName}>
@@ -231,7 +248,8 @@ export default function ScrollableCatalogueSection({
               return (
                 <div
                   key={`${secKey}-prev-${pid}`}
-                  className={`${cardWidthCls} flex-shrink-0 snap-start home-surface-card rounded-[12px] overflow-hidden border border-[#01422E]/12 bg-white dark:bg-[#121D17] flex flex-col`}
+                  className={`${cardWidthCls} flex-shrink-0 min-w-0 snap-start home-surface-card overflow-hidden border border-[#01422E]/12 bg-white dark:bg-[#121D17] flex flex-col`}
+                  style={{ borderRadius: `${cardRadius}px` }}
                 >
                   <div className="aspect-square bg-[#EEDCCD]/40 overflow-hidden flex items-center justify-center">
                     {img ? (
@@ -266,7 +284,7 @@ export default function ScrollableCatalogueSection({
             style={{
               scrollbarWidth: 'none',
               WebkitOverflowScrolling: 'touch',
-              ['--mobile-card-radius']: '12px',
+              ['--mobile-card-radius']: `${cardRadius}px`,
             }}
           >
             {items.map((product) => {
@@ -274,7 +292,7 @@ export default function ScrollableCatalogueSection({
               return (
                 <div
                   key={`scat-${secKey}-${pid}`}
-                  className={`${cardWidthCls} flex-shrink-0 snap-start flex`}
+                  className={`${cardWidthCls} flex-shrink-0 min-w-0 snap-start flex`}
                 >
                   <ProductCard product={product} headingTag="h3" />
                 </div>

@@ -285,8 +285,11 @@ function MobileCatalogueEditor({ index, secKey, sec, categories, products, visib
           type="number"
           min={1}
           max={30}
-          value={sec.maxItems || 10}
-          onChange={(e) => onUpdate({ maxItems: Number(e.target.value) })}
+          value={sec.maxItems ?? 10}
+          onChange={(e) => {
+            const raw = e.target.value;
+            onUpdate({ maxItems: raw === '' ? '' : Math.min(30, Math.max(1, Number(raw) || 1)) });
+          }}
           placeholder="Max products (default 10)"
           className="px-3 py-1.5 rounded-lg border"
         />
@@ -364,9 +367,11 @@ function MobileCatalogueEditor({ index, secKey, sec, categories, products, visib
               value={sec.categoryName || ''}
               onChange={(e) => {
                 const name = e.target.value;
+                const prevAuto = sec.categoryName ? `/products?category=${encodeURIComponent(sec.categoryName)}` : '';
+                const shouldUpdateLink = !sec.viewAllLink || sec.viewAllLink === prevAuto;
                 onUpdate({
                   categoryName: name,
-                  ...(name && !sec.viewAllLink ? { viewAllLink: `/products?category=${encodeURIComponent(name)}` } : {}),
+                  ...(shouldUpdateLink ? { viewAllLink: name ? `/products?category=${encodeURIComponent(name)}` : '' } : {}),
                 });
               }}
               className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border bg-white"

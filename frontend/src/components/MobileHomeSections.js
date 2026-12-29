@@ -208,8 +208,6 @@ export default function MobileHomeSections({
 
   // Reviews carousel
   const [revIdx, setRevIdx] = useState(0);
-  // Track any broken catalogue image URLs so broken icons are never displayed
-  const [brokenCatIds, setBrokenCatIds] = useState({});
 
   // Priority-sorted product pool (default: A2 Bilona Cow Ghee -> High Protein Atta -> Multigrain Atta -> remaining)
   const prioritizedPool = useMemo(
@@ -250,24 +248,6 @@ export default function MobileHomeSections({
       Number(layout.newArrivals.maxItems || 8)
     );
   }, [layout.newArrivals.selectedProductIds, layout.newArrivals.maxItems, productById, products]);
-
-  // Catalogue list: STRICTLY from dashboard mobileLayout.categories.customItems (no fallback to existing category pictures)
-  const displayCategories = useMemo(() => {
-    if (!Array.isArray(layout.categories.customItems) || layout.categories.customItems.length === 0) {
-      return [];
-    }
-    return layout.categories.customItems
-      .filter((c) => c && c.visible !== false)
-      .slice()
-      .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
-      .map((c, idx) => ({
-        id: c.id || `mcat_${idx}`,
-        name: c.name || '',
-        imageUrl: String(c.imageUrl || '').trim(),
-        imageAlt: c.imageAlt || c.name || '',
-        href: safeMobileHref(c.link) || (c.name ? `/products?category=${encodeURIComponent(c.name)}` : '/products'),
-      }));
-  }, [layout.categories.customItems]);
 
   const allProductsList = useMemo(
     () => prioritizedPool.slice(0, Number(layout.products.maxItems || 12)),
@@ -324,7 +304,9 @@ export default function MobileHomeSections({
           headingFont={headingFont}
           bodyFont={bodyFont}
           containerClassName="px-3"
-          spacingClassName="pt-[20px] pb-1"
+          spacingClassName="pb-1"
+          cardRadius={radiusPx}
+          style={{ paddingTop: `${spacingPx}px` }}
           isPreview={isPreview}
           previewDevice="mobile"
         />

@@ -196,24 +196,6 @@ export default function HomePageSections({
   // Reviews carousel index
   const [reviewIdx, setReviewIdx] = useState(0);
 
-  // Categories list: STRICTLY from dashboard homeLayout.categories.customItems (no fallback images)
-  const displayCategories = useMemo(() => {
-    if (!Array.isArray(layout.categories.customItems) || layout.categories.customItems.length === 0) {
-      return [];
-    }
-    return layout.categories.customItems
-      .filter((c) => c.visible !== false)
-      .slice()
-      .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
-      .map((c, idx) => ({
-        id: c.id || `cat_${idx}`,
-        name: c.name || '',
-        imageUrl: String(c.imageUrl || '').trim(),
-        imageAlt: c.imageAlt || c.name || '',
-        href: safeHref(c.link) || (c.name ? `/products?category=${encodeURIComponent(c.name)}` : '/products'),
-      }));
-  }, [layout.categories.customItems]);
-
   // Priority-sorted products
   const prioritizedProducts = useMemo(() => {
     const sorted = sortProductsByPriority(
@@ -263,7 +245,7 @@ export default function HomePageSections({
           ? '/products'
           : effectiveSec.categoryName
           ? `/products?category=${encodeURIComponent(effectiveSec.categoryName)}`
-          : '')
+          : '/products')
       );
       const spacingCls = desktopSpacingClass(homeSec.spacingY, 'lg:py-7');
       return (

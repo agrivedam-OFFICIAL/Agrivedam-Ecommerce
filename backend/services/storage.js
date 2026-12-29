@@ -3504,6 +3504,14 @@ const Storage = {
               settings.set(key, Boolean(data[key]));
             } else {
               settings.set(key, data[key]);
+              if (
+                key === 'mobileLayout' ||
+                key === 'mobileLayoutDraft' ||
+                key === 'homeLayout' ||
+                key === 'homeLayoutDraft'
+              ) {
+                settings.markModified(key);
+              }
             }
           }
         }

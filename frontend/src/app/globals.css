@@ -867,13 +867,21 @@ html.dark .about-page-root .about-empty-slot,
   .mobile-products-grid > div > div > a:first-of-type {
     border-radius: var(--mobile-card-radius, 12px) var(--mobile-card-radius, 12px) 0 0 !important;
   }
-  /* Mobile 2.5-card horizontal catalogue rows: strict 1:1 image ratio & 12px card radius */
+  /* Mobile 2.5-card horizontal catalogue rows: strict 1:1 image ratio & dynamic card radius */
   .mobile-catalogue-row > div > div {
-    border-radius: 12px !important;
+    border-radius: var(--mobile-card-radius, 12px) !important;
+    min-width: 0;
   }
   .mobile-catalogue-row > div > div > a:first-of-type {
     aspect-ratio: 1 / 1 !important;
-    border-radius: 12px 12px 0 0 !important;
+    border-radius: var(--mobile-card-radius, 12px) var(--mobile-card-radius, 12px) 0 0 !important;
+  }
+  /* Prevent Add-to-Cart text clipping inside narrow 2.5-card mobile rows (320px-390px) */
+  .mobile-catalogue-row > div > div > div:last-of-type button {
+    font-size: 9.5px;
+    padding-left: 4px;
+    padding-right: 4px;
+    gap: 3px;
   }
   /* 320-359px: 2 product cards per row */
   .mobile-adaptive-grid {
