@@ -874,9 +874,9 @@ export default function HomePageSections({
                 })}
               </div>
             ) : (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-4 desktop-catalogue-cards">
                 {prioritizedProducts.map((product) => (
-                  <div key={`hp-${product._id || product.id}`} className="flex">
+                  <div key={`hp-${product._id || product.id}`} className="flex min-w-0">
                     <ProductCard product={product} />
                   </div>
                 ))}

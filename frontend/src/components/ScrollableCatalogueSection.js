@@ -106,18 +106,19 @@ export default function ScrollableCatalogueSection({
     ...(textColor ? { color: textColor } : {}),
   };
 
-  // Exact 2.5-card width formula: 2.5 * W + 2 * gap = 100% => W = (100% - 2*gap) / 2.5
+  // Mobile & Tablet: exact 2.5-card width formula.
+  // Desktop (>=1024px): 4.5-card horizontal scroll, 16px gap, 260-300px card width.
   const gapCls = isMobPrev
     ? 'gap-[10px]'
     : isDeskPrev
-    ? 'gap-5'
-    : 'gap-[10px] md:gap-4 lg:gap-5';
+    ? 'gap-4'
+    : 'gap-[10px] md:gap-4 lg:gap-4';
 
   const cardWidthCls = isMobPrev
     ? 'w-[calc((100%-20px)/2.5)]'
     : isDeskPrev
-    ? 'w-[calc((100%-40px)/2.5)]'
-    : 'w-[calc((100%-20px)/2.5)] md:w-[calc((100%-32px)/2.5)] lg:w-[calc((100%-40px)/2.5)]';
+    ? 'w-[clamp(260px,calc((100%-64px)/4.5),300px)]'
+    : 'w-[calc((100%-20px)/2.5)] md:w-[calc((100%-32px)/2.5)] lg:w-[clamp(260px,calc((100%-64px)/4.5),300px)]';
 
   const headingSizeCls = isMobPrev
     ? 'text-[17px]'
@@ -251,22 +252,22 @@ export default function ScrollableCatalogueSection({
                   className={`${cardWidthCls} flex-shrink-0 min-w-0 snap-start home-surface-card overflow-hidden border border-[#01422E]/12 bg-white dark:bg-[#121D17] flex flex-col`}
                   style={{ borderRadius: `${cardRadius}px` }}
                 >
-                  <div className="aspect-square bg-[#EEDCCD]/40 overflow-hidden flex items-center justify-center">
+                  <div className={`${isDeskPrev ? 'h-[230px] bg-white p-2' : 'aspect-square bg-[#EEDCCD]/40'} overflow-hidden flex items-center justify-center`}>
                     {img ? (
-                      <img src={img} alt={product.name || ''} loading="lazy" className="w-full h-full object-cover" />
+                      <img src={img} alt={product.name || ''} loading="lazy" className={`w-full h-full ${isDeskPrev ? 'object-contain object-center' : 'object-cover'}`} />
                     ) : (
                       <ImageIcon className="w-5 h-5 text-[#01422E]/30" />
                     )}
                   </div>
-                  <div className="p-2.5 space-y-1">
+                  <div className={`${isDeskPrev ? 'p-3' : 'p-2.5'} space-y-1`}>
                     <h3
-                      className="font-heading font-bold text-xs md:text-sm text-[#01422E] dark:text-[#EEDCCD] line-clamp-2"
+                      className={`font-heading font-bold ${isDeskPrev ? 'text-[16px] leading-snug' : 'text-xs md:text-sm'} text-[#01422E] dark:text-[#EEDCCD] line-clamp-2`}
                       style={headingFont ? { fontFamily: headingFont } : undefined}
                     >
                       {product.name}
                     </h3>
                     <p
-                      className="text-[11px] md:text-xs font-bold text-[#01422E] dark:text-[#EEDCCD]"
+                      className={`${isDeskPrev ? 'text-[17px]' : 'text-[11px] md:text-xs'} font-bold text-[#01422E] dark:text-[#EEDCCD]`}
                       style={bodyFont ? { fontFamily: bodyFont } : undefined}
                     >
                       ₹{product.price}
@@ -280,7 +281,7 @@ export default function ScrollableCatalogueSection({
           <div
             ref={trackRef}
             onScroll={updateScrollButtons}
-            className={`flex flex-nowrap overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1 no-scrollbar mobile-products-grid mobile-catalogue-row ${gapCls}`}
+            className={`flex flex-nowrap overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1 no-scrollbar mobile-products-grid mobile-catalogue-row desktop-catalogue-cards ${gapCls}`}
             style={{
               scrollbarWidth: 'none',
               WebkitOverflowScrolling: 'touch',

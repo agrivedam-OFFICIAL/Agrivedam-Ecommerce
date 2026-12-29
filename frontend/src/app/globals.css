@@ -1121,6 +1121,61 @@ html.dark .home-cat-card-arrow,
   height: var(--cat-desk-icon, 90px);
 }
 
+/* Desktop Product Catalogue — compact size reduction (lg >= 1024px only).
+   Mobile (<768px) and tablet (768-1023px) remain completely unchanged. */
+@media (min-width: 1024px) {
+  .desktop-catalogue-cards > div > div {
+    min-height: 416px;
+    height: 100%;
+  }
+  .desktop-catalogue-cards > div > div > a:first-of-type {
+    aspect-ratio: auto !important;
+    height: 225px !important;
+    background-color: #FFFFFF;
+  }
+  .desktop-catalogue-cards > div > div > a:first-of-type img {
+    object-fit: contain !important;
+    object-position: center !important;
+    padding: 8px;
+  }
+  .desktop-catalogue-cards > div > div > div:last-of-type {
+    padding: 12px !important;
+  }
+  .desktop-catalogue-cards > div > div > div:last-of-type h3,
+  .desktop-catalogue-cards > div > div > div:last-of-type h3 a,
+  .desktop-catalogue-cards > div > div > div:last-of-type > div:first-of-type > a {
+    font-size: 16px !important;
+    line-height: 1.25 !important;
+    min-height: 2.5em !important;
+    margin-bottom: 4px !important;
+  }
+  .desktop-catalogue-cards > div > div > div:last-of-type > div:first-of-type > div {
+    margin-bottom: 4px !important;
+  }
+  .desktop-catalogue-cards > div > div > div:last-of-type > div:last-of-type {
+    padding-top: 2px !important;
+  }
+  .desktop-catalogue-cards > div > div > div:last-of-type > div:last-of-type > div:first-of-type {
+    min-height: 0 !important;
+    margin-bottom: 6px !important;
+  }
+  .desktop-catalogue-cards > div > div > div:last-of-type > div:last-of-type > div:first-of-type > span:first-of-type {
+    font-size: 17px !important;
+    line-height: 1.2 !important;
+  }
+  .desktop-catalogue-cards > div > div > div:last-of-type > div:last-of-type > div:nth-of-type(2) {
+    margin-bottom: 8px !important;
+  }
+  .desktop-catalogue-cards > div > div > div:last-of-type > div:last-of-type > div:nth-of-type(2) select {
+    height: 32px !important;
+  }
+  .desktop-catalogue-cards > div > div > div:last-of-type > div:last-of-type > button {
+    height: 40px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+}
+
 /* Hide scrollbars cleanly on horizontal swipe/snap tracks */
 .no-scrollbar {
   scrollbar-width: none;
