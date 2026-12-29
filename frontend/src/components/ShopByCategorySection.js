@@ -7,7 +7,7 @@ import { safeHref } from '../lib/homeLayout';
 
 /**
  * Shared Shop by Category component used across Mobile, Tablet, and Desktop.
- * - Mobile (<768px):  3.5 visible, existing reduced icon (50% of card width, 1:1), 12px section spacing, swipe + snap
+ * - Mobile (<768px):  3.5 visible, full-width 1:1 rounded icon (12px radius), swipe + snap
  * - Tablet (768-1023px): 4.5 visible, 70x70px icon (overridable), 16px section spacing, swipe + snap
  * - Desktop (>=1024px): 6 visible, 90x90px icon (overridable), 20px section spacing, Prev/Next arrows if > 6 items
  * Zero hardcoded content — all categories, headings, images, ALT text & links come from the dashboard.
@@ -99,28 +99,28 @@ export default function ShopByCategorySection({
     : 'gap-2 md:gap-2.5 lg:gap-4';
 
   const sectionPadCls = isMobPrev
-    ? 'py-3'
+    ? 'pt-[20px] pb-1'
     : isDeskPrev
     ? 'py-5'
-    : 'py-3 md:py-4 lg:py-5';
+    : 'pt-[20px] pb-1 md:py-4 lg:py-5';
 
   const iconSizeCls = isMobPrev
-    ? 'w-[50%] aspect-square rounded-[10px]'
+    ? 'w-full aspect-square rounded-[12px]'
     : isDeskPrev
     ? 'shop-cat-icon-desk rounded-[14px]'
-    : 'w-[50%] aspect-square rounded-[10px] md:rounded-[12px] lg:rounded-[14px] shop-cat-icon-responsive';
+    : 'w-full aspect-square rounded-[12px] lg:rounded-[14px] shop-cat-icon-responsive';
 
   const headingCls = isMobPrev
-    ? 'text-[16px] mb-1.5'
+    ? 'text-[19px] mb-2.5'
     : isDeskPrev
     ? 'text-[22px] mb-3.5 text-center'
-    : 'text-[16px] mb-1.5 md:text-[19px] md:mb-2.5 lg:text-[22px] lg:mb-3.5 lg:text-center';
+    : 'text-[19px] mb-2.5 lg:text-[22px] lg:mb-3.5 lg:text-center';
 
   const labelCls = isMobPrev
-    ? 'text-[11.5px] mt-1'
+    ? 'text-[12.5px] mt-1.5'
     : isDeskPrev
     ? 'text-[13.5px] mt-2'
-    : 'text-[11.5px] mt-1 md:text-[12.5px] md:mt-1.5 lg:text-[13.5px] lg:mt-2';
+    : 'text-[12.5px] mt-1.5 lg:text-[13.5px] lg:mt-2';
 
   const mergedStyle = {
     ...(style || {}),

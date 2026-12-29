@@ -7,6 +7,10 @@ import Link from 'next/link';
 import Navbar from '../../../components/Navbar';
 import Footer from '../../../components/Footer';
 import ProductCard from '../../../components/ProductCard';
+import ProductCertificatesSection, {
+  ViewCertificatesButton,
+  hasProductCertificates,
+} from '../../../components/ProductCertificatesSection';
 import { api } from '../../../lib/api';
 import { useCart } from '../../../context/CartContext';
 import { useAuth } from '../../../context/AuthContext';
@@ -933,6 +937,11 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
                 </div>
               )}
 
+              {/* View Certificates shortcut (auto-hidden when no docs uploaded) */}
+              {hasProductCertificates(product) && (
+                <ViewCertificatesButton className="mt-1" />
+              )}
+
               {/* Quantity Stepper & Action Buttons */}
               <div className="space-y-3 pt-2">
                 {/* Desktop View (sm+): Quantity, Add to Cart (middle), Wishlist (right) all in 1 line */}
@@ -1261,7 +1270,9 @@ export default function ProductDetailClient({ initialProduct = null, initialRevi
           </div>
         </div>
 
-        
+        {/* CERTIFICATES & LAB REPORTS SECTION (Auto-hidden if no documents uploaded) */}
+        <ProductCertificatesSection product={product} />
+
         {/* VIEW SIMILAR PRODUCTS SECTION (Placed above Ratings & Reviews) */}
         {relatedProducts.length > 0 && (
           <section className="max-w-[1600px] mx-auto px-2 sm:px-6 lg:px-8 xl:px-12 py-10 sm:py-14 border-t border-[#dfcbba] dark:border-white/10">

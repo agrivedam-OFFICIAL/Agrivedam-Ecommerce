@@ -241,6 +241,7 @@ function handleUpload(req, res) {
   const isProductVideo = purpose === 'product_video';
   const isReviewMedia = purpose === 'review_media' || purpose === 'return_evidence' || purpose === 'return_inspection';
   const isCorporatePdf = purpose === 'corporate_info_pdf' || purpose === 'document_pdf';
+  const isCertificateDoc = purpose === 'product_certificate' || purpose === 'lab_report';
 
   // 1. Magic-byte signature inspection (prevents spoofed extensions & unsafe files)
   const detected = detectMagicType(uploadedFile.buffer, uploadedFile.originalname);
@@ -251,16 +252,38 @@ function handleUpload(req, res) {
     });
   }
 
-  // Block PDF unless explicitly uploaded for corporate/document PDF purposes
-  if (detected.format === 'pdf' && !isCorporatePdf) {
+  // Block PDF unless explicitly uploaded for document/corporate/certificate purposes
+  if (detected.format === 'pdf' && !isCorporatePdf && !isCertificateDoc) {
     return res.status(400).json({
       success: false,
-      message: 'PDF files are only allowed for document/corporate info uploads.',
+      message: 'PDF files are only allowed for document, certificate, or corporate info uploads.',
     });
   }
 
   // 2. Enforce format & size rules per purpose
-  if (isCorporatePdf) {
+  if (isCertificateDoc) {
+    if (!['pdf', 'jpg', 'jpeg', 'png'].includes(detected.format)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Only valid PDF, JPG, or PNG documents are allowed for certificates and lab reports.',
+      });
+    }
+    if (uploadedFile.size > 15 * 1024 * 1024) {
+      return res.status(400).json({
+        success: false,
+        message: `Certificate/report exceeds 15 MB limit (${(uploadedFile.size / (1024 * 1024)).toFixed(2)} MB).`,
+      });
+    }
+    if (detected.format === 'pdf') {
+      const pdfSample = uploadedFile.buffer.toString('latin1');
+      if (/\/(?:JavaScript|JS|Launch)\b/i.test(pdfSample)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Security scan rejected PDF containing embedded scripts or /Launch actions.',
+        });
+      }
+    }
+  } else if (isCorporatePdf) {
     if (detected.format !== 'pdf') {
       return res.status(400).json({
         success: false,

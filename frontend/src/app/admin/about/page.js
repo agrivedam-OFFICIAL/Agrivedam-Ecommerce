@@ -6,7 +6,9 @@ import FeedbackBanner from '../../../components/FeedbackBanner';
 import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
 import AboutLayoutEditor from '../../../components/admin/AboutLayoutEditor';
 import AboutPageSections from '../../../components/AboutPageSections';
+import KnowYourFarmsOrderPanel from '../../../components/admin/KnowYourFarmsOrderPanel';
 import { createEmptyAboutPageLayout, mergeAboutPageLayout } from '../../../lib/aboutLayout';
+import { createEmptyKyfLayout, mergeKyfLayout } from '../../../lib/knowYourFarmsLayout';
 import { api, API_BASE } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
 import {
@@ -225,7 +227,8 @@ export default function AdminAboutPage() {
   const [corporateInfoPdf, setCorporateInfoPdf] = useState(null);
   const [uploadingCorporatePdf, setUploadingCorporatePdf] = useState(false);
 
-  // Tab 2: Know Your Farms State (5 Clean Sections)
+  // Tab 2: Know Your Farms State (Dynamic sections + drag-and-drop ordering/visibility)
+  const [knowYourFarmsLayout, setKnowYourFarmsLayout] = useState(() => createEmptyKyfLayout());
   const [kyfHero, setKyfHero] = useState({
     tag: 'FROM OUR FARMS TO YOUR PLATE',
     title: 'Know Your Farms',
@@ -442,6 +445,9 @@ export default function AdminAboutPage() {
         }
 
         // Know Your Farms fields
+        if (c.knowYourFarmsLayout) {
+          setKnowYourFarmsLayout(mergeKyfLayout(c.knowYourFarmsLayout));
+        }
         if (c.knowYourFarmsHero) setKyfHero(prev => ({
           ...prev,
           ...c.knowYourFarmsHero,
@@ -850,6 +856,7 @@ export default function AdminAboutPage() {
         farmCertificates,
 
         // Know Your Farms (PDF Design Specification)
+        knowYourFarmsLayout: mergeKyfLayout(knowYourFarmsLayout),
         knowYourFarmsHero: kyfHero,
         rootsAndResponsibility: rootsResp,
         farmToPlateJourney: journeySteps,
@@ -1163,6 +1170,12 @@ export default function AdminAboutPage() {
                 <span className="font-bold">Know Your Farms Master Content Control:</span> Every section on <code className="bg-white/70 px-1.5 py-0.5 rounded font-mono">/know-your-farms</code> (1. Hero, 2. Where Goodness Begins Video, 3. How Your Food Is Made, 4. Our Farm-to-Plate Journey, 5. Official Certifications &amp; NABL Reports) is fully dynamic and editable here. Click &ldquo;Publish Changes&rdquo; above to save updates directly to the database.
               </div>
             </div>
+
+            {/* Drag-and-Drop Section Ordering & Visibility Panel */}
+            <KnowYourFarmsOrderPanel
+              layout={knowYourFarmsLayout}
+              onChange={setKnowYourFarmsLayout}
+            />
 
             {/* SECTION 1: HERO */}
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-agri-cream-dark shadow-xs space-y-4">

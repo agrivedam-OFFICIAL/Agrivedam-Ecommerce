@@ -155,6 +155,24 @@ const productSchema = new mongoose.Schema({
   freeShipping: { type: Boolean, default: false },
   shippingCharge: { type: Number, default: 0, min: 0 },
 
+  // 7. Ingredient Certificates & Lab Test Report (PDF, JPG, PNG)
+  ingredientCertificates: [{
+    id: { type: String, default: '' },
+    ingredientName: { type: String, default: '', trim: true },
+    documentUrl: { type: String, default: '', trim: true },
+    fileName: { type: String, default: '', trim: true },
+    fileType: { type: String, default: '', trim: true },
+    sizeBytes: { type: Number, default: 0 },
+    uploadedAt: { type: String, default: '' },
+  }],
+  labTestReport: {
+    documentUrl: { type: String, default: '', trim: true },
+    fileName: { type: String, default: '', trim: true },
+    fileType: { type: String, default: '', trim: true },
+    sizeBytes: { type: Number, default: 0 },
+    uploadedAt: { type: String, default: '' },
+  },
+
   // Publishing status & Draft saving (Module 03)
   status: {
     type: String,

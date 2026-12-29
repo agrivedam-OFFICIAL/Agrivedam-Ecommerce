@@ -116,6 +116,71 @@ function normalizeMediaItem(item, fallbackAlt = '') {
   };
 }
 
+function sanitizeCertDocUrl(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return '';
+  if (s.startsWith('/uploads/')) return s;
+  try {
+    const parsed = new URL(s);
+    if (['https:', 'http:'].includes(parsed.protocol)) return s;
+  } catch {}
+  return '';
+}
+
+function normalizeCertRecord(raw = {}) {
+  const documentUrl = sanitizeCertDocUrl(raw?.documentUrl);
+  if (!documentUrl) {
+    return {
+      documentUrl: '',
+      fileName: '',
+      fileType: '',
+      sizeBytes: 0,
+      uploadedAt: '',
+    };
+  }
+  const rawType = String(raw?.fileType || '').trim().toLowerCase();
+  const inferredExt = documentUrl.split('?')[0].split('.').pop()?.toLowerCase() || '';
+  const fileType = ['pdf', 'jpg', 'jpeg', 'png'].includes(rawType)
+    ? (rawType === 'jpeg' ? 'jpg' : rawType)
+    : ['pdf', 'jpg', 'jpeg', 'png'].includes(inferredExt)
+    ? (inferredExt === 'jpeg' ? 'jpg' : inferredExt)
+    : '';
+  return {
+    documentUrl,
+    fileName: String(raw?.fileName || '').trim().slice(0, 180),
+    fileType,
+    sizeBytes: Math.max(0, Number(raw?.sizeBytes) || 0),
+    uploadedAt: String(raw?.uploadedAt || new Date().toISOString()),
+  };
+}
+
+function normalizeProductCertificates(data = {}, existing = null) {
+  const rawIngredients = data.ingredientCertificates !== undefined
+    ? data.ingredientCertificates
+    : existing?.ingredientCertificates;
+  const ingredientCertificates = Array.isArray(rawIngredients)
+    ? rawIngredients
+        .map((row, idx) => {
+          const doc = normalizeCertRecord(row);
+          const ingredientName = String(row?.ingredientName || '').trim().slice(0, 140);
+          if (!ingredientName && !doc.documentUrl) return null;
+          return {
+            id: String(row?.id || `ingcert_${Date.now()}_${idx}`),
+            ingredientName,
+            ...doc,
+          };
+        })
+        .filter(Boolean)
+    : [];
+
+  const rawReport = data.labTestReport !== undefined
+    ? data.labTestReport
+    : existing?.labTestReport;
+  const labTestReport = normalizeCertRecord(rawReport || {});
+
+  return { ingredientCertificates, labTestReport };
+}
+
 function normalizeProductMediaAndSeo(data = {}, existing = null) {
   const prodName = String(data.name !== undefined ? data.name : (existing?.name || '')).trim();
   const prodDesc = String(data.description !== undefined ? data.description : (existing?.description || '')).trim();
@@ -1264,6 +1329,7 @@ const Storage = {
     }
 
     const mediaAndSeo = normalizeProductMediaAndSeo(data, null);
+    const certData = normalizeProductCertificates(data, null);
     const benefits = Array.isArray(data.benefits)
       ? data.benefits
       : (data.benefits ? String(data.benefits).split(',').map((s) => s.trim()).filter(Boolean) : []);
@@ -1315,6 +1381,7 @@ const Storage = {
       slug,
       previousSlugs: [],
       ...mediaAndSeo,
+      ...certData,
       originalPrice,
       discountPercent,
       price,
@@ -1475,9 +1542,10 @@ const Storage = {
       sanitizedData.benefits = sanitizedData.benefits.split(',').map((s) => s.trim()).filter(Boolean);
     }
 
-    // Merge normalized Media & SEO
+    // Merge normalized Media, SEO & Certificates
     const mediaAndSeo = normalizeProductMediaAndSeo(sanitizedData, existing);
-    Object.assign(sanitizedData, mediaAndSeo);
+    const certData = normalizeProductCertificates(sanitizedData, existing);
+    Object.assign(sanitizedData, mediaAndSeo, certData);
 
     if (actor) {
       sanitizedData.lastModifiedBy = {

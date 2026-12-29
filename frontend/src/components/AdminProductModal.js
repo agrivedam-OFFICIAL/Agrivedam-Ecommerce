@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import ProductMediaTab from './admin/product/ProductMediaTab';
 import ProductSeoTab from './admin/product/ProductSeoTab';
 import ProductReviewsTab from './admin/product/ProductReviewsTab';
+import ProductCertificatesTab from './admin/product/ProductCertificatesTab';
 import ProductPreviewModal from './admin/product/ProductPreviewModal';
 import ProductActivityModal from './admin/product/ProductActivityModal';
 import {
@@ -258,6 +259,16 @@ export default function AdminProductModal({
   const [benefits, setBenefits] = useState('A2 Beta-Casein, 100% Bilona Churned, No Preservatives, Lab Tested');
   const [origin, setOrigin] = useState('Certified Vedic Gaushala & Organic Farms');
 
+  // 10. Certificates & Lab Reports
+  const [ingredientCertificates, setIngredientCertificates] = useState([]);
+  const [labTestReport, setLabTestReport] = useState({
+    documentUrl: '',
+    fileName: '',
+    fileType: '',
+    sizeBytes: 0,
+    uploadedAt: '',
+  });
+
   useEffect(() => {
     if (!isOpen) return;
     async function loadFreshCategoriesAndHeadings() {
@@ -452,6 +463,26 @@ export default function AdminProductModal({
       setBadge(product.badge || '');
       setBenefits(Array.isArray(product.benefits) ? product.benefits.join(', ') : (product.benefits || ''));
       setOrigin(product.origin || 'Certified Vedic Gaushala & Organic Farms');
+      setIngredientCertificates(
+        Array.isArray(product.ingredientCertificates)
+          ? product.ingredientCertificates.map((row, idx) => ({
+              id: row?.id || `ingcert_${idx}_${Date.now()}`,
+              ingredientName: row?.ingredientName || '',
+              documentUrl: row?.documentUrl || '',
+              fileName: row?.fileName || '',
+              fileType: row?.fileType || '',
+              sizeBytes: Number(row?.sizeBytes) || 0,
+              uploadedAt: row?.uploadedAt || '',
+            }))
+          : []
+      );
+      setLabTestReport({
+        documentUrl: product.labTestReport?.documentUrl || '',
+        fileName: product.labTestReport?.fileName || '',
+        fileType: product.labTestReport?.fileType || '',
+        sizeBytes: Number(product.labTestReport?.sizeBytes) || 0,
+        uploadedAt: product.labTestReport?.uploadedAt || '',
+      });
     } else {
       setName('');
       setSku('');
@@ -559,6 +590,14 @@ export default function AdminProductModal({
       setBadge('');
       setBenefits('A2 Beta-Casein, 100% Bilona Churned, No Preservatives, Lab Tested');
       setOrigin('Certified Traditional Gaushala & Organic Farms');
+      setIngredientCertificates([]);
+      setLabTestReport({
+        documentUrl: '',
+        fileName: '',
+        fileType: '',
+        sizeBytes: 0,
+        uploadedAt: '',
+      });
     }
     setActiveTab('basic');
     setErrorMsg('');
@@ -839,7 +878,17 @@ export default function AdminProductModal({
       featured: isFeaturedFinal,
       badge: badge.trim(),
       benefits: benefits.split(',').map((s) => s.trim()).filter(Boolean),
-      origin: origin.trim()
+      origin: origin.trim(),
+      ingredientCertificates: (ingredientCertificates || []).filter(
+        (row) => String(row?.ingredientName || '').trim() || String(row?.documentUrl || '').trim()
+      ),
+      labTestReport: labTestReport?.documentUrl ? labTestReport : {
+        documentUrl: '',
+        fileName: '',
+        fileType: '',
+        sizeBytes: 0,
+        uploadedAt: '',
+      },
     };
 
     try {
@@ -882,6 +931,7 @@ export default function AdminProductModal({
     { id: 'placement', label: '7. Placement', icon: Sparkles },
     { id: 'media', label: '8. Media & Images', icon: ImageIcon, badge: 'New' },
     { id: 'seo', label: '9. SEO Settings', icon: Globe, badge: 'New' },
+    { id: 'certificates', label: '10. Certificates & Lab Reports', icon: ShieldCheck },
   ];
 
   const availableImagesForSeo = [
@@ -1911,6 +1961,17 @@ export default function AdminProductModal({
               setSeo={setSeo}
               availableImages={availableImagesForSeo}
               onSlugValidityChange={setIsSlugValid}
+            />
+          )}
+
+          {/* TAB 10: CERTIFICATES & LAB REPORTS */}
+          {activeTab === 'certificates' && (
+            <ProductCertificatesTab
+              ingredientCertificates={ingredientCertificates}
+              setIngredientCertificates={setIngredientCertificates}
+              labTestReport={labTestReport}
+              setLabTestReport={setLabTestReport}
+              onError={setErrorMsg}
             />
           )}
 

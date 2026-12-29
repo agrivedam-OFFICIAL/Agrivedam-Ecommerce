@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import { api } from '../../lib/api';
+import { mergeKyfLayout } from '../../lib/knowYourFarmsLayout';
 import {
   Sparkles,
   CheckCircle2,
@@ -245,16 +246,13 @@ export default function KnowYourFarmsPage() {
         }
       ];
 
-  return (
-    <>
-      <Navbar />
+  const kyfLayout = mergeKyfLayout(d.knowYourFarmsLayout);
 
-      <main className="min-h-screen bg-[#fcfbf9] dark:bg-[#070d0a] text-gray-900 dark:text-gray-100 selection:bg-amber-100 selection:text-emerald-950 font-sans transition-colors">
-        
-        {/* ========================================================================= */}
-        {/* SECTION 1: HERO                                                           */}
-        {/* ========================================================================= */}
-        <section className="relative min-h-[580px] sm:min-h-[640px] lg:min-h-[720px] flex items-center justify-center overflow-hidden bg-[#012217] text-white">
+  const renderSection = (key) => {
+    switch (key) {
+      case 'hero':
+        return (
+          <section key="kyf-hero" className="relative min-h-[580px] sm:min-h-[640px] lg:min-h-[720px] flex items-center justify-center overflow-hidden bg-[#012217] text-white">
           {/* Subtle Ambient Vignettes & Gold Radial Glow */}
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,rgba(236,172,16,0.18),transparent_65%)] pointer-events-none z-10" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#012217] via-[#012217]/60 to-transparent pointer-events-none z-10" />
@@ -324,11 +322,11 @@ export default function KnowYourFarmsPage() {
 
           </div>
         </section>
+        );
 
-        {/* ========================================================================= */}
-        {/* SECTION 2: WHERE GOODNESS BEGINS (WIDER LAYOUT WITH VIDEO SECTION)        */}
-        {/* ========================================================================= */}
-        <section id="where-goodness-begins" className="py-14 sm:py-20 max-w-[1640px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14">
+      case 'roots':
+        return (
+          <section key="kyf-roots" id="where-goodness-begins" className="py-14 sm:py-20 max-w-[1640px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14">
           
           <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-12">
             {roots.tag && (
@@ -432,11 +430,11 @@ export default function KnowYourFarmsPage() {
 
           </div>
         </section>
+        );
 
-        {/* ========================================================================= */}
-        {/* SECTION 3: HOW YOUR FOOD IS MADE (COMPACT CARDS + ADDABLE FROM ADMIN)   */}
-        {/* ========================================================================= */}
-        <section id="how-made" className="py-14 sm:py-20 bg-[#f5f0e6] dark:bg-[#0a140f] border-y border-[#dfcbba]/50 dark:border-emerald-950">
+      case 'howMade':
+        return (
+          <section key="kyf-how-made" id="how-made" className="py-14 sm:py-20 bg-[#f5f0e6] dark:bg-[#0a140f] border-y border-[#dfcbba]/50 dark:border-emerald-950">
           <div className="max-w-[1560px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
             
             <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-12">
@@ -516,11 +514,11 @@ export default function KnowYourFarmsPage() {
 
           </div>
         </section>
+        );
 
-        {/* ========================================================================= */}
-        {/* SECTION 4: OUR FARM-TO-PLATE JOURNEY                                      */}
-        {/* ========================================================================= */}
-        <section id="journey" className="py-14 sm:py-20 max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 relative overflow-hidden">
+      case 'journey':
+        return (
+          <section key="kyf-journey" id="journey" className="py-14 sm:py-20 max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 relative overflow-hidden">
           <div className="relative z-10">
             
             <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14">
@@ -587,12 +585,11 @@ export default function KnowYourFarmsPage() {
 
           </div>
         </section>
+        );
 
-        {/* ========================================================================= */}
-        {/* SECTION 5: OFFICIAL CERTIFICATIONS & NABL REPORTS                         */}
-        {/* ========================================================================= */}
-        {certificates.length > 0 && (
-          <section id="certifications" className="py-14 sm:py-20 bg-[#f5f0e6] dark:bg-[#0a140f] border-t border-[#dfcbba]/50 dark:border-emerald-950">
+      case 'certifications':
+        return certificates.length > 0 ? (
+          <section key="kyf-certifications" id="certifications" className="py-14 sm:py-20 bg-[#f5f0e6] dark:bg-[#0a140f] border-t border-[#dfcbba]/50 dark:border-emerald-950">
             <div className="max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
               <div className="bg-white dark:bg-[#111c16] rounded-[32px] p-6 sm:p-10 border border-[#dfcbba] dark:border-emerald-950 shadow-lg">
                 
@@ -661,13 +658,11 @@ export default function KnowYourFarmsPage() {
               </div>
             </div>
           </section>
-        )}
+        ) : null;
 
-        {/* ========================================================================= */}
-        {/* SECTION 6: FARM VIDEO SHOWCASE (COMPACT CINEMA SECTION)                   */}
-        {/* ========================================================================= */}
-        {(closerLook.videoUrl || closerLook.coverImage) && (
-          <section id="documentary" className="py-12 sm:py-16 bg-[#012217] text-white border-t border-[#013524] relative overflow-hidden">
+      case 'documentary':
+        return (closerLook.videoUrl || closerLook.coverImage) ? (
+          <section key="kyf-documentary" id="documentary" className="py-12 sm:py-16 bg-[#012217] text-white border-t border-[#013524] relative overflow-hidden">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_40%,rgba(236,172,16,0.12),transparent_65%)] pointer-events-none" />
 
             <div className="relative z-10 max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -765,8 +760,21 @@ export default function KnowYourFarmsPage() {
               </div>
             </div>
           </section>
-        )}
+        ) : null;
 
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <>
+      <Navbar />
+
+      <main className="min-h-screen bg-[#fcfbf9] dark:bg-[#070d0a] text-gray-900 dark:text-gray-100 selection:bg-amber-100 selection:text-emerald-950 font-sans transition-colors">
+        {kyfLayout.sectionOrder.map((key) =>
+          kyfLayout.visibility[key] !== false ? renderSection(key) : null
+        )}
       </main>
 
       {/* ========================================================================= */}
