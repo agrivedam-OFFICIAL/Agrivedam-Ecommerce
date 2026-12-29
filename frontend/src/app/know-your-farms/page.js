@@ -44,6 +44,40 @@ export default function KnowYourFarmsPage() {
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [inspectCert, setInspectCert] = useState(null);
   const [activeDocPreview, setActiveDocPreview] = useState(null);
+  const [activeProcessVideo, setActiveProcessVideo] = useState(null);
+
+  useEffect(() => {
+    if (!activeProcessVideo) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setActiveProcessVideo(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeProcessVideo]);
+
+  const getVideoEmbedUrl = (rawUrl) => {
+    const s = String(rawUrl || '').trim();
+    if (!s) return '';
+    try {
+      const u = new URL(s);
+      if (u.hostname.includes('youtube.com')) {
+        const v = u.searchParams.get('v');
+        if (v) return `https://www.youtube.com/embed/${v}?autoplay=1&rel=0`;
+        const parts = u.pathname.split('/').filter(Boolean);
+        if (parts[0] === 'shorts' && parts[1]) return `https://www.youtube.com/embed/${parts[1]}?autoplay=1&rel=0`;
+        if (parts[0] === 'embed' && parts[1]) return `https://www.youtube.com/embed/${parts[1]}?autoplay=1&rel=0`;
+      }
+      if (u.hostname === 'youtu.be') {
+        const id = u.pathname.replace(/^\/+/, '').split('/')[0];
+        if (id) return `https://www.youtube.com/embed/${id}?autoplay=1&rel=0`;
+      }
+      if (u.hostname.includes('vimeo.com')) {
+        const id = u.pathname.split('/').filter(Boolean).pop();
+        if (id && /^\d+$/.test(id)) return `https://player.vimeo.com/video/${id}?autoplay=1`;
+      }
+    } catch {}
+    return '';
+  };
   const [categoryCertModal, setCategoryCertModal] = useState({
     open: false,
     category: '',
@@ -470,8 +504,6 @@ export default function KnowYourFarmsPage() {
                   (slot, sIdx) => ({ ...slot, slotIndex: sIdx })
                 );
                 const activeSlots = slotsWithMeta.filter((slot) => isSafeCertUrl(slot.url));
-                const legacyCerts = Array.isArray(item.certificates) ? item.certificates : [];
-                const showLegacyBtn = legacyCerts.length > 0 || activeSlots.length === 0;
                 const INGREDIENT_ICONS = [Wheat, Leaf, Sprout, Wheat, Leaf];
 
                 return (
@@ -561,26 +593,23 @@ export default function KnowYourFarmsPage() {
                       </p>
                     </div>
 
-                    {showLegacyBtn && (
-                      <div className="pt-3 border-t border-gray-100 dark:border-emerald-950/60 flex items-center justify-end">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCategoryCertModal({
-                              open: true,
-                              category: item.category || 'Category',
-                              title: item.title || '',
-                              certificates: legacyCerts,
-                            })
-                          }
-                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-[#ecac10] text-xs font-bold shadow-xs transition cursor-pointer active:scale-95"
-                        >
-                          <FileText className="w-3.5 h-3.5" />
-                          <span>View Certificates</span>
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
+                    <div className="pt-3 border-t border-gray-100 dark:border-emerald-950/60 flex items-center justify-end">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveProcessVideo({
+                            title: `${item.category ? `${item.category} — ` : ''}Process`,
+                            url: String(item.processVideoUrl || '').trim(),
+                            poster: item.image || '',
+                          })
+                        }
+                        className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-[#ecac10] text-xs font-bold shadow-xs transition cursor-pointer active:scale-95"
+                      >
+                        <Play className="w-3.5 h-3.5" />
+                        <span>Process</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
                 );
@@ -1062,6 +1091,70 @@ export default function KnowYourFarmsPage() {
                   className="max-w-full max-h-[74vh] object-contain rounded-lg shadow bg-white"
                 />
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Process Video Popup Modal */}
+      {activeProcessVideo && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeProcessVideo.title}
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+          onClick={() => setActiveProcessVideo(null)}
+        >
+          <div
+            className="bg-[#012217] rounded-2xl border border-[#ecac10]/35 shadow-2xl w-full max-w-3xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 bg-[#01422e] text-white flex items-center justify-between gap-3">
+              <h3 className="font-heading font-bold text-sm sm:text-base text-[#ecac10] truncate">
+                {activeProcessVideo.title}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setActiveProcessVideo(null)}
+                aria-label="Close video popup"
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="aspect-video w-full bg-black flex items-center justify-center">
+              {(() => {
+                const rawUrl = String(activeProcessVideo.url || '').trim();
+                const embedUrl = getVideoEmbedUrl(rawUrl);
+                if (embedUrl) {
+                  return (
+                    <iframe
+                      src={embedUrl}
+                      title={activeProcessVideo.title}
+                      allow="autoplay; encrypted-media; picture-in-picture"
+                      allowFullScreen
+                      className="w-full h-full border-0"
+                    />
+                  );
+                }
+                if (rawUrl && isSafeCertUrl(rawUrl)) {
+                  return (
+                    <video
+                      src={rawUrl}
+                      poster={activeProcessVideo.poster || undefined}
+                      controls
+                      autoPlay
+                      playsInline
+                      className="w-full h-full object-contain"
+                    />
+                  );
+                }
+                return (
+                  <p className="text-sm text-emerald-100/80 px-6 text-center">
+                    Process video has not been uploaded yet for this product.
+                  </p>
+                );
+              })()}
             </div>
           </div>
         </div>

@@ -477,6 +477,7 @@ export default function AdminAboutPage() {
             ...pj,
             certificates: Array.isArray(pj.certificates) ? pj.certificates : [],
             certificateLinks: normalizeCertificateSlots(pj.certificateLinks),
+            processVideoUrl: String(pj.processVideoUrl || '').trim(),
           })));
         }
         if (c.qualitySectionHeader) setQualitySectionHeader(prev => ({ ...prev, ...c.qualitySectionHeader }));
@@ -796,6 +797,7 @@ export default function AdminAboutPage() {
         details: 'Describe how this product category is ethically sourced, crafted, and tested for purity.',
         certificates: [],
         certificateLinks: createEmptyCertificateSlots(),
+        processVideoUrl: '',
       }
     ]);
     setFeedback({ text: 'New category card added! Edit its details, upload PDFs, and click Publish Changes.', type: 'success' });
@@ -1717,6 +1719,64 @@ export default function AdminAboutPage() {
                       }}
                       onFeedback={setFeedback}
                     />
+
+                    {/* Process Video URL / Upload for this Card */}
+                    <div className="mt-4 pt-4 border-t border-stone-200 space-y-2">
+                      <label className="block text-[11px] font-extrabold text-[#01422e] uppercase tracking-wider flex items-center gap-1.5">
+                        <Video className="w-3.5 h-3.5 text-agri-gold-dark" />
+                        <span>{card.category} Process Video</span>
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={card.processVideoUrl || ''}
+                          onChange={(e) => {
+                            const updated = [...productJourneys];
+                            updated[pIdx] = { ...updated[pIdx], processVideoUrl: e.target.value };
+                            setProductJourneys(updated);
+                          }}
+                          className="flex-1 px-2.5 py-1.5 rounded-lg border border-gray-300 text-[11px] bg-white"
+                          placeholder="Video URL (MP4/WebM, YouTube or Vimeo link)"
+                        />
+                        <label className="px-2.5 py-1.5 bg-[#01422e] hover:bg-[#025a3f] text-[#ecac10] rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition shrink-0">
+                          <Upload className="w-3 h-3" />
+                          <span>Upload Video</span>
+                          <input
+                            type="file"
+                            accept="video/mp4,video/webm,.mp4,.webm"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                handleUploadGeneric(file, (url) => {
+                                  const updated = [...productJourneys];
+                                  updated[pIdx] = { ...updated[pIdx], processVideoUrl: url };
+                                  setProductJourneys(updated);
+                                });
+                              }
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                        {card.processVideoUrl && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const updated = [...productJourneys];
+                              updated[pIdx] = { ...updated[pIdx], processVideoUrl: '' };
+                              setProductJourneys(updated);
+                            }}
+                            className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 cursor-pointer shrink-0 transition"
+                            title="Remove process video"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-amber-800 font-medium">
+                        Plays in a popup when customers click the <strong>Process</strong> button on this card.
+                      </p>
+                    </div>
 
                     {/* PDF Certificates Manager for this Category */}
                     <div className="mt-4 pt-4 border-t border-stone-200 space-y-2.5">
