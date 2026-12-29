@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
+import InlinePdfViewer from '../../components/InlinePdfViewer';
 import { api } from '../../lib/api';
 import {
   CERT_SLOT_COUNT,
@@ -1049,46 +1050,26 @@ export default function KnowYourFarmsPage() {
               <h3 className="font-heading font-bold text-sm sm:text-base text-[#F5B91E] truncate">
                 {activeDocPreview.title}
               </h3>
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <a
-                  href={activeDocPreview.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Open</span>
-                </a>
-                <a
-                  href={activeDocPreview.url}
-                  download
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F5B91E] text-[#01422E] text-xs font-bold hover:brightness-105"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Download</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setActiveDocPreview(null)}
-                  aria-label="Close document viewer"
-                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setActiveDocPreview(null)}
+                aria-label="Close document viewer"
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer flex-shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <div className="flex-1 bg-stone-100 dark:bg-[#0c1410] overflow-auto flex items-center justify-center p-2 sm:p-4 min-h-[60vh]">
+            <div className="flex-1 bg-stone-100 dark:bg-[#0c1410] overflow-y-auto overflow-x-hidden p-2 sm:p-4 min-h-[60vh]">
               {activeDocPreview.isPdf ? (
-                <iframe
-                  src={activeDocPreview.url}
+                <InlinePdfViewer
+                  url={activeDocPreview.url}
                   title={activeDocPreview.title}
-                  className="w-full h-[72vh] rounded-lg border border-gray-200 bg-white"
                 />
               ) : (
                 <img
                   src={activeDocPreview.url}
                   alt={activeDocPreview.title}
-                  className="max-w-full max-h-[74vh] object-contain rounded-lg shadow bg-white"
+                  className="w-full h-auto block object-contain rounded-lg shadow bg-white"
                 />
               )}
             </div>
