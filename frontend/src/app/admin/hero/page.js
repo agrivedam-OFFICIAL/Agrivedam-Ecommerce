@@ -6,6 +6,7 @@ import FeedbackBanner from '../../../components/FeedbackBanner';
 import ConfirmModal from '../../../components/ConfirmModal';
 import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
 import { api } from '../../../lib/api';
+import { compressImageForUpload } from '../../../lib/homeLayout';
 import { useAuth } from '../../../context/AuthContext';
 import {
   Sparkles,
@@ -124,6 +125,8 @@ export default function AdminHeroPage() {
     ariaLabel: 'Shop Now',
   });
   const [uploadingMobile, setUploadingMobile] = useState(false);
+  const [desktopUploadMsg, setDesktopUploadMsg] = useState({ text: '', type: '' });
+  const [mobileUploadMsg, setMobileUploadMsg] = useState({ text: '', type: '' });
   const [subheading, setSubheading] = useState('');
   const [heading, setHeading] = useState('');
   const [description, setDescription] = useState('');
@@ -278,64 +281,82 @@ export default function AdminHeroPage() {
 
   const handleSelectTab = (idx) => {
     setSelectedSlideIndex(idx);
+    setDesktopUploadMsg({ text: '', type: '' });
+    setMobileUploadMsg({ text: '', type: '' });
     if (slides[idx]) {
       populateForm(slides[idx]);
     }
   };
 
-  // Upload handler for photo or video
+  // Upload handler for desktop photo or video
   const handleFileUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
 
     setUploading(true);
     setFeedback({ text: '', type: '' });
+    setDesktopUploadMsg({ text: '', type: '' });
 
     try {
-      const res = await api.uploadFile(file);
-      if (res.success && res.url) {
+      const fileToUpload = rawFile.type?.startsWith('image/')
+        ? await compressImageForUpload(rawFile, { maxWidth: 1800, quality: 0.85 })
+        : rawFile;
+      const res = await api.uploadFile(fileToUpload, { purpose: 'hero_banner' });
+      if (res?.success && res?.url) {
         setMediaUrl(res.url);
         if (res.mediaType) {
           setMediaType(res.mediaType);
         }
-        setFeedback({
-          text: `${res.mediaType === 'video' ? 'Video' : 'Photo'} uploaded successfully!`,
-          type: 'success'
-        });
+        const okMsg = `Desktop ${res.mediaType === 'video' ? 'Video' : 'Banner'} uploaded! Click Save Slide #${selectedSlideIndex + 1} to publish.`;
+        setDesktopUploadMsg({ text: okMsg, type: 'success' });
+        setFeedback({ text: okMsg, type: 'success' });
       } else {
-        setFeedback({ text: res.message || 'File upload failed', type: 'error' });
+        const errMsg = res?.message || 'Desktop banner upload failed. Please try a JPG, PNG, or WebP under 5 MB.';
+        setDesktopUploadMsg({ text: errMsg, type: 'error' });
+        setFeedback({ text: errMsg, type: 'error' });
       }
     } catch (err) {
-      setFeedback({ text: 'Error uploading file to server', type: 'error' });
+      const errMsg = err?.message || 'Error uploading desktop banner to server.';
+      setDesktopUploadMsg({ text: errMsg, type: 'error' });
+      setFeedback({ text: errMsg, type: 'error' });
     } finally {
       setUploading(false);
+      if (e.target) e.target.value = '';
     }
   };
 
-  // Upload handler for optional separate mobile banner
+  // Upload handler for separate mobile banner
   const handleMobileFileUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
 
     setUploadingMobile(true);
     setFeedback({ text: '', type: '' });
+    setMobileUploadMsg({ text: '', type: '' });
 
     try {
-      const res = await api.uploadFile(file);
-      if (res.success && res.url) {
+      const fileToUpload = rawFile.type?.startsWith('image/')
+        ? await compressImageForUpload(rawFile, { maxWidth: 1200, quality: 0.85 })
+        : rawFile;
+      const res = await api.uploadFile(fileToUpload, { purpose: 'hero_banner' });
+      if (res?.success && res?.url) {
         setMobileMediaUrl(res.url);
-        setMobileMediaType(res.mediaType || (file.type?.startsWith('video/') ? 'video' : 'image'));
-        setFeedback({
-          text: `Mobile ${res.mediaType === 'video' ? 'Video' : 'Banner Photo'} uploaded successfully!`,
-          type: 'success'
-        });
+        setMobileMediaType(res.mediaType || (rawFile.type?.startsWith('video/') ? 'video' : 'image'));
+        const okMsg = `Mobile ${res.mediaType === 'video' ? 'Video' : 'Banner'} uploaded! Click Save Slide #${selectedSlideIndex + 1} to publish.`;
+        setMobileUploadMsg({ text: okMsg, type: 'success' });
+        setFeedback({ text: okMsg, type: 'success' });
       } else {
-        setFeedback({ text: res.message || 'Mobile file upload failed', type: 'error' });
+        const errMsg = res?.message || 'Mobile banner upload failed. Please try a JPG, PNG, or WebP under 5 MB.';
+        setMobileUploadMsg({ text: errMsg, type: 'error' });
+        setFeedback({ text: errMsg, type: 'error' });
       }
     } catch (err) {
-      setFeedback({ text: 'Error uploading mobile banner to server', type: 'error' });
+      const errMsg = err?.message || 'Error uploading mobile banner to server.';
+      setMobileUploadMsg({ text: errMsg, type: 'error' });
+      setFeedback({ text: errMsg, type: 'error' });
     } finally {
       setUploadingMobile(false);
+      if (e.target) e.target.value = '';
     }
   };
 
@@ -558,18 +579,34 @@ export default function AdminHeroPage() {
                   </div>
                   
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                    <label className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-agri-cream/30 hover:bg-agri-cream/60 border border-dashed border-agri-cream-dark rounded-xl font-bold text-[#01422e] cursor-pointer transition">
+                    <label
+                      htmlFor="hero-desktop-upload-input"
+                      className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-agri-cream/30 hover:bg-agri-cream/60 border border-dashed border-agri-cream-dark rounded-xl font-bold text-[#01422e] cursor-pointer transition"
+                    >
                       <Upload className="w-4 h-4 text-agri-gold-dark" />
                       <span>{uploading ? 'Uploading to Server...' : `Upload Desktop ${mediaType === 'video' ? 'Video' : 'Banner'}`}</span>
-                      <input
-                        type="file"
-                        accept={mediaType === 'video' ? 'video/mp4,video/webm' : 'image/*'}
-                        onChange={handleFileUpload}
-                        disabled={uploading}
-                        className="hidden"
-                      />
                     </label>
+                    <input
+                      id="hero-desktop-upload-input"
+                      type="file"
+                      accept={mediaType === 'video' ? 'video/mp4,video/webm' : 'image/jpeg,image/png,image/webp,image/avif,image/*'}
+                      onChange={handleFileUpload}
+                      disabled={uploading}
+                      className="sr-only"
+                    />
                   </div>
+
+                  {desktopUploadMsg.text && (
+                    <div
+                      className={`px-3 py-2 rounded-lg text-[11px] font-semibold border ${
+                        desktopUploadMsg.type === 'error'
+                          ? 'bg-red-50 border-red-200 text-red-700'
+                          : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      }`}
+                    >
+                      {desktopUploadMsg.text}
+                    </div>
+                  )}
 
                   <p className="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200/80 rounded-lg px-3 py-1.5 font-medium">
                     <strong>Desktop Banner Size:</strong>{' '}
@@ -608,18 +645,34 @@ export default function AdminHeroPage() {
                   </div>
 
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                    <label className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-[#f5efe6]/70 hover:bg-[#f5efe6] border border-dashed border-[#d8cbb8] rounded-xl font-bold text-[#01422e] cursor-pointer transition">
+                    <label
+                      htmlFor="hero-mobile-upload-input"
+                      className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-[#f5efe6]/70 hover:bg-[#f5efe6] border border-dashed border-[#d8cbb8] rounded-xl font-bold text-[#01422e] cursor-pointer transition"
+                    >
                       <Upload className="w-4 h-4 text-agri-gold-dark" />
                       <span>{uploadingMobile ? 'Uploading Mobile Banner...' : 'Upload Mobile Banner'}</span>
-                      <input
-                        type="file"
-                        accept="image/*,video/mp4,video/webm"
-                        onChange={handleMobileFileUpload}
-                        disabled={uploadingMobile}
-                        className="hidden"
-                      />
                     </label>
+                    <input
+                      id="hero-mobile-upload-input"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif,image/*,video/mp4,video/webm"
+                      onChange={handleMobileFileUpload}
+                      disabled={uploadingMobile}
+                      className="sr-only"
+                    />
                   </div>
+
+                  {mobileUploadMsg.text && (
+                    <div
+                      className={`px-3 py-2 rounded-lg text-[11px] font-semibold border ${
+                        mobileUploadMsg.type === 'error'
+                          ? 'bg-red-50 border-red-200 text-red-700'
+                          : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      }`}
+                    >
+                      {mobileUploadMsg.text}
+                    </div>
+                  )}
 
                   <p className="text-[11px] text-emerald-900 bg-emerald-50/70 border border-emerald-200/80 rounded-lg px-3 py-1.5 font-medium">
                     {selectedSlideIndex === 0 ? (
@@ -632,7 +685,15 @@ export default function AdminHeroPage() {
                   <input
                     type="text"
                     value={mobileMediaUrl}
-                    onChange={(e) => setMobileMediaUrl(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setMobileMediaUrl(val);
+                      if (val.trim()) {
+                        setMobileMediaType(/\.(mp4|webm)(\?|$)/i.test(val) ? 'video' : 'image');
+                      } else {
+                        setMobileMediaType('');
+                      }
+                    }}
                     placeholder="Upload a mobile image/video or paste URL"
                     className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-1 focus:ring-agri-gold"
                   />

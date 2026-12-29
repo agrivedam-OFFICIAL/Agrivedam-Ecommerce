@@ -376,7 +376,30 @@ export const api = {
         },
         body: formData
       });
-      return await res.json();
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = await res.json();
+        if (!res.ok && data && !data.message) {
+          return { success: false, message: `Upload failed (HTTP ${res.status})` };
+        }
+        return data;
+      }
+      if (res.status === 413) {
+        return {
+          success: false,
+          message: 'File is too large for the server upload limit (HTTP 413). Please try a smaller or compressed image.'
+        };
+      }
+      if (res.status === 401) {
+        return {
+          success: false,
+          message: 'Admin session expired. Please log in again before uploading.'
+        };
+      }
+      return {
+        success: false,
+        message: `Upload failed (HTTP ${res.status}). Please retry.`
+      };
     } catch (err) {
       console.error('File upload error:', err);
       return { success: false, message: err.message || 'Upload failed' };

@@ -242,6 +242,7 @@ function handleUpload(req, res) {
   const isReviewMedia = purpose === 'review_media' || purpose === 'return_evidence' || purpose === 'return_inspection';
   const isCorporatePdf = purpose === 'corporate_info_pdf' || purpose === 'document_pdf';
   const isCertificateDoc = purpose === 'product_certificate' || purpose === 'lab_report';
+  const isHeroBanner = purpose === 'hero_banner';
 
   // 1. Magic-byte signature inspection (prevents spoofed extensions & unsafe files)
   const detected = detectMagicType(uploadedFile.buffer, uploadedFile.originalname);
@@ -282,6 +283,39 @@ function handleUpload(req, res) {
           message: 'Security scan rejected PDF containing embedded scripts or /Launch actions.',
         });
       }
+    }
+  } else if (isHeroBanner) {
+    if (detected.mediaType === 'image') {
+      if (!['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif'].includes(detected.format)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid hero banner image format (${detected.format}). Allowed: JPG, PNG, WebP, AVIF, GIF.`,
+        });
+      }
+      if (uploadedFile.size > 15 * 1024 * 1024) {
+        return res.status(400).json({
+          success: false,
+          message: `Hero banner image exceeds 15 MB limit (${(uploadedFile.size / (1024 * 1024)).toFixed(2)} MB).`,
+        });
+      }
+    } else if (detected.mediaType === 'video') {
+      if (!['mp4', 'webm'].includes(detected.format)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid hero banner video format (${detected.format || 'unknown'}). Allowed: MP4, WebM.`,
+        });
+      }
+      if (uploadedFile.size > GENERAL_MAX_BYTES) {
+        return res.status(400).json({
+          success: false,
+          message: `Hero banner video exceeds 60 MB limit (${(uploadedFile.size / (1024 * 1024)).toFixed(2)} MB).`,
+        });
+      }
+    } else {
+      return res.status(400).json({
+        success: false,
+        message: 'Hero banner must be a valid image (JPG/PNG/WebP/AVIF) or video (MP4/WebM).',
+      });
     }
   } else if (isCorporatePdf) {
     if (detected.format !== 'pdf') {
