@@ -85,12 +85,12 @@ export default function ShopByCategorySection({
   const isMobPrev = previewDevice === 'mobile';
   const isDeskPrev = previewDevice === 'desktop';
 
-  // Exact card width classes so Mobile=3.5, Tablet=4.5, Desktop=6 visible
+  // Exact card width classes so Mobile=4.5 (64-76px), Tablet=4.5, Desktop=6 visible
   const cardWidthCls = isMobPrev
-    ? 'w-[calc((100%-24px)/3.5)]'
+    ? 'w-[calc((100%-32px)/4.5)]'
     : isDeskPrev
     ? 'w-[calc((100%-80px)/6)]'
-    : 'w-[calc((100%-24px)/3.5)] md:w-[calc((100%-40px)/4.5)] lg:w-[calc((100%-80px)/6)]';
+    : 'w-[calc((100%-32px)/4.5)] md:w-[calc((100%-40px)/4.5)] lg:w-[calc((100%-80px)/6)]';
 
   const trackGapCls = isMobPrev
     ? 'gap-2'
@@ -99,28 +99,28 @@ export default function ShopByCategorySection({
     : 'gap-2 md:gap-2.5 lg:gap-4';
 
   const sectionPadCls = isMobPrev
-    ? 'pt-[20px] pb-1'
+    ? 'pt-2.5 pb-1'
     : isDeskPrev
     ? 'py-5'
-    : 'pt-[20px] pb-1 md:py-4 lg:py-5';
+    : 'pt-2.5 pb-1 md:py-4 lg:py-5';
 
   const iconSizeCls = isMobPrev
-    ? 'w-full aspect-square rounded-[12px]'
+    ? 'w-full max-w-[76px] aspect-[5/4] rounded-[10px]'
     : isDeskPrev
     ? 'shop-cat-icon-desk rounded-[14px]'
-    : 'w-full aspect-square rounded-[12px] lg:rounded-[14px] shop-cat-icon-responsive';
+    : 'w-full max-w-[76px] aspect-[5/4] rounded-[10px] md:max-w-none md:aspect-square md:rounded-[12px] lg:rounded-[14px] shop-cat-icon-responsive';
 
   const headingCls = isMobPrev
-    ? 'text-[19px] mb-2.5'
+    ? 'text-[17px] mb-1.5'
     : isDeskPrev
     ? 'text-[22px] mb-3.5 text-center'
-    : 'text-[19px] mb-2.5 lg:text-[22px] lg:mb-3.5 lg:text-center';
+    : 'text-[17px] mb-1.5 lg:text-[22px] lg:mb-3.5 lg:text-center';
 
   const labelCls = isMobPrev
-    ? 'text-[12.5px] mt-1.5'
+    ? 'text-[10.5px] mt-1'
     : isDeskPrev
     ? 'text-[13.5px] mt-2'
-    : 'text-[12.5px] mt-1.5 lg:text-[13.5px] lg:mt-2';
+    : 'text-[10.5px] mt-1 md:text-[12.5px] md:mt-1.5 lg:text-[13.5px] lg:mt-2';
 
   const mergedStyle = {
     ...(style || {}),
@@ -215,7 +215,7 @@ export default function ShopByCategorySection({
             <div
               ref={trackRef}
               onScroll={updateScrollButtons}
-              className={`flex flex-nowrap overflow-x-auto snap-x snap-mandatory scroll-smooth pb-0.5 ${trackGapCls} ${
+              className={`flex flex-nowrap overflow-x-auto snap-x snap-mandatory scroll-smooth pb-0.5 no-scrollbar ${trackGapCls} ${
                 !hasOverflowDesktop ? (isDeskPrev ? 'justify-center' : 'lg:justify-center') : ''
               }`}
               style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
@@ -252,13 +252,16 @@ export default function ShopByCategorySection({
                     </div>
                     {cat.name && (
                       <span
-                        className={`font-semibold leading-tight text-center line-clamp-1 w-full text-[#01422E] dark:text-[#EEDCCD] group-hover:underline underline-offset-4 ${labelCls}`}
+                        className={`inline-flex items-center justify-center gap-0.5 font-semibold leading-tight text-center max-w-full text-[#01422E] dark:text-[#EEDCCD] group-hover:underline underline-offset-4 ${labelCls}`}
                         style={{
                           ...(bodyFont ? { fontFamily: bodyFont } : {}),
                           ...(textColor ? { color: textColor } : {}),
                         }}
                       >
-                        {cat.name}
+                        <span className="truncate">{cat.name}</span>
+                        {!isDeskPrev && (
+                          <ChevronRight className="w-2.5 h-2.5 shrink-0 opacity-75 md:hidden" aria-hidden="true" />
+                        )}
                       </span>
                     )}
                   </>
