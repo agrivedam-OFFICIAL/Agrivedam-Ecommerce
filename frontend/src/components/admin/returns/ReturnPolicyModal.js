@@ -125,7 +125,37 @@ export default function ReturnPolicyModal({ isOpen, onClose, managers = [], onSa
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Min Images</label>
+                  <input type="number" min="0" max="5" value={policy.minEvidenceImages ?? 1} onChange={(e) => setPolicy({ ...policy, minEvidenceImages: Number(e.target.value) })} className="w-full px-3 py-2 rounded-xl border border-gray-300" />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Max Images</label>
+                  <input type="number" min="1" max="10" value={policy.maxEvidenceImages ?? 5} onChange={(e) => setPolicy({ ...policy, maxEvidenceImages: Number(e.target.value) })} className="w-full px-3 py-2 rounded-xl border border-gray-300" />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Max Image Size (MB)</label>
+                  <input type="number" min="1" max="20" value={policy.maxImageSizeMB ?? 5} onChange={(e) => setPolicy({ ...policy, maxImageSizeMB: Number(e.target.value) })} className="w-full px-3 py-2 rounded-xl border border-gray-300" />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Restock Mode</label>
+                  <select value={policy.autoSellableRestocking || 'after_inspection'} onChange={(e) => setPolicy({ ...policy, autoSellableRestocking: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white">
+                    <option value="after_inspection">After Inspection</option>
+                    <option value="on_approval">On Approval (Opt-in)</option>
+                  </select>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-[#f5efe6]/60 p-4 rounded-2xl border border-[#dfcbba]">
+                <label className="flex items-center gap-2 font-semibold cursor-pointer">
+                  <input type="checkbox" checked={policy.returnsEnabled !== false} onChange={(e) => setPolicy({ ...policy, returnsEnabled: e.target.checked })} />
+                  <span>Enable Returns (customer requests ON)</span>
+                </label>
+                <label className="flex items-center gap-2 font-semibold cursor-pointer">
+                  <input type="checkbox" checked={policy.productWiseEligibilityEnabled !== false} onChange={(e) => setPolicy({ ...policy, productWiseEligibilityEnabled: e.target.checked })} />
+                  <span>Product-wise Return Eligibility enabled</span>
+                </label>
                 <label className="flex items-center gap-2 font-semibold cursor-pointer">
                   <input type="checkbox" checked={policy.autoQuarantineReturnedFood} onChange={(e) => setPolicy({ ...policy, autoQuarantineReturnedFood: e.target.checked })} />
                   <span>Auto-quarantine all returned food items (never auto-resell)</span>
@@ -142,6 +172,16 @@ export default function ReturnPolicyModal({ isOpen, onClose, managers = [], onSa
                   <input type="checkbox" checked={policy.freePickupForDefectOrWrongItem} onChange={(e) => setPolicy({ ...policy, freePickupForDefectOrWrongItem: e.target.checked })} />
                   <span>Free pickup for damaged, expired, missing, or wrong item</span>
                 </label>
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">Editable Return Reasons (one per line)</label>
+                <textarea
+                  rows={4}
+                  value={(policy.customReturnReasons || []).join('\n')}
+                  onChange={(e) => setPolicy({ ...policy, customReturnReasons: e.target.value.split('\n').map((s) => s.trim()).filter(Boolean) })}
+                  className="w-full p-3 rounded-xl border border-gray-300"
+                />
               </div>
 
               <div>

@@ -124,6 +124,8 @@ const productSchema = new mongoose.Schema({
     discountPercent: { type: Number, default: 0 },
     sku: { type: String, default: '', trim: true },
     stock: { type: Number, default: 50 },
+    pendingReturnStock: { type: Number, default: 0, min: 0 },
+    nonSellableStock: { type: Number, default: 0, min: 0 },
     isDefault: { type: Boolean, default: false }
   }],
   productType: { type: String, default: 'Premium', trim: true },
@@ -137,6 +139,9 @@ const productSchema = new mongoose.Schema({
   // 4. Inventory Information
   stockStatus: { type: String, enum: ['In Stock', 'Out of Stock'], default: 'In Stock' },
   minStockAlert: { type: Number, default: 10, min: 0 },
+  pendingReturnStock: { type: Number, default: 0, min: 0 },
+  nonSellableStock: { type: Number, default: 0, min: 0 },
+  returnable: { type: Boolean, default: true },
   barcode: { type: String, default: '', trim: true },
   batchNumber: { type: String, default: '', trim: true },
 

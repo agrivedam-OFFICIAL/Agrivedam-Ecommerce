@@ -2,6 +2,27 @@ const mongoose = require('mongoose');
 
 const returnPolicySchema = new mongoose.Schema({
   key: { type: String, default: 'default', unique: true },
+  returnsEnabled: { type: Boolean, default: true },
+  minEvidenceImages: { type: Number, default: 1 },
+  maxEvidenceImages: { type: Number, default: 5 },
+  maxImageSizeMB: { type: Number, default: 5 },
+  adminApprovalRequired: { type: Boolean, default: true },
+  rejectionReasonRequired: { type: Boolean, default: true },
+  autoSellableRestocking: { type: String, enum: ['after_inspection', 'on_approval'], default: 'after_inspection' },
+  customerNotificationsEnabled: { type: Boolean, default: true },
+  productWiseEligibilityEnabled: { type: Boolean, default: true },
+  customReturnReasons: {
+    type: [String],
+    default: [
+      'Received damaged product',
+      'Received incorrect product',
+      'Leakage or broken packaging',
+      'Expired product',
+      'Quality-related issue',
+      'Missing quantity',
+      'Other',
+    ],
+  },
   foodReportingWindowHours: { type: Number, default: 48 },
   nonFoodReportingWindowDays: { type: Number, default: 7 },
   nonReturnableCategories: { type: [String], default: [] },

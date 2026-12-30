@@ -2,21 +2,31 @@
 
 import React, { useState, useEffect } from 'react';
 import { api } from '../lib/api';
-import { X, Upload, CheckCircle2, AlertCircle, RotateCcw, ShieldCheck } from 'lucide-react';
+import { X, Upload, CheckCircle2, AlertCircle, RotateCcw, ShieldCheck, Trash2, RefreshCw } from 'lucide-react';
 
-const REASONS = [
-  { value: 'damaged', label: 'Damaged Package / Leaking Seal' },
-  { value: 'wrong_item', label: 'Wrong Item or Variant Received' },
-  { value: 'missing_item', label: 'Missing Item / Short Quantity (No Pickup Needed)' },
-  { value: 'quality_concern', label: 'Food Quality / Taste / Purity Concern' },
-  { value: 'expired_item', label: 'Expired or Near-Expiry Item' },
-  { value: 'delivery_issue', label: 'Courier / Delivery Issue' },
-  { value: 'other', label: 'Other Reason' },
+const DEFAULT_REASON_OPTIONS = [
+  { value: 'damaged', label: 'Received damaged product' },
+  { value: 'wrong_item', label: 'Received incorrect product' },
+  { value: 'damaged', label: 'Leakage or broken packaging' },
+  { value: 'expired_item', label: 'Expired product' },
+  { value: 'quality_concern', label: 'Quality-related issue' },
+  { value: 'missing_item', label: 'Missing quantity' },
+  { value: 'other', label: 'Other' },
 ];
+
+function mapLabelToCategory(label = '') {
+  const s = String(label || '').toLowerCase();
+  if (s.includes('incorrect') || s.includes('wrong')) return 'wrong_item';
+  if (s.includes('expired')) return 'expired_item';
+  if (s.includes('quality') || s.includes('taste') || s.includes('purity')) return 'quality_concern';
+  if (s.includes('missing') || s.includes('short')) return 'missing_item';
+  if (s.includes('damage') || s.includes('leak') || s.includes('broken')) return 'damaged';
+  return 'other';
+}
 
 export default function CustomerReturnModal({ isOpen, onClose, order, policy, onSuccess }) {
   const [selectedItems, setSelectedItems] = useState({}); // { idx: qty }
-  const [reasonCategory, setReasonCategory] = useState('damaged');
+  const [reasonLabel, setReasonLabel] = useState('Received damaged product');
   const [reasonNotes, setReasonNotes] = useState('');
   const [preferredResolution, setPreferredResolution] = useState('refund');
   const [payoutMethod, setPayoutMethod] = useState('upi');
@@ -27,22 +37,32 @@ export default function CustomerReturnModal({ isOpen, onClose, order, policy, on
   const [errorMsg, setErrorMsg] = useState('');
   const [createdReturn, setCreatedReturn] = useState(null);
 
+  const minImages = Math.max(0, Number(policy?.minEvidenceImages ?? 1));
+  const maxImages = Math.min(10, Math.max(1, Number(policy?.maxEvidenceImages ?? 5)));
+  const maxSizeMB = Math.min(20, Math.max(1, Number(policy?.maxImageSizeMB ?? 5)));
+  const reasonOptions =
+    Array.isArray(policy?.customReturnReasons) && policy.customReturnReasons.length > 0
+      ? policy.customReturnReasons.map((label) => ({ value: mapLabelToCategory(label), label }))
+      : DEFAULT_REASON_OPTIONS;
+
   useEffect(() => {
     if (!errorMsg) return;
-    const t = setTimeout(() => setErrorMsg(''), 5000);
+    const t = setTimeout(() => setErrorMsg(''), 6000);
     return () => clearTimeout(t);
   }, [errorMsg]);
 
   useEffect(() => {
     if (!isOpen || !order) return;
+    // Start unselected on multi-product orders so customers explicitly choose what to return
+    const items = Array.isArray(order.items) ? order.items : [];
     const initSel = {};
-    (order.items || []).forEach((it, idx) => {
-      initSel[idx] = Math.max(1, Number(it.quantity || 1));
-    });
+    if (items.length === 1) {
+      initSel[0] = Math.max(1, Number(items[0].quantity || 1));
+    }
     setSelectedItems(initSel);
-    setReasonCategory('damaged');
+    setReasonLabel(reasonOptions[0]?.label || 'Received damaged product');
     setReasonNotes('');
-    setPreferredResolution('refund'); // Customer explicitly chooses refund by default, never forced to wallet
+    setPreferredResolution('refund');
     setPayoutMethod('upi');
     setPayoutDetails('');
     setEvidence([]);
@@ -56,51 +76,116 @@ export default function CustomerReturnModal({ isOpen, onClose, order, policy, on
     setSelectedItems((prev) => {
       const next = { ...prev };
       if (next[idx]) delete next[idx];
-      else next[idx] = Math.max(1, maxQty);
+      else next[idx] = Math.max(1, Math.min(1, maxQty));
       return next;
     });
   };
 
-  const handleUploadEvidence = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+  const validateAndUploadImage = async (file, replaceIdx = null) => {
     if (!file) return;
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    const extOk = /\.(jpe?g|png|webp)$/i.test(file.name || '');
+    if (!allowedTypes.includes(file.type) && !extOk) {
+      setErrorMsg('Only JPG, JPEG, PNG, and WebP images are supported.');
+      return;
+    }
+    if (file.size > maxSizeMB * 1024 * 1024) {
+      setErrorMsg(`Image exceeds the ${maxSizeMB} MB limit. Please select a smaller photograph.`);
+      return;
+    }
+    if (replaceIdx === null && evidence.length >= maxImages) {
+      setErrorMsg(`Maximum ${maxImages} photographs allowed per return request.`);
+      return;
+    }
+
     setUploading(true);
     setErrorMsg('');
     try {
       const res = await api.uploadFile(file, { purpose: 'return_evidence' });
       if (res?.success && res.url) {
-        const isVid = file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name);
-        setEvidence((prev) => [...prev, { type: isVid ? 'video' : 'image', url: res.url }]);
+        const nextEntry = { type: 'image', url: res.url, name: file.name || 'photo' };
+        setEvidence((prev) => {
+          if (replaceIdx !== null && replaceIdx >= 0 && replaceIdx < prev.length) {
+            const copy = [...prev];
+            copy[replaceIdx] = nextEntry;
+            return copy;
+          }
+          return [...prev, nextEntry];
+        });
       } else {
-        setErrorMsg(res?.message || 'Failed to upload evidence photo/video.');
+        setErrorMsg(res?.message || 'Failed to upload photograph. Please try again.');
       }
     } catch {
-      setErrorMsg('Upload error. Please try again.');
+      setErrorMsg('Upload error. Please check your connection and try again.');
     } finally {
       setUploading(false);
     }
   };
 
+  const handleAddFiles = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    const remaining = maxImages - evidence.length;
+    if (remaining <= 0) {
+      setErrorMsg(`Maximum ${maxImages} photographs already uploaded.`);
+      return;
+    }
+    for (const file of files.slice(0, remaining)) {
+      // eslint-disable-next-line no-await-in-loop
+      await validateAndUploadImage(file, null);
+    }
+  };
+
+  const handleReplaceFile = async (e, idx) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await validateAndUploadImage(file, idx);
+  };
+
+  const handleRemoveImage = (idx) => {
+    setEvidence((prev) => prev.filter((_, i) => i !== idx));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const items = (order.items || [])
-      .map((it, idx) => (selectedItems[idx] ? { productId: it.productId || it._id, name: it.name, returnQuantity: Number(selectedItems[idx]) } : null))
+      .map((it, idx) =>
+        selectedItems[idx]
+          ? {
+              productId: it.productId || it._id,
+              name: it.name,
+              variant: it.unit || '',
+              returnQuantity: Number(selectedItems[idx]),
+            }
+          : null
+      )
       .filter(Boolean);
 
     if (items.length === 0) {
-      setErrorMsg('Please select at least one item to return or replace.');
+      setErrorMsg('Please select at least one product and return quantity.');
+      return;
+    }
+
+    if (minImages > 0 && evidence.length < minImages) {
+      setErrorMsg(`Please upload at least ${minImages} clear photograph${minImages > 1 ? 's' : ''} showing the product, packaging, and issue.`);
       return;
     }
 
     setSubmitting(true);
     setErrorMsg('');
     try {
+      const reasonCategory = mapLabelToCategory(reasonLabel);
+      const combinedNotes = reasonNotes.trim()
+        ? `${reasonLabel} — ${reasonNotes.trim()}`
+        : reasonLabel;
+
       const res = await api.submitReturnRequest({
         orderId: order._id || order.id || order.orderNumber,
         items,
         reasonCategory,
-        reasonNotes: reasonNotes.trim(),
+        reasonNotes: combinedNotes,
         preferredResolution,
         payoutMethod: preferredResolution === 'refund' && order.paymentMethod === 'COD' ? payoutMethod : '',
         payoutDetails: preferredResolution === 'refund' && order.paymentMethod === 'COD' ? payoutDetails.trim() : '',
@@ -121,17 +206,18 @@ export default function CustomerReturnModal({ isOpen, onClose, order, policy, on
 
   const allowWallet = policy?.allowWalletCreditOption !== false;
   const allowReplacement = policy?.allowReplacementOption !== false;
+  const cleanOrderNumber = String(order.orderNumber || '').replace(/^#/, '');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-[#dfcbba] my-auto space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+      <div className="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-[#dfcbba] my-auto space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-gray-100 sticky top-0 bg-white z-10">
           <div>
             <h3 className="font-serif font-bold text-lg text-[#01422e] flex items-center gap-2">
               <RotateCcw className="w-5 h-5 text-agri-gold-dark" />
-              <span>Request Return / Replacement</span>
+              <span>Request Return</span>
             </h3>
-            <p className="text-[11px] text-gray-500">Order #{String(order.orderNumber || '').replace(/^#/, '')}</p>
+            <p className="text-[11px] text-gray-500 font-mono">Order ID: {cleanOrderNumber}</p>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 text-gray-400 hover:text-gray-700 rounded-full cursor-pointer">
             <X className="w-5 h-5" />
@@ -141,15 +227,15 @@ export default function CustomerReturnModal({ isOpen, onClose, order, policy, on
         {createdReturn ? (
           <div className="p-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-3 text-xs">
             <CheckCircle2 className="w-10 h-10 text-emerald-700 mx-auto" />
-            <h4 className="font-serif font-bold text-lg text-emerald-950">Return Request Submitted ({createdReturn.returnNumber})</h4>
-            <p className="text-emerald-800">
-              {createdReturn.noPickupRequired
-                ? 'Eligible for no-pickup resolution! Our team is reviewing your request.'
-                : 'Our team will review your request and schedule reverse pickup / resolution shortly.'}
+            <h4 className="font-serif font-bold text-lg text-emerald-950">Return Requested</h4>
+            <p className="text-emerald-900 leading-relaxed">
+              Your return request has been submitted successfully. Our team will review your request and notify you once a decision has been made.
             </p>
-            <p className="font-bold text-[#01422e]">
-              Calculated Eligible Value: ₹{createdReturn.refund?.calculatedAmount ?? 0} ({String(createdReturn.preferredResolution || '').replace('_', ' ')})
-            </p>
+            <div className="bg-white rounded-xl border border-emerald-200 p-3 text-left space-y-1 max-w-xs mx-auto">
+              <div className="flex justify-between"><span className="text-gray-500">Order ID</span><strong className="font-mono text-[#01422e]">{cleanOrderNumber}</strong></div>
+              <div className="flex justify-between"><span className="text-gray-500">Return ID</span><strong className="font-mono text-[#01422e]">{createdReturn.returnNumber}</strong></div>
+              <div className="flex justify-between"><span className="text-gray-500">Status</span><strong className="text-amber-800">Pending Approval</strong></div>
+            </div>
             <button type="button" onClick={onClose} className="px-6 py-2.5 rounded-xl bg-[#01422e] text-agri-gold font-bold cursor-pointer">
               Done
             </button>
@@ -163,54 +249,75 @@ export default function CustomerReturnModal({ isOpen, onClose, order, policy, on
               </div>
             )}
 
-            {/* Item-Level & Partial Quantity Selection */}
+            {/* Step 1 — Select Products & Return Quantity */}
             <div className="space-y-2">
-              <label className="block font-bold text-gray-800">1. Select Item(s) &amp; Quantity</label>
-              <div className="space-y-2 max-h-44 overflow-y-auto">
+              <label className="block font-bold text-gray-800">1. Select Products &amp; Return Quantity *</label>
+              <div className="space-y-2 max-h-48 overflow-y-auto pr-0.5">
                 {(order.items || []).map((it, idx) => {
                   const maxQty = Math.max(1, Number(it.quantity || 1));
                   const checked = Boolean(selectedItems[idx]);
                   return (
-                    <div key={idx} className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${checked ? 'border-[#01422e] bg-[#f5efe6]/60' : 'border-gray-200 bg-gray-50'}`}>
+                    <div key={idx} className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition ${checked ? 'border-[#01422e] bg-[#f5efe6]/70' : 'border-gray-200 bg-gray-50'}`}>
                       <label className="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
-                        <input type="checkbox" checked={checked} onChange={() => toggleItem(idx, maxQty)} className="w-4 h-4 accent-[#01422e]" />
-                        <img src={it.image || '/logo.png'} alt={it.name} className="w-10 h-10 rounded-lg object-cover border border-gray-200" />
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleItem(idx, maxQty)}
+                          className="w-4 h-4 accent-[#01422e] shrink-0"
+                        />
+                        <img src={it.image || '/logo.png'} alt={it.name} className="w-10 h-10 rounded-lg object-cover border border-gray-200 shrink-0" />
                         <div className="min-w-0">
                           <div className="font-bold text-gray-900 truncate">{it.name}</div>
-                          <div className="text-[11px] text-gray-500">₹{it.price} × {maxQty} {it.unit || ''}</div>
+                          <div className="text-[11px] text-gray-500">
+                            Ordered: <strong>{maxQty}</strong>{it.unit ? ` • ${it.unit}` : ''} • ₹{it.price}
+                          </div>
                         </div>
                       </label>
-                      {checked && maxQty > 1 && (
-                        <select
-                          value={selectedItems[idx]}
-                          onChange={(e) => setSelectedItems((p) => ({ ...p, [idx]: Number(e.target.value) }))}
-                          className="px-2 py-1 rounded-lg border border-gray-300 bg-white font-bold"
-                        >
-                          {Array.from({ length: maxQty }, (_, q) => q + 1).map((q) => (
-                            <option key={q} value={q}>Qty: {q}</option>
-                          ))}
-                        </select>
+                      {checked && (
+                        <div className="shrink-0">
+                          <select
+                            value={selectedItems[idx]}
+                            onChange={(e) => setSelectedItems((p) => ({ ...p, [idx]: Number(e.target.value) }))}
+                            aria-label={`Return quantity for ${it.name}`}
+                            className="px-2 py-1 rounded-lg border border-gray-300 bg-white font-bold text-[#01422e]"
+                          >
+                            {Array.from({ length: maxQty }, (_, q) => q + 1).map((q) => (
+                              <option key={q} value={q}>Qty: {q}</option>
+                            ))}
+                          </select>
+                        </div>
                       )}
                     </div>
                   );
                 })}
               </div>
+              <p className="text-[10.5px] text-gray-500">Only selected products enter the return process. Other items remain delivered.</p>
             </div>
 
+            {/* Step 2 — Reason & Resolution */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold text-gray-800 mb-1">2. Reason *</label>
-                <select value={reasonCategory} onChange={(e) => setReasonCategory(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white">
-                  {REASONS.map((r) => (
-                    <option key={r.value} value={r.value}>{r.label}</option>
+                <label className="block font-bold text-gray-800 mb-1">2. Reason for Return *</label>
+                <select
+                  value={reasonLabel}
+                  onChange={(e) => setReasonLabel(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
+                >
+                  {reasonOptions.map((r, i) => (
+                    <option key={`${r.label}-${i}`} value={r.label}>{r.label}</option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block font-bold text-gray-800 mb-1">3. Preferred Resolution *</label>
-                <select value={preferredResolution} onChange={(e) => setPreferredResolution(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white">
+                <label className="block font-bold text-gray-800 mb-1">Preferred Resolution</label>
+                <select
+                  value={preferredResolution}
+                  onChange={(e) => setPreferredResolution(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
+                >
                   <option value="refund">Refund ({order.paymentMethod === 'Online' ? 'Original Payment Mode' : 'Verified Payout'})</option>
-                  {allowReplacement && <option value="replacement">Free Replacement Parcel</option>}
+                  {allowReplacement && <option value="replacement">Free Replacement</option>}
                   {allowWallet && <option value="wallet_credit">Agrivedam Wallet Credit (Optional)</option>}
                 </select>
               </div>
@@ -226,44 +333,98 @@ export default function CustomerReturnModal({ isOpen, onClose, order, policy, on
                   </select>
                 </div>
                 <div>
-                  <label className="block font-bold text-gray-700 mb-1">UPI ID / Bank A/C Ref (stored masked)</label>
+                  <label className="block font-bold text-gray-700 mb-1">UPI ID / Bank Ref (masked)</label>
                   <input type="text" value={payoutDetails} onChange={(e) => setPayoutDetails(e.target.value)} placeholder="e.g. name@upi" className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white" />
                 </div>
               </div>
             )}
 
-            <div>
-              <label className="block font-bold text-gray-800 mb-1">Details / Description</label>
-              <textarea rows={2} value={reasonNotes} onChange={(e) => setReasonNotes(e.target.value)} placeholder="Describe the issue clearly (seal broken, wrong pack size, batch issue, etc.)..." className="w-full p-3 rounded-xl border border-gray-300" />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#f5efe6] border border-[#dfcbba] font-bold text-[#01422e] cursor-pointer">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>{uploading ? 'Uploading...' : 'Upload Photo / Video Evidence'}</span>
-                  <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={handleUploadEvidence} disabled={uploading} className="hidden" />
+            {/* Step 3 — Mandatory Photographs */}
+            <div className="p-3.5 rounded-2xl bg-[#fcfbf9] border border-[#dfcbba] space-y-2.5">
+              <div className="space-y-0.5">
+                <label className="block font-bold text-gray-800">
+                  3. Product Images * <span className="font-normal text-gray-500">({evidence.length}/{maxImages} uploaded, min {minImages})</span>
                 </label>
+                <p className="text-[11px] text-[#01422e] leading-snug bg-[#EEDCCD]/50 border border-[#dfcbba] rounded-lg px-2.5 py-1.5">
+                  Please upload clear photographs showing the product, packaging and the issue you are facing. Include the batch number wherever possible.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2.5 items-center">
                 {evidence.map((ev, i) => (
-                  <div key={i} className="w-10 h-10 rounded-lg overflow-hidden border border-gray-300">
-                    {ev.type === 'video' ? <video src={ev.url} className="w-full h-full object-cover" /> : <img src={ev.url} alt="Evidence" className="w-full h-full object-cover" />}
+                  <div key={i} className="relative group w-20 h-20 rounded-xl overflow-hidden border border-[#dfcbba] bg-white">
+                    <img src={ev.url} alt={`Return proof ${i + 1}`} className="w-full h-full object-cover" />
+                    <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/65 px-1 py-0.5">
+                      <label className="text-[9px] text-white font-bold inline-flex items-center gap-0.5 cursor-pointer" title="Replace photo">
+                        <RefreshCw className="w-2.5 h-2.5" />
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/jpg,image/png,image/webp"
+                          onChange={(e) => handleReplaceFile(e, i)}
+                          className="hidden"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveImage(i)}
+                        className="text-red-300 hover:text-red-100 cursor-pointer"
+                        title="Remove photo"
+                      >
+                        <Trash2 className="w-2.5 h-2.5" />
+                      </button>
+                    </div>
                   </div>
                 ))}
+
+                {evidence.length < maxImages && (
+                  <label className="w-20 h-20 rounded-xl border-2 border-dashed border-[#01422e]/35 hover:border-[#01422e] bg-white flex flex-col items-center justify-center gap-1 text-[#01422e] cursor-pointer transition">
+                    <Upload className="w-4 h-4" />
+                    <span className="text-[9.5px] font-bold text-center leading-tight">
+                      {uploading ? 'Uploading...' : 'Add Photo'}
+                    </span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/jpg,image/png,image/webp"
+                      onChange={handleAddFiles}
+                      disabled={uploading}
+                      className="hidden"
+                    />
+                  </label>
+                )}
               </div>
-              <p className="w-full text-[10.5px] text-amber-800 font-medium">
-                <strong>Note:</strong> Photo: JPG / PNG / WebP (max 5 MB) • Video: MP4 / WebM (720p/1080p, max 60 MB).
+              <p className="text-[10px] text-gray-500">
+                JPG, JPEG, PNG, or WebP • Max {maxSizeMB} MB per image • Supports mobile camera &amp; gallery.
               </p>
+            </div>
+
+            {/* Additional Comments */}
+            <div>
+              <label className="block font-bold text-gray-800 mb-1">4. Additional Comments <span className="font-normal text-gray-400">(Optional)</span></label>
+              <textarea
+                rows={2}
+                value={reasonNotes}
+                onChange={(e) => setReasonNotes(e.target.value)}
+                placeholder="Share any extra details or batch number..."
+                className="w-full p-3 rounded-xl border border-gray-300"
+              />
             </div>
 
             <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-amber-700 flex-shrink-0" />
-              <span>{policy?.policySummaryForCustomers || 'For food safety, opened food packages are not resold and defect complaints are preserved for review.'}</span>
+              <span>{policy?.policySummaryForCustomers || 'For food safety, opened food packages are quarantined and never resold.'}</span>
             </div>
 
             <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
-              <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-gray-300 font-bold cursor-pointer">Cancel</button>
-              <button type="submit" disabled={submitting || uploading} className="px-5 py-2.5 rounded-xl bg-[#01422e] text-agri-gold font-bold cursor-pointer disabled:opacity-50">
-                {submitting ? 'Submitting...' : 'Submit Request'}
+              <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-gray-300 font-bold cursor-pointer">
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || uploading}
+                className="px-5 py-2.5 rounded-xl bg-[#01422e] text-agri-gold font-bold cursor-pointer disabled:opacity-50"
+              >
+                {submitting ? 'Submitting...' : 'Submit Return Request'}
               </button>
             </div>
           </form>

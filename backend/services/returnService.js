@@ -26,6 +26,24 @@ const VALID_REASON_CATEGORIES = new Set([
 
 const DEFAULT_POLICY = {
   key: 'default',
+  returnsEnabled: true,
+  minEvidenceImages: 1,
+  maxEvidenceImages: 5,
+  maxImageSizeMB: 5,
+  adminApprovalRequired: true,
+  rejectionReasonRequired: true,
+  autoSellableRestocking: 'after_inspection',
+  customerNotificationsEnabled: true,
+  productWiseEligibilityEnabled: true,
+  customReturnReasons: [
+    'Received damaged product',
+    'Received incorrect product',
+    'Leakage or broken packaging',
+    'Expired product',
+    'Quality-related issue',
+    'Missing quantity',
+    'Other',
+  ],
   foodReportingWindowHours: 48,
   nonFoodReportingWindowDays: 7,
   nonReturnableCategories: [],
@@ -124,6 +142,24 @@ const ReturnService = {
     const merged = {
       ...current,
       key: 'default',
+      returnsEnabled: updates.returnsEnabled !== undefined ? Boolean(updates.returnsEnabled) : current.returnsEnabled !== false,
+      minEvidenceImages: Math.min(5, Math.max(0, Number(updates.minEvidenceImages ?? current.minEvidenceImages ?? 1))),
+      maxEvidenceImages: Math.min(10, Math.max(1, Number(updates.maxEvidenceImages ?? current.maxEvidenceImages ?? 5))),
+      maxImageSizeMB: Math.min(20, Math.max(1, Number(updates.maxImageSizeMB ?? current.maxImageSizeMB ?? 5))),
+      adminApprovalRequired: updates.adminApprovalRequired !== undefined ? Boolean(updates.adminApprovalRequired) : current.adminApprovalRequired !== false,
+      rejectionReasonRequired: updates.rejectionReasonRequired !== undefined ? Boolean(updates.rejectionReasonRequired) : current.rejectionReasonRequired !== false,
+      autoSellableRestocking: ['after_inspection', 'on_approval'].includes(updates.autoSellableRestocking)
+        ? updates.autoSellableRestocking
+        : (current.autoSellableRestocking || 'after_inspection'),
+      customerNotificationsEnabled: updates.customerNotificationsEnabled !== undefined
+        ? Boolean(updates.customerNotificationsEnabled)
+        : current.customerNotificationsEnabled !== false,
+      productWiseEligibilityEnabled: updates.productWiseEligibilityEnabled !== undefined
+        ? Boolean(updates.productWiseEligibilityEnabled)
+        : current.productWiseEligibilityEnabled !== false,
+      customReturnReasons: Array.isArray(updates.customReturnReasons)
+        ? updates.customReturnReasons.map((r) => String(r).trim()).filter(Boolean)
+        : (current.customReturnReasons || DEFAULT_POLICY.customReturnReasons),
       foodReportingWindowHours: Math.max(1, Number(updates.foodReportingWindowHours ?? current.foodReportingWindowHours) || 48),
       nonFoodReportingWindowDays: Math.max(1, Number(updates.nonFoodReportingWindowDays ?? current.nonFoodReportingWindowDays) || 7),
       nonReturnableCategories: Array.isArray(updates.nonReturnableCategories)
@@ -298,9 +334,109 @@ const ReturnService = {
     ) || null;
   },
 
-  async generateReturnNumber() {
+  async adjustProductVariantInventory({ productId, sku = '', variant = '', deltaStock = 0, deltaPendingReturn = 0, deltaNonSellable = 0 }) {
+    if (!productId) return false;
+    const matchVariant = (variants = []) => {
+      if (!Array.isArray(variants) || variants.length === 0) return -1;
+      const cleanSku = String(sku || '').trim().toLowerCase();
+      const cleanVar = String(variant || '').trim().toLowerCase();
+      if (cleanSku) {
+        const bySku = variants.findIndex((v) => String(v?.sku || '').trim().toLowerCase() === cleanSku);
+        if (bySku !== -1) return bySku;
+      }
+      if (cleanVar) {
+        const byLabel = variants.findIndex((v) => {
+          const lbl = String(v?.label || `${v?.weight || ''} ${v?.unit || ''}`.trim()).trim().toLowerCase();
+          return lbl === cleanVar || lbl.includes(cleanVar) || cleanVar.includes(lbl);
+        });
+        if (byLabel !== -1) return byLabel;
+      }
+      return -1;
+    };
+
+    let updated = false;
+    if (getIsConnected() && mongoose.isValidObjectId(productId)) {
+      try {
+        const p = await ProductModel.findById(productId);
+        if (p) {
+          if (deltaStock) {
+            p.stock = Math.max(0, Number(p.stock || 0) + Number(deltaStock));
+            p.inStock = p.stock > 0;
+            p.stockStatus = p.stock > 0 ? 'In Stock' : 'Out of Stock';
+          }
+          if (deltaPendingReturn) {
+            p.pendingReturnStock = Math.max(0, Number(p.pendingReturnStock || 0) + Number(deltaPendingReturn));
+          }
+          if (deltaNonSellable) {
+            p.nonSellableStock = Math.max(0, Number(p.nonSellableStock || 0) + Number(deltaNonSellable));
+          }
+          const vIdx = matchVariant(p.variants);
+          if (vIdx !== -1) {
+            if (deltaStock) {
+              p.variants[vIdx].stock = Math.max(0, Number(p.variants[vIdx].stock || 0) + Number(deltaStock));
+            }
+            if (deltaPendingReturn) {
+              p.variants[vIdx].pendingReturnStock = Math.max(0, Number(p.variants[vIdx].pendingReturnStock || 0) + Number(deltaPendingReturn));
+            }
+            if (deltaNonSellable) {
+              p.variants[vIdx].nonSellableStock = Math.max(0, Number(p.variants[vIdx].nonSellableStock || 0) + Number(deltaNonSellable));
+            }
+          }
+          await p.save();
+          updated = true;
+        }
+      } catch (e) {
+        console.warn('adjustProductVariantInventory Mongo warning:', e.message);
+      }
+    }
+
+    const localDB = Storage._getLocalDB();
+    const pIdx = (localDB.products || []).findIndex((p) => String(p._id || p.id) === String(productId));
+    if (pIdx !== -1) {
+      const lp = localDB.products[pIdx];
+      if (deltaStock) {
+        lp.stock = Math.max(0, Number(lp.stock || 0) + Number(deltaStock));
+        lp.inStock = lp.stock > 0;
+        lp.stockStatus = lp.stock > 0 ? 'In Stock' : 'Out of Stock';
+      }
+      if (deltaPendingReturn) {
+        lp.pendingReturnStock = Math.max(0, Number(lp.pendingReturnStock || 0) + Number(deltaPendingReturn));
+      }
+      if (deltaNonSellable) {
+        lp.nonSellableStock = Math.max(0, Number(lp.nonSellableStock || 0) + Number(deltaNonSellable));
+      }
+      const vIdx = matchVariant(lp.variants);
+      if (vIdx !== -1) {
+        if (deltaStock) {
+          lp.variants[vIdx].stock = Math.max(0, Number(lp.variants[vIdx].stock || 0) + Number(deltaStock));
+        }
+        if (deltaPendingReturn) {
+          lp.variants[vIdx].pendingReturnStock = Math.max(0, Number(lp.variants[vIdx].pendingReturnStock || 0) + Number(deltaPendingReturn));
+        }
+        if (deltaNonSellable) {
+          lp.variants[vIdx].nonSellableStock = Math.max(0, Number(lp.variants[vIdx].nonSellableStock || 0) + Number(deltaNonSellable));
+        }
+      }
+      Storage._saveLocalDB();
+      updated = true;
+    }
+    return updated;
+  },
+
+  async generateReturnNumber(orderNumber = '') {
     const existing = await this.getAllReturnDocs();
     const numSet = new Set(existing.map((r) => r.returnNumber));
+    const cleanOrder = String(orderNumber || '').replace(/[^A-Za-z0-9]/g, '');
+    if (cleanOrder) {
+      const tail = cleanOrder.replace(/^AGRI?/i, '').slice(-8) || cleanOrder.slice(-6);
+      let seq = 1;
+      let candidate = `RET${tail}-${String(seq).padStart(2, '0')}`;
+      while (numSet.has(candidate)) {
+        seq++;
+        candidate = `RET${tail}-${String(seq).padStart(2, '0')}`;
+      }
+      return candidate;
+    }
     let seq = existing.length + 1;
     let candidate = `RET-${String(seq).padStart(4, '0')}`;
     while (numSet.has(candidate)) {
@@ -498,6 +634,12 @@ const ReturnService = {
       ? payload.caseType
       : 'customer_return';
 
+    if (!isAdminInitiated && caseType === 'customer_return' && policy.returnsEnabled === false) {
+      const err = new Error('Return requests are currently disabled. Please contact customer support.');
+      err.statusCode = 403;
+      throw err;
+    }
+
     const orderRef = payload.orderId || payload.orderNumber;
     if (!orderRef) {
       const err = new Error('Order ID or Order Number is required.');
@@ -653,7 +795,7 @@ const ReturnService = {
     const evidenceList = Array.isArray(payload.evidence)
       ? payload.evidence
           .filter((e) => e && (e.url || typeof e === 'string'))
-          .slice(0, 6)
+          .slice(0, Math.min(10, Math.max(1, Number(policy.maxEvidenceImages) || 5)))
           .map((e) =>
             typeof e === 'string'
               ? { type: /\.(mp4|webm|mov)$/i.test(e) ? 'video' : 'image', url: e, uploadedAt: new Date().toISOString(), uploadedBy: actor?.name || 'Customer' }
@@ -661,8 +803,25 @@ const ReturnService = {
           )
       : [];
 
-    const returnNumber = await this.generateReturnNumber();
+    // Mandatory photograph validation on backend for customer return requests
+    if (!isAdminInitiated && caseType === 'customer_return') {
+      const minPhotos = Math.max(0, Number(policy.minEvidenceImages ?? 1));
+      const maxPhotos = Math.max(1, Number(policy.maxEvidenceImages ?? 5));
+      const imageCount = evidenceList.filter((e) => e.type === 'image').length;
+      if (minPhotos > 0 && imageCount < minPhotos) {
+        const err = new Error(`Please upload at least ${minPhotos} clear photograph${minPhotos > 1 ? 's' : ''} showing the product, packaging, and issue.`);
+        err.statusCode = 400;
+        throw err;
+      }
+      if (imageCount > maxPhotos) {
+        const err = new Error(`You can upload a maximum of ${maxPhotos} photographs per return request.`);
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+
     const cleanOrderNum = String(order.orderNumber || '').replace(/^#/, '');
+    const returnNumber = await this.generateReturnNumber(cleanOrderNum);
 
     let refundMethod = 'none';
     if (preferredResolution === 'replacement') {
@@ -1316,18 +1475,76 @@ const ReturnService = {
           decidedByRole: actor.role || 'manager',
           decidedAt: new Date().toISOString(),
         };
+
+        // Per-item decision support + idempotent Pending Returns / optional immediate restock
+        const itemDecisions = Array.isArray(payload.itemDecisions) ? payload.itemDecisions : [];
+        const approveAndRestock = Boolean(payload.approveAndRestock);
+        for (let idx = 0; idx < (doc.items || []).length; idx++) {
+          const item = doc.items[idx];
+          const dec = itemDecisions.find(
+            (d) =>
+              (d.productId && String(d.productId) === String(item.productId)) ||
+              (d.index !== undefined && Number(d.index) === idx)
+          );
+          if (dec && dec.action === 'reject') {
+            item.itemStatus = 'rejected';
+            item.rejectionReason = String(dec.rejectionReason || reason || 'Not eligible for return');
+            item.approvedQuantity = 0;
+            continue;
+          }
+          const approvedQty = Math.min(
+            Math.max(1, Number(item.returnQuantity || 1)),
+            Math.max(1, Number(dec?.approvedQuantity ?? item.returnQuantity ?? 1))
+          );
+          item.approvedQuantity = approvedQty;
+          item.itemStatus = 'approved';
+
+          if (approveAndRestock && !item.inventoryAdjusted && item.productId) {
+            const restockedOk = await this.adjustProductVariantInventory({
+              productId: item.productId,
+              sku: item.sku,
+              variant: item.variant,
+              deltaStock: approvedQty,
+              deltaPendingReturn: item.pendingReturnRecorded ? -approvedQty : 0,
+            });
+            if (restockedOk) {
+              item.inventoryAdjusted = true;
+              item.pendingReturnRecorded = false;
+              item.restockedQuantity = approvedQty;
+              item.disposition = 'approved_restock';
+              item.itemStatus = 'restocked';
+              item.inventoryAdjustmentRef = `INV-APPROVE-RESTOCK-${doc.returnNumber}-${item.sku || item.productId}`;
+            }
+          } else if (!item.pendingReturnRecorded && !item.inventoryAdjusted && item.productId) {
+            const pendingOk = await this.adjustProductVariantInventory({
+              productId: item.productId,
+              sku: item.sku,
+              variant: item.variant,
+              deltaPendingReturn: approvedQty,
+            });
+            if (pendingOk) {
+              item.pendingReturnRecorded = true;
+            }
+          }
+        }
+
         eventTitle = 'Return Request Approved';
         custMsg = doc.noPickupRequired
           ? `Your return ${doc.returnNumber} has been approved without requiring reverse pickup.`
-          : `Your return ${doc.returnNumber} has been approved. Reverse pickup will be scheduled shortly.`;
+          : `Hi ${doc.customerName || 'Customer'}, your return request ${doc.returnNumber} for Order ${doc.orderNumber} has been approved. We will share the next steps for your return shortly.`;
       }
     } else if (action === 'reject') {
       doc.status = 'rejected';
       doc.refund.status = 'waived';
+      for (const item of (doc.items || [])) {
+        item.itemStatus = 'rejected';
+        item.rejectionReason = reason;
+        item.approvedQuantity = 0;
+      }
       doc.decision = { status: 'rejected', reason, decidedBy: actor.name || 'Manager', decidedByRole: actor.role || 'manager', decidedAt: new Date().toISOString() };
       doc.closedAt = new Date().toISOString();
       eventTitle = 'Return Request Rejected';
-      custMsg = `Your return ${doc.returnNumber} was not approved. Reason: ${reason}`;
+      custMsg = `We're sorry, but your return request ${doc.returnNumber} for Order #${doc.orderNumber} could not be approved. Reason: ${reason}`;
     } else if (action === 'request_evidence') {
       doc.status = 'evidence_requested';
       doc.decision = { status: 'evidence_requested', reason, decidedBy: actor.name || 'Manager', decidedByRole: actor.role || 'manager', decidedAt: new Date().toISOString() };
@@ -1551,42 +1768,49 @@ const ReturnService = {
       inspectedAt: new Date().toISOString(),
     };
 
-    // Update batch/item disposition cleanly + anti-duplicate batch restock guard
+    // Update batch/item disposition cleanly + anti-duplicate variant-aware restock / non-sellable stock guard
     const restockedRefs = [];
     for (const item of doc.items) {
+      if (item.itemStatus === 'rejected') continue;
       if (payload.batchNumber && !item.batchNumber) item.batchNumber = String(payload.batchNumber).trim();
       item.disposition = requestedDisposition;
 
-      if (requestedDisposition === 'approved_restock' && !item.inventoryAdjusted && item.productId) {
-        const adjRef = `INV-RESTOCK-${doc.returnNumber}-${item.sku || item.productId}`;
-        const qty = Math.max(1, Number(item.returnQuantity || 1));
-
-        let restocked = false;
-        if (getIsConnected() && mongoose.isValidObjectId(item.productId)) {
-          try {
-            const p = await ProductModel.findById(item.productId);
-            if (p) {
-              p.stock = Number(p.stock || 0) + qty;
-              p.inStock = p.stock > 0;
-              p.stockStatus = p.stock > 0 ? 'In Stock' : 'Out of Stock';
-              await p.save();
-              restocked = true;
-            }
-          } catch (e) {}
-        }
-        const localDB = Storage._getLocalDB();
-        const pIdx = (localDB.products || []).findIndex((p) => String(p._id || p.id) === String(item.productId));
-        if (pIdx !== -1) {
-          localDB.products[pIdx].stock = Number(localDB.products[pIdx].stock || 0) + qty;
-          localDB.products[pIdx].inStock = localDB.products[pIdx].stock > 0;
-          localDB.products[pIdx].stockStatus = localDB.products[pIdx].stock > 0 ? 'In Stock' : 'Out of Stock';
-          Storage._saveLocalDB();
-          restocked = true;
-        }
-        if (restocked) {
-          item.inventoryAdjusted = true;
-          item.inventoryAdjustmentRef = adjRef;
-          restockedRefs.push(`${item.name} (+${qty}, batch: ${item.batchNumber || 'N/A'})`);
+      const qty = Math.max(1, Number(item.approvedQuantity || item.returnQuantity || 1));
+      if (!item.inventoryAdjusted && item.productId) {
+        if (requestedDisposition === 'approved_restock') {
+          const adjRef = `INV-RESTOCK-${doc.returnNumber}-${item.sku || item.productId}`;
+          const restocked = await this.adjustProductVariantInventory({
+            productId: item.productId,
+            sku: item.sku,
+            variant: item.variant,
+            deltaStock: qty,
+            deltaPendingReturn: item.pendingReturnRecorded ? -qty : 0,
+          });
+          if (restocked) {
+            item.inventoryAdjusted = true;
+            item.pendingReturnRecorded = false;
+            item.restockedQuantity = qty;
+            item.itemStatus = 'restocked';
+            item.inventoryAdjustmentRef = adjRef;
+            restockedRefs.push(`${item.name} (+${qty} sellable, batch: ${item.batchNumber || 'N/A'})`);
+          }
+        } else if (['damaged', 'expired', 'disposal', 'quarantined'].includes(requestedDisposition)) {
+          const adjRef = `INV-NONSELL-${doc.returnNumber}-${item.sku || item.productId}`;
+          const moved = await this.adjustProductVariantInventory({
+            productId: item.productId,
+            sku: item.sku,
+            variant: item.variant,
+            deltaPendingReturn: item.pendingReturnRecorded ? -qty : 0,
+            deltaNonSellable: qty,
+          });
+          if (moved) {
+            item.inventoryAdjusted = true;
+            item.pendingReturnRecorded = false;
+            item.nonSellableQuantity = qty;
+            item.itemStatus = 'non_sellable';
+            item.inventoryAdjustmentRef = adjRef;
+            restockedRefs.push(`${item.name} (+${qty} non-sellable: ${requestedDisposition})`);
+          }
         }
       }
     }

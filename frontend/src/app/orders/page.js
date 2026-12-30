@@ -525,7 +525,7 @@ function OrdersPageContent() {
                               className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
                             >
                               <RotateCcw className="w-3.5 h-3.5" />
-                              <span>Return / Replace Item</span>
+                              <span>{linkedRet ? 'Return Requested — View Status' : 'Request Return'}</span>
                             </button>
                           )}
 

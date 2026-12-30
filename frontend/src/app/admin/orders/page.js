@@ -6,6 +6,7 @@ import AdminHeader from '../../../components/AdminHeader';
 import FeedbackBanner from '../../../components/FeedbackBanner';
 import InvoiceModal from '../../../components/InvoiceModal';
 import ConfirmModal from '../../../components/ConfirmModal';
+import OrdersReturnRequestsTab from '../../../components/admin/OrdersReturnRequestsTab';
 import { api } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
 import * as XLSX from 'xlsx';
@@ -28,13 +29,20 @@ import {
   FileText,
   Trash2,
   Filter,
-  RefreshCw
+  RefreshCw,
+  MessageCircle,
+  Send,
+  CreditCard,
+  Package,
+  User as UserIcon
 } from 'lucide-react';
 
 const TRACKING_STATUS_OPTIONS = [
+  'New Order',
   'Order Placed',
   'Order Received',
   'Confirmed',
+  'Processing',
   'Packed',
   'Shipped',
   'In Transit',
@@ -42,8 +50,29 @@ const TRACKING_STATUS_OPTIONS = [
   'Delivered',
   'Failed Delivery',
   'RTO',
-  'Cancelled'
+  'Cancelled',
+  'Refunded'
 ];
+
+function getWhatsAppBadge(wa) {
+  const status = String(wa?.status || 'Not Sent');
+  switch (status) {
+    case 'Delivered':
+      return { label: 'Delivered', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200', dot: 'bg-emerald-500' };
+    case 'Read':
+      return { label: 'Read', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300', dot: 'bg-emerald-600' };
+    case 'Sent':
+      return { label: 'Sent', cls: 'bg-teal-50 text-teal-800 border-teal-200', dot: 'bg-teal-500' };
+    case 'Pending':
+      return { label: 'Pending', cls: 'bg-amber-50 text-amber-800 border-amber-200', dot: 'bg-amber-500' };
+    case 'Failed':
+      return { label: 'Failed', cls: 'bg-rose-50 text-rose-800 border-rose-200', dot: 'bg-rose-500' };
+    case 'Skipped':
+      return { label: 'Skipped', cls: 'bg-stone-100 text-stone-600 border-stone-200', dot: 'bg-stone-400' };
+    default:
+      return { label: 'Not Sent', cls: 'bg-gray-50 text-gray-500 border-gray-200', dot: 'bg-gray-300' };
+  }
+}
 
 const COURIER_PARTNERS = [
   'Agrivedam Express',
@@ -78,6 +107,8 @@ function OrdersAdminContent() {
   const [orderIdLookup, setOrderIdLookup] = useState('');
   const [awbLookup, setAwbLookup] = useState('');
   const [statusFilter, setStatusFilter] = useState(initialStatus);
+  const [activeTab, setActiveTab] = useState(searchParams.get('tab') === 'returns' ? 'returns' : 'orders');
+  const [pendingReturnsCount, setPendingReturnsCount] = useState(0);
   const [range, setRange] = useState('all'); // 'all' | 'daily' | 'monthly' | 'yearly' | 'custom'
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -124,6 +155,32 @@ function OrdersAdminContent() {
   const [invoiceOrder, setInvoiceOrder] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [resendingWa, setResendingWa] = useState(false);
+
+  const handleResendWhatsApp = async (order) => {
+    if (!order) return;
+    const id = order._id || order.orderNumber;
+    setResendingWa(true);
+    setFeedback({ text: '', type: '' });
+    try {
+      const res = await api.resendOrderWhatsApp(id);
+      if (res?.order) {
+        setSelectedOrder(res.order);
+        setOrders((prev) => prev.map((o) => (
+          (o._id === res.order._id || o.orderNumber === res.order.orderNumber) ? res.order : o
+        )));
+      }
+      if (res?.success) {
+        setFeedback({ text: res.message || 'WhatsApp notification resent!', type: 'success' });
+      } else {
+        setFeedback({ text: res?.message || 'WhatsApp resend failed.', type: 'error' });
+      }
+    } catch (err) {
+      setFeedback({ text: err.message || 'Error resending WhatsApp notification.', type: 'error' });
+    } finally {
+      setResendingWa(false);
+    }
+  };
 
   const handleDeleteOrder = async () => {
     if (!deleteTarget) return;
@@ -168,7 +225,12 @@ function OrdersAdminContent() {
       if (res.success) {
         setOrders((res.orders || []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
         if (preselectNumber) {
-          const matched = (res.orders || []).find(o => o.orderNumber === preselectNumber);
+          const targetClean = String(preselectNumber).replace(/^#/, '').trim().toLowerCase();
+          const matched = (res.orders || []).find(
+            (o) =>
+              String(o.orderNumber || '').replace(/^#/, '').trim().toLowerCase() === targetClean ||
+              String(o._id || '').toLowerCase() === targetClean
+          );
           if (matched) {
             openTrackingModal(matched);
           }
@@ -183,6 +245,13 @@ function OrdersAdminContent() {
 
   useEffect(() => {
     loadOrders();
+    api.getAdminReturnsDashboard({ caseType: 'customer_return' })
+      .then((res) => {
+        const list = Array.isArray(res?.returns) ? res.returns.filter((r) => !r.caseType || r.caseType === 'customer_return') : [];
+        const pending = list.filter((r) => ['requested', 'under_review', 'evidence_requested', 'escalated', 'reopened'].includes(String(r.status || '').toLowerCase())).length;
+        setPendingReturnsCount(pending);
+      })
+      .catch(() => {});
   }, [preselectNumber]);
 
   const openTrackingModal = (order) => {
@@ -571,6 +640,46 @@ function OrdersAdminContent() {
           onClose={() => setFeedback({ text: '', type: '' })}
         />
 
+        {/* Orders & Tracking Module Tabs: All Orders vs Return Requests */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#dfcbba] pb-3 print:hidden">
+          <button
+            type="button"
+            onClick={() => setActiveTab('orders')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+              activeTab === 'orders'
+                ? 'bg-[#01422e] text-[#EEDCCD] shadow-xs'
+                : 'bg-white text-[#01422e] border border-[#dfcbba] hover:bg-[#f5efe6]'
+            }`}
+          >
+            All Orders ({orders.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('returns')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-2 ${
+              activeTab === 'returns'
+                ? 'bg-[#01422e] text-[#EEDCCD] shadow-xs'
+                : 'bg-white text-[#01422e] border border-[#dfcbba] hover:bg-[#f5efe6]'
+            }`}
+          >
+            <span>Return Requests</span>
+            {pendingReturnsCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-[#F5B91E] text-[#01422E] text-[10px] font-black">
+                {pendingReturnsCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {activeTab === 'returns' ? (
+          <OrdersReturnRequestsTab
+            canEditOrders={canEditOrders}
+            onPendingCountChange={setPendingReturnsCount}
+            onFeedback={setFeedback}
+          />
+        ) : (
+        <>
+
         {/* Module 05 Dual Lookup Bar: Order ID Lookup & AWB / Shipment ID Lookup */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 print:hidden">
           <div className="bg-white p-3.5 rounded-2xl border border-[#dfcbba] shadow-2xs flex items-center gap-2">
@@ -793,17 +902,18 @@ function OrdersAdminContent() {
                   <th className="py-3 px-4 font-bold">Consignment Items</th>
                   <th className="py-3 px-4 font-bold">Amount & Pay Mode</th>
                   <th className="py-3 px-4 font-bold">Live Status</th>
+                  <th className="py-3 px-4 font-bold">WhatsApp</th>
                   <th className="py-3 px-4 font-bold text-right">Manual Tracking Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {loading ? (
                   <tr>
-                    <td colSpan="8" className="py-12 text-center text-gray-500">Loading orders...</td>
+                    <td colSpan="9" className="py-12 text-center text-gray-500">Loading orders...</td>
                   </tr>
                 ) : filteredOrders.length === 0 ? (
                   <tr>
-                    <td colSpan="8" className="py-12 text-center text-gray-500">No orders found.</td>
+                    <td colSpan="9" className="py-12 text-center text-gray-500">No orders found.</td>
                   </tr>
                 ) : (
                   filteredOrders.map((ord, index) => {
@@ -821,9 +931,14 @@ function OrdersAdminContent() {
                           {index + 1}
                         </td>
                         <td className="py-3 px-4">
-                          <span className="font-mono font-bold text-agri-green text-sm block">
+                          <button
+                            type="button"
+                            onClick={() => openTrackingModal(ord)}
+                            className="font-mono font-bold text-agri-green hover:underline text-sm block text-left cursor-pointer"
+                            title="Open full order details & WhatsApp status"
+                          >
                             {cleanOrderNumber}
-                          </span>
+                          </button>
                           <span className="text-[10px] text-gray-400 font-mono">
                             Trk: {ord.trackingNumber || 'Pending'}
                           </span>
@@ -947,6 +1062,29 @@ function OrdersAdminContent() {
                           )}
                         </td>
 
+                        {/* WhatsApp Notification Status Column */}
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          {(() => {
+                            const waBadge = getWhatsAppBadge(ord.whatsappNotification);
+                            return (
+                              <div className="space-y-0.5">
+                                <span
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border ${waBadge.cls}`}
+                                  title={ord.whatsappNotification?.failureReason || ''}
+                                >
+                                  <span className={`w-1.5 h-1.5 rounded-full ${waBadge.dot}`} />
+                                  {waBadge.label}
+                                </span>
+                                {ord.whatsappNotification?.sentAt && (
+                                  <p className="text-[9.5px] text-gray-400">
+                                    {new Date(ord.whatsappNotification.sentAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })()}
+                        </td>
+
                         {/* Action Icons: View Invoice, Update Status (ONLY TRUCK ICON), Delete Order */}
                         <td className="py-3 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
@@ -1018,6 +1156,131 @@ function OrdersAdminContent() {
               </div>
 
               <div className="p-5 sm:p-6 space-y-5 text-xs">
+                {/* Complete Order Summary: A. Customer, B. Order Items, C. Payment, E. WhatsApp */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {/* A. Customer Details */}
+                  <div className="p-3.5 rounded-2xl bg-[#fcfbf9] border border-[#dfcbba] space-y-1.5">
+                    <h4 className="font-bold text-[#01422e] text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+                      <UserIcon className="w-3.5 h-3.5" /> A. Customer Details
+                    </h4>
+                    <p className="font-bold text-gray-900">{selectedOrder.customerDetails?.name || 'Customer'}</p>
+                    <p className="text-gray-700 flex items-center gap-1.5"><Phone className="w-3 h-3 text-gray-400" /> {selectedOrder.customerDetails?.phone || '—'}</p>
+                    <p className="text-gray-600 flex items-center gap-1.5"><Mail className="w-3 h-3 text-gray-400" /> {selectedOrder.customerDetails?.email || '—'}</p>
+                    <div className="pt-1 border-t border-gray-100 text-[11px] text-gray-700 leading-snug">
+                      <p className="font-semibold">{selectedOrder.customerDetails?.address?.street || '—'}</p>
+                      {selectedOrder.customerDetails?.address?.landmark && (
+                        <p className="text-gray-500">Landmark: {selectedOrder.customerDetails.address.landmark}</p>
+                      )}
+                      <p>
+                        {[selectedOrder.customerDetails?.address?.city, selectedOrder.customerDetails?.address?.state].filter(Boolean).join(', ')}
+                        {selectedOrder.customerDetails?.address?.pincode ? ` – ${selectedOrder.customerDetails.address.pincode}` : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* C. Payment Details */}
+                  <div className="p-3.5 rounded-2xl bg-[#fcfbf9] border border-[#dfcbba] space-y-1.5">
+                    <h4 className="font-bold text-[#01422e] text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+                      <CreditCard className="w-3.5 h-3.5" /> C. Payment Details
+                    </h4>
+                    <div className="space-y-1 text-[11px] text-gray-700">
+                      <div className="flex justify-between"><span>Subtotal</span><span className="font-mono font-semibold">₹{selectedOrder.subtotal ?? selectedOrder.totalAmount}</span></div>
+                      <div className="flex justify-between"><span>Discount</span><span className="font-mono text-emerald-700">-₹{(Number(selectedOrder.discountAmount || 0) + Number(selectedOrder.comboDiscountAmount || 0))}</span></div>
+                      {Number(selectedOrder.walletAmountApplied || 0) > 0 && (
+                        <div className="flex justify-between"><span>Wallet Applied</span><span className="font-mono text-teal-700">-₹{selectedOrder.walletAmountApplied}</span></div>
+                      )}
+                      <div className="flex justify-between"><span>Delivery Charges</span><span className="font-mono">{Number(selectedOrder.deliveryCharge || 0) > 0 ? `₹${selectedOrder.deliveryCharge}` : 'Free'}</span></div>
+                      <div className="flex justify-between pt-1 border-t border-gray-200 font-bold text-[#01422e] text-xs">
+                        <span>Final Amount</span>
+                        <span className="font-mono">₹{selectedOrder.totalAmount}</span>
+                      </div>
+                      <div className="flex justify-between pt-1"><span>Payment Method</span><span className="font-bold uppercase">{selectedOrder.paymentMethod}</span></div>
+                      <div className="flex justify-between"><span>Payment Status</span><span className="font-bold">{selectedOrder.paymentStatus}</span></div>
+                      {selectedOrder.razorpayPaymentId && (
+                        <div className="flex justify-between gap-2">
+                          <span>Transaction ID</span>
+                          <span className="font-mono text-[10px] truncate">{selectedOrder.razorpayPaymentId}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* B. Order Details */}
+                <div className="p-3.5 rounded-2xl bg-[#fcfbf9] border border-[#dfcbba] space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="font-bold text-[#01422e] text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+                      <Package className="w-3.5 h-3.5" /> B. Order Details — <span className="font-mono">{String(selectedOrder.orderNumber || '').replace(/^#/, '')}</span>
+                    </h4>
+                    <span className="text-[10.5px] text-gray-500">
+                      {new Date(selectedOrder.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-gray-100">
+                    {(selectedOrder.items || []).map((it, idx) => (
+                      <div key={idx} className="py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                        <div className="min-w-0">
+                          <span className="font-semibold text-gray-900">{idx + 1}. {it.name}</span>
+                          {it.unit && <span className="text-gray-500 ml-1">({it.unit})</span>}
+                          <span className="text-gray-500 ml-1.5">× {it.quantity || 1}</span>
+                        </div>
+                        <span className="font-mono font-bold text-[#01422e] shrink-0">
+                          ₹{Number(it.price || 0) * Math.max(1, Number(it.quantity) || 1)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* E. WhatsApp Notification Status (below Payment Details) */}
+                {(() => {
+                  const wa = selectedOrder.whatsappNotification || {};
+                  const waBadge = getWhatsAppBadge(wa);
+                  return (
+                    <div className="p-3.5 rounded-2xl bg-emerald-50/40 border border-emerald-200 flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="font-bold text-[#01422e] text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+                            <MessageCircle className="w-3.5 h-3.5 text-emerald-700" /> E. WhatsApp Notification
+                          </h4>
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${waBadge.cls}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${waBadge.dot}`} />
+                            {waBadge.label}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-gray-700 flex flex-wrap gap-x-4 gap-y-0.5">
+                          <span>Recipient: <strong className="font-mono">{wa.recipientNumber || '+91 9610058300'}</strong></span>
+                          {wa.sentAt && (
+                            <span>Sent: <strong>{new Date(wa.sentAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</strong></span>
+                          )}
+                          {wa.messageId && (
+                            <span className="font-mono text-[10px] text-gray-500">ID: {wa.messageId}</span>
+                          )}
+                          {Number(wa.attempts || 0) > 0 && (
+                            <span>Attempts: <strong>{wa.attempts}</strong></span>
+                          )}
+                        </div>
+                        {wa.failureReason && (
+                          <p className="text-[11px] text-rose-700 font-medium bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-lg">
+                            Reason: {wa.failureReason}
+                          </p>
+                        )}
+                      </div>
+                      {canEditOrders && (
+                        <button
+                          type="button"
+                          onClick={() => handleResendWhatsApp(selectedOrder)}
+                          disabled={resendingWa}
+                          className="px-3 py-1.5 rounded-xl bg-[#01422e] hover:bg-[#025a3f] text-[#EEDCCD] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span>{resendingWa ? 'Sending...' : 'Resend Notification'}</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {/* Visual Tracking Timeline Bar */}
                 <div className="p-3.5 rounded-2xl bg-[#fcfbf9] border border-[#dfcbba]">
                   <div className="flex items-center justify-between mb-2">
@@ -1539,6 +1802,8 @@ function OrdersAdminContent() {
           onConfirm={handleDeleteOrder}
           onCancel={() => setDeleteTarget(null)}
         />
+        </>
+        )}
       </main>
     </>
   );

@@ -157,6 +157,13 @@ export default function AdminSidebar() {
       desc: 'Manual tracking updater'
     },
     {
+      title: 'WhatsApp Alerts',
+      url: '/admin/whatsapp',
+      icon: MessageSquare,
+      headOnly: true,
+      desc: 'MSG91 admin order notifications & logs'
+    },
+    {
       title: 'Returns & Refunds',
       url: '/admin/returns',
       icon: RotateCcw,

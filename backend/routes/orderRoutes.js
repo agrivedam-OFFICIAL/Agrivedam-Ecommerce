@@ -7,6 +7,7 @@ const { hasEffectivePermission } = require('../utils/rbac');
 const { createRazorpayOrder, verifyRazorpaySignature } = require('../services/razorpayService');
 const { validateAndCalculateCoupon, incrementCouponUsage } = require('../utils/couponHelper');
 const { verifyJaipurPincodeLive } = require('../utils/jaipurPincode');
+const { triggerOrderWhatsAppInBackground } = require('../services/whatsappService');
 
 // @route POST /api/orders (Create order)
 router.post('/', protect, async (req, res) => {
@@ -54,6 +55,19 @@ router.post('/', protect, async (req, res) => {
           success: false,
           message: sigCheck.body.message || 'Online payment signature verification required.'
         });
+      }
+      // Duplicate payment callback / double-submit safeguard
+      if (razorpayPaymentId) {
+        const existingOrder = await Storage.findOrderByRazorpayPaymentId(razorpayPaymentId);
+        if (existingOrder) {
+          return res.status(200).json({
+            success: true,
+            duplicate: true,
+            message: 'Order already confirmed for this payment.',
+            order: existingOrder,
+            orders: [existingOrder],
+          });
+        }
       }
     }
 
@@ -117,6 +131,8 @@ router.post('/', protect, async (req, res) => {
     if (validatedCoupon?.couponDoc?._id) {
       await incrementCouponUsage(validatedCoupon.couponDoc._id);
     }
+    // Fire-and-forget internal admin WhatsApp notification (never delays or fails checkout)
+    triggerOrderWhatsAppInBackground(newOrder, { eventType: 'new_order' });
     return res.status(201).json({
       success: true,
       message: 'Order placed successfully! Consignment initiated.',
@@ -460,6 +476,10 @@ router.put('/:id/tracking', protect, adminOnly, requirePermission('orders', 'edi
 
     if (!updatedOrder) {
       return res.status(404).json({ success: false, message: 'Order not found for tracking update.' });
+    }
+
+    if (status === 'Cancelled') {
+      triggerOrderWhatsAppInBackground(updatedOrder, { eventType: 'cancellation' });
     }
 
     return res.json({

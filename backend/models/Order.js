@@ -125,6 +125,7 @@ const orderSchema = new mongoose.Schema({
     phone: { type: String, required: true },
     address: {
       street: { type: String, required: true },
+      landmark: { type: String, default: '' },
       city: { type: String, required: true },
       state: { type: String, required: true },
       pincode: { type: String, required: true },
@@ -305,8 +306,27 @@ const orderSchema = new mongoose.Schema({
   },
   currentStatus: {
     type: String,
-    enum: ['Order Placed', 'Order Received', 'Confirmed', 'Packed', 'Shipped', 'In Transit', 'Out for Delivery', 'Delivered', 'Failed Delivery', 'RTO', 'Cancelled'],
+    enum: ['Order Placed', 'Order Received', 'New Order', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'In Transit', 'Out for Delivery', 'Delivered', 'Failed Delivery', 'RTO', 'Cancelled', 'Refunded'],
     default: 'Order Placed',
+  },
+  whatsappNotification: {
+    status: {
+      type: String,
+      enum: ['Not Sent', 'Pending', 'Sent', 'Delivered', 'Read', 'Failed', 'Skipped'],
+      default: 'Not Sent',
+    },
+    recipientNumber: { type: String, default: '' },
+    senderNumber: { type: String, default: '' },
+    provider: { type: String, default: 'msg91' },
+    messageId: { type: String, default: '' },
+    templateName: { type: String, default: '' },
+    attempts: { type: Number, default: 0 },
+    lastAttemptAt: { type: Date, default: null },
+    sentAt: { type: Date, default: null },
+    deliveredAt: { type: Date, default: null },
+    readAt: { type: Date, default: null },
+    failureReason: { type: String, default: '' },
+    eventType: { type: String, default: 'new_order' },
   },
   courierPartner: {
     type: String,

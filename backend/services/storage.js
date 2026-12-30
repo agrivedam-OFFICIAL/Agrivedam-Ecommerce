@@ -29,6 +29,9 @@ const RoleCategoryModel = require('../models/RoleCategory');
 const SecuritySettingsModel = require('../models/SecuritySettings');
 const HeadNotificationModel = require('../models/HeadNotification');
 const SubscriberModel = require('../models/Subscriber');
+const OrderCounterModel = require('../models/OrderCounter');
+const WhatsAppSettingsModel = require('../models/WhatsAppSettings');
+const WhatsAppNotificationLogModel = require('../models/WhatsAppNotificationLog');
 const { generateDashboardOverview } = require('./dashboardAnalytics');
 const {
   sendHeadNotificationEmail,
@@ -1837,23 +1840,270 @@ const Storage = {
     );
   },
 
-  async generateUniqueOrderNumber() {
+  async generateUniqueOrderNumber(dateInput = new Date()) {
+    // Format date in IST (Asia/Kolkata) as YYYYMMDD -> AGR-20261230-0001
+    const dateKey = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(dateInput).replace(/-/g, '');
+    const prefix = `AGR-${dateKey}-`;
+
+    if (getIsConnected()) {
+      for (let attempt = 0; attempt < 25; attempt++) {
+        try {
+          const counter = await OrderCounterModel.findOneAndUpdate(
+            { dateKey },
+            { $inc: { seq: 1 } },
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+          );
+          const candidate = `${prefix}${String(counter.seq).padStart(4, '0')}`;
+          const exists = await OrderModel.exists({ orderNumber: candidate });
+          if (!exists) return candidate;
+        } catch (e) {
+          console.warn('OrderCounter increment fallback:', e.message);
+          break;
+        }
+      }
+    }
+
+    // Local JSON fallback / final safety: compute highest existing sequence for today (IST)
+    let maxSeq = 0;
+    if (Array.isArray(localDB.orders)) {
+      for (const o of localDB.orders) {
+        const num = String(o.orderNumber || '');
+        if (num.startsWith(prefix)) {
+          const tail = parseInt(num.slice(prefix.length), 10);
+          if (Number.isFinite(tail) && tail > maxSeq) maxSeq = tail;
+        }
+      }
+    }
+    let nextSeq = maxSeq + 1;
     while (true) {
-      const rand = Math.floor(1000 + Math.random() * 9000);
-      const timePart = Date.now().toString().slice(-6);
-      const candidate = `AGRI-${timePart}${rand}`;
+      const candidate = `${prefix}${String(nextSeq).padStart(4, '0')}`;
       let exists = false;
       if (getIsConnected()) {
         try {
-          const found = await OrderModel.findOne({ orderNumber: candidate });
+          const found = await OrderModel.exists({ orderNumber: candidate });
           if (found) exists = true;
         } catch (e) {}
       }
       if (!exists && Array.isArray(localDB.orders)) {
-        exists = localDB.orders.some(o => o.orderNumber === candidate);
+        exists = localDB.orders.some((o) => o.orderNumber === candidate);
       }
       if (!exists) return candidate;
+      nextSeq += 1;
     }
+  },
+
+  async findOrderByRazorpayPaymentId(razorpayPaymentId) {
+    const pid = String(razorpayPaymentId || '').trim();
+    if (!pid) return null;
+    if (getIsConnected()) {
+      try {
+        const doc = await OrderModel.findOne({ razorpayPaymentId: pid });
+        if (doc) return doc;
+      } catch (e) {}
+    }
+    if (!Array.isArray(localDB.orders)) return null;
+    return localDB.orders.find((o) => String(o.razorpayPaymentId || '').trim() === pid) || null;
+  },
+
+  async updateOrderWhatsappStatus(orderIdOrNumber, patch = {}) {
+    const clean = String(orderIdOrNumber || '').trim();
+    if (!clean) return null;
+    const allowedFields = [
+      'status', 'recipientNumber', 'senderNumber', 'provider', 'messageId',
+      'templateName', 'attempts', 'lastAttemptAt', 'sentAt', 'deliveredAt',
+      'readAt', 'failureReason', 'eventType'
+    ];
+    if (getIsConnected()) {
+      try {
+        const query = mongoose.isValidObjectId(clean)
+          ? { $or: [{ _id: clean }, { orderNumber: clean }] }
+          : { orderNumber: clean };
+        const updateSet = {};
+        for (const f of allowedFields) {
+          if (patch[f] !== undefined) updateSet[`whatsappNotification.${f}`] = patch[f];
+        }
+        if (Object.keys(updateSet).length > 0) {
+          const updated = await OrderModel.findOneAndUpdate(query, { $set: updateSet }, { new: true });
+          if (updated) return updated;
+        }
+      } catch (e) {
+        console.warn('updateOrderWhatsappStatus Mongo warning:', e.message);
+      }
+    }
+    if (!Array.isArray(localDB.orders)) return null;
+    const idx = localDB.orders.findIndex(
+      (o) => String(o._id) === clean || String(o.orderNumber) === clean
+    );
+    if (idx === -1) return null;
+    const prev = localDB.orders[idx].whatsappNotification || {};
+    const next = { ...prev };
+    for (const f of allowedFields) {
+      if (patch[f] !== undefined) next[f] = patch[f];
+    }
+    localDB.orders[idx].whatsappNotification = next;
+    saveLocalDB(localDB);
+    return localDB.orders[idx];
+  },
+
+  async getWhatsAppSettings() {
+    const defaults = {
+      key: 'default',
+      enabled: true,
+      provider: 'msg91',
+      receiverNumber: '+919610058300',
+      senderNumber: '',
+      templateName: 'agrivedam_admin_new_order',
+      templateLanguage: 'en',
+      newOrderEnabled: true,
+      codOrderEnabled: true,
+      onlinePaidEnabled: true,
+      failedPaymentEnabled: false,
+      cancellationEnabled: false,
+      autoRetry: true,
+      maxRetries: 3,
+      updatedBy: 'System',
+    };
+    if (getIsConnected()) {
+      try {
+        const doc = await WhatsAppSettingsModel.findOne({ key: 'default' }).lean();
+        if (doc) return { ...defaults, ...doc };
+      } catch (e) {
+        console.warn('getWhatsAppSettings Mongo warning:', e.message);
+      }
+    }
+    return { ...defaults, ...(localDB.whatsappSettings || {}) };
+  },
+
+  async updateWhatsAppSettings(data = {}) {
+    const allowed = [
+      'enabled', 'provider', 'receiverNumber', 'senderNumber',
+      'templateName', 'templateLanguage', 'newOrderEnabled',
+      'codOrderEnabled', 'onlinePaidEnabled', 'failedPaymentEnabled',
+      'cancellationEnabled', 'autoRetry', 'maxRetries', 'updatedBy'
+    ];
+    const cleanPatch = {};
+    for (const k of allowed) {
+      if (data[k] === undefined) continue;
+      if (k === 'maxRetries') {
+        cleanPatch[k] = Math.min(5, Math.max(1, Number(data[k]) || 3));
+      } else if ([
+        'enabled', 'newOrderEnabled', 'codOrderEnabled', 'onlinePaidEnabled',
+        'failedPaymentEnabled', 'cancellationEnabled', 'autoRetry'
+      ].includes(k)) {
+        cleanPatch[k] = Boolean(data[k]);
+      } else {
+        cleanPatch[k] = String(data[k] || '').trim();
+      }
+    }
+    if (getIsConnected()) {
+      try {
+        const updated = await WhatsAppSettingsModel.findOneAndUpdate(
+          { key: 'default' },
+          { $set: { key: 'default', ...cleanPatch } },
+          { upsert: true, new: true, setDefaultsOnInsert: true }
+        ).lean();
+        return updated;
+      } catch (e) {
+        console.warn('updateWhatsAppSettings Mongo warning:', e.message);
+      }
+    }
+    localDB.whatsappSettings = {
+      ...(localDB.whatsappSettings || {}),
+      ...(await this.getWhatsAppSettings()),
+      ...cleanPatch,
+      updatedAt: new Date().toISOString(),
+    };
+    saveLocalDB(localDB);
+    return localDB.whatsappSettings;
+  },
+
+  async createWhatsAppLog(data = {}) {
+    const entry = {
+      orderId: String(data.orderId || ''),
+      orderNumber: String(data.orderNumber || ''),
+      eventType: data.eventType || 'new_order',
+      recipientNumber: String(data.recipientNumber || ''),
+      senderNumber: String(data.senderNumber || ''),
+      templateName: String(data.templateName || 'agrivedam_admin_new_order'),
+      provider: String(data.provider || 'msg91'),
+      messageId: String(data.messageId || ''),
+      status: data.status || 'Pending',
+      attempts: Number(data.attempts || 0),
+      failureReason: String(data.failureReason || ''),
+      payloadPreview: String(data.payloadPreview || ''),
+      webhookPayload: data.webhookPayload || null,
+      sentAt: data.sentAt || null,
+      deliveredAt: data.deliveredAt || null,
+      readAt: data.readAt || null,
+    };
+    if (getIsConnected()) {
+      try {
+        const doc = await WhatsAppNotificationLogModel.create(entry);
+        return doc.toObject();
+      } catch (e) {
+        console.warn('createWhatsAppLog Mongo warning:', e.message);
+      }
+    }
+    if (!Array.isArray(localDB.whatsappLogs)) localDB.whatsappLogs = [];
+    const localDoc = {
+      _id: 'walog_' + Date.now() + Math.random().toString(36).substring(2, 6),
+      ...entry,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    localDB.whatsappLogs.unshift(localDoc);
+    if (localDB.whatsappLogs.length > 500) localDB.whatsappLogs = localDB.whatsappLogs.slice(0, 500);
+    saveLocalDB(localDB);
+    return localDoc;
+  },
+
+  async updateWhatsAppLogByMessageId(messageId, patch = {}) {
+    const mid = String(messageId || '').trim();
+    if (!mid) return null;
+    if (getIsConnected()) {
+      try {
+        const updated = await WhatsAppNotificationLogModel.findOneAndUpdate(
+          { messageId: mid },
+          { $set: patch },
+          { new: true }
+        ).lean();
+        if (updated) return updated;
+      } catch (e) {
+        console.warn('updateWhatsAppLogByMessageId Mongo warning:', e.message);
+      }
+    }
+    if (!Array.isArray(localDB.whatsappLogs)) return null;
+    const idx = localDB.whatsappLogs.findIndex((l) => String(l.messageId || '') === mid);
+    if (idx === -1) return null;
+    localDB.whatsappLogs[idx] = { ...localDB.whatsappLogs[idx], ...patch, updatedAt: new Date().toISOString() };
+    saveLocalDB(localDB);
+    return localDB.whatsappLogs[idx];
+  },
+
+  async getWhatsAppLogs({ status = '', orderNumber = '', limit = 100 } = {}) {
+    const cap = Math.min(250, Math.max(1, Number(limit) || 100));
+    if (getIsConnected()) {
+      try {
+        const query = {};
+        if (status && status !== 'all') query.status = status;
+        if (orderNumber) query.orderNumber = new RegExp(String(orderNumber).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        return await WhatsAppNotificationLogModel.find(query).sort({ createdAt: -1 }).limit(cap).lean();
+      } catch (e) {
+        console.warn('getWhatsAppLogs Mongo warning:', e.message);
+      }
+    }
+    let list = Array.isArray(localDB.whatsappLogs) ? [...localDB.whatsappLogs] : [];
+    if (status && status !== 'all') list = list.filter((l) => l.status === status);
+    if (orderNumber) {
+      const q = String(orderNumber).toLowerCase();
+      list = list.filter((l) => String(l.orderNumber || '').toLowerCase().includes(q));
+    }
+    return list.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).slice(0, cap);
   },
 
   async generateUniqueTrackingNumber() {

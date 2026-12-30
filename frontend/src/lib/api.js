@@ -260,6 +260,20 @@ export const api = {
   hideMyOrder: (id) => fetchAPI(`/orders/my/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   deleteOrder: (id) => fetchAPI(`/orders/${id}`, { method: 'DELETE' }),
 
+  // WhatsApp Order Notifications (MSG91 Admin Alerts)
+  getWhatsAppSettings: () => fetchAPI('/whatsapp/settings', { cache: 'no-store' }),
+  updateWhatsAppSettings: (data) => fetchAPI('/whatsapp/settings', { method: 'PUT', body: JSON.stringify(data) }),
+  getWhatsAppLogs: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.status && params.status !== 'all') query.append('status', params.status);
+    if (params.orderNumber) query.append('orderNumber', params.orderNumber);
+    if (params.limit) query.append('limit', String(params.limit));
+    const qs = query.toString();
+    return fetchAPI(`/whatsapp/logs${qs ? `?${qs}` : ''}`, { cache: 'no-store' });
+  },
+  sendTestWhatsApp: () => fetchAPI('/whatsapp/test', { method: 'POST' }),
+  resendOrderWhatsApp: (orderId) => fetchAPI(`/whatsapp/resend/${encodeURIComponent(orderId)}`, { method: 'POST' }),
+
   // Admin Stats & Dashboard Overview
   getAdminStats: () => fetchAPI('/admin/stats'),
   getDashboardOverview: (params = {}) => {
