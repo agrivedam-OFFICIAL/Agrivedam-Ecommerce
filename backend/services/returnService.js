@@ -1431,11 +1431,12 @@ const ReturnService = {
 
     const action = String(payload.action || '').trim().toLowerCase();
     const reason = String(payload.reason || '').trim();
-    if (['reject', 'request_evidence', 'escalate', 'reopen'].includes(action) && !reason) {
+    if (['request_evidence', 'escalate', 'reopen'].includes(action) && !reason) {
       const err = new Error(`A clear reason is mandatory to ${action.replace('_', ' ')} a return request.`);
       err.statusCode = 400;
       throw err;
     }
+    const rejectReason = reason || 'Your product cannot be returned.';
 
     const prevStatus = doc.status;
     let eventTitle = 'Return Status Updated';
@@ -1449,12 +1450,12 @@ const ReturnService = {
 
     if (action === 'approve') {
       const targetAmt = payload.approvedAmount !== undefined ? Number(payload.approvedAmount) : Number(doc.refund?.calculatedAmount || 0);
-      if (targetAmt > Number(doc.refund?.calculatedAmount || 0) && !dutyCtx.isHead) {
+      if (!payload.directProcess && targetAmt > Number(doc.refund?.calculatedAmount || 0) && !dutyCtx.isHead) {
         const err = new Error('Cannot approve refund higher than calculated eligible amount without Head override.');
         err.statusCode = 403;
         throw err;
       }
-      if (!dutyCtx.isHead && targetAmt > dutyCtx.refundLimit) {
+      if (!payload.directProcess && !dutyCtx.isHead && targetAmt > dutyCtx.refundLimit) {
         doc.status = 'escalated';
         doc.decision = {
           status: 'escalated',
@@ -1467,12 +1468,12 @@ const ReturnService = {
         custMsg = `Your return ${doc.returnNumber} has been escalated to our Head team for final approval.`;
       } else {
         doc.refund.approvedAmount = Math.max(0, targetAmt);
-        doc.status = doc.noPickupRequired ? 'pickup_waived' : 'approved';
+        doc.status = 'approved';
         doc.decision = {
           status: 'approved',
-          reason: reason || 'Approved for resolution',
-          decidedBy: actor.name || 'Manager',
-          decidedByRole: actor.role || 'manager',
+          reason: reason || 'Approved',
+          decidedBy: actor.name || 'Admin',
+          decidedByRole: actor.role || 'admin',
           decidedAt: new Date().toISOString(),
         };
 
@@ -1529,22 +1530,20 @@ const ReturnService = {
         }
 
         eventTitle = 'Return Request Approved';
-        custMsg = doc.noPickupRequired
-          ? `Your return ${doc.returnNumber} has been approved without requiring reverse pickup.`
-          : `Hi ${doc.customerName || 'Customer'}, your return request ${doc.returnNumber} for Order ${doc.orderNumber} has been approved. We will share the next steps for your return shortly.`;
+        custMsg = 'Your return request has been approved. Your return is being processed.';
       }
     } else if (action === 'reject') {
       doc.status = 'rejected';
       doc.refund.status = 'waived';
       for (const item of (doc.items || [])) {
         item.itemStatus = 'rejected';
-        item.rejectionReason = reason;
+        item.rejectionReason = rejectReason;
         item.approvedQuantity = 0;
       }
-      doc.decision = { status: 'rejected', reason, decidedBy: actor.name || 'Manager', decidedByRole: actor.role || 'manager', decidedAt: new Date().toISOString() };
+      doc.decision = { status: 'rejected', reason: rejectReason, decidedBy: actor.name || 'Admin', decidedByRole: actor.role || 'admin', decidedAt: new Date().toISOString() };
       doc.closedAt = new Date().toISOString();
       eventTitle = 'Return Request Rejected';
-      custMsg = `We're sorry, but your return request ${doc.returnNumber} for Order #${doc.orderNumber} could not be approved. Reason: ${reason}`;
+      custMsg = 'Your return request has been rejected. Your product cannot be returned.';
     } else if (action === 'request_evidence') {
       doc.status = 'evidence_requested';
       doc.decision = { status: 'evidence_requested', reason, decidedBy: actor.name || 'Manager', decidedByRole: actor.role || 'manager', decidedAt: new Date().toISOString() };

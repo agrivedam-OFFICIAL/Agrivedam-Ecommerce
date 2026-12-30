@@ -699,10 +699,27 @@ function TrackOrderContent() {
                 ['approved', 'pickup_waived', 'pickup_scheduled', 'in_transit_return', 'received', 'inspection_pending', 'resolved', 'replacement_pending', 'completed', 'closed', 'rejected'].includes(linkedReturn?.status);
               const returnStatusLabel = (() => {
                 const st = String(linkedReturn?.status || '').toLowerCase();
-                if (st === 'rejected' || orderData.returnStatus === 'Rejected') return { label: 'Return Rejected', cls: 'bg-rose-50 border-rose-200 text-rose-800' };
-                if (['completed', 'closed', 'resolved'].includes(st) || orderData.returnStatus === 'Completed') return { label: 'Return Completed', cls: 'bg-blue-50 border-blue-200 text-blue-800' };
-                if (['approved', 'pickup_waived', 'pickup_scheduled', 'in_transit_return', 'received', 'inspection_pending', 'replacement_pending'].includes(st) || orderData.returnStatus === 'Approved') return { label: 'Return Approved', cls: 'bg-emerald-50 border-emerald-200 text-emerald-800' };
-                if (linkedReturn) return { label: 'Return Requested — Pending Approval', cls: 'bg-amber-50 border-amber-200 text-amber-900' };
+                if (st === 'rejected' || orderData.returnStatus === 'Rejected') {
+                  return {
+                    label: 'Return Rejected',
+                    message: 'Your return request has been rejected. Your product cannot be returned.',
+                    cls: 'bg-rose-50 border-rose-200 text-rose-800',
+                  };
+                }
+                if (['approved', 'pickup_waived', 'pickup_scheduled', 'in_transit_return', 'received', 'inspection_pending', 'replacement_pending', 'completed', 'closed', 'resolved'].includes(st) || ['Approved', 'Completed'].includes(orderData.returnStatus)) {
+                  return {
+                    label: 'Return Approved',
+                    message: 'Your return request has been approved. Your return is being processed.',
+                    cls: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+                  };
+                }
+                if (linkedReturn) {
+                  return {
+                    label: 'Pending Approval',
+                    message: 'Your return request has been submitted and is pending approval.',
+                    cls: 'bg-amber-50 border-amber-200 text-amber-900',
+                  };
+                }
                 return null;
               })();
 
@@ -739,20 +756,11 @@ function TrackOrderContent() {
                         <span className="font-bold">{returnStatusLabel.label}</span>
                         {linkedReturn?.returnNumber && (
                           <span className="font-mono text-[11px] font-bold">
-                            Return ID: {linkedReturn.returnNumber}
+                            {linkedReturn.returnNumber}
                           </span>
                         )}
                       </div>
-                      {linkedReturn?.decision?.status === 'rejected' && linkedReturn?.decision?.reason && (
-                        <p className="text-[11px]">
-                          <strong>Rejection Reason:</strong> {linkedReturn.decision.reason}
-                        </p>
-                      )}
-                      {linkedReturn?.refund?.status && linkedReturn.refund.status !== 'not_applicable' && (
-                        <p className="text-[11px] capitalize">
-                          Refund Status: <strong>{String(linkedReturn.refund.status).replace('_', ' ')}</strong>
-                        </p>
-                      )}
+                      <p className="text-[11px]">{returnStatusLabel.message}</p>
                     </div>
                   )}
 

@@ -518,15 +518,21 @@ function OrdersPageContent() {
 
                       return (
                         <div className="space-y-2">
-                          {!isLocked && order.currentStatus === 'Delivered' && !order.isReplacement && (
+                          {!isLocked && order.currentStatus === 'Delivered' && !order.isReplacement && !linkedRet && (
                             <button
                               type="button"
                               onClick={() => setReturnOrder(order)}
                               className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
                             >
                               <RotateCcw className="w-3.5 h-3.5" />
-                              <span>{linkedRet ? 'Return Requested — View Status' : 'Request Return'}</span>
+                              <span>Request Return</span>
                             </button>
+                          )}
+
+                          {!isLocked && linkedRet && (
+                            <div className="w-full py-1.5 px-3 rounded-xl border bg-amber-50 border-amber-200 text-amber-900 text-center text-[10.5px] font-bold">
+                              Pending Approval
+                            </div>
                           )}
 
                           {!isLocked && (order.currentStatus === 'Cancelled' || order.refundStatus === 'Requested' || Boolean(linkedRet)) ? (
@@ -553,8 +559,8 @@ function OrdersPageContent() {
                               {order.refundStatus === 'Refunded' || linkedRet?.refund?.status === 'processed'
                                 ? 'Refund Completed (Refunded)'
                                 : order.refundStatus === 'Rejected' || linkedRet?.status === 'rejected'
-                                ? 'Refund Rejected — Request Closed'
-                                : 'Refund Approved — Request Locked'}
+                                ? 'Your return request has been rejected. Your product cannot be returned.'
+                                : 'Your return request has been approved. Your return is being processed.'}
                             </div>
                           ) : null}
                         </div>

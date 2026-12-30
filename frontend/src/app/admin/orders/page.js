@@ -662,7 +662,7 @@ function OrdersAdminContent() {
                 : 'bg-white text-[#01422e] border border-[#dfcbba] hover:bg-[#f5efe6]'
             }`}
           >
-            <span>Return Requests</span>
+            <span>Returns</span>
             {pendingReturnsCount > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-[#F5B91E] text-[#01422E] text-[10px] font-black">
                 {pendingReturnsCount}
