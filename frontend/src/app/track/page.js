@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
+import CustomerReturnModal from '../../components/CustomerReturnModal';
+import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
 import {
   Search,
@@ -19,7 +21,10 @@ import {
   Check,
   ArrowRight,
   ChevronRight,
-  PackageCheck
+  PackageCheck,
+  RotateCcw,
+  XCircle,
+  X
 } from 'lucide-react';
 
 const TRACKING_STEPS = [
@@ -47,10 +52,78 @@ function TrackOrderContent() {
     const t = setTimeout(() => setError(''), 5000);
     return () => clearTimeout(t);
   }, [error]);
+  const { user, cancelOrderWithRefund } = useAuth();
   const [copiedId, setCopiedId] = useState(false);
   const [copiedAwb, setCopiedAwb] = useState(false);
   const [verifyInput, setVerifyInput] = useState('');
   const [verifyingDetails, setVerifyingDetails] = useState(false);
+
+  // Return & Cancellation synchronized state
+  const [returnPolicy, setReturnPolicy] = useState(null);
+  const [myReturns, setMyReturns] = useState([]);
+  const [returnModalOpen, setReturnModalOpen] = useState(false);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('Ordered by mistake');
+  const [cancelRefundMethod, setCancelRefundMethod] = useState('original_payment');
+  const [cancelling, setCancelling] = useState(false);
+  const [actionNotice, setActionNotice] = useState({ text: '', type: '' });
+
+  useEffect(() => {
+    if (!actionNotice?.text) return;
+    const t = setTimeout(() => setActionNotice({ text: '', type: '' }), 6000);
+    return () => clearTimeout(t);
+  }, [actionNotice]);
+
+  const loadCustomerReturns = async () => {
+    try {
+      const [polRes, retRes] = await Promise.all([
+        api.getReturnPolicy().catch(() => null),
+        user ? api.getMyReturns().catch(() => null) : Promise.resolve(null),
+      ]);
+      if (polRes?.success && polRes.policy) setReturnPolicy(polRes.policy);
+      if (retRes?.success && Array.isArray(retRes.returns)) setMyReturns(retRes.returns);
+    } catch {}
+  };
+
+  useEffect(() => {
+    loadCustomerReturns();
+  }, [user]);
+
+  const handleConfirmCancelOrder = async (e) => {
+    e.preventDefault();
+    if (!orderData?._id) return;
+    setCancelling(true);
+    setActionNotice({ text: '', type: '' });
+    try {
+      const isOnlinePaid =
+        String(orderData.paymentMethod || '').toUpperCase() === 'ONLINE' &&
+        orderData.paymentStatus === 'Completed';
+      const res = await cancelOrderWithRefund(orderData._id, {
+        reason: cancelReason.trim() || 'Cancelled from Order Tracking',
+        refundMethod: isOnlinePaid ? cancelRefundMethod : 'wallet',
+      });
+      if (res?.success) {
+        setCancelModalOpen(false);
+        setActionNotice({
+          text: res.message || `Order ${orderData.orderNumber} has been cancelled.`,
+          type: 'success',
+        });
+        fetchTracking(orderData.orderNumber, 'orderId', { keepExisting: true });
+      } else {
+        setActionNotice({
+          text: res?.message || 'Unable to cancel this order.',
+          type: 'error',
+        });
+      }
+    } catch (err) {
+      setActionNotice({
+        text: err.message || 'Connection error while cancelling order.',
+        type: 'error',
+      });
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   const fetchTracking = async (numberToTrack, mode = trackingMode, verifyOpts = {}) => {
     const clean = (numberToTrack || '').trim();
@@ -586,6 +659,152 @@ function TrackOrderContent() {
             </div>
           </div>
 
+          {/* Return & Cancellation Subsection (Immediately below timeline & above order summary/history) */}
+          <div className="pt-5 pb-1 border-t border-stone-100 space-y-3">
+            <h3 className="font-serif font-bold text-xs sm:text-sm text-[#01422e] flex items-center gap-1.5">
+              <RotateCcw className="w-4 h-4 text-[#01422e]" />
+              <span>Return &amp; Cancellation</span>
+            </h3>
+
+            {actionNotice.text && (
+              <div className={`p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+                actionNotice.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-rose-50 border-rose-200 text-rose-800'
+              }`}>
+                {actionNotice.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                )}
+                <span>{actionNotice.text}</span>
+              </div>
+            )}
+
+            {(() => {
+              const cleanOrdNum = String(orderData.orderNumber || '').replace(/^#/, '');
+              const linkedReturn = myReturns.find(
+                (r) =>
+                  (orderData._id && String(r.orderId) === String(orderData._id)) ||
+                  (cleanOrdNum && String(r.orderNumber || '').replace(/^#/, '') === cleanOrdNum)
+              );
+              const isDelivered = orderData.currentStatus === 'Delivered';
+              const isCancelled = orderData.currentStatus === 'Cancelled';
+              const canCancel =
+                !isDelivered &&
+                !isCancelled &&
+                !['Failed Delivery', 'RTO', 'Shipped', 'In Transit', 'Out for Delivery'].includes(orderData.currentStatus);
+              const isReturnLocked =
+                ['Approved', 'Completed', 'Rejected'].includes(orderData.returnStatus) ||
+                ['approved', 'pickup_waived', 'pickup_scheduled', 'in_transit_return', 'received', 'inspection_pending', 'resolved', 'replacement_pending', 'completed', 'closed', 'rejected'].includes(linkedReturn?.status);
+              const returnStatusLabel = (() => {
+                const st = String(linkedReturn?.status || '').toLowerCase();
+                if (st === 'rejected' || orderData.returnStatus === 'Rejected') return { label: 'Return Rejected', cls: 'bg-rose-50 border-rose-200 text-rose-800' };
+                if (['completed', 'closed', 'resolved'].includes(st) || orderData.returnStatus === 'Completed') return { label: 'Return Completed', cls: 'bg-blue-50 border-blue-200 text-blue-800' };
+                if (['approved', 'pickup_waived', 'pickup_scheduled', 'in_transit_return', 'received', 'inspection_pending', 'replacement_pending'].includes(st) || orderData.returnStatus === 'Approved') return { label: 'Return Approved', cls: 'bg-emerald-50 border-emerald-200 text-emerald-800' };
+                if (linkedReturn) return { label: 'Return Requested — Pending Approval', cls: 'bg-amber-50 border-amber-200 text-amber-900' };
+                return null;
+              })();
+
+              if (!user) {
+                return (
+                  <div className="p-3.5 rounded-2xl bg-[#fcfbf9] border border-[#dfcbba] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                    <p className="text-stone-700">
+                      Sign in to your Agrivedam account to cancel an eligible order or request a return.
+                    </p>
+                    <Link
+                      href={`/login?next=${encodeURIComponent(`/track?orderNumber=${cleanOrdNum}`)}`}
+                      className="px-4 py-2 rounded-xl border-2 border-[#01422E] text-[#01422E] hover:bg-[#01422E] hover:text-[#EEDCCD] font-bold text-xs text-center transition whitespace-nowrap"
+                    >
+                      Sign In
+                    </Link>
+                  </div>
+                );
+              }
+
+              if (!orderData.isVerifiedViewer) {
+                return (
+                  <p className="text-xs text-stone-500">
+                    Verify your order details above to access cancellation and return options.
+                  </p>
+                );
+              }
+
+              return (
+                <div className="p-4 rounded-2xl bg-[#fcfbf9] border border-[#dfcbba] space-y-3">
+                  {/* Live Linked Return Status Banner */}
+                  {returnStatusLabel && (
+                    <div className={`p-3 rounded-xl border text-xs space-y-1 ${returnStatusLabel.cls}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold">{returnStatusLabel.label}</span>
+                        {linkedReturn?.returnNumber && (
+                          <span className="font-mono text-[11px] font-bold">
+                            Return ID: {linkedReturn.returnNumber}
+                          </span>
+                        )}
+                      </div>
+                      {linkedReturn?.decision?.status === 'rejected' && linkedReturn?.decision?.reason && (
+                        <p className="text-[11px]">
+                          <strong>Rejection Reason:</strong> {linkedReturn.decision.reason}
+                        </p>
+                      )}
+                      {linkedReturn?.refund?.status && linkedReturn.refund.status !== 'not_applicable' && (
+                        <p className="text-[11px] capitalize">
+                          Refund Status: <strong>{String(linkedReturn.refund.status).replace('_', ' ')}</strong>
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {isCancelled && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+                      <strong>Order Cancelled</strong>
+                      {orderData.cancellationReason ? ` — Reason: ${orderData.cancellationReason}` : ''}
+                    </div>
+                  )}
+
+                  {/* Action Buttons */}
+                  <div className="flex flex-wrap items-center gap-3">
+                    {canCancel && (
+                      <button
+                        type="button"
+                        onClick={() => setCancelModalOpen(true)}
+                        className="px-5 py-2.5 rounded-xl border-2 border-red-500 text-red-700 hover:bg-red-50 font-bold text-xs inline-flex items-center gap-1.5 transition cursor-pointer"
+                      >
+                        <XCircle className="w-4 h-4" />
+                        <span>Cancel Order</span>
+                      </button>
+                    )}
+
+                    {isDelivered && !orderData.isReplacement && !isReturnLocked && !linkedReturn && (
+                      <button
+                        type="button"
+                        onClick={() => setReturnModalOpen(true)}
+                        className="px-5 py-2.5 rounded-xl border-2 border-[#01422E] text-[#01422E] hover:bg-[#01422E] hover:text-[#EEDCCD] font-bold text-xs inline-flex items-center gap-1.5 transition cursor-pointer"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                        <span>Request Return</span>
+                      </button>
+                    )}
+
+                    {!canCancel && !isDelivered && !isCancelled && (
+                      <p className="text-xs text-stone-600">
+                        This order has already been dispatched and cannot be cancelled online. Once delivered, you can request a return here or contact support.
+                      </p>
+                    )}
+
+                    <Link
+                      href="/orders"
+                      className="text-xs font-bold text-[#01422E] hover:underline ml-auto"
+                    >
+                      View in My Orders →
+                    </Link>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
           {/* Activity Log (Tracking History with clear visible date/time styling) */}
           {orderData.trackingHistory && orderData.trackingHistory.length > 0 && (
             <div className="pt-5 border-t border-stone-100">
@@ -639,6 +858,85 @@ function TrackOrderContent() {
           </p>
         </div>
       )}
+
+      {/* Cancel Order Confirmation Popup */}
+      {cancelModalOpen && orderData && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <form onSubmit={handleConfirmCancelOrder} className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-200 space-y-4 text-xs">
+            <div className="flex items-center justify-between">
+              <h3 className="font-serif font-bold text-base text-rose-800 flex items-center gap-2">
+                <XCircle className="w-5 h-5" />
+                <span>Confirm Order Cancellation</span>
+              </h3>
+              <button type="button" onClick={() => setCancelModalOpen(false)} className="p-1 text-gray-400 hover:text-gray-700 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-gray-600">
+              Are you sure you want to cancel Order <strong className="font-mono text-[#01422e]">{orderData.orderNumber}</strong>? This action cannot be undone.
+            </p>
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">Reason for Cancellation</label>
+              <select
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
+              >
+                <option value="Ordered by mistake">Ordered by mistake</option>
+                <option value="Found a better alternative">Found a better alternative</option>
+                <option value="Change in delivery address">Change in delivery address</option>
+                <option value="Delivery taking longer than expected">Delivery taking longer than expected</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            {String(orderData.paymentMethod || '').toUpperCase() === 'ONLINE' && orderData.paymentStatus === 'Completed' && (
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">Refund Preference</label>
+                <select
+                  value={cancelRefundMethod}
+                  onChange={(e) => setCancelRefundMethod(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
+                >
+                  <option value="original_payment">Original Payment Mode</option>
+                  <option value="wallet">Agrivedam Wallet Credit</option>
+                </select>
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => setCancelModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-gray-300 font-bold cursor-pointer"
+              >
+                Keep Order
+              </button>
+              <button
+                type="submit"
+                disabled={cancelling}
+                className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer disabled:opacity-50"
+              >
+                {cancelling ? 'Cancelling...' : 'Confirm Cancellation'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Synchronized Customer Return Request Modal */}
+      <CustomerReturnModal
+        isOpen={returnModalOpen}
+        onClose={() => setReturnModalOpen(false)}
+        order={orderData}
+        policy={returnPolicy}
+        onSuccess={(ret) => {
+          setMyReturns((prev) => [ret, ...prev.filter((x) => x.returnNumber !== ret.returnNumber)]);
+          setActionNotice({
+            text: `Return request ${ret.returnNumber} submitted successfully for Order ${orderData?.orderNumber}.`,
+            type: 'success',
+          });
+          fetchTracking(orderData?.orderNumber, 'orderId', { keepExisting: true });
+        }}
+      />
 
     </div>
   );
