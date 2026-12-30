@@ -443,6 +443,7 @@ export function mergeHomeLayout(raw) {
             imageUrl: c?.imageUrl || '',
             imageAlt: c?.imageAlt || '',
             link: c?.link || '',
+            scrollTarget: String(c?.scrollTarget || '').trim(),
             order: Number.isFinite(Number(c?.order)) ? Number(c.order) : i,
             visible: c?.visible !== false,
           }))

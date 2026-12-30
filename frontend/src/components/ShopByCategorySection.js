@@ -12,12 +12,28 @@ import { safeHref } from '../lib/homeLayout';
  * - Desktop (>=1024px): 6 visible, 90x90px icon (overridable), 20px section spacing, Prev/Next arrows if > 6 items
  * Zero hardcoded content — all categories, headings, images, ALT text & links come from the dashboard.
  */
+function normMatch(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function singularizeTerm(value) {
+  const w = normMatch(value);
+  if (w.length > 3 && w.endsWith('es')) return w.slice(0, -2);
+  if (w.length > 3 && w.endsWith('s')) return w.slice(0, -1);
+  return w;
+}
+
 export default function ShopByCategorySection({
   id = 'shop-by-category-heading',
   heading = '',
   eyebrow = '',
   subtitle = '',
   items = [],
+  catalogueTargets = [],
   tabletIconSize = 70,
   desktopIconSize = 90,
   bgColor = '',
@@ -48,11 +64,103 @@ export default function ShopByCategorySection({
         tabletImageUrl: String(c.tabletImageUrl || '').trim(),
         desktopImageUrl: String(c.desktopImageUrl || '').trim(),
         imageAlt: String(c.imageAlt || c.name || '').trim(),
+        scrollTarget: String(c.scrollTarget || '').trim(),
         href:
           safeHref(c.link) ||
           (c.name ? `/products?category=${encodeURIComponent(c.name)}` : '/products'),
       }));
   }, [items]);
+
+  const resolveScrollElement = (cat) => {
+    if (typeof document === 'undefined') return null;
+    const targets = Array.isArray(catalogueTargets) ? catalogueTargets : [];
+    const byId = (domId) => (domId ? document.getElementById(domId) : null);
+
+    // 1. Explicit dashboard-assigned homepage section target
+    if (cat.scrollTarget) {
+      const exact = targets.find((t) => t.key === cat.scrollTarget);
+      if (exact) {
+        const el = byId(exact.elementId);
+        if (el) return el;
+      }
+      const directEl = byId(cat.scrollTarget);
+      if (directEl) return directEl;
+    }
+
+    // 2. Hash anchor link (#section-id)
+    if (cat.href && cat.href.startsWith('#')) {
+      const hashEl = byId(cat.href.slice(1));
+      if (hashEl) return hashEl;
+    }
+
+    // 3. Dynamic match against live homepage catalogue headings / category names (no hardcoded names)
+    const catNorm = normMatch(cat.name);
+    const catSing = singularizeTerm(cat.name);
+
+    if (catNorm) {
+      // Prefer exact categoryName/heading match on catalogue sections
+      const exactMatch = targets.find((t) => {
+        const tCat = normMatch(t.categoryName);
+        const tHead = normMatch(t.heading);
+        return (tCat && tCat === catNorm) || (tHead && tHead === catNorm);
+      });
+      if (exactMatch) {
+        const el = byId(exactMatch.elementId);
+        if (el) return el;
+      }
+
+      // Singular/plural normalized match (e.g. "Oil" <-> "Oils")
+      const singMatch = targets.find((t) => {
+        const tCat = singularizeTerm(t.categoryName);
+        const tHead = singularizeTerm(t.heading);
+        return (tCat && tCat === catSing) || (tHead && tHead === catSing);
+      });
+      if (singMatch) {
+        const el = byId(singMatch.elementId);
+        if (el) return el;
+      }
+
+      // Substring match against heading/categoryName
+      if (catSing.length >= 3) {
+        const subMatch = targets.find((t) => {
+          const tCat = normMatch(t.categoryName);
+          const tHead = normMatch(t.heading);
+          return (tCat && (tCat.includes(catSing) || catSing.includes(tCat))) ||
+                 (tHead && tHead.includes(catSing));
+        });
+        if (subMatch) {
+          const el = byId(subMatch.elementId);
+          if (el) return el;
+        }
+      }
+    }
+
+    // 4. Unfiltered "/products" link maps dynamically to the "all" mode catalogue / All Products section
+    if (cat.href === '/products') {
+      const allTarget = targets.find((t) => t.mode === 'all' || t.key === 'allProducts');
+      if (allTarget) {
+        const el = byId(allTarget.elementId);
+        if (el) return el;
+      }
+    }
+
+    return null;
+  };
+
+  const handleCategoryClick = (e, cat) => {
+    if (isPreview) {
+      e.preventDefault();
+      return;
+    }
+    const targetEl = resolveScrollElement(cat);
+    if (!targetEl) return; // Fallback gracefully to crawlable link if section is hidden/absent
+
+    e.preventDefault();
+    const headerEl = document.querySelector('header');
+    const stickyOffset = (headerEl ? headerEl.getBoundingClientRect().height : 0) + 10;
+    const top = Math.max(0, targetEl.getBoundingClientRect().top + window.scrollY - stickyOffset);
+    window.scrollTo({ top, behavior: 'smooth' });
+  };
 
   const tabPx = Math.min(120, Math.max(40, Number(tabletIconSize) || 70));
   const deskPx = Math.min(140, Math.max(50, Number(desktopIconSize) || 90));
@@ -275,6 +383,7 @@ export default function ShopByCategorySection({
                   <Link
                     key={cat.id}
                     href={cat.href}
+                    onClick={(e) => handleCategoryClick(e, cat)}
                     className={`group ${cardWidthCls} flex-shrink-0 snap-start flex flex-col items-center text-center min-h-[44px] focus:outline-none active:scale-[0.98] transition`}
                   >
                     {inner}

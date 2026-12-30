@@ -620,6 +620,37 @@ export default function HomePageSections({
           ? sec.customItems
           : [];
       const catHeading = String(sec.heading || '').trim() || String(sharedCat?.heading || '').trim();
+      const catalogueTargets = [
+        ...(layout.allProducts?.visible !== false
+          ? [{
+              key: 'allProducts',
+              heading: layout.allProducts?.heading || '',
+              categoryName: '',
+              mode: 'all',
+              elementId: 'home-products-heading',
+            }]
+          : []),
+        ...DESKTOP_CATALOGUE_KEYS.filter((ck) => layout[ck]?.visible !== false).map((ck) => {
+          const homeSec = layout[ck] || {};
+          const mobSec = mobileLayout?.[ck] || {};
+          const homeHasOwn = Boolean(
+            String(homeSec.heading || '').trim() ||
+            String(homeSec.categoryName || '').trim() ||
+            (Array.isArray(homeSec.selectedProductIds) && homeSec.selectedProductIds.length > 0) ||
+            homeSec.mode === 'manual'
+          );
+          const eff = !homeHasOwn && (String(mobSec.heading || '').trim() || String(mobSec.categoryName || '').trim())
+            ? { ...homeSec, ...mobSec }
+            : homeSec;
+          return {
+            key: ck,
+            heading: eff.heading || '',
+            categoryName: eff.categoryName || '',
+            mode: eff.mode || 'auto',
+            elementId: `home-${ck}-heading`,
+          };
+        }),
+      ];
       return (
         <ShopByCategorySection
           key="sec-categories"
@@ -628,6 +659,7 @@ export default function HomePageSections({
           heading={catHeading}
           subtitle={sec.subtitle}
           items={sharedItems}
+          catalogueTargets={catalogueTargets}
           tabletIconSize={sharedCat?.tabletIconSize ?? 70}
           desktopIconSize={sharedCat?.desktopIconSize ?? 90}
           bgColor={sec.bgColor}

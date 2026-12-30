@@ -840,8 +840,24 @@ export default function MobileLayoutBuilderPage() {
                           <button type="button" onClick={() => updatePart('categories', { customItems: layout.categories.customItems.filter((_, i) => i !== idx) })} className="p-1 rounded bg-red-50 text-red-600 cursor-pointer" title="Remove Tile"><Trash2 className="w-3.5 h-3.5" /></button>
                         </div>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5">
                         <input type="text" value={cat.name || ''} onChange={(e) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, name: e.target.value } : c)) })} placeholder="Category Name" className="px-2.5 py-1.5 rounded border bg-white font-semibold" />
+                        <select
+                          value={cat.scrollTarget || ''}
+                          onChange={(e) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, scrollTarget: e.target.value } : c)) })}
+                          className="px-2.5 py-1.5 rounded border bg-white text-[#01422e] font-medium"
+                          title="Homepage section to smoothly scroll to when clicked"
+                        >
+                          <option value="">Auto-match homepage section</option>
+                          <option value="allProducts">
+                            All Products{layout.products?.heading ? ` (${layout.products.heading})` : ''}
+                          </option>
+                          {MOBILE_CATALOGUE_KEYS.map((ck, ci) => (
+                            <option key={ck} value={ck}>
+                              Catalogue 0{ci + 1}{layout[ck]?.heading ? ` (${layout[ck].heading})` : layout[ck]?.categoryName ? ` (${layout[ck].categoryName})` : ''}
+                            </option>
+                          ))}
+                        </select>
                         <input type="text" value={cat.link || ''} onChange={(e) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, link: e.target.value } : c)) })} placeholder="/products?category=..." className="px-2.5 py-1.5 rounded border bg-white" />
                         <input type="text" value={cat.imageAlt || ''} onChange={(e) => updatePart('categories', { customItems: layout.categories.customItems.map((c, i) => (i === idx ? { ...c, imageAlt: e.target.value } : c)) })} placeholder="Image ALT text (SEO)" className="px-2.5 py-1.5 rounded border bg-white" />
                       </div>

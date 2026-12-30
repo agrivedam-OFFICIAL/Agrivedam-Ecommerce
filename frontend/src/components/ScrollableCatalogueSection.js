@@ -131,6 +131,8 @@ export default function ScrollableCatalogueSection({
 
   return (
     <section
+      id={heading ? undefined : id}
+      data-catalogue-key={secKey}
       aria-labelledby={heading ? id : undefined}
       className={`${baseBgCls} ${spacingClassName} ${className}`.trim()}
       style={mergedStyle}
@@ -143,7 +145,7 @@ export default function ScrollableCatalogueSection({
               {heading ? (
                 <h2
                   id={id}
-                  className={`font-heading font-bold ${headingSizeCls} leading-tight tracking-tight text-[#01422E] dark:text-[#EEDCCD]`}
+                  className={`font-heading font-bold ${headingSizeCls} leading-tight tracking-tight text-[#01422E] dark:text-[#EEDCCD] scroll-mt-24`}
                   style={{
                     ...(headingFont ? { fontFamily: headingFont } : {}),
                     ...(textColor ? { color: textColor } : {}),
