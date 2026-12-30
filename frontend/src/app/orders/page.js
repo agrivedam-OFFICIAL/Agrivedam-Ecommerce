@@ -559,8 +559,8 @@ function OrdersPageContent() {
                               {order.refundStatus === 'Refunded' || linkedRet?.refund?.status === 'processed'
                                 ? 'Refund Completed (Refunded)'
                                 : order.refundStatus === 'Rejected' || linkedRet?.status === 'rejected'
-                                ? 'Your return request has been rejected. Your product cannot be returned.'
-                                : 'Your return request has been approved. Your return is being processed.'}
+                                ? 'Your return request has been rejected. Unfortunately, your product cannot be returned.'
+                                : 'Your return request has been approved and is being processed.'}
                             </div>
                           ) : null}
                         </div>

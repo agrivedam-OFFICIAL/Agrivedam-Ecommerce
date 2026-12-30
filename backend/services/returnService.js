@@ -1431,12 +1431,7 @@ const ReturnService = {
 
     const action = String(payload.action || '').trim().toLowerCase();
     const reason = String(payload.reason || '').trim();
-    if (['request_evidence', 'escalate', 'reopen'].includes(action) && !reason) {
-      const err = new Error(`A clear reason is mandatory to ${action.replace('_', ' ')} a return request.`);
-      err.statusCode = 400;
-      throw err;
-    }
-    const rejectReason = reason || 'Your product cannot be returned.';
+    const rejectReason = reason || 'Unfortunately, your product cannot be returned.';
 
     const prevStatus = doc.status;
     let eventTitle = 'Return Status Updated';
@@ -1468,6 +1463,10 @@ const ReturnService = {
         custMsg = `Your return ${doc.returnNumber} has been escalated to our Head team for final approval.`;
       } else {
         doc.refund.approvedAmount = Math.max(0, targetAmt);
+        if (doc.refund.method !== 'replacement' && doc.refund.status !== 'processed' && doc.refund.approvedAmount > 0) {
+          doc.refund.status = 'initiated';
+          doc.refund.initiatedAt = doc.refund.initiatedAt || new Date().toISOString();
+        }
         doc.status = 'approved';
         doc.decision = {
           status: 'approved',
@@ -1530,7 +1529,7 @@ const ReturnService = {
         }
 
         eventTitle = 'Return Request Approved';
-        custMsg = 'Your return request has been approved. Your return is being processed.';
+        custMsg = 'Your return request has been approved and is being processed.';
       }
     } else if (action === 'reject') {
       doc.status = 'rejected';
@@ -1543,7 +1542,7 @@ const ReturnService = {
       doc.decision = { status: 'rejected', reason: rejectReason, decidedBy: actor.name || 'Admin', decidedByRole: actor.role || 'admin', decidedAt: new Date().toISOString() };
       doc.closedAt = new Date().toISOString();
       eventTitle = 'Return Request Rejected';
-      custMsg = 'Your return request has been rejected. Your product cannot be returned.';
+      custMsg = 'Your return request has been rejected. Unfortunately, your product cannot be returned.';
     } else if (action === 'request_evidence') {
       doc.status = 'evidence_requested';
       doc.decision = { status: 'evidence_requested', reason, decidedBy: actor.name || 'Manager', decidedByRole: actor.role || 'manager', decidedAt: new Date().toISOString() };
@@ -1722,11 +1721,6 @@ const ReturnService = {
       ? payload.sealStatus
       : 'opened';
     const findings = String(payload.findings || '').trim();
-    if (outcome === 'failed' && !findings) {
-      const err = new Error('Documented findings are mandatory when inspection fails.');
-      err.statusCode = 400;
-      throw err;
-    }
 
     const requestedDisposition = ['quarantined', 'damaged', 'expired', 'disposal', 'approved_restock'].includes(payload.disposition)
       ? payload.disposition

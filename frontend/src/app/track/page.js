@@ -702,14 +702,14 @@ function TrackOrderContent() {
                 if (st === 'rejected' || orderData.returnStatus === 'Rejected') {
                   return {
                     label: 'Return Rejected',
-                    message: 'Your return request has been rejected. Your product cannot be returned.',
+                    message: 'Your return request has been rejected. Unfortunately, your product cannot be returned.',
                     cls: 'bg-rose-50 border-rose-200 text-rose-800',
                   };
                 }
                 if (['approved', 'pickup_waived', 'pickup_scheduled', 'in_transit_return', 'received', 'inspection_pending', 'replacement_pending', 'completed', 'closed', 'resolved'].includes(st) || ['Approved', 'Completed'].includes(orderData.returnStatus)) {
                   return {
                     label: 'Return Approved',
-                    message: 'Your return request has been approved. Your return is being processed.',
+                    message: 'Your return request has been approved and is being processed.',
                     cls: 'bg-emerald-50 border-emerald-200 text-emerald-800',
                   };
                 }

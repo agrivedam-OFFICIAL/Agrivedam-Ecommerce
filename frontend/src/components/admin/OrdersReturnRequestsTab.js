@@ -85,7 +85,9 @@ export default function OrdersReturnRequestsTab({ canEditOrders = false, onPendi
       const res = await api.decideReturn(id, {
         action,
         directProcess: true,
-        ...(action === 'approve' ? { reason: 'Approved' } : { reason: 'Your product cannot be returned.' }),
+        ...(action === 'approve'
+          ? { reason: 'Approved' }
+          : { reason: 'Unfortunately, your product cannot be returned.' }),
       });
       if (res?.success) {
         const updated = res.returnRequest;

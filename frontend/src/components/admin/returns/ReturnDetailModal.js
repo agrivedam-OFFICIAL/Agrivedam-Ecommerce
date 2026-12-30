@@ -8,34 +8,30 @@ import {
   XCircle,
   AlertTriangle,
   Truck,
-  Package,
-  ClipboardCheck,
   IndianRupee,
   RefreshCw,
   Upload,
   ShieldAlert,
   History,
-  FileText,
-  ArrowUpRight,
-  Ban,
-  RotateCcw,
   MessageSquare,
   Send,
   Trash2,
+  ZoomIn,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 export default function ReturnDetailModal({
   isOpen,
   onClose,
   returnRequest,
-  managers = [],
   permissions = {},
   onUpdated,
 }) {
-  const [activeTab, setActiveTab] = useState('decision'); // 'decision' | 'pickup' | 'inspection' | 'settlement' | 'timeline'
+  const [activeTab, setActiveTab] = useState('decision'); // 'decision' | 'pickup' | 'settlement' | 'timeline'
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [lightboxUrl, setLightboxUrl] = useState('');
 
   useEffect(() => {
     if (!errorMsg) return;
@@ -50,25 +46,12 @@ export default function ReturnDetailModal({
   }, [successMsg]);
 
   // Decision controls
-  const [assignedManagerId, setAssignedManagerId] = useState('');
-  const [decisionReason, setDecisionReason] = useState('');
   const [approvedAmount, setApprovedAmount] = useState('');
 
   // Pickup controls
   const [courier, setCourier] = useState('Agrivedam Reverse Express');
   const [awb, setAwb] = useState('');
   const [pickupReason, setPickupReason] = useState('');
-
-  // Inspection controls
-  const [skuVerified, setSkuVerified] = useState(false);
-  const [batchVerified, setBatchVerified] = useState(false);
-  const [quantityVerified, setQuantityVerified] = useState(false);
-  const [batchNumber, setBatchNumber] = useState('');
-  const [sealStatus, setSealStatus] = useState('opened');
-  const [disposition, setDisposition] = useState('quarantined');
-  const [findings, setFindings] = useState('');
-  const [inspectionPhotos, setInspectionPhotos] = useState([]);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   // Settlement controls
   const [refundMethod, setRefundMethod] = useState('original_payment');
@@ -123,20 +106,11 @@ export default function ReturnDetailModal({
     if (!isOpen || !returnRequest) return;
     setErrorMsg('');
     setSuccessMsg('');
-    setAssignedManagerId(returnRequest.assignedManager?.id || '');
-    setDecisionReason('');
+    setLightboxUrl('');
     setApprovedAmount(String(returnRequest.refund?.approvedAmount ?? returnRequest.refund?.calculatedAmount ?? 0));
     setCourier(returnRequest.pickup?.courier || 'Agrivedam Reverse Express');
     setAwb(returnRequest.pickup?.awb || '');
     setPickupReason('');
-    setSkuVerified(Boolean(returnRequest.inspection?.skuVerified));
-    setBatchVerified(Boolean(returnRequest.inspection?.batchVerified));
-    setQuantityVerified(Boolean(returnRequest.inspection?.quantityVerified));
-    setBatchNumber(returnRequest.items?.[0]?.batchNumber || '');
-    setSealStatus(returnRequest.inspection?.sealStatus || 'opened');
-    setDisposition(returnRequest.items?.[0]?.disposition || 'quarantined');
-    setFindings(returnRequest.inspection?.findings || '');
-    setInspectionPhotos(Array.isArray(returnRequest.inspection?.photos) ? returnRequest.inspection.photos : []);
 
     const m = returnRequest.refund?.method && returnRequest.refund.method !== 'none'
       ? returnRequest.refund.method
@@ -156,7 +130,6 @@ export default function ReturnDetailModal({
   const duties = Array.isArray(permissions?.duties) ? permissions.duties : [];
   const canReview = isHead || duties.includes('review');
   const canPickup = isHead || duties.includes('pickup');
-  const canInspect = isHead || duties.includes('inspection');
   const canRefund = isHead || duties.includes('refund');
 
   const runAction = async (fn, okText) => {
@@ -175,26 +148,6 @@ export default function ReturnDetailModal({
       setErrorMsg('Server error processing request.');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleUploadInspectionPhoto = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setUploadingPhoto(true);
-    setErrorMsg('');
-    try {
-      const res = await api.uploadFile(file, { purpose: 'return_inspection' });
-      if (res.success && res.url) {
-        setInspectionPhotos((prev) => [...prev, res.url]);
-      } else {
-        setErrorMsg(res.message || 'Inspection photo upload failed.');
-      }
-    } catch {
-      setErrorMsg('Failed to upload inspection photo.');
-    } finally {
-      setUploadingPhoto(false);
     }
   };
 
@@ -255,7 +208,7 @@ export default function ReturnDetailModal({
       const targetOrderRef = returnRequest.orderId || returnRequest.orderNumber;
       const res = await api.decideAdminRefundChat(targetOrderRef, {
         action: 'close',
-        reason: decisionReason.trim() || 'Case closed & chat deleted by Admin',
+        reason: 'Case closed & chat deleted by Admin',
       });
       if (res?.success) {
         setOrderChat(null);
@@ -309,8 +262,8 @@ export default function ReturnDetailModal({
           </button>
         </div>
 
-        {/* Summary Strip & Item Table */}
-        <div className="p-4 sm:p-5 bg-[#f5efe6]/60 border-b border-[#dfcbba] space-y-3 overflow-y-auto max-h-[34vh]">
+        {/* Summary Strip, Product Table & Customer Uploaded Images */}
+        <div className="p-4 sm:p-5 bg-[#f5efe6]/60 border-b border-[#dfcbba] space-y-3 overflow-y-auto max-h-[42vh]">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
             <div className="bg-white p-2.5 rounded-xl border border-[#dfcbba]">
               <span className="text-[10px] font-bold text-gray-500 uppercase block">Reason & Requested</span>
@@ -346,7 +299,6 @@ export default function ReturnDetailModal({
                   <th className="py-2 px-3">SKU / Batch</th>
                   <th className="py-2 px-3">Qty</th>
                   <th className="py-2 px-3">Eligible (₹)</th>
-                  <th className="py-2 px-3">Food Safety Disposition</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -360,41 +312,58 @@ export default function ReturnDetailModal({
                     </td>
                     <td className="py-2 px-3">{it.returnQuantity} / {it.orderedQuantity}</td>
                     <td className="py-2 px-3 font-bold text-emerald-700">₹{it.eligibleRefundAmount}</td>
-                    <td className="py-2 px-3">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 uppercase">
-                        {it.disposition || 'quarantined'}
-                      </span>
-                      {it.inventoryAdjusted && (
-                        <span className="ml-1 text-[10px] text-emerald-700 font-bold">Stock Restocked ✓</span>
-                      )}
-                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
 
-          {(returnRequest.reasonNotes || (returnRequest.evidence || []).length > 0) && (
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-[#dfcbba] text-xs">
-              <div>
-                <span className="font-bold text-gray-700">Customer Notes: </span>
-                <span className="text-gray-600 italic">{returnRequest.reasonNotes || 'No extra notes provided.'}</span>
-              </div>
-              {Array.isArray(returnRequest.evidence) && returnRequest.evidence.length > 0 && (
-                <div className="flex items-center gap-2 flex-wrap">
-                  {returnRequest.evidence.map((ev, i) => (
-                    <a key={i} href={ev.url} target="_blank" rel="noreferrer" className="w-12 h-12 rounded-lg overflow-hidden border border-gray-300 block">
+          {/* Customer Uploaded Images (linked to order & product, click to enlarge) */}
+          <div className="bg-white rounded-2xl border border-[#dfcbba] p-3 space-y-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="font-bold text-[#01422e] flex items-center gap-1.5 text-xs">
+                <ImageIcon className="w-3.5 h-3.5 text-[#01422e]" />
+                <span>Customer Uploaded Images</span>
+              </h4>
+              <span className="text-[10.5px] text-gray-500 font-mono">
+                Order #{returnRequest.orderNumber}
+                {(returnRequest.items || []).length > 0
+                  ? ` • ${(returnRequest.items || []).map((it) => it.name).join(', ')}`
+                  : ''}
+              </span>
+            </div>
+
+            {Array.isArray(returnRequest.evidence) && returnRequest.evidence.filter((ev) => ev?.url).length > 0 ? (
+              <div className="flex flex-wrap gap-2.5">
+                {returnRequest.evidence
+                  .filter((ev) => ev?.url)
+                  .map((ev, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setLightboxUrl(ev.url)}
+                      className="relative group w-20 h-20 rounded-xl overflow-hidden border border-[#dfcbba] bg-[#fcfbf9] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#01422e]"
+                      title="Click to enlarge"
+                    >
                       {ev.type === 'video' ? (
                         <video src={ev.url} className="w-full h-full object-cover" />
                       ) : (
-                        <img src={ev.url} alt="Evidence" className="w-full h-full object-cover" />
+                        <img
+                          src={ev.url}
+                          alt={`Customer upload ${i + 1} for Order #${returnRequest.orderNumber}`}
+                          className="w-full h-full object-cover"
+                        />
                       )}
-                    </a>
+                      <span className="absolute inset-0 bg-black/0 group-hover:bg-black/35 flex items-center justify-center transition">
+                        <ZoomIn className="w-4 h-4 text-white opacity-0 group-hover:opacity-100" />
+                      </span>
+                    </button>
                   ))}
-                </div>
-              )}
-            </div>
-          )}
+              </div>
+            ) : (
+              <p className="text-[11px] text-gray-400 italic">No customer photographs uploaded for this request.</p>
+            )}
+          </div>
         </div>
 
         {/* Stage Tabs */}
@@ -402,9 +371,8 @@ export default function ReturnDetailModal({
           {[
             { id: 'decision', label: '1. Review & Decision', icon: CheckCircle2 },
             { id: 'pickup', label: '2. Pickup / Waiver', icon: Truck },
-            { id: 'inspection', label: '3. Inspection & Quarantine', icon: ClipboardCheck },
-            { id: 'settlement', label: '4. Refund / Wallet / Replacement', icon: IndianRupee },
-            { id: 'timeline', label: '5. Audit Trail & Notifications', icon: History },
+            { id: 'settlement', label: '3. Refund / Wallet / Replacement', icon: IndianRupee },
+            { id: 'timeline', label: '4. Audit Trail & Notifications', icon: History },
           ].map((tab) => {
             const Icon = tab.icon;
             return (
@@ -443,7 +411,7 @@ export default function ReturnDetailModal({
             <div className="space-y-4">
               {returnRequest.caseType === 'cancellation' && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-semibold">
-                  Order Cancellation &amp; Refund Request: Click <strong>Approve</strong> to authorize refund (no reverse pickup required) or <strong>Reject</strong> with a clear reason, then complete payout in <strong>4. Refund / Wallet / Replacement</strong>.
+                  Order Cancellation &amp; Refund Request: Click <strong>Approve Return</strong> to authorize refund (no reverse pickup required) or <strong>Reject Return</strong>, then complete payout in <strong>3. Refund / Wallet / Replacement</strong>.
                 </div>
               )}
               {!canReview && (
@@ -451,94 +419,62 @@ export default function ReturnDetailModal({
                   View-only access: You do not have the &quot;review&quot; duty permission for this step.
                 </div>
               )}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-gray-700 mb-1">Assign Manager</label>
-                  <select
-                    value={assignedManagerId}
-                    onChange={(e) => setAssignedManagerId(e.target.value)}
-                    disabled={!canReview}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white"
-                  >
-                    <option value="">Unassigned</option>
-                    {managers.map((m) => (
-                      <option key={m.id} value={m.id}>{m.name} ({m.role})</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold text-gray-700 mb-1">
-                    Approved Refund Cap (₹) {!isHead && `(Manager limit: ₹${permissions?.refundLimit ?? 2500})`}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={approvedAmount}
-                    onChange={(e) => setApprovedAmount(e.target.value)}
-                    disabled={!canReview}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-300"
-                  />
-                </div>
-              </div>
 
-              <div>
+              <div className="max-w-xs">
                 <label className="block font-bold text-gray-700 mb-1">
-                  Decision Reason / Reviewer Note <span className="text-gray-400">(mandatory for Reject / Evidence / Escalate / Reopen)</span>
+                  Approved Refund Cap (₹)
                 </label>
-                <textarea
-                  rows={2}
-                  value={decisionReason}
-                  onChange={(e) => setDecisionReason(e.target.value)}
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={approvedAmount}
+                  onChange={(e) => setApprovedAmount(e.target.value)}
                   disabled={!canReview}
-                  placeholder="Record clear inspection/eligibility rationale..."
-                  className="w-full p-3 rounded-xl border border-gray-300"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300"
                 />
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
                   disabled={loading || !canReview}
-                  onClick={() => runAction(() => api.decideReturn(returnRequest._id, { action: 'approve', reason: decisionReason, approvedAmount: Number(approvedAmount), assignedManagerId }), 'Return approved.')}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  onClick={() =>
+                    runAction(
+                      () =>
+                        api.decideReturn(returnRequest._id, {
+                          action: 'approve',
+                          directProcess: true,
+                          approvedAmount: Number(approvedAmount),
+                        }),
+                      'Your return request has been approved and is being processed.'
+                    )
+                  }
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
-                  <CheckCircle2 className="w-4 h-4" /> Approve
+                  <CheckCircle2 className="w-4 h-4" /> Approve Return
                 </button>
                 <button
                   type="button"
                   disabled={loading || !canReview}
-                  onClick={() => runAction(() => api.decideReturn(returnRequest._id, { action: 'request_evidence', reason: decisionReason, assignedManagerId }), 'Additional evidence requested.')}
-                  className="px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold border border-amber-300 cursor-pointer disabled:opacity-50"
+                  onClick={() =>
+                    runAction(
+                      () =>
+                        api.decideReturn(returnRequest._id, {
+                          action: 'reject',
+                          directProcess: true,
+                        }),
+                      'Your return request has been rejected. Unfortunately, your product cannot be returned.'
+                    )
+                  }
+                  className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
-                  Request More Evidence
+                  <XCircle className="w-4 h-4" /> Reject Return
                 </button>
-                <button
-                  type="button"
-                  disabled={loading || !canReview}
-                  onClick={() => runAction(() => api.decideReturn(returnRequest._id, { action: 'escalate', reason: decisionReason, assignedManagerId }), 'Escalated to Head.')}
-                  className="px-4 py-2 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold border border-purple-300 cursor-pointer disabled:opacity-50"
-                >
-                  <ArrowUpRight className="w-3.5 h-3.5 inline mr-1" /> Escalate to Head
-                </button>
-                <button
-                  type="button"
-                  disabled={loading || !canReview}
-                  onClick={() => runAction(() => api.decideReturn(returnRequest._id, { action: 'reject', reason: decisionReason, assignedManagerId }), 'Return rejected.')}
-                  className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <XCircle className="w-4 h-4" /> Reject
-                </button>
-                {isHead && (
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => runAction(() => api.decideReturn(returnRequest._id, { action: 'reopen', reason: decisionReason }), 'Case reopened by Head.')}
-                    className="px-4 py-2 rounded-xl bg-gray-800 hover:bg-black text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" /> Reopen (Head Override)
-                  </button>
-                )}
+              </div>
+
+              {/* Separate support chat toggle (not a decision action) */}
+              <div className="pt-2 border-t border-gray-100">
                 <button
                   type="button"
                   onClick={() => {
@@ -546,14 +482,10 @@ export default function ReturnDetailModal({
                     setChatOpen(next);
                     if (next) loadOrderChat();
                   }}
-                  className={`px-4 py-2 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer border transition ${
-                    chatOpen
-                      ? 'bg-[#01422e] text-agri-gold border-[#01422e]'
-                      : 'bg-amber-50 hover:bg-amber-100 text-[#01422e] border-agri-gold'
-                  }`}
+                  className="text-[11px] font-bold text-[#01422e] hover:underline inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <MessageSquare className="w-4 h-4" />
-                  <span>Refund Support Chat ({orderChat?.messages?.length || 0})</span>
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>{chatOpen ? 'Hide' : 'Open'} Refund Support Chat ({orderChat?.messages?.length || 0})</span>
                 </button>
               </div>
 
@@ -792,106 +724,7 @@ export default function ReturnDetailModal({
             </div>
           )}
 
-          {/* TAB 3: INSPECTION & FOOD SAFETY DISPOSITION */}
-          {activeTab === 'inspection' && (
-            <div className="space-y-4">
-              {!canInspect && (
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 font-semibold">
-                  Missing &quot;inspection&quot; duty permission.
-                </div>
-              )}
-              <div className="p-3 rounded-2xl bg-amber-50/80 border border-amber-200 text-amber-950 flex items-start gap-2">
-                <ShieldAlert className="w-4 h-4 text-amber-700 flex-shrink-0 mt-0.5" />
-                <span>
-                  <strong>Food Safety Default:</strong> Returned food is <strong>quarantined by default</strong> and never auto-resold. Restocking requires an unopened intact seal, passed inspection, Head approval, and prevents duplicate stock additions.
-                </span>
-              </div>
-
-              <div className="flex flex-wrap gap-4">
-                <label className="flex items-center gap-1.5 font-semibold cursor-pointer">
-                  <input type="checkbox" checked={skuVerified} onChange={(e) => setSkuVerified(e.target.checked)} disabled={!canInspect} />
-                  <span>SKU Verified</span>
-                </label>
-                <label className="flex items-center gap-1.5 font-semibold cursor-pointer">
-                  <input type="checkbox" checked={batchVerified} onChange={(e) => setBatchVerified(e.target.checked)} disabled={!canInspect} />
-                  <span>Batch Verified</span>
-                </label>
-                <label className="flex items-center gap-1.5 font-semibold cursor-pointer">
-                  <input type="checkbox" checked={quantityVerified} onChange={(e) => setQuantityVerified(e.target.checked)} disabled={!canInspect} />
-                  <span>Quantity Verified</span>
-                </label>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-bold text-gray-700 mb-1">Batch Number</label>
-                  <input type="text" value={batchNumber} onChange={(e) => setBatchNumber(e.target.value)} disabled={!canInspect} className="w-full px-3 py-2 rounded-xl border border-gray-300 font-mono" />
-                </div>
-                <div>
-                  <label className="block font-bold text-gray-700 mb-1">Seal &amp; Packaging Status</label>
-                  <select value={sealStatus} onChange={(e) => setSealStatus(e.target.value)} disabled={!canInspect} className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white">
-                    <option value="unopened_intact">Unopened / Intact</option>
-                    <option value="opened">Opened by Customer</option>
-                    <option value="tampered">Tampered / Broken Seal</option>
-                    <option value="damaged">Damaged / Leaking</option>
-                    <option value="not_applicable">Not Applicable</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold text-gray-700 mb-1">Inventory Disposition</label>
-                  <select value={disposition} onChange={(e) => setDisposition(e.target.value)} disabled={!canInspect} className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white">
-                    <option value="quarantined">Quarantined (Default / Hold)</option>
-                    <option value="damaged">Damaged (Write-off)</option>
-                    <option value="expired">Expired (Scrap)</option>
-                    <option value="disposal">Disposal Required</option>
-                    <option value="approved_restock">Approved Restock (Head + Unopened Seal)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-gray-700 mb-1">Inspection Findings</label>
-                <textarea rows={2} value={findings} onChange={(e) => setFindings(e.target.value)} disabled={!canInspect} placeholder="Document seal check, weight/batch match, condition..." className="w-full p-3 rounded-xl border border-gray-300" />
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#f5efe6] border border-[#dfcbba] font-bold text-[#01422e] cursor-pointer">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{uploadingPhoto ? 'Uploading...' : 'Add Inspection Photo'}</span>
-                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleUploadInspectionPhoto} disabled={uploadingPhoto || !canInspect} className="hidden" />
-                  </label>
-                  {inspectionPhotos.map((u, i) => (
-                    <img key={i} src={u} alt="Inspection" className="w-12 h-12 rounded-lg object-cover border border-gray-300" />
-                  ))}
-                </div>
-                <p className="text-[10.5px] text-amber-800 font-medium">
-                  <strong>Note:</strong> Recommended Inspection Photo Size: <strong>1000 × 1000 px (1:1 Square)</strong> or <strong>1200 × 900 px (4:3)</strong> — auto-fits Mobile &amp; Desktop views, JPG / PNG / WebP, max 5 MB.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={loading || !canInspect}
-                  onClick={() => runAction(() => api.inspectReturn(returnRequest._id, { outcome: 'passed', skuVerified, batchVerified, quantityVerified, batchNumber, sealStatus, disposition, findings, photos: inspectionPhotos }), 'Inspection passed & recorded.')}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer disabled:opacity-50"
-                >
-                  Save Passed Inspection
-                </button>
-                <button
-                  type="button"
-                  disabled={loading || !canInspect}
-                  onClick={() => runAction(() => api.inspectReturn(returnRequest._id, { outcome: 'failed', skuVerified, batchVerified, quantityVerified, batchNumber, sealStatus, disposition, findings, photos: inspectionPhotos }), 'Inspection failed logged.')}
-                  className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer disabled:opacity-50"
-                >
-                  Mark Inspection Failed
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 4: REFUND / WALLET / REPLACEMENT */}
+          {/* TAB 3: REFUND / WALLET / REPLACEMENT */}
           {activeTab === 'settlement' && (
             <div className="space-y-4">
               {!canRefund && !canReview && (
@@ -1012,7 +845,7 @@ export default function ReturnDetailModal({
             </div>
           )}
 
-          {/* TAB 5: AUDIT TRAIL & NOTIFICATIONS */}
+          {/* TAB 4: AUDIT TRAIL & NOTIFICATIONS */}
           {activeTab === 'timeline' && (
             <div className="space-y-4">
               <div className="space-y-2">
@@ -1050,6 +883,45 @@ export default function ReturnDetailModal({
           )}
         </div>
       </div>
+
+      {/* Customer Uploaded Image Lightbox */}
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-[70] bg-black/85 flex items-center justify-center p-4"
+          onClick={() => setLightboxUrl('')}
+        >
+          <div
+            className="relative max-w-4xl max-h-[90vh] bg-white rounded-2xl overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-4 px-4 py-2.5 bg-[#01422e] text-white text-xs">
+              <span className="font-mono font-bold truncate">
+                Order #{returnRequest.orderNumber}
+                {(returnRequest.items || []).length > 0
+                  ? ` • ${(returnRequest.items || []).map((it) => it.name).join(', ')}`
+                  : ''}
+              </span>
+              <button
+                type="button"
+                onClick={() => setLightboxUrl('')}
+                className="p-1.5 rounded-full hover:bg-white/15 text-white cursor-pointer"
+                aria-label="Close image preview"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            {/\.(mp4|webm|mov)$/i.test(lightboxUrl) ? (
+              <video src={lightboxUrl} controls autoPlay className="max-w-full max-h-[80vh] block mx-auto" />
+            ) : (
+              <img
+                src={lightboxUrl}
+                alt={`Enlarged customer upload for Order #${returnRequest.orderNumber}`}
+                className="max-w-full max-h-[80vh] object-contain block mx-auto bg-black"
+              />
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
