@@ -942,7 +942,7 @@ export default function AdminHeroPage() {
               <span>Real-Time Slide #{selectedSlideIndex + 1} Preview</span>
             </div>
 
-            <div className="relative w-full h-[380px] rounded-3xl overflow-hidden bg-black shadow-xl border border-agri-cream-dark">
+            <div className="relative w-full h-[380px] rounded-3xl overflow-hidden bg-transparent shadow-xl border border-agri-cream-dark">
               {mediaUrl ? (
                 mediaType === 'video' ? (
                   <video
@@ -966,8 +966,7 @@ export default function AdminHeroPage() {
                 </div>
               )}
 
-              {/* Dark Gradient Overlay */}
-              <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/30" />
+              {/* Transparent overlay (no dark shield over uploaded posters) */}
 
               {/* Content Preview Overlay */}
               <div className="absolute inset-0 p-6 flex flex-col justify-center text-white space-y-3">

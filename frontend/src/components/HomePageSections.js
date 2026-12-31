@@ -294,7 +294,6 @@ export default function HomePageSections({
           : slide.cropConfig?.align === 'right'
           ? 'items-end text-right ml-auto'
           : 'items-start text-left';
-      const alpha = Number.isFinite(Number(slide.overlayOpacity)) ? Number(slide.overlayOpacity) : 0.45;
       const ctaHref = safeHref(slide.ctaLink);
       const desktopMaxH = Number(layout.hero.desktopMaxHeight) || 380;
 
@@ -305,7 +304,7 @@ export default function HomePageSections({
           className={`relative w-full overflow-hidden ${orderCls}`}
           style={{
             ...getOrderStyle(key),
-            backgroundColor: layout.hero.bgColor || primaryGreen,
+            backgroundColor: layout.hero.bgColor || 'transparent',
           }}
         >
           <div
@@ -349,19 +348,7 @@ export default function HomePageSections({
               />
             )}
 
-            {/* Readable dark-green gradient scrim (only rendered when image is uploaded) */}
-            {(slide.desktopImageUrl || slide.mobileImageUrl) && (
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background:
-                    slide.cropConfig?.align === 'center'
-                      ? `linear-gradient(180deg, rgba(1,45,32,${alpha}) 0%, rgba(1,45,32,${Math.min(0.85, alpha + 0.15)}) 100%)`
-                      : `linear-gradient(90deg, rgba(1,45,32,${Math.min(0.92, alpha + 0.35)}) 0%, rgba(1,45,32,${alpha}) 55%, rgba(1,45,32,0.12) 100%)`,
-                }}
-              />
-            )}
+            {/* Transparent overlay so uploaded hero posters display at original colours */}
 
             <div className={`relative z-10 h-full flex items-center ${containerCls}`}>
               <div className={`max-w-xl flex flex-col ${alignCls} space-y-3 sm:space-y-4 lg:space-y-2.5 py-8 lg:py-4`}>

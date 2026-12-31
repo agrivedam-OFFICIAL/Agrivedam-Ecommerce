@@ -476,14 +476,13 @@ export default function MobileHomeSections({
       }
 
       const ctaHref = safeMobileHref(slide.ctaLink);
-      const alpha = Number.isFinite(Number(slide.overlayOpacity)) ? Number(slide.overlayOpacity) : 0.35;
 
       return (
         <section key="m-hero" className="px-3 pt-1.5" style={{ paddingBottom: '8px' }}>
           <div
             className="relative w-full aspect-[16/7.5] min-h-[168px] overflow-hidden shadow-sm"
             style={{
-              backgroundColor: accentColor,
+              backgroundColor: 'transparent',
               borderRadius: `${radiusPx}px`,
             }}
           >
@@ -503,15 +502,7 @@ export default function MobileHomeSections({
               </div>
             ) : null}
 
-            {slide.mobileImageUrl && (
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background: `linear-gradient(90deg, rgba(1,45,32,${Math.min(0.88, alpha + 0.35)}) 0%, rgba(1,45,32,${alpha}) 58%, rgba(1,45,32,0.08) 100%)`,
-                }}
-              />
-            )}
+            {/* Transparent overlay so uploaded mobile hero posters display at original colours */}
 
             <div className="relative z-10 h-full px-4 py-4 flex flex-col justify-center items-start max-w-[78%] space-y-1.5">
               {slide.badge && (

@@ -63,7 +63,7 @@ export default function HeroSlider({ desktopOverrideUrl = '' }) {
   }
 
   return (
-    <section className="relative w-full h-[240px] sm:h-[280px] md:h-[320px] lg:h-[350px] xl:h-[385px] 2xl:h-[440px] overflow-hidden bg-black select-none">
+    <section className="relative w-full h-[240px] sm:h-[280px] md:h-[320px] lg:h-[350px] xl:h-[385px] 2xl:h-[440px] overflow-hidden bg-transparent select-none">
       {/* Background Media Slides with Smooth Fade */}
       {slides.map((slide, idx) => {
         const isActive = idx === currentIndex;
