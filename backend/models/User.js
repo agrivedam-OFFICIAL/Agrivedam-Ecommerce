@@ -223,13 +223,21 @@ userSchema.index(
   { phoneNormalized: 1 },
   {
     unique: true,
-    partialFilterExpression: { phoneNormalized: { $type: 'string', $gt: '' } },
+    partialFilterExpression: {
+      role: 'user',
+      phoneNormalized: { $type: 'string', $gt: '' },
+    },
     name: 'unique_verified_phone_normalized',
   }
 );
 
 userSchema.pre('save', async function(next) {
-  if (this.isModified('phone')) {
+  const roleLower = String(this.role || '').toLowerCase();
+  if (['admin', 'head', 'manager'].includes(roleLower)) {
+    // Do not assign phoneNormalized on staff accounts so multiple employees/heads
+    // can share an office/company phone without colliding with each other or customers.
+    this.phoneNormalized = undefined;
+  } else if (this.isModified('phone')) {
     const digits = String(this.phone || '').replace(/\D/g, '');
     this.phoneNormalized = digits.length >= 10 ? digits.slice(-10) : undefined;
   }

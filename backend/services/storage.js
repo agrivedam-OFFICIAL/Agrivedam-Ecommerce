@@ -434,7 +434,37 @@ const Storage = {
         console.warn('Fallback to local for getUserByEmail');
       }
     }
-    return localDB.users.find(u => u.email.toLowerCase() === cleanEmail);
+    return (localDB.users || []).find(u => String(u.email || '').toLowerCase() === cleanEmail);
+  },
+
+  async getUserByEmployeeId(employeeId, excludeUserId = null) {
+    const cleanId = String(employeeId || '').trim();
+    if (!cleanId) return null;
+    const escaped = cleanId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`^${escaped}$`, 'i');
+    if (getIsConnected()) {
+      try {
+        const query = {
+          role: { $in: ADMIN_ROLES },
+          employeeId: regex,
+        };
+        if (excludeUserId && mongoose.Types.ObjectId.isValid(String(excludeUserId))) {
+          query._id = { $ne: excludeUserId };
+        }
+        const match = await UserModel.findOne(query).select('-password');
+        if (match) return match;
+        return null;
+      } catch (e) {
+        console.warn('Fallback to local for getUserByEmployeeId:', e.message);
+      }
+    }
+    return (localDB.users || []).find((u) => {
+      if (!ADMIN_ROLES.includes(String(u.role || '').toLowerCase())) return false;
+      if (excludeUserId && (String(u._id) === String(excludeUserId) || String(u.id) === String(excludeUserId))) {
+        return false;
+      }
+      return String(u.employeeId || '').trim().toLowerCase() === cleanId.toLowerCase();
+    }) || null;
   },
 
   async hasAdmin() {
@@ -585,6 +615,8 @@ const Storage = {
     const cleanEmail = userData?.email ? String(userData.email).trim().toLowerCase() : '';
     const cleanName = userData?.name ? String(userData.name).trim() : '';
     const rawPassword = userData?.password ? String(userData.password) : '';
+    const roleLower = String(userData?.role || 'user').toLowerCase();
+    const isStaffRole = ADMIN_ROLES.includes(roleLower);
 
     if (getIsConnected()) {
       try {
@@ -592,11 +624,15 @@ const Storage = {
           ...userData,
           name: cleanName,
           password: rawPassword,
+          role: roleLower,
         };
         if (cleanEmail) {
           docPayload.email = cleanEmail;
         } else {
           delete docPayload.email;
+        }
+        if (isStaffRole) {
+          delete docPayload.phoneNormalized;
         }
         const user = new UserModel(docPayload);
         await user.save();
@@ -604,8 +640,31 @@ const Storage = {
         delete obj.password;
         return obj;
       } catch (e) {
+        // Never silently fall back to localDB on MongoDB duplicate-key, validation, or staff write errors
+        if (e && (e.code === 11000 || e.name === 'ValidationError' || isStaffRole)) {
+          if (e.code === 11000) {
+            const keyField = Object.keys(e.keyPattern || e.keyValue || {})[0] || 'field';
+            const dupErr = new Error(
+              keyField === 'email'
+                ? `An account with email "${cleanEmail}" already exists.`
+                : keyField === 'employeeId'
+                  ? `An employee with Employee ID "${userData?.employeeId || ''}" already exists.`
+                  : `An account with this ${keyField} already exists.`
+            );
+            dupErr.statusCode = 409;
+            throw dupErr;
+          }
+          const wrapErr = new Error(e.message || 'Failed to save user account in database.');
+          wrapErr.statusCode = e.statusCode || 400;
+          throw wrapErr;
+        }
         console.warn('Fallback to local for createUser:', e.message);
       }
+    }
+    if (cleanEmail && (localDB.users || []).some((u) => String(u.email || '').trim().toLowerCase() === cleanEmail)) {
+      const dupErr = new Error(`An account with email "${cleanEmail}" already exists.`);
+      dupErr.statusCode = 409;
+      throw dupErr;
     }
     const hashedPassword = rawPassword ? await bcrypt.hash(rawPassword, 10) : '';
     const resolvedStatus = LIFECYCLE_STATUSES.includes(String(userData.accountStatus || '').toLowerCase())
@@ -617,7 +676,7 @@ const Storage = {
       ...(cleanEmail ? { email: cleanEmail } : {}),
       password: hashedPassword,
       phone: userData.phone || '',
-      role: userData.role || 'user',
+      role: roleLower,
       employeeId: userData.employeeId || '',
       accountStatus: resolvedStatus,
       tokenVersion: Number(userData.tokenVersion || 0),
@@ -646,7 +705,9 @@ const Storage = {
       addresses: userData.addresses || [],
       isPhoneVerified: userData.isPhoneVerified !== undefined ? Boolean(userData.isPhoneVerified) : true,
       isEmailVerified: userData.isEmailVerified !== undefined ? Boolean(userData.isEmailVerified) : true,
-      phoneNormalized: userData.phoneNormalized || (userData.phone ? this.normalizePhone(userData.phone) : undefined),
+      phoneNormalized: isStaffRole
+        ? undefined
+        : (userData.phoneNormalized || (userData.phone ? this.normalizePhone(userData.phone) : undefined)),
       phoneVerifiedAt: userData.phoneVerifiedAt || null,
       lastLoginAt: userData.lastLoginAt || null,
       wallet: userData.wallet || {
@@ -6771,9 +6832,20 @@ const Storage = {
       throw new Error('Password must be at least 6 characters long.');
     }
     const cleanEmail = String(email).trim().toLowerCase();
+    const cleanEmployeeId = String(employeeId || '').trim();
     const existing = await this.getUserByEmail(cleanEmail);
     if (existing) {
-      throw new Error(`An account with email "${cleanEmail}" already exists.`);
+      const err = new Error(`An account with email "${cleanEmail}" already exists.`);
+      err.statusCode = 409;
+      throw err;
+    }
+    if (cleanEmployeeId) {
+      const existingEmp = await this.getUserByEmployeeId(cleanEmployeeId);
+      if (existingEmp) {
+        const err = new Error(`An employee with Employee ID "${cleanEmployeeId}" already exists.`);
+        err.statusCode = 409;
+        throw err;
+      }
     }
 
     const rawInviteToken = useInvite ? crypto.randomBytes(24).toString('hex') : '';
@@ -6828,7 +6900,17 @@ const Storage = {
     }
     const existing = await this.getUserByEmail(email);
     if (existing) {
-      throw new Error(`An account with email "${email}" already exists.`);
+      const err = new Error(`An account with email "${email}" already exists.`);
+      err.statusCode = 409;
+      throw err;
+    }
+    if (employeeId) {
+      const existingEmp = await this.getUserByEmployeeId(employeeId);
+      if (existingEmp) {
+        const err = new Error(`An employee with Employee ID "${employeeId}" already exists.`);
+        err.statusCode = 409;
+        throw err;
+      }
     }
 
     let roleCategories = Array.isArray(payload.roleCategories) ? payload.roleCategories.filter(Boolean) : [];
@@ -6930,7 +7012,18 @@ const Storage = {
     const nextFields = {};
     if (updates.name !== undefined && String(updates.name).trim()) nextFields.name = String(updates.name).trim();
     if (updates.phone !== undefined) nextFields.phone = String(updates.phone).trim();
-    if (updates.employeeId !== undefined) nextFields.employeeId = String(updates.employeeId).trim();
+    if (updates.employeeId !== undefined) {
+      const nextEmployeeId = String(updates.employeeId).trim();
+      if (nextEmployeeId) {
+        const existingEmp = await this.getUserByEmployeeId(nextEmployeeId, targetId);
+        if (existingEmp) {
+          const err = new Error(`An employee with Employee ID "${nextEmployeeId}" already exists.`);
+          err.statusCode = 409;
+          throw err;
+        }
+      }
+      nextFields.employeeId = nextEmployeeId;
+    }
     if (updates.roleCategories !== undefined) nextFields.roleCategories = Array.isArray(updates.roleCategories) ? updates.roleCategories.filter(Boolean) : [];
     if (updates.modulePermissions !== undefined) nextFields.modulePermissions = normalizeSparseOverrides(updates.modulePermissions);
     if (updates.accessExpiresAt !== undefined) nextFields.accessExpiresAt = updates.accessExpiresAt ? new Date(updates.accessExpiresAt) : null;
@@ -6944,6 +7037,9 @@ const Storage = {
           { new: true }
         ).select('-password');
       } catch (e) {
+        if (e && (e.code === 11000 || e.name === 'ValidationError' || e.statusCode)) {
+          throw e;
+        }
         console.warn('updateManagerAccess DB warning:', e.message);
       }
     }

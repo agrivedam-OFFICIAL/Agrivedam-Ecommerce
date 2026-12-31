@@ -145,6 +145,7 @@ router.post('/heads', protect, headOnly, async (req, res) => {
 // @route GET /api/admin/access/staff
 router.get('/staff', protect, headOnly, async (req, res) => {
   try {
+    res.set('Cache-Control', 'no-store');
     const staff = await Storage.getStaffAccounts();
     const heads = staff.filter((s) => isHeadRole(s.role));
     const managers = staff.filter((s) => String(s.role || '').toLowerCase() === 'manager');
@@ -190,7 +191,7 @@ router.post('/managers', protect, headOnly, async (req, res) => {
       manager,
     });
   } catch (error) {
-    return res.status(400).json({ success: false, message: error.message });
+    return res.status(error.statusCode || 400).json({ success: false, message: error.message });
   }
 });
 
@@ -207,7 +208,7 @@ router.put('/managers/:id', protect, headOnly, async (req, res) => {
       manager,
     });
   } catch (error) {
-    return res.status(400).json({ success: false, message: error.message });
+    return res.status(error.statusCode || 400).json({ success: false, message: error.message });
   }
 });
 

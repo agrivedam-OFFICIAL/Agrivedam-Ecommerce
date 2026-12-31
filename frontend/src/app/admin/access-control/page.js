@@ -392,6 +392,20 @@ export default function AccessControlPage() {
       }
       if (res?.success) {
         setFeedback({ text: res.message, type: 'success' });
+        setEditingManagerId(null);
+        setManagerForm({
+          name: '',
+          employeeId: '',
+          email: '',
+          phone: '',
+          password: '',
+          accountStatus: 'active',
+          accessExpiresAt: '',
+          roleCategories: [],
+          modulePermissions: {},
+          saveAsTemplate: false,
+          templateName: '',
+        });
         await loadAll();
         setActiveTab('directory');
       } else {
@@ -1145,7 +1159,10 @@ export default function AccessControlPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('directory')}
+                    onClick={() => {
+                      setEditingManagerId(null);
+                      setActiveTab('directory');
+                    }}
                     className="w-full py-2 rounded-xl bg-white/10 text-white text-xs font-semibold hover:bg-white/20 cursor-pointer"
                   >
                     Cancel
