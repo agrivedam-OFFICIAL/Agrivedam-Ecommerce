@@ -171,28 +171,57 @@ export default function MobileHomeSections({
     const list = Array.isArray(fallbackHeroSlides) ? fallbackHeroSlides : [];
     return list
       .filter((s) => s && s.isActive !== false)
-      .map((s, idx) => ({
-        id: String(s._id || s.slideNumber || idx),
-        slideNumber: Number(s.slideNumber) || idx + 1,
-        mobileImageUrl: String(s.mobileMediaUrl || '').trim(),
-        imageAlt: String(s.mobileImageAlt || s.heading || '').trim(),
-        mobileHotspot: {
-          enabled: s.mobileHotspot?.enabled !== false,
-          left: Number.isFinite(Number(s.mobileHotspot?.left)) ? Number(s.mobileHotspot.left) : 3.8,
-          top: Number.isFinite(Number(s.mobileHotspot?.top)) ? Number(s.mobileHotspot.top) : 60.7,
-          width: Number.isFinite(Number(s.mobileHotspot?.width)) ? Number(s.mobileHotspot.width) : 16.8,
-          height: Number.isFinite(Number(s.mobileHotspot?.height)) ? Number(s.mobileHotspot.height) : 7,
-          link: String(s.mobileHotspot?.link || s.buttonLink || '/products').trim() || '/products',
-          ariaLabel: String(s.mobileHotspot?.ariaLabel || 'Shop Now').trim() || 'Shop Now',
-        },
-        badge: String(s.subheading || '').trim(),
-        heading: String(s.heading || '').trim(),
-        description: String(s.description || '').trim(),
-        ctaText: String(s.buttonText || '').trim(),
-        ctaLink: String(s.buttonLink || '').trim(),
-        overlayOpacity: 0.35,
-        cropConfig: { posX: 50, posY: 50, zoom: 1 },
-      }));
+      .map((s, idx) => {
+        const mobUrl = String(s.mobileMediaUrl || '').trim();
+        const ml = s.mobileLayout && typeof s.mobileLayout === 'object' ? s.mobileLayout : {};
+        return {
+          id: String(s._id || s.slideNumber || idx),
+          slideNumber: Number(s.slideNumber) || idx + 1,
+          mobileImageUrl: mobUrl,
+          mobileMediaType:
+            s.mobileMediaType === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(mobUrl) ? 'video' : 'image',
+          imageAlt: String(s.mobileImageAlt || ml.heading || s.heading || '').trim(),
+          mobileHotspot: {
+            enabled: s.mobileHotspot?.enabled !== false,
+            left: Number.isFinite(Number(s.mobileHotspot?.left)) ? Number(s.mobileHotspot.left) : 3.8,
+            top: Number.isFinite(Number(s.mobileHotspot?.top)) ? Number(s.mobileHotspot.top) : 60.7,
+            width: Number.isFinite(Number(s.mobileHotspot?.width)) ? Number(s.mobileHotspot.width) : 16.8,
+            height: Number.isFinite(Number(s.mobileHotspot?.height)) ? Number(s.mobileHotspot.height) : 7,
+            link: String(s.mobileHotspot?.link || '/products').trim() || '/products',
+            ariaLabel: String(s.mobileHotspot?.ariaLabel || 'Shop Now').trim() || 'Shop Now',
+          },
+          mobileLayout: {
+            heading: String(ml.heading || '').trim(),
+            description: String(ml.description || '').trim(),
+            buttonText: String(ml.buttonText || '').trim(),
+            buttonLink: String(ml.buttonLink || '').trim(),
+            showHeading: ml.showHeading !== false,
+            showDescription: ml.showDescription !== false,
+            showButton: ml.showButton !== false,
+            headingFontSize: Number.isFinite(Number(ml.headingFontSize)) ? Number(ml.headingFontSize) : 22,
+            descriptionFontSize: Number.isFinite(Number(ml.descriptionFontSize)) ? Number(ml.descriptionFontSize) : 13,
+            buttonFontSize: Number.isFinite(Number(ml.buttonFontSize)) ? Number(ml.buttonFontSize) : 13,
+            textColor: ml.textColor || '#01422E',
+            textAlign: ['left', 'center', 'right'].includes(ml.textAlign) ? ml.textAlign : 'left',
+            buttonBgColor: ml.buttonBgColor || '#01422E',
+            buttonTextColor: ml.buttonTextColor || '#FFFFFF',
+            headingLeft: Number.isFinite(Number(ml.headingLeft)) ? Number(ml.headingLeft) : 5,
+            headingTop: Number.isFinite(Number(ml.headingTop)) ? Number(ml.headingTop) : 18,
+            descriptionLeft: Number.isFinite(Number(ml.descriptionLeft)) ? Number(ml.descriptionLeft) : 5,
+            descriptionTop: Number.isFinite(Number(ml.descriptionTop)) ? Number(ml.descriptionTop) : 44,
+            buttonLeft: Number.isFinite(Number(ml.buttonLeft)) ? Number(ml.buttonLeft) : 5,
+            buttonTop: Number.isFinite(Number(ml.buttonTop)) ? Number(ml.buttonTop) : 68,
+            maxWidthPct: Number.isFinite(Number(ml.maxWidthPct)) ? Number(ml.maxWidthPct) : 58,
+          },
+          badge: String(s.subheading || '').trim(),
+          heading: String(ml.heading || '').trim(),
+          description: String(ml.description || '').trim(),
+          ctaText: String(ml.buttonText || '').trim(),
+          ctaLink: String(ml.buttonLink || '').trim(),
+          overlayOpacity: 0,
+          cropConfig: { posX: 50, posY: 50, zoom: 1 },
+        };
+      });
   }, [fallbackHeroSlides]);
 
   const [slideIdx, setSlideIdx] = useState(0);
@@ -388,181 +417,181 @@ export default function MobileHomeSections({
         overlayOpacity: 0.35,
         cropConfig: { posX: 50, posY: 50, zoom: 1 },
       };
-      const isCleanSlide1 = Number(slide.slideNumber) === 1;
-
-      if (isCleanSlide1) {
-        const hs = slide.mobileHotspot || {
-          enabled: true,
-          left: 3.8,
-          top: 60.7,
-          width: 16.8,
-          height: 7,
-          link: '/products',
-          ariaLabel: 'Shop Now',
-        };
-        const hotspotHref = safeMobileHref(hs.link || '/products');
-        const seoH1Text = String(slide.heading || slide.imageAlt || '').trim();
-
-        return (
-          <section key="m-hero" className="px-3 pt-1.5" style={{ paddingBottom: '8px' }}>
-            {seoH1Text && <h1 className="sr-only">{seoH1Text}</h1>}
-            <div
-              className="relative w-full aspect-[5/3] overflow-hidden"
-              style={{ borderRadius: `${radiusPx}px` }}
-            >
-              {slide.mobileImageUrl ? (
-                <img
-                  src={slide.mobileImageUrl}
-                  alt={slide.imageAlt || ''}
-                  fetchPriority="high"
-                  decoding="async"
-                  className="w-full h-full object-contain block"
-                />
-              ) : isPreview ? (
-                <div className="w-full h-full border border-dashed border-[#01422E]/25 bg-[#EEDCCD]/25 flex flex-col items-center justify-center text-[#01422E]/45 gap-1">
-                  <ImageIcon className="w-7 h-7" strokeWidth={1.5} />
-                  <span className="text-[10px] font-semibold">800 × 480 px (5:3)</span>
-                </div>
-              ) : null}
-
-              {/* Transparent responsive clickable hotspot over the uploaded image's Shop Now button */}
-              {hs.enabled !== false && hotspotHref && (slide.mobileImageUrl || isPreview) && (
-                isPreview ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute border-2 border-dashed border-amber-400 bg-amber-300/20 rounded-md pointer-events-none"
-                    style={{
-                      left: `${hs.left}%`,
-                      top: `${hs.top}%`,
-                      width: `${hs.width}%`,
-                      height: `${hs.height}%`,
-                    }}
-                  />
-                ) : (
-                  <SmartLink
-                    href={hotspotHref}
-                    aria-label={hs.ariaLabel || 'Shop Now'}
-                    className="absolute bg-transparent border-0 p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#01422E] before:content-[''] before:absolute before:-inset-y-3 before:-inset-x-2"
-                    style={{
-                      left: `${hs.left}%`,
-                      top: `${hs.top}%`,
-                      width: `${hs.width}%`,
-                      height: `${hs.height}%`,
-                      background: 'transparent',
-                      border: 'none',
-                    }}
-                  />
-                )
-              )}
-
-              {slides.length > 1 && (
-                <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-black/30 px-2.5 py-1 rounded-full">
-                  {slides.map((s, idx) => (
-                    <button
-                      key={s.id || idx}
-                      type="button"
-                      onClick={() => setSlideIdx(idx)}
-                      aria-label={`Slide ${idx + 1}`}
-                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                        idx === safeSlideIdx ? 'w-4 bg-[#EEDCCD]' : 'w-1.5 bg-white/55'
-                      }`}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-        );
-      }
-
-      const ctaHref = safeMobileHref(slide.ctaLink);
+      const ml = slide.mobileLayout || {};
+      const mHeading = ml.showHeading !== false ? String(ml.heading || '').trim() : '';
+      const mDesc = ml.showDescription !== false ? String(ml.description || '').trim() : '';
+      const mBtnText = ml.showButton !== false ? String(ml.buttonText || '').trim() : '';
+      const mBtnHref = safeMobileHref(ml.buttonLink || '');
+      const showVisibleH1 = safeSlideIdx === 0 && Boolean(mHeading);
+      const srOnlyH1Text = !showVisibleH1 && safeSlideIdx === 0 ? String(slide.imageAlt || '').trim() : '';
+      const align = ml.textAlign || 'left';
+      const hs = slide.mobileHotspot || null;
+      const hotspotHref = hs ? safeMobileHref(hs.link || '/products') : '';
+      const renderHotspot =
+        Number(slide.slideNumber) === 1 &&
+        hs &&
+        hs.enabled !== false &&
+        hotspotHref &&
+        (slide.mobileImageUrl || isPreview);
 
       return (
         <section key="m-hero" className="px-3 pt-1.5" style={{ paddingBottom: '8px' }}>
+          {srOnlyH1Text && <h1 className="sr-only">{srOnlyH1Text}</h1>}
           <div
-            className="relative w-full aspect-[16/7.5] min-h-[168px] overflow-hidden shadow-sm"
+            className="relative w-full aspect-[5/3] overflow-hidden"
             style={{
               backgroundColor: 'transparent',
               borderRadius: `${radiusPx}px`,
+              containerType: 'inline-size',
             }}
           >
             {slide.mobileImageUrl ? (
-              <img
-                src={slide.mobileImageUrl}
-                alt={slide.imageAlt || slide.heading || ''}
-                style={heroCropStyle(slide.cropConfig)}
-                fetchPriority="high"
-                decoding="async"
-                className="absolute inset-0 w-full h-full object-cover"
-              />
+              slide.mobileMediaType === 'video' ? (
+                <video
+                  src={slide.mobileImageUrl}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  aria-label={slide.imageAlt || mHeading || 'Mobile hero banner video'}
+                  className="absolute inset-0 w-full h-full object-contain object-center block"
+                />
+              ) : (
+                <img
+                  src={slide.mobileImageUrl}
+                  alt={slide.imageAlt || mHeading || ''}
+                  fetchPriority="high"
+                  decoding="async"
+                  className="absolute inset-0 w-full h-full object-contain object-center block"
+                />
+              )
             ) : isPreview ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-white/30 gap-1 pointer-events-none">
+              <div className="absolute inset-0 border border-dashed border-[#01422E]/25 bg-[#EEDCCD]/25 flex flex-col items-center justify-center text-[#01422E]/45 gap-1 pointer-events-none">
                 <ImageIcon className="w-7 h-7" strokeWidth={1.5} />
-                <span className="text-[10px]">1200 × 420 px</span>
+                <span className="text-[10px] font-semibold">800 × 480 px (5:3)</span>
               </div>
             ) : null}
 
-            {/* Transparent overlay so uploaded mobile hero posters display at original colours */}
+            {/* Optional transparent hotspot for Slide 1 pre-printed CTA images */}
+            {renderHotspot && (
+              isPreview ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute z-10 border-2 border-dashed border-amber-400 bg-amber-300/20 rounded-md pointer-events-none"
+                  style={{
+                    left: `${hs.left}%`,
+                    top: `${hs.top}%`,
+                    width: `${hs.width}%`,
+                    height: `${hs.height}%`,
+                  }}
+                />
+              ) : (
+                <SmartLink
+                  href={hotspotHref}
+                  aria-label={hs.ariaLabel || 'Shop Now'}
+                  className="absolute z-10 bg-transparent border-0 p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#01422E]"
+                  style={{
+                    left: `${hs.left}%`,
+                    top: `${hs.top}%`,
+                    width: `${hs.width}%`,
+                    height: `${hs.height}%`,
+                    background: 'transparent',
+                    border: 'none',
+                  }}
+                />
+              )
+            )}
 
-            <div className="relative z-10 h-full px-4 py-4 flex flex-col justify-center items-start max-w-[78%] space-y-1.5">
-              {slide.badge && (
-                <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#EEDCCD]">
-                  {slide.badge}
-                </p>
-              )}
-
-              {slide.heading &&
-                (safeSlideIdx === 0 ? (
-                  <h1
-                    className="font-bold text-[1.45rem] sm:text-[1.75rem] leading-[1.16] text-white drop-shadow-sm"
-                    style={{ fontFamily: headingFont }}
-                  >
-                    {slide.heading}
-                  </h1>
-                ) : (
-                  <p
-                    className="font-bold text-[1.45rem] sm:text-[1.75rem] leading-[1.16] text-white drop-shadow-sm"
-                    style={{ fontFamily: headingFont }}
-                  >
-                    {slide.heading}
-                  </p>
-                ))}
-
-              {slide.description && (
-                <p
-                  className="text-[11.5px] leading-snug text-white/92 line-clamp-2"
-                  style={{ fontFamily: bodyFont }}
-                >
-                  {slide.description}
-                </p>
-              )}
-
-              {slide.ctaText && ctaHref && (
-                <div className="pt-1">
-                  {isPreview ? (
-                    <span
-                      className="inline-flex items-center gap-1 px-4 py-1.5 rounded-full text-[11px] font-bold shadow"
-                      style={{ backgroundColor: theme.ctaBg || '#01422E', color: theme.ctaText || '#FFFFFF' }}
+            {/* Independent Mobile Text & CTA Overlay (auto-hides empty fields with zero extra space) */}
+            {(mHeading || mDesc || (mBtnText && mBtnHref)) && (
+              <div className="pointer-events-none absolute inset-0 z-20">
+                {mHeading &&
+                  (safeSlideIdx === 0 ? (
+                    <h1
+                      className="absolute font-bold leading-[1.16]"
+                      style={{
+                        left: `${ml.headingLeft ?? 5}%`,
+                        top: `${ml.headingTop ?? 18}%`,
+                        maxWidth: `${ml.maxWidthPct ?? 58}%`,
+                        fontSize: `${((ml.headingFontSize ?? 22) / 4).toFixed(3)}cqw`,
+                        color: ml.textColor || '#01422E',
+                        textAlign: align,
+                        fontFamily: headingFont,
+                      }}
                     >
-                      <span>{slide.ctaText}</span>
-                      <ArrowRight className="w-3 h-3" />
+                      {mHeading}
+                    </h1>
+                  ) : (
+                    <p
+                      className="absolute font-bold leading-[1.16]"
+                      style={{
+                        left: `${ml.headingLeft ?? 5}%`,
+                        top: `${ml.headingTop ?? 18}%`,
+                        maxWidth: `${ml.maxWidthPct ?? 58}%`,
+                        fontSize: `${((ml.headingFontSize ?? 22) / 4).toFixed(3)}cqw`,
+                        color: ml.textColor || '#01422E',
+                        textAlign: align,
+                        fontFamily: headingFont,
+                      }}
+                    >
+                      {mHeading}
+                    </p>
+                  ))}
+
+                {mDesc && (
+                  <p
+                    className="absolute leading-snug"
+                    style={{
+                      left: `${ml.descriptionLeft ?? 5}%`,
+                      top: `${ml.descriptionTop ?? 44}%`,
+                      maxWidth: `${ml.maxWidthPct ?? 58}%`,
+                      fontSize: `${((ml.descriptionFontSize ?? 13) / 4).toFixed(3)}cqw`,
+                      color: ml.textColor || '#01422E',
+                      textAlign: align,
+                      fontFamily: bodyFont,
+                    }}
+                  >
+                    {mDesc}
+                  </p>
+                )}
+
+                {mBtnText && mBtnHref && (
+                  isPreview ? (
+                    <span
+                      className="pointer-events-auto absolute inline-flex items-center justify-center gap-1 px-3.5 py-1.5 rounded-lg font-bold shadow whitespace-nowrap"
+                      style={{
+                        left: `${ml.buttonLeft ?? 5}%`,
+                        top: `${ml.buttonTop ?? 68}%`,
+                        fontSize: `${((ml.buttonFontSize ?? 13) / 4).toFixed(3)}cqw`,
+                        backgroundColor: ml.buttonBgColor || '#01422E',
+                        color: ml.buttonTextColor || '#FFFFFF',
+                        fontFamily: bodyFont,
+                      }}
+                    >
+                      <span>{mBtnText}</span>
                     </span>
                   ) : (
                     <SmartLink
-                      href={ctaHref}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[36px] rounded-full text-[11.5px] font-bold shadow active:scale-95 transition"
-                      style={{ backgroundColor: theme.ctaBg || '#01422E', color: theme.ctaText || '#FFFFFF' }}
+                      href={mBtnHref}
+                      className="pointer-events-auto absolute inline-flex items-center justify-center gap-1 px-3.5 py-1.5 rounded-lg font-bold shadow active:scale-95 transition whitespace-nowrap"
+                      style={{
+                        left: `${ml.buttonLeft ?? 5}%`,
+                        top: `${ml.buttonTop ?? 68}%`,
+                        fontSize: `${((ml.buttonFontSize ?? 13) / 4).toFixed(3)}cqw`,
+                        backgroundColor: ml.buttonBgColor || '#01422E',
+                        color: ml.buttonTextColor || '#FFFFFF',
+                        fontFamily: bodyFont,
+                      }}
                     >
-                      <span>{slide.ctaText}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <span>{mBtnText}</span>
                     </SmartLink>
-                  )}
-                </div>
-              )}
-            </div>
+                  )
+                )}
+              </div>
+            )}
 
             {slides.length > 1 && (
-              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-black/30 px-2.5 py-1 rounded-full">
+              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 bg-black/30 px-2.5 py-1 rounded-full">
                 {slides.map((s, idx) => (
                   <button
                     key={s.id || idx}

@@ -27,6 +27,7 @@ router.put('/:slideNumber', protect, adminOnly, requirePermission('media_farms',
       mobileMediaUrl,
       mobileImageAlt,
       mobileHotspot,
+      mobileLayout,
       desktopLayout,
       subheading,
       heading,
@@ -51,6 +52,31 @@ router.put('/:slideNumber', protect, adminOnly, requirePermission('media_farms',
     const cleanColor = (val, fallback) => {
       const s = String(val || '').trim();
       return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : fallback;
+    };
+
+    const rawMl = mobileLayout && typeof mobileLayout === 'object' ? mobileLayout : {};
+    const sanitizedMobileLayout = {
+      heading: String(rawMl.heading || '').trim(),
+      description: String(rawMl.description || '').trim(),
+      buttonText: String(rawMl.buttonText || '').trim(),
+      buttonLink: String(rawMl.buttonLink || '').trim(),
+      showHeading: rawMl.showHeading !== false,
+      showDescription: rawMl.showDescription !== false,
+      showButton: rawMl.showButton !== false,
+      headingFontSize: clampNum(rawMl.headingFontSize, 10, 48, 22),
+      descriptionFontSize: clampNum(rawMl.descriptionFontSize, 8, 32, 13),
+      buttonFontSize: clampNum(rawMl.buttonFontSize, 8, 28, 13),
+      textColor: cleanColor(rawMl.textColor, '#01422E'),
+      textAlign: ['left', 'center', 'right'].includes(rawMl.textAlign) ? rawMl.textAlign : 'left',
+      buttonBgColor: cleanColor(rawMl.buttonBgColor, '#01422E'),
+      buttonTextColor: cleanColor(rawMl.buttonTextColor, '#FFFFFF'),
+      headingLeft: clampPct(rawMl.headingLeft, 5),
+      headingTop: clampPct(rawMl.headingTop, 18),
+      descriptionLeft: clampPct(rawMl.descriptionLeft, 5),
+      descriptionTop: clampPct(rawMl.descriptionTop, 44),
+      buttonLeft: clampPct(rawMl.buttonLeft, 5),
+      buttonTop: clampPct(rawMl.buttonTop, 68),
+      maxWidthPct: clampNum(rawMl.maxWidthPct, 15, 95, 58),
     };
 
     const rawDl = desktopLayout && typeof desktopLayout === 'object' ? desktopLayout : {};
@@ -103,6 +129,7 @@ router.put('/:slideNumber', protect, adminOnly, requirePermission('media_farms',
       mobileMediaUrl: mobileMediaUrl || '',
       mobileImageAlt: String(mobileImageAlt || '').trim(),
       mobileHotspot: sanitizedHotspot,
+      mobileLayout: sanitizedMobileLayout,
       desktopLayout: sanitizedDesktopLayout,
       subheading: subheading || '',
       heading: heading || '',

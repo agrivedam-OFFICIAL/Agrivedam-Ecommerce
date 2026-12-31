@@ -124,6 +124,29 @@ export default function AdminHeroPage() {
     link: '/products',
     ariaLabel: 'Shop Now',
   });
+  const [mobileLayout, setMobileLayout] = useState({
+    heading: '',
+    description: '',
+    buttonText: '',
+    buttonLink: '',
+    showHeading: true,
+    showDescription: true,
+    showButton: true,
+    headingFontSize: 22,
+    descriptionFontSize: 13,
+    buttonFontSize: 13,
+    textColor: '#01422E',
+    textAlign: 'left',
+    buttonBgColor: '#01422E',
+    buttonTextColor: '#FFFFFF',
+    headingLeft: 5,
+    headingTop: 18,
+    descriptionLeft: 5,
+    descriptionTop: 44,
+    buttonLeft: 5,
+    buttonTop: 68,
+    maxWidthPct: 58,
+  });
   const [desktopLayout, setDesktopLayout] = useState({
     showBadge: true,
     showHeading: true,
@@ -292,6 +315,30 @@ export default function AdminHeroPage() {
       link: slide.mobileHotspot?.link || slide.buttonLink || '/products',
       ariaLabel: slide.mobileHotspot?.ariaLabel || 'Shop Now',
     });
+    const ml = slide.mobileLayout && typeof slide.mobileLayout === 'object' ? slide.mobileLayout : {};
+    setMobileLayout({
+      heading: ml.heading || '',
+      description: ml.description || '',
+      buttonText: ml.buttonText || '',
+      buttonLink: ml.buttonLink || '',
+      showHeading: ml.showHeading !== false,
+      showDescription: ml.showDescription !== false,
+      showButton: ml.showButton !== false,
+      headingFontSize: Number.isFinite(Number(ml.headingFontSize)) ? Number(ml.headingFontSize) : 22,
+      descriptionFontSize: Number.isFinite(Number(ml.descriptionFontSize)) ? Number(ml.descriptionFontSize) : 13,
+      buttonFontSize: Number.isFinite(Number(ml.buttonFontSize)) ? Number(ml.buttonFontSize) : 13,
+      textColor: ml.textColor || '#01422E',
+      textAlign: ['left', 'center', 'right'].includes(ml.textAlign) ? ml.textAlign : 'left',
+      buttonBgColor: ml.buttonBgColor || '#01422E',
+      buttonTextColor: ml.buttonTextColor || '#FFFFFF',
+      headingLeft: Number.isFinite(Number(ml.headingLeft)) ? Number(ml.headingLeft) : 5,
+      headingTop: Number.isFinite(Number(ml.headingTop)) ? Number(ml.headingTop) : 18,
+      descriptionLeft: Number.isFinite(Number(ml.descriptionLeft)) ? Number(ml.descriptionLeft) : 5,
+      descriptionTop: Number.isFinite(Number(ml.descriptionTop)) ? Number(ml.descriptionTop) : 44,
+      buttonLeft: Number.isFinite(Number(ml.buttonLeft)) ? Number(ml.buttonLeft) : 5,
+      buttonTop: Number.isFinite(Number(ml.buttonTop)) ? Number(ml.buttonTop) : 68,
+      maxWidthPct: Number.isFinite(Number(ml.maxWidthPct)) ? Number(ml.maxWidthPct) : 58,
+    });
     const dl = slide.desktopLayout && typeof slide.desktopLayout === 'object' ? slide.desktopLayout : {};
     setDesktopLayout({
       showBadge: dl.showBadge !== false,
@@ -417,6 +464,7 @@ export default function AdminHeroPage() {
       mobileMediaUrl,
       mobileImageAlt,
       mobileHotspot,
+      mobileLayout,
       desktopLayout,
       subheading,
       heading,
@@ -863,11 +911,7 @@ export default function AdminHeroPage() {
                   )}
 
                   <p className="text-[11px] text-emerald-900 bg-emerald-50/70 border border-emerald-200/80 rounded-lg px-3 py-1.5 font-medium">
-                    {selectedSlideIndex === 0 ? (
-                      <><strong>Mobile Slide 1 Size:</strong> Recommended <strong>800 × 480 px (5:3)</strong>. Displayed completely with no cropping, dark overlay, or extra text overlays.</>
-                    ) : (
-                      <><strong>Mobile Banner Size:</strong> Recommended <strong>1200 × 420 px</strong> or <strong>800 × 480 px</strong>. Uploaded separately from Desktop banner.</>
-                    )}
+                    <strong>Mobile Banner Size:</strong> Recommended <strong>800 × 480 px (5:3)</strong>. Supports image or video (MP4/WebM), independent from Desktop banner. Empty fields are automatically hidden on mobile.
                   </p>
 
                   <input
@@ -877,7 +921,7 @@ export default function AdminHeroPage() {
                       const val = e.target.value;
                       setMobileMediaUrl(val);
                       if (val.trim()) {
-                        setMobileMediaType(/\.(mp4|webm)(\?|$)/i.test(val) ? 'video' : 'image');
+                        setMobileMediaType(/\.(mp4|webm|mov)(\?|$)/i.test(val) ? 'video' : 'image');
                       } else {
                         setMobileMediaType('');
                       }
@@ -886,12 +930,304 @@ export default function AdminHeroPage() {
                     className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-1 focus:ring-agri-gold"
                   />
 
-                  {/* Mobile Slide 1 Only: ALT Text, Transparent Clickable Hotspot & 5:3 Preview */}
+                  {/* Independent Mobile Content, Styling, Positioning & Preview (ALL Slides 1–4) */}
+                  <div className="mt-3 p-3.5 rounded-2xl bg-white border border-[#01422e]/20 space-y-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-[#01422e]">
+                        Mobile Slide #{selectedSlideIndex + 1} — Independent Text, Button &amp; Layout
+                      </span>
+                      <div className="flex flex-wrap gap-3">
+                        {[
+                          { key: 'showHeading', label: 'Show Heading' },
+                          { key: 'showDescription', label: 'Show Description' },
+                          { key: 'showButton', label: 'Show Button' },
+                        ].map((t) => (
+                          <label key={t.key} className="inline-flex items-center gap-1.5 font-semibold text-gray-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={mobileLayout[t.key] !== false}
+                              onChange={(e) => setMobileLayout((p) => ({ ...p, [t.key]: e.target.checked }))}
+                              className="w-3.5 h-3.5 accent-[#01422e]"
+                            />
+                            <span>{t.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Text & CTA Fields */}
+                    <div className="grid grid-cols-1 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">Mobile Heading</label>
+                        <input
+                          type="text"
+                          value={mobileLayout.heading}
+                          onChange={(e) => setMobileLayout((p) => ({ ...p, heading: e.target.value }))}
+                          placeholder="Leave blank to hide heading on mobile"
+                          className="w-full px-3 py-2 rounded-lg border border-gray-300 font-serif font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">Mobile Description</label>
+                        <textarea
+                          rows={2}
+                          value={mobileLayout.description}
+                          onChange={(e) => setMobileLayout((p) => ({ ...p, description: e.target.value }))}
+                          placeholder="Leave blank to hide description on mobile"
+                          className="w-full px-3 py-2 rounded-lg border border-gray-300"
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-700 mb-1">Mobile Button Text</label>
+                          <input
+                            type="text"
+                            value={mobileLayout.buttonText}
+                            onChange={(e) => setMobileLayout((p) => ({ ...p, buttonText: e.target.value }))}
+                            placeholder="Leave blank to hide button on mobile"
+                            className="w-full px-3 py-2 rounded-lg border border-gray-300"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-700 mb-1">Mobile Button URL</label>
+                          <input
+                            type="text"
+                            value={mobileLayout.buttonLink}
+                            onChange={(e) => setMobileLayout((p) => ({ ...p, buttonLink: e.target.value }))}
+                            placeholder="e.g. /products"
+                            className="w-full px-3 py-2 rounded-lg border border-gray-300 font-mono"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-700 mb-1">Mobile Image ALT Text (SEO)</label>
+                        <input
+                          type="text"
+                          value={mobileImageAlt}
+                          onChange={(e) => setMobileImageAlt(e.target.value)}
+                          placeholder="Describe the uploaded mobile banner"
+                          className="w-full px-3 py-1.5 rounded-lg border border-gray-300"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Typography, Colours & Alignment */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-gray-100">
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Heading Size (px)</label>
+                        <input
+                          type="number"
+                          min="10"
+                          max="48"
+                          value={mobileLayout.headingFontSize}
+                          onChange={(e) => setMobileLayout((p) => ({ ...p, headingFontSize: Number(e.target.value) }))}
+                          className="w-full px-2 py-1 rounded-lg border border-gray-300 font-mono text-[11px]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Desc Size (px)</label>
+                        <input
+                          type="number"
+                          min="8"
+                          max="32"
+                          value={mobileLayout.descriptionFontSize}
+                          onChange={(e) => setMobileLayout((p) => ({ ...p, descriptionFontSize: Number(e.target.value) }))}
+                          className="w-full px-2 py-1 rounded-lg border border-gray-300 font-mono text-[11px]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Button Size (px)</label>
+                        <input
+                          type="number"
+                          min="8"
+                          max="28"
+                          value={mobileLayout.buttonFontSize}
+                          onChange={(e) => setMobileLayout((p) => ({ ...p, buttonFontSize: Number(e.target.value) }))}
+                          className="w-full px-2 py-1 rounded-lg border border-gray-300 font-mono text-[11px]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Alignment</label>
+                        <select
+                          value={mobileLayout.textAlign || 'left'}
+                          onChange={(e) => setMobileLayout((p) => ({ ...p, textAlign: e.target.value }))}
+                          className="w-full px-2 py-1 rounded-lg border border-gray-300 bg-white text-[11px]"
+                        >
+                          <option value="left">Left</option>
+                          <option value="center">Center</option>
+                          <option value="right">Right</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Text Colour</label>
+                        <input
+                          type="color"
+                          value={mobileLayout.textColor || '#01422E'}
+                          onChange={(e) => setMobileLayout((p) => ({ ...p, textColor: e.target.value }))}
+                          className="w-full h-7 rounded-lg border border-gray-300 cursor-pointer"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Button BG</label>
+                        <input
+                          type="color"
+                          value={mobileLayout.buttonBgColor || '#01422E'}
+                          onChange={(e) => setMobileLayout((p) => ({ ...p, buttonBgColor: e.target.value }))}
+                          className="w-full h-7 rounded-lg border border-gray-300 cursor-pointer"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Button Text</label>
+                        <input
+                          type="color"
+                          value={mobileLayout.buttonTextColor || '#FFFFFF'}
+                          onChange={(e) => setMobileLayout((p) => ({ ...p, buttonTextColor: e.target.value }))}
+                          className="w-full h-7 rounded-lg border border-gray-300 cursor-pointer"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Max Width (%)</label>
+                        <input
+                          type="number"
+                          min="15"
+                          max="95"
+                          value={mobileLayout.maxWidthPct}
+                          onChange={(e) => setMobileLayout((p) => ({ ...p, maxWidthPct: Number(e.target.value) }))}
+                          className="w-full px-2 py-1 rounded-lg border border-gray-300 font-mono text-[11px]"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Independent Horizontal & Vertical Positioning */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-gray-100">
+                      {[
+                        ['headingLeft', 'Heading Left (%)'],
+                        ['headingTop', 'Heading Top (%)'],
+                        ['descriptionLeft', 'Desc Left (%)'],
+                        ['descriptionTop', 'Desc Top (%)'],
+                        ['buttonLeft', 'Button Left (%)'],
+                        ['buttonTop', 'Button Top (%)'],
+                      ].map(([key, label]) => (
+                        <div key={key}>
+                          <label className="block text-[10px] font-bold text-gray-600 mb-0.5">{label}</label>
+                          <input
+                            type="number"
+                            step="0.5"
+                            min="0"
+                            max="100"
+                            value={mobileLayout[key]}
+                            onChange={(e) => setMobileLayout((p) => ({ ...p, [key]: Number(e.target.value) }))}
+                            className="w-full px-2 py-1 rounded-lg border border-gray-300 font-mono text-[11px]"
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Live 800×480 (5:3) Mobile Preview for EVERY Slide */}
+                    <div className="space-y-1 pt-2 border-t border-gray-100">
+                      <p className="text-[10.5px] font-bold text-gray-600">
+                        Live Mobile Preview — Slide #{selectedSlideIndex + 1} (800 × 480 px / 5:3)
+                      </p>
+                      <div
+                        className="relative w-full max-w-[400px] aspect-[5/3] rounded-xl overflow-hidden border border-dashed border-[#01422e]/35 bg-white"
+                        style={{ containerType: 'inline-size' }}
+                      >
+                        {mobileMediaUrl ? (
+                          mobileMediaType === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(mobileMediaUrl) ? (
+                            <video
+                              src={mobileMediaUrl}
+                              autoPlay
+                              loop
+                              muted
+                              playsInline
+                              className="absolute inset-0 w-full h-full object-contain block"
+                            />
+                          ) : (
+                            <img
+                              src={mobileMediaUrl}
+                              alt={mobileImageAlt || mobileLayout.heading || 'Mobile Preview'}
+                              className="absolute inset-0 w-full h-full object-contain block"
+                            />
+                          )
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 text-[11px] gap-1">
+                            <ImageIcon className="w-6 h-6" strokeWidth={1.5} />
+                            <span>Upload 800 × 480 px (5:3) image or video</span>
+                          </div>
+                        )}
+
+                        {selectedSlideIndex === 0 && mobileHotspot.enabled !== false && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute z-10 border-2 border-dashed border-amber-500 bg-amber-400/20 rounded-md pointer-events-none"
+                            style={{
+                              left: `${mobileHotspot.left}%`,
+                              top: `${mobileHotspot.top}%`,
+                              width: `${mobileHotspot.width}%`,
+                              height: `${mobileHotspot.height}%`,
+                            }}
+                          />
+                        )}
+
+                        <div className="pointer-events-none absolute inset-0 z-20">
+                          {mobileLayout.showHeading !== false && mobileLayout.heading.trim() && (
+                            <p
+                              className="absolute font-bold leading-[1.16]"
+                              style={{
+                                left: `${mobileLayout.headingLeft}%`,
+                                top: `${mobileLayout.headingTop}%`,
+                                maxWidth: `${mobileLayout.maxWidthPct}%`,
+                                fontSize: `${((mobileLayout.headingFontSize ?? 22) / 4).toFixed(3)}cqw`,
+                                color: mobileLayout.textColor || '#01422E',
+                                textAlign: mobileLayout.textAlign || 'left',
+                                fontFamily: "'Merriweather', Georgia, serif",
+                              }}
+                            >
+                              {mobileLayout.heading}
+                            </p>
+                          )}
+                          {mobileLayout.showDescription !== false && mobileLayout.description.trim() && (
+                            <p
+                              className="absolute leading-snug"
+                              style={{
+                                left: `${mobileLayout.descriptionLeft}%`,
+                                top: `${mobileLayout.descriptionTop}%`,
+                                maxWidth: `${mobileLayout.maxWidthPct}%`,
+                                fontSize: `${((mobileLayout.descriptionFontSize ?? 13) / 4).toFixed(3)}cqw`,
+                                color: mobileLayout.textColor || '#01422E',
+                                textAlign: mobileLayout.textAlign || 'left',
+                                fontFamily: "'Source Sans 3', sans-serif",
+                              }}
+                            >
+                              {mobileLayout.description}
+                            </p>
+                          )}
+                          {mobileLayout.showButton !== false && mobileLayout.buttonText.trim() && (
+                            <span
+                              className="absolute inline-flex items-center justify-center px-3.5 py-1.5 rounded-lg font-bold shadow whitespace-nowrap"
+                              style={{
+                                left: `${mobileLayout.buttonLeft}%`,
+                                top: `${mobileLayout.buttonTop}%`,
+                                fontSize: `${((mobileLayout.buttonFontSize ?? 13) / 4).toFixed(3)}cqw`,
+                                backgroundColor: mobileLayout.buttonBgColor || '#01422E',
+                                color: mobileLayout.buttonTextColor || '#FFFFFF',
+                                fontFamily: "'Source Sans 3', sans-serif",
+                              }}
+                            >
+                              {mobileLayout.buttonText}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Mobile Slide 1 Optional Hotspot (for pre-printed Shop Now images) */}
                   {selectedSlideIndex === 0 && (
                     <div className="mt-3 p-3.5 rounded-2xl bg-[#fbf8f4] border border-[#dfcbba] space-y-3 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-bold text-[#01422e]">
-                          Mobile Slide 1 — Transparent Shop Now Hotspot
+                          Mobile Slide 1 — Optional Transparent Clickable Hotspot
                         </span>
                         <label className="inline-flex items-center gap-1.5 font-bold text-[#01422e] cursor-pointer">
                           <input
@@ -905,16 +1241,6 @@ export default function AdminHeroPage() {
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div>
-                          <label className="block font-bold text-gray-700 mb-1">Mobile Image ALT Text (SEO)</label>
-                          <input
-                            type="text"
-                            value={mobileImageAlt}
-                            onChange={(e) => setMobileImageAlt(e.target.value)}
-                            placeholder="Describe the uploaded mobile banner"
-                            className="w-full px-3 py-1.5 rounded-lg border border-gray-300 bg-white"
-                          />
-                        </div>
                         <div>
                           <label className="block font-bold text-gray-700 mb-1">Hotspot Destination URL</label>
                           <input
@@ -947,39 +1273,6 @@ export default function AdminHeroPage() {
                             />
                           </div>
                         ))}
-                      </div>
-
-                      {/* Live 5:3 Mobile Slide 1 Preview (hotspot outline visible in admin only) */}
-                      <div className="space-y-1">
-                        <p className="text-[10.5px] font-bold text-gray-600">
-                          Mobile Slide 1 Preview (5:3 — dashed outline shows invisible tap area)
-                        </p>
-                        <div className="relative w-full max-w-[400px] aspect-[5/3] rounded-xl overflow-hidden border border-dashed border-[#01422e]/35 bg-white">
-                          {mobileMediaUrl ? (
-                            <img
-                              src={mobileMediaUrl}
-                              alt={mobileImageAlt || 'Mobile Slide 1 Preview'}
-                              className="w-full h-full object-contain block"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 text-[11px] gap-1">
-                              <ImageIcon className="w-6 h-6" strokeWidth={1.5} />
-                              <span>Upload 800 × 480 px (5:3) banner</span>
-                            </div>
-                          )}
-                          {mobileHotspot.enabled !== false && (
-                            <span
-                              aria-hidden="true"
-                              className="absolute border-2 border-dashed border-amber-500 bg-amber-400/20 rounded-md pointer-events-none"
-                              style={{
-                                left: `${mobileHotspot.left}%`,
-                                top: `${mobileHotspot.top}%`,
-                                width: `${mobileHotspot.width}%`,
-                                height: `${mobileHotspot.height}%`,
-                              }}
-                            />
-                          )}
-                        </div>
                       </div>
                     </div>
                   )}
