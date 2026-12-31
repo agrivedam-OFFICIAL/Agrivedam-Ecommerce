@@ -167,19 +167,50 @@ export default function HomePageSections({
     const list = Array.isArray(apiHeroSlides) ? apiHeroSlides : [];
     return list
       .filter((s) => s && s.isActive !== false)
-      .map((s, idx) => ({
-        id: String(s._id || s.slideNumber || idx),
-        desktopImageUrl: String(s.mediaUrl || '').trim(),
-        mobileImageUrl: String(s.mobileMediaUrl || '').trim(),
-        imageAlt: String(s.heading || '').trim(),
-        eyebrow: String(s.subheading || '').trim(),
-        heading: String(s.heading || '').trim(),
-        description: String(s.description || '').trim(),
-        ctaText: String(s.buttonText || '').trim(),
-        ctaLink: String(s.buttonLink || '').trim(),
-        overlayOpacity: 0.4,
-        cropConfig: { posX: 50, posY: 50, zoom: 1, align: 'left' },
-      }));
+      .map((s, idx) => {
+        const deskUrl = String(s.mediaUrl || '').trim();
+        const mobUrl = String(s.mobileMediaUrl || '').trim();
+        const dl = s.desktopLayout && typeof s.desktopLayout === 'object' ? s.desktopLayout : {};
+        return {
+          id: String(s._id || s.slideNumber || idx),
+          slideNumber: Number(s.slideNumber || idx + 1),
+          desktopMediaType:
+            s.mediaType === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(deskUrl) ? 'video' : 'image',
+          mobileMediaType:
+            s.mobileMediaType === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(mobUrl) ? 'video' : 'image',
+          desktopImageUrl: deskUrl,
+          mobileImageUrl: mobUrl,
+          imageAlt: String(s.heading || '').trim(),
+          eyebrow: String(s.subheading || '').trim(),
+          heading: String(s.heading || '').trim(),
+          description: String(s.description || '').trim(),
+          ctaText: String(s.buttonText || '').trim(),
+          ctaLink: String(s.buttonLink || '').trim(),
+          desktopLayout: {
+            showBadge: dl.showBadge !== false,
+            showHeading: dl.showHeading !== false,
+            showDescription: dl.showDescription !== false,
+            showButton: dl.showButton !== false,
+            badgeLeft: Number.isFinite(Number(dl.badgeLeft)) ? Number(dl.badgeLeft) : 5,
+            badgeTop: Number.isFinite(Number(dl.badgeTop)) ? Number(dl.badgeTop) : 14,
+            headingLeft: Number.isFinite(Number(dl.headingLeft)) ? Number(dl.headingLeft) : 5,
+            headingTop: Number.isFinite(Number(dl.headingTop)) ? Number(dl.headingTop) : 23,
+            descriptionLeft: Number.isFinite(Number(dl.descriptionLeft)) ? Number(dl.descriptionLeft) : 5,
+            descriptionTop: Number.isFinite(Number(dl.descriptionTop)) ? Number(dl.descriptionTop) : 52,
+            buttonLeft: Number.isFinite(Number(dl.buttonLeft)) ? Number(dl.buttonLeft) : 5,
+            buttonTop: Number.isFinite(Number(dl.buttonTop)) ? Number(dl.buttonTop) : 72,
+            maxWidthPct: Number.isFinite(Number(dl.maxWidthPct)) ? Number(dl.maxWidthPct) : 29,
+            textColor: dl.textColor || '#01422E',
+            buttonBgColor: dl.buttonBgColor || '#01422E',
+            buttonTextColor: dl.buttonTextColor || '#FFFFFF',
+            buttonWidth: Number.isFinite(Number(dl.buttonWidth)) ? Number(dl.buttonWidth) : 150,
+            buttonHeight: Number.isFinite(Number(dl.buttonHeight)) ? Number(dl.buttonHeight) : 44,
+            buttonRadius: Number.isFinite(Number(dl.buttonRadius)) ? Number(dl.buttonRadius) : 10,
+          },
+          overlayOpacity: 0.4,
+          cropConfig: { posX: 50, posY: 50, zoom: 1, align: 'left' },
+        };
+      });
   }, [apiHeroSlides]);
 
   const [slideIdx, setSlideIdx] = useState(0);
@@ -296,6 +327,12 @@ export default function HomePageSections({
           : 'items-start text-left';
       const ctaHref = safeHref(slide.ctaLink);
       const desktopMaxH = Number(layout.hero.desktopMaxHeight) || 380;
+      const isDesktopSlide1 = (slide.slideNumber === 1 || safeSlideIdx === 0) && !isMobilePreview;
+      const dl = slide.desktopLayout || {};
+      const desktopVisCls = isMobilePreview ? 'hidden' : isDesktopPreview ? 'block' : 'hidden sm:block';
+      const desktopFlexCls = isMobilePreview ? 'hidden' : isDesktopPreview ? 'flex' : 'hidden sm:flex';
+      const mobileVisCls = isMobilePreview ? 'block' : isDesktopPreview ? 'hidden' : 'sm:hidden block';
+      const mobileFlexCls = isMobilePreview ? 'flex' : isDesktopPreview ? 'hidden' : 'sm:hidden flex';
 
       return (
         <section
@@ -309,47 +346,210 @@ export default function HomePageSections({
         >
           <div
             className={`relative w-full ${
-              isMobilePreview
+              isDesktopSlide1
+                ? 'aspect-[4/3] sm:aspect-[1600/384]'
+                : isMobilePreview
                 ? 'aspect-[4/3]'
                 : isDesktopPreview
                 ? 'home-hero-desk-preview'
                 : 'aspect-[4/3] sm:aspect-[16/7] max-h-[540px] home-hero-media-frame'
             }`}
-            style={{ '--hero-desk-max-h': `${desktopMaxH}px` }}
+            style={{
+              ...(isDesktopSlide1 ? { containerType: 'inline-size' } : { '--hero-desk-max-h': `${desktopMaxH}px` }),
+            }}
           >
             {slide.desktopImageUrl ? (
-              <img
-                src={slide.desktopImageUrl}
-                alt={slide.imageAlt || slide.heading || ''}
-                style={cropStyle(slide.cropConfig)}
-                fetchPriority="high"
-                decoding="async"
-                className={`${isMobilePreview ? 'hidden' : isDesktopPreview ? 'block' : 'hidden sm:block'} absolute inset-0 w-full h-full object-cover`}
-              />
+              slide.desktopMediaType === 'video' ? (
+                <video
+                  src={slide.desktopImageUrl}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  aria-label={slide.imageAlt || slide.heading || 'Hero banner video'}
+                  className={`${desktopVisCls} absolute inset-0 w-full h-full ${isDesktopSlide1 ? 'object-contain object-center' : 'object-cover'}`}
+                />
+              ) : (
+                <img
+                  src={slide.desktopImageUrl}
+                  alt={slide.imageAlt || slide.heading || ''}
+                  style={isDesktopSlide1 ? undefined : cropStyle(slide.cropConfig)}
+                  fetchPriority="high"
+                  decoding="async"
+                  className={`${desktopVisCls} absolute inset-0 w-full h-full ${isDesktopSlide1 ? 'object-contain object-center' : 'object-cover'}`}
+                />
+              )
             ) : (
               <EmptySlot
-                className={`${isMobilePreview ? 'hidden' : isDesktopPreview ? 'flex' : 'hidden sm:flex'} absolute inset-0 !border-0 !bg-transparent !text-white/25`}
+                className={`${desktopFlexCls} absolute inset-0 !border-0 !bg-transparent !text-white/25`}
                 label={isPreview ? '1. Desktop Hero Banner (Upload in Hero Slider)' : ''}
               />
             )}
             {slide.mobileImageUrl ? (
-              <img
-                src={slide.mobileImageUrl}
-                alt={slide.imageAlt || slide.heading || ''}
-                style={cropStyle(slide.cropConfig)}
-                fetchPriority="high"
-                decoding="async"
-                className={`${isMobilePreview ? 'block' : isDesktopPreview ? 'hidden' : 'sm:hidden block'} absolute inset-0 w-full h-full object-cover`}
-              />
+              slide.mobileMediaType === 'video' ? (
+                <video
+                  src={slide.mobileImageUrl}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className={`${mobileVisCls} absolute inset-0 w-full h-full object-cover`}
+                />
+              ) : (
+                <img
+                  src={slide.mobileImageUrl}
+                  alt={slide.imageAlt || slide.heading || ''}
+                  style={cropStyle(slide.cropConfig)}
+                  fetchPriority="high"
+                  decoding="async"
+                  className={`${mobileVisCls} absolute inset-0 w-full h-full object-cover`}
+                />
+              )
             ) : (
               <EmptySlot
-                className={`${isMobilePreview ? 'flex' : isDesktopPreview ? 'hidden' : 'sm:hidden flex'} absolute inset-0 !border-0 !bg-transparent !text-white/25`}
+                className={`${mobileFlexCls} absolute inset-0 !border-0 !bg-transparent !text-white/25`}
                 label={isPreview ? '2. Mobile Hero Banner (Upload in Hero Slider)' : ''}
               />
             )}
 
-            {/* Transparent overlay so uploaded hero posters display at original colours */}
+            {/* Transparent overlay so uploaded hero posters/videos display at original colours */}
 
+            {isDesktopSlide1 ? (
+              <>
+                {/* Desktop Slide 1 — Stationary Left Empty-Space Overlay (1600×384 proportional cqw coordinates) */}
+                <div className={`${desktopVisCls} pointer-events-none absolute inset-0 z-10`}>
+                  {dl.showBadge !== false && slide.eyebrow && (
+                    <p
+                      className="absolute text-left font-sans font-semibold uppercase tracking-[0.14em] truncate"
+                      style={{
+                        left: `${dl.badgeLeft ?? 5}%`,
+                        top: `${dl.badgeTop ?? 14}%`,
+                        maxWidth: `${dl.maxWidthPct ?? 29}%`,
+                        fontSize: 'clamp(9px, 0.8125cqw, 13px)',
+                        lineHeight: 1.2,
+                        color: dl.textColor || '#01422E',
+                        fontFamily: "'Source Sans 3', sans-serif",
+                      }}
+                    >
+                      {slide.eyebrow}
+                    </p>
+                  )}
+
+                  {dl.showHeading !== false && slide.heading && (
+                    <h1
+                      className="absolute text-left font-heading font-bold line-clamp-2"
+                      style={{
+                        left: `${dl.headingLeft ?? 5}%`,
+                        top: `${dl.headingTop ?? 23}%`,
+                        maxWidth: `${dl.maxWidthPct ?? 29}%`,
+                        fontSize: 'clamp(18px, 2.5cqw, 40px)',
+                        lineHeight: 1.15,
+                        color: dl.textColor || '#01422E',
+                      }}
+                    >
+                      {slide.heading}
+                    </h1>
+                  )}
+
+                  {dl.showDescription !== false && slide.description && (
+                    <p
+                      className="absolute text-left font-sans font-normal line-clamp-2"
+                      style={{
+                        left: `${dl.descriptionLeft ?? 5}%`,
+                        top: `${dl.descriptionTop ?? 52}%`,
+                        maxWidth: `${dl.maxWidthPct ?? 29}%`,
+                        fontSize: 'clamp(10px, 1cqw, 16px)',
+                        lineHeight: 1.35,
+                        color: dl.textColor || '#01422E',
+                        fontFamily: "'Source Sans 3', sans-serif",
+                      }}
+                    >
+                      {slide.description}
+                    </p>
+                  )}
+
+                  {dl.showButton !== false && slide.ctaText && ctaHref && (
+                    isPreview ? (
+                      <span
+                        className="pointer-events-auto absolute inline-flex items-center justify-center font-sans font-semibold shadow-sm whitespace-nowrap"
+                        style={{
+                          left: `${dl.buttonLeft ?? 5}%`,
+                          top: `${dl.buttonTop ?? 72}%`,
+                          width: `${((dl.buttonWidth ?? 150) / 16).toFixed(3)}cqw`,
+                          maxWidth: `${dl.buttonWidth ?? 150}px`,
+                          minWidth: '88px',
+                          height: `${((dl.buttonHeight ?? 44) / 16).toFixed(3)}cqw`,
+                          maxHeight: `${dl.buttonHeight ?? 44}px`,
+                          minHeight: '28px',
+                          borderRadius: `${((dl.buttonRadius ?? 10) / 16).toFixed(3)}cqw`,
+                          fontSize: 'clamp(10px, 1cqw, 16px)',
+                          backgroundColor: dl.buttonBgColor || '#01422E',
+                          color: dl.buttonTextColor || '#FFFFFF',
+                          fontFamily: "'Source Sans 3', sans-serif",
+                        }}
+                      >
+                        {slide.ctaText}
+                      </span>
+                    ) : (
+                      <SmartLink
+                        href={ctaHref}
+                        className="pointer-events-auto absolute inline-flex items-center justify-center font-sans font-semibold shadow-sm hover:brightness-110 transition whitespace-nowrap"
+                        style={{
+                          left: `${dl.buttonLeft ?? 5}%`,
+                          top: `${dl.buttonTop ?? 72}%`,
+                          width: `${((dl.buttonWidth ?? 150) / 16).toFixed(3)}cqw`,
+                          maxWidth: `${dl.buttonWidth ?? 150}px`,
+                          minWidth: '88px',
+                          height: `${((dl.buttonHeight ?? 44) / 16).toFixed(3)}cqw`,
+                          maxHeight: `${dl.buttonHeight ?? 44}px`,
+                          minHeight: '28px',
+                          borderRadius: `${((dl.buttonRadius ?? 10) / 16).toFixed(3)}cqw`,
+                          fontSize: 'clamp(10px, 1cqw, 16px)',
+                          backgroundColor: dl.buttonBgColor || '#01422E',
+                          color: dl.buttonTextColor || '#FFFFFF',
+                          fontFamily: "'Source Sans 3', sans-serif",
+                        }}
+                      >
+                        {slide.ctaText}
+                      </SmartLink>
+                    )
+                  )}
+                </div>
+
+                {/* Keep existing mobile text rendering untouched when viewed on < 640px */}
+                <div className={`${mobileFlexCls} relative z-10 h-full items-center ${containerCls}`}>
+                  <div className={`max-w-xl flex flex-col ${alignCls} space-y-3 py-8`}>
+                    {slide.eyebrow && (
+                      <p className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[#F5B91E]">
+                        {slide.eyebrow}
+                      </p>
+                    )}
+                    {slide.heading && (
+                      <p className="font-heading font-bold text-2xl leading-[1.18] tracking-tight text-white drop-shadow-sm">
+                        {slide.heading}
+                      </p>
+                    )}
+                    {slide.description && (
+                      <p className="text-sm text-[#EEDCCD]/92 leading-relaxed max-w-md">
+                        {slide.description}
+                      </p>
+                    )}
+                    {slide.ctaText && ctaHref && !isPreview && (
+                      <div className="pt-1">
+                        <SmartLink
+                          href={ctaHref}
+                          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-bold shadow-md hover:brightness-105 transition"
+                          style={{ backgroundColor: ctaGold, color: primaryGreen }}
+                        >
+                          <span>{slide.ctaText}</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </SmartLink>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </>
+            ) : (
             <div className={`relative z-10 h-full flex items-center ${containerCls}`}>
               <div className={`max-w-xl flex flex-col ${alignCls} space-y-3 sm:space-y-4 lg:space-y-2.5 py-8 lg:py-4`}>
                 {slide.eyebrow && (
@@ -399,6 +599,7 @@ export default function HomePageSections({
                 )}
               </div>
             </div>
+            )}
 
             {heroSlides.length > 1 && (
               <>

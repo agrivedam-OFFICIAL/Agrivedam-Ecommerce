@@ -37,6 +37,27 @@ const heroSlideSchema = new mongoose.Schema({
     link: { type: String, default: '/products' },
     ariaLabel: { type: String, default: 'Shop Now' }
   },
+  desktopLayout: {
+    showBadge: { type: Boolean, default: true },
+    showHeading: { type: Boolean, default: true },
+    showDescription: { type: Boolean, default: true },
+    showButton: { type: Boolean, default: true },
+    badgeLeft: { type: Number, default: 5 },
+    badgeTop: { type: Number, default: 14 },
+    headingLeft: { type: Number, default: 5 },
+    headingTop: { type: Number, default: 23 },
+    descriptionLeft: { type: Number, default: 5 },
+    descriptionTop: { type: Number, default: 52 },
+    buttonLeft: { type: Number, default: 5 },
+    buttonTop: { type: Number, default: 72 },
+    maxWidthPct: { type: Number, default: 29 },
+    textColor: { type: String, default: '#01422E' },
+    buttonBgColor: { type: String, default: '#01422E' },
+    buttonTextColor: { type: String, default: '#FFFFFF' },
+    buttonWidth: { type: Number, default: 150 },
+    buttonHeight: { type: Number, default: 44 },
+    buttonRadius: { type: Number, default: 10 },
+  },
   subheading: {
     type: String,
     default: ''

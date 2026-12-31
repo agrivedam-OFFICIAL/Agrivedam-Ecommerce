@@ -27,6 +27,7 @@ router.put('/:slideNumber', protect, adminOnly, requirePermission('media_farms',
       mobileMediaUrl,
       mobileImageAlt,
       mobileHotspot,
+      desktopLayout,
       subheading,
       heading,
       description,
@@ -39,6 +40,40 @@ router.put('/:slideNumber', protect, adminOnly, requirePermission('media_farms',
       const n = Number(val);
       if (!Number.isFinite(n)) return fallback;
       return Math.min(100, Math.max(0, Math.round(n * 10) / 10));
+    };
+
+    const clampNum = (val, min, max, fallback) => {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.min(max, Math.max(min, Math.round(n * 10) / 10));
+    };
+
+    const cleanColor = (val, fallback) => {
+      const s = String(val || '').trim();
+      return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : fallback;
+    };
+
+    const rawDl = desktopLayout && typeof desktopLayout === 'object' ? desktopLayout : {};
+    const sanitizedDesktopLayout = {
+      showBadge: rawDl.showBadge !== false,
+      showHeading: rawDl.showHeading !== false,
+      showDescription: rawDl.showDescription !== false,
+      showButton: rawDl.showButton !== false,
+      badgeLeft: clampPct(rawDl.badgeLeft, 5),
+      badgeTop: clampPct(rawDl.badgeTop, 14),
+      headingLeft: clampPct(rawDl.headingLeft, 5),
+      headingTop: clampPct(rawDl.headingTop, 23),
+      descriptionLeft: clampPct(rawDl.descriptionLeft, 5),
+      descriptionTop: clampPct(rawDl.descriptionTop, 52),
+      buttonLeft: clampPct(rawDl.buttonLeft, 5),
+      buttonTop: clampPct(rawDl.buttonTop, 72),
+      maxWidthPct: clampNum(rawDl.maxWidthPct, 10, 60, 29),
+      textColor: cleanColor(rawDl.textColor, '#01422E'),
+      buttonBgColor: cleanColor(rawDl.buttonBgColor, '#01422E'),
+      buttonTextColor: cleanColor(rawDl.buttonTextColor, '#FFFFFF'),
+      buttonWidth: clampNum(rawDl.buttonWidth, 80, 320, 150),
+      buttonHeight: clampNum(rawDl.buttonHeight, 28, 72, 44),
+      buttonRadius: clampNum(rawDl.buttonRadius, 0, 40, 10),
     };
 
     const sanitizedHotspot = mobileHotspot && typeof mobileHotspot === 'object'
@@ -68,6 +103,7 @@ router.put('/:slideNumber', protect, adminOnly, requirePermission('media_farms',
       mobileMediaUrl: mobileMediaUrl || '',
       mobileImageAlt: String(mobileImageAlt || '').trim(),
       mobileHotspot: sanitizedHotspot,
+      desktopLayout: sanitizedDesktopLayout,
       subheading: subheading || '',
       heading: heading || '',
       description: description || '',

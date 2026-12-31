@@ -124,6 +124,27 @@ export default function AdminHeroPage() {
     link: '/products',
     ariaLabel: 'Shop Now',
   });
+  const [desktopLayout, setDesktopLayout] = useState({
+    showBadge: true,
+    showHeading: true,
+    showDescription: true,
+    showButton: true,
+    badgeLeft: 5,
+    badgeTop: 14,
+    headingLeft: 5,
+    headingTop: 23,
+    descriptionLeft: 5,
+    descriptionTop: 52,
+    buttonLeft: 5,
+    buttonTop: 72,
+    maxWidthPct: 29,
+    textColor: '#01422E',
+    buttonBgColor: '#01422E',
+    buttonTextColor: '#FFFFFF',
+    buttonWidth: 150,
+    buttonHeight: 44,
+    buttonRadius: 10,
+  });
   const [uploadingMobile, setUploadingMobile] = useState(false);
   const [desktopUploadMsg, setDesktopUploadMsg] = useState({ text: '', type: '' });
   const [mobileUploadMsg, setMobileUploadMsg] = useState({ text: '', type: '' });
@@ -271,10 +292,32 @@ export default function AdminHeroPage() {
       link: slide.mobileHotspot?.link || slide.buttonLink || '/products',
       ariaLabel: slide.mobileHotspot?.ariaLabel || 'Shop Now',
     });
+    const dl = slide.desktopLayout && typeof slide.desktopLayout === 'object' ? slide.desktopLayout : {};
+    setDesktopLayout({
+      showBadge: dl.showBadge !== false,
+      showHeading: dl.showHeading !== false,
+      showDescription: dl.showDescription !== false,
+      showButton: dl.showButton !== false,
+      badgeLeft: Number.isFinite(Number(dl.badgeLeft)) ? Number(dl.badgeLeft) : 5,
+      badgeTop: Number.isFinite(Number(dl.badgeTop)) ? Number(dl.badgeTop) : 14,
+      headingLeft: Number.isFinite(Number(dl.headingLeft)) ? Number(dl.headingLeft) : 5,
+      headingTop: Number.isFinite(Number(dl.headingTop)) ? Number(dl.headingTop) : 23,
+      descriptionLeft: Number.isFinite(Number(dl.descriptionLeft)) ? Number(dl.descriptionLeft) : 5,
+      descriptionTop: Number.isFinite(Number(dl.descriptionTop)) ? Number(dl.descriptionTop) : 52,
+      buttonLeft: Number.isFinite(Number(dl.buttonLeft)) ? Number(dl.buttonLeft) : 5,
+      buttonTop: Number.isFinite(Number(dl.buttonTop)) ? Number(dl.buttonTop) : 72,
+      maxWidthPct: Number.isFinite(Number(dl.maxWidthPct)) ? Number(dl.maxWidthPct) : 29,
+      textColor: dl.textColor || '#01422E',
+      buttonBgColor: dl.buttonBgColor || '#01422E',
+      buttonTextColor: dl.buttonTextColor || '#FFFFFF',
+      buttonWidth: Number.isFinite(Number(dl.buttonWidth)) ? Number(dl.buttonWidth) : 150,
+      buttonHeight: Number.isFinite(Number(dl.buttonHeight)) ? Number(dl.buttonHeight) : 44,
+      buttonRadius: Number.isFinite(Number(dl.buttonRadius)) ? Number(dl.buttonRadius) : 10,
+    });
     setSubheading(slide.subheading || '');
     setHeading(slide.heading || '');
     setDescription(slide.description || '');
-    setButtonText(slide.buttonText || 'Shop Natural Products');
+    setButtonText(slide.buttonText || '');
     setButtonLink(slide.buttonLink || '/products');
     setIsActive(slide.isActive !== false);
   };
@@ -374,6 +417,7 @@ export default function AdminHeroPage() {
       mobileMediaUrl,
       mobileImageAlt,
       mobileHotspot,
+      desktopLayout,
       subheading,
       heading,
       description,
@@ -610,7 +654,9 @@ export default function AdminHeroPage() {
 
                   <p className="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200/80 rounded-lg px-3 py-1.5 font-medium">
                     <strong>Desktop Banner Size:</strong>{' '}
-                    {mediaType === 'video'
+                    {selectedSlideIndex === 0
+                      ? 'Recommended 1600 × 384 px (exact aspect ratio, autoplay, muted loop, no cropping or dark overlay). MP4 / WebM up to 60 MB or JPG / PNG / WebP up to 5 MB.'
+                      : mediaType === 'video'
                       ? 'Less than 1600 × 450 px (recommended 1600 × 380 px wide), MP4 / WebM, max 60 MB.'
                       : 'Less than 1600 × 450 px (recommended 1600 × 380 px wide landscape), JPG / PNG / WebP, max 5 MB.'}
                   </p>
@@ -622,6 +668,148 @@ export default function AdminHeroPage() {
                     placeholder={mediaType === 'video' ? 'Upload a desktop video or paste URL' : 'Upload a desktop image or paste URL'}
                     className="w-full px-3.5 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-1 focus:ring-agri-gold"
                   />
+
+                  {/* Desktop Slide 1 — Video Left-Zone Text & Button Layout Controls */}
+                  {selectedSlideIndex === 0 && (
+                    <div className="mt-3 p-3.5 rounded-xl border border-[#01422e]/20 bg-white space-y-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-[#01422e]">
+                          Desktop Slide 1 — Left-Side Text &amp; Button Placement (1600 × 384)
+                        </span>
+                        <span className="text-[10px] text-gray-500">
+                          Stationary overlay over left empty space • Max width {desktopLayout.maxWidthPct}%
+                        </span>
+                      </div>
+
+                      {/* Visibility Toggles */}
+                      <div className="flex flex-wrap gap-3 pt-1">
+                        {[
+                          { key: 'showBadge', label: 'Show Badge' },
+                          { key: 'showHeading', label: 'Show Heading (H1)' },
+                          { key: 'showDescription', label: 'Show Description' },
+                          { key: 'showButton', label: 'Show Button' },
+                        ].map((item) => (
+                          <label key={item.key} className="inline-flex items-center gap-1.5 font-semibold text-gray-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={desktopLayout[item.key] !== false}
+                              onChange={(e) =>
+                                setDesktopLayout((p) => ({ ...p, [item.key]: e.target.checked }))
+                              }
+                              className="w-3.5 h-3.5 accent-[#01422e]"
+                            />
+                            <span>{item.label}</span>
+                          </label>
+                        ))}
+                      </div>
+
+                      {/* Left / Top % Coordinates */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {[
+                          { label: 'Badge Left (%)', key: 'badgeLeft' },
+                          { label: 'Badge Top (%)', key: 'badgeTop' },
+                          { label: 'Heading Left (%)', key: 'headingLeft' },
+                          { label: 'Heading Top (%)', key: 'headingTop' },
+                          { label: 'Desc Left (%)', key: 'descriptionLeft' },
+                          { label: 'Desc Top (%)', key: 'descriptionTop' },
+                          { label: 'Button Left (%)', key: 'buttonLeft' },
+                          { label: 'Button Top (%)', key: 'buttonTop' },
+                        ].map((field) => (
+                          <div key={field.key}>
+                            <label className="block text-[10px] font-bold text-gray-600 mb-0.5">{field.label}</label>
+                            <input
+                              type="number"
+                              step="0.5"
+                              min="0"
+                              max="100"
+                              value={desktopLayout[field.key]}
+                              onChange={(e) =>
+                                setDesktopLayout((p) => ({ ...p, [field.key]: Number(e.target.value) }))
+                              }
+                              className="w-full px-2 py-1 rounded-lg border border-gray-300 font-mono text-[11px]"
+                            />
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Max Width, Colours & Button Dimensions */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-gray-100">
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Max Text Width (%)</label>
+                          <input
+                            type="number"
+                            min="10"
+                            max="60"
+                            value={desktopLayout.maxWidthPct}
+                            onChange={(e) =>
+                              setDesktopLayout((p) => ({ ...p, maxWidthPct: Number(e.target.value) }))
+                            }
+                            className="w-full px-2 py-1 rounded-lg border border-gray-300 font-mono text-[11px]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Text Colour</label>
+                          <input
+                            type="color"
+                            value={desktopLayout.textColor || '#01422E'}
+                            onChange={(e) => setDesktopLayout((p) => ({ ...p, textColor: e.target.value }))}
+                            className="w-full h-7 rounded-lg border border-gray-300 cursor-pointer"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Button BG</label>
+                          <input
+                            type="color"
+                            value={desktopLayout.buttonBgColor || '#01422E'}
+                            onChange={(e) => setDesktopLayout((p) => ({ ...p, buttonBgColor: e.target.value }))}
+                            className="w-full h-7 rounded-lg border border-gray-300 cursor-pointer"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Button Text</label>
+                          <input
+                            type="color"
+                            value={desktopLayout.buttonTextColor || '#FFFFFF'}
+                            onChange={(e) => setDesktopLayout((p) => ({ ...p, buttonTextColor: e.target.value }))}
+                            className="w-full h-7 rounded-lg border border-gray-300 cursor-pointer"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Btn Width (px)</label>
+                          <input
+                            type="number"
+                            min="80"
+                            max="320"
+                            value={desktopLayout.buttonWidth}
+                            onChange={(e) => setDesktopLayout((p) => ({ ...p, buttonWidth: Number(e.target.value) }))}
+                            className="w-full px-2 py-1 rounded-lg border border-gray-300 font-mono text-[11px]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Btn Height (px)</label>
+                          <input
+                            type="number"
+                            min="28"
+                            max="72"
+                            value={desktopLayout.buttonHeight}
+                            onChange={(e) => setDesktopLayout((p) => ({ ...p, buttonHeight: Number(e.target.value) }))}
+                            className="w-full px-2 py-1 rounded-lg border border-gray-300 font-mono text-[11px]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Btn Radius (px)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            max="40"
+                            value={desktopLayout.buttonRadius}
+                            onChange={(e) => setDesktopLayout((p) => ({ ...p, buttonRadius: Number(e.target.value) }))}
+                            className="w-full px-2 py-1 rounded-lg border border-gray-300 font-mono text-[11px]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* 2. Hero Banner for Mobile */}
@@ -942,6 +1130,109 @@ export default function AdminHeroPage() {
               <span>Real-Time Slide #{selectedSlideIndex + 1} Preview</span>
             </div>
 
+            {selectedSlideIndex === 0 ? (
+              <div
+                className="relative w-full aspect-[1600/384] rounded-2xl overflow-hidden bg-white shadow-xl border border-agri-cream-dark"
+                style={{ containerType: 'inline-size' }}
+              >
+                {mediaUrl ? (
+                  mediaType === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(mediaUrl) ? (
+                    <video
+                      src={mediaUrl}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      className="absolute inset-0 w-full h-full object-contain object-center block"
+                    />
+                  ) : (
+                    <img
+                      src={mediaUrl}
+                      alt={heading || 'Desktop Slide 1 Preview'}
+                      className="absolute inset-0 w-full h-full object-contain object-center block"
+                    />
+                  )
+                ) : (
+                  <div className="absolute inset-0 flex items-center justify-center text-gray-400 text-[11px]">
+                    Upload 1600 × 384 px video or image
+                  </div>
+                )}
+
+                {/* Proportional Left-Zone Overlay Preview (zero dark shield, exact cqw coordinates) */}
+                <div className="pointer-events-none absolute inset-0 z-10">
+                  {desktopLayout.showBadge !== false && subheading && (
+                    <p
+                      className="absolute text-left font-semibold uppercase tracking-[0.14em] truncate"
+                      style={{
+                        left: `${desktopLayout.badgeLeft}%`,
+                        top: `${desktopLayout.badgeTop}%`,
+                        maxWidth: `${desktopLayout.maxWidthPct}%`,
+                        fontSize: '0.8125cqw',
+                        lineHeight: 1.2,
+                        color: desktopLayout.textColor || '#01422E',
+                        fontFamily: "'Source Sans 3', sans-serif",
+                      }}
+                    >
+                      {subheading}
+                    </p>
+                  )}
+                  {desktopLayout.showHeading !== false && heading && (
+                    <div
+                      className="absolute text-left font-serif font-bold line-clamp-2"
+                      style={{
+                        left: `${desktopLayout.headingLeft}%`,
+                        top: `${desktopLayout.headingTop}%`,
+                        maxWidth: `${desktopLayout.maxWidthPct}%`,
+                        fontSize: '2.5cqw',
+                        lineHeight: 1.15,
+                        color: desktopLayout.textColor || '#01422E',
+                      }}
+                    >
+                      {heading}
+                    </div>
+                  )}
+                  {desktopLayout.showDescription !== false && description && (
+                    <p
+                      className="absolute text-left line-clamp-2"
+                      style={{
+                        left: `${desktopLayout.descriptionLeft}%`,
+                        top: `${desktopLayout.descriptionTop}%`,
+                        maxWidth: `${desktopLayout.maxWidthPct}%`,
+                        fontSize: '1cqw',
+                        lineHeight: 1.35,
+                        color: desktopLayout.textColor || '#01422E',
+                        fontFamily: "'Source Sans 3', sans-serif",
+                      }}
+                    >
+                      {description}
+                    </p>
+                  )}
+                  {desktopLayout.showButton !== false && buttonText && (
+                    <span
+                      className="absolute inline-flex items-center justify-center font-semibold shadow-sm whitespace-nowrap"
+                      style={{
+                        left: `${desktopLayout.buttonLeft}%`,
+                        top: `${desktopLayout.buttonTop}%`,
+                        width: `${((desktopLayout.buttonWidth ?? 150) / 16).toFixed(3)}cqw`,
+                        height: `${((desktopLayout.buttonHeight ?? 44) / 16).toFixed(3)}cqw`,
+                        borderRadius: `${((desktopLayout.buttonRadius ?? 10) / 16).toFixed(3)}cqw`,
+                        fontSize: '1cqw',
+                        backgroundColor: desktopLayout.buttonBgColor || '#01422E',
+                        color: desktopLayout.buttonTextColor || '#FFFFFF',
+                        fontFamily: "'Source Sans 3', sans-serif",
+                      }}
+                    >
+                      {buttonText}
+                    </span>
+                  )}
+                </div>
+
+                {/* Slide Counter Badge */}
+                <div className="absolute bottom-2 right-2 bg-black/50 px-2 py-0.5 rounded-full text-[9px] text-white/90 font-mono z-20">
+                  Desktop 1600×384 • Slide 1 of 4
+                </div>
+              </div>
+            ) : (
             <div className="relative w-full h-[380px] rounded-3xl overflow-hidden bg-transparent shadow-xl border border-agri-cream-dark">
               {mediaUrl ? (
                 mediaType === 'video' ? (
@@ -977,18 +1268,24 @@ export default function AdminHeroPage() {
                     </span>
                   </div>
                 )}
-                <h4 className="font-serif text-xl sm:text-2xl font-bold leading-tight drop-shadow">
-                  {heading || 'Slide Main Heading Title'}
-                </h4>
-                <p className="text-xs text-white/90 line-clamp-3 leading-relaxed drop-shadow-sm font-light">
-                  {description || 'Slide description text preview will appear here smoothly.'}
-                </p>
-                <div className="pt-2">
-                  <span className="inline-flex items-center gap-1.5 px-4 py-2 bg-agri-gold text-[#01422e] font-bold text-xs rounded-full shadow">
-                    <span>{buttonText || 'Shop Natural Products'}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
+                {heading && (
+                  <h4 className="font-serif text-xl sm:text-2xl font-bold leading-tight drop-shadow">
+                    {heading}
+                  </h4>
+                )}
+                {description && (
+                  <p className="text-xs text-white/90 line-clamp-3 leading-relaxed drop-shadow-sm font-light">
+                    {description}
+                  </p>
+                )}
+                {buttonText && (
+                  <div className="pt-2">
+                    <span className="inline-flex items-center gap-1.5 px-4 py-2 bg-agri-gold text-[#01422e] font-bold text-xs rounded-full shadow">
+                      <span>{buttonText}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Slide Counter Badge */}
@@ -996,6 +1293,7 @@ export default function AdminHeroPage() {
                 Slide {selectedSlideIndex + 1} of 4
               </div>
             </div>
+            )}
 
             <div className="bg-amber-50 p-4 rounded-2xl border border-amber-200 text-xs text-amber-900 space-y-1">
               <p className="font-bold flex items-center gap-1.5">
