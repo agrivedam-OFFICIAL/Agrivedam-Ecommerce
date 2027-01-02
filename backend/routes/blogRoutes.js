@@ -51,6 +51,55 @@ const sanitizeFaqs = (arr) =>
         }))
     : [];
 
+// @route GET /api/blogs/layout
+router.get('/layout', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const wantDraft = req.query.mode === 'draft';
+    let includeDraft = false;
+    if (wantDraft) {
+      const adminUser = await resolveAdminCaller(req);
+      includeDraft = Boolean(adminUser);
+    }
+    const data = await Storage.getBlogLayoutConfig({ includeDraft });
+    return res.json({ success: true, ...data });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Failed to load blog layout configuration' });
+  }
+});
+
+// @route PUT /api/blogs/layout/draft
+router.put('/layout/draft', protect, adminOnly, requirePermission('content', 'edit'), async (req, res) => {
+  try {
+    const layout = req.body?.layout || req.body;
+    const saved = await Storage.saveBlogLayoutDraft(layout, req.user);
+    return res.json({ success: true, message: 'Blog layout draft saved! Live page is unchanged until published.', layoutDraft: saved });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message || 'Failed to save blog layout draft' });
+  }
+});
+
+// @route POST /api/blogs/layout/publish
+router.post('/layout/publish', protect, adminOnly, requirePermission('content', 'edit'), async (req, res) => {
+  try {
+    const layout = req.body?.layout || null;
+    const result = await Storage.publishBlogLayout(layout, req.user);
+    return res.json({ success: true, message: 'Blog layout published live!', ...result });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message || 'Failed to publish blog layout' });
+  }
+});
+
+// @route POST /api/blogs/layout/reset
+router.post('/layout/reset', protect, adminOnly, requirePermission('content', 'edit'), async (req, res) => {
+  try {
+    await Storage.resetBlogLayoutDraft(req.user);
+    return res.json({ success: true, message: 'Blog layout draft reset to default structure.' });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message || 'Failed to reset blog layout draft' });
+  }
+});
+
 // @route GET /api/blogs/page-config
 router.get('/page-config', async (req, res) => {
   try {

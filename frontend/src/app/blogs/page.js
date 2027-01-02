@@ -9,9 +9,10 @@ const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://agrivedam.com').r
 export const dynamic = 'force-dynamic';
 
 async function fetchBlogPageData() {
-  const [blogsRes, configRes] = await Promise.allSettled([
+  const [blogsRes, configRes, layoutRes] = await Promise.allSettled([
     fetch(`${BACKEND_API}/blogs`, { cache: 'no-store' }),
     fetch(`${BACKEND_API}/blogs/page-config`, { cache: 'no-store' }),
+    fetch(`${BACKEND_API}/blogs/layout`, { cache: 'no-store' }),
   ]);
 
   let blogs = [];
@@ -30,7 +31,15 @@ async function fetchBlogPageData() {
     } catch {}
   }
 
-  return { blogs, config };
+  let layoutPublished = null;
+  if (layoutRes.status === 'fulfilled' && layoutRes.value.ok) {
+    try {
+      const data = await layoutRes.value.json();
+      if (data?.layoutPublished) layoutPublished = data.layoutPublished;
+    } catch {}
+  }
+
+  return { blogs, config, layoutPublished };
 }
 
 export async function generateMetadata() {
@@ -57,7 +66,7 @@ export async function generateMetadata() {
 }
 
 export default async function BlogsPage() {
-  const { blogs, config } = await fetchBlogPageData();
+  const { blogs, config, layoutPublished } = await fetchBlogPageData();
 
   const breadcrumbLd = {
     '@context': 'https://schema.org',
@@ -95,7 +104,11 @@ export default async function BlogsPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionLd) }}
       />
       <main>
-        <BlogJournalClient initialBlogs={blogs} initialConfig={config} />
+        <BlogJournalClient
+          initialBlogs={blogs}
+          initialConfig={config}
+          initialLayout={layoutPublished}
+        />
       </main>
       <Footer />
     </>

@@ -4151,6 +4151,144 @@ const Storage = {
     return nextConfig;
   },
 
+  async getBlogLayoutConfig({ includeDraft = false } = {}) {
+    let raw = null;
+    if (getIsConnected()) {
+      try {
+        raw = await BlogConfigModel.findOne({ key: 'default' }).lean();
+      } catch (e) {
+        console.warn('getBlogLayoutConfig Mongo warning:', e.message);
+      }
+    }
+    if (!raw && localDB.blogPageConfig) raw = localDB.blogPageConfig;
+
+    return {
+      layoutPublished: raw?.layoutPublished || null,
+      layoutPublishedAt: raw?.layoutPublishedAt || null,
+      ...(includeDraft
+        ? { layoutDraft: raw?.layoutDraft || raw?.layoutPublished || null }
+        : {}),
+    };
+  },
+
+  async saveBlogLayoutDraft(layout, actor = {}) {
+    const cleanLayout = layout && typeof layout === 'object' ? layout : { version: 1, sections: [] };
+    if (getIsConnected()) {
+      try {
+        let doc = await BlogConfigModel.findOne({ key: 'default' });
+        if (!doc) {
+          doc = new BlogConfigModel({ key: 'default', layoutDraft: cleanLayout });
+        } else {
+          doc.layoutDraft = cleanLayout;
+          doc.markModified('layoutDraft');
+        }
+        await doc.save();
+      } catch (e) {
+        console.warn('saveBlogLayoutDraft Mongo error:', e.message);
+        throw e;
+      }
+    }
+    localDB.blogPageConfig = { ...(localDB.blogPageConfig || {}), key: 'default', layoutDraft: cleanLayout };
+    saveLocalDB(localDB);
+
+    await this.logAdminActivity({
+      actionType: 'BLOG_LAYOUT_DRAFT_SAVED',
+      actorId: String(actor._id || ''),
+      actorName: actor.name || 'Admin',
+      actorRole: actor.role || 'admin',
+      entityType: 'BlogLayout',
+      entityId: 'draft',
+      entityRef: 'Blog Layout Builder',
+      summary: `Saved Blog Layout Builder draft (${Array.isArray(cleanLayout.sections) ? cleanLayout.sections.length : 0} sections)`,
+    });
+    return cleanLayout;
+  },
+
+  async publishBlogLayout(layoutOverride = null, actor = {}) {
+    let layoutToPublish = layoutOverride && typeof layoutOverride === 'object' ? layoutOverride : null;
+    if (!layoutToPublish) {
+      const current = await this.getBlogLayoutConfig({ includeDraft: true });
+      layoutToPublish = current.layoutDraft || current.layoutPublished;
+    }
+    if (!layoutToPublish || !Array.isArray(layoutToPublish.sections)) {
+      throw new Error('No draft layout found to publish.');
+    }
+    const publishedAt = new Date().toISOString();
+    if (getIsConnected()) {
+      try {
+        let doc = await BlogConfigModel.findOne({ key: 'default' });
+        if (!doc) {
+          doc = new BlogConfigModel({
+            key: 'default',
+            layoutDraft: layoutToPublish,
+            layoutPublished: layoutToPublish,
+            layoutPublishedAt: new Date(publishedAt),
+          });
+        } else {
+          doc.layoutDraft = layoutToPublish;
+          doc.layoutPublished = layoutToPublish;
+          doc.layoutPublishedAt = new Date(publishedAt);
+          doc.markModified('layoutDraft');
+          doc.markModified('layoutPublished');
+        }
+        await doc.save();
+      } catch (e) {
+        console.warn('publishBlogLayout Mongo error:', e.message);
+        throw e;
+      }
+    }
+    localDB.blogPageConfig = {
+      ...(localDB.blogPageConfig || {}),
+      key: 'default',
+      layoutDraft: layoutToPublish,
+      layoutPublished: layoutToPublish,
+      layoutPublishedAt: publishedAt,
+    };
+    saveLocalDB(localDB);
+
+    await this.logAdminActivity({
+      actionType: 'BLOG_LAYOUT_PUBLISHED',
+      actorId: String(actor._id || ''),
+      actorName: actor.name || 'Admin',
+      actorRole: actor.role || 'admin',
+      entityType: 'BlogLayout',
+      entityId: 'published',
+      entityRef: 'Blog Layout Builder',
+      summary: `Published Blog Layout Builder live (${layoutToPublish.sections.length} sections)`,
+    });
+    return { layoutPublished: layoutToPublish, layoutDraft: layoutToPublish, layoutPublishedAt: publishedAt };
+  },
+
+  async resetBlogLayoutDraft(actor = {}) {
+    if (getIsConnected()) {
+      try {
+        let doc = await BlogConfigModel.findOne({ key: 'default' });
+        if (doc) {
+          doc.layoutDraft = null;
+          doc.markModified('layoutDraft');
+          await doc.save();
+        }
+      } catch (e) {
+        console.warn('resetBlogLayoutDraft Mongo error:', e.message);
+      }
+    }
+    if (localDB.blogPageConfig) {
+      localDB.blogPageConfig.layoutDraft = null;
+      saveLocalDB(localDB);
+    }
+    await this.logAdminActivity({
+      actionType: 'BLOG_LAYOUT_RESET',
+      actorId: String(actor._id || ''),
+      actorName: actor.name || 'Admin',
+      actorRole: actor.role || 'admin',
+      entityType: 'BlogLayout',
+      entityId: 'draft',
+      entityRef: 'Blog Layout Builder',
+      summary: 'Reset Blog Layout Builder draft to default layout',
+    });
+    return { success: true };
+  },
+
   async getBlogHomepageConfig() {
     const defaults = {
       showOnHomepage: true,

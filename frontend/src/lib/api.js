@@ -470,6 +470,10 @@ export const api = {
   deleteAccountTransaction: (id) => fetchAPI(`/sales/transactions/${id}`, { method: 'DELETE' }),
 
   // Blog Management & Homepage Blog Config
+  getBlogLayout: (draft = false) => fetchAPI(`/blogs/layout${draft ? '?mode=draft' : ''}`, { cache: 'no-store' }),
+  saveBlogLayoutDraft: (layout) => fetchAPI('/blogs/layout/draft', { method: 'PUT', body: JSON.stringify({ layout }) }),
+  publishBlogLayout: (layout = null) => fetchAPI('/blogs/layout/publish', { method: 'POST', body: JSON.stringify(layout ? { layout } : {}) }),
+  resetBlogLayoutDraft: () => fetchAPI('/blogs/layout/reset', { method: 'POST' }),
   getBlogPageConfig: () => fetchAPI('/blogs/page-config', { cache: 'no-store' }),
   updateBlogPageConfig: (data) => fetchAPI('/blogs/page-config', { method: 'PUT', body: JSON.stringify(data) }),
   getBlogHomepageConfig: () => fetchAPI('/blogs/homepage-config'),

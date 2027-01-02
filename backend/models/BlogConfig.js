@@ -55,6 +55,18 @@ const blogConfigSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    layoutDraft: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    layoutPublished: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    layoutPublishedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );

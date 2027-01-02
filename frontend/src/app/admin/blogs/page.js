@@ -6,6 +6,7 @@ import AdminHeader from '../../../components/AdminHeader';
 import FeedbackBanner from '../../../components/FeedbackBanner';
 import ConfirmModal from '../../../components/ConfirmModal';
 import ModuleAccessDenied from '../../../components/admin/ModuleAccessDenied';
+import BlogLayoutBuilder from '../../../components/admin/BlogLayoutBuilder';
 import { api } from '../../../lib/api';
 import { useAuth } from '../../../context/AuthContext';
 import {
@@ -27,6 +28,7 @@ import {
   Tag,
   Image as ImageIcon,
   ExternalLink,
+  LayoutTemplate,
   Home,
 } from 'lucide-react';
 
@@ -475,6 +477,7 @@ export default function AdminBlogsPage() {
               { id: 'hero', label: 'Blog Hero & SEO', icon: ImageIcon },
               { id: 'categories', label: 'Categories', icon: Tag },
               { id: 'sections', label: 'Sections', icon: Layers },
+              { id: 'layout-builder', label: 'Blog Layout Builder', icon: LayoutTemplate },
               { id: 'featured', label: 'Featured Blogs', icon: Star },
               { id: 'homepage', label: 'Homepage Display', icon: Home },
             ].map((t) => {
@@ -825,7 +828,17 @@ export default function AdminBlogsPage() {
           </div>
         )}
 
-        {/* TAB 5: FEATURED BLOGS */}
+        {/* TAB 5: BLOG LAYOUT BUILDER */}
+        {activeTab === 'layout-builder' && (
+          <BlogLayoutBuilder
+            blogs={blogs}
+            pageConfig={pageConfig}
+            canEdit={canEditBlogs}
+            onFeedback={(msg) => setFeedback(msg)}
+          />
+        )}
+
+        {/* TAB 6: FEATURED BLOGS */}
         {activeTab === 'featured' && (
           <div className="bg-white rounded-3xl border border-[#dfcbba] p-6 space-y-4 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
