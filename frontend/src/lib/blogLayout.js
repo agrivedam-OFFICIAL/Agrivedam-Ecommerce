@@ -317,3 +317,64 @@ export function normalizeBlogLayout(raw) {
     sections: merged.map((s, i) => ({ ...s, order: i })),
   };
 }
+
+export function getBlogMediaRecommendation({ section, device = 'desktop', acceptVideo = false } = {}) {
+  const safeDevice = device === 'mobile' || device === 'tablet' ? device : 'desktop';
+  const deviceLabel = safeDevice === 'mobile' ? 'Mobile' : safeDevice === 'tablet' ? 'Tablet' : 'Desktop';
+  const sec = section || {};
+  const devCfg = sec[safeDevice] || sec.desktop || {};
+  const layoutId = devCfg.layout || (sec.kind === 'hero' ? 'image-right' : 'grid3');
+  const styleMeta = BLOG_LAYOUT_STYLES.find((s) => s.id === layoutId);
+  const layoutLabel = styleMeta ? styleMeta.label : layoutId;
+  const imagePos = devCfg.imagePosition || (layoutId === 'image-right' ? 'right' : layoutId === 'image-left' || layoutId === 'horizontal' ? 'left' : 'top');
+  const cols = Math.min(4, Math.max(1, Number(devCfg.columns) || (layoutId === 'grid3' ? 3 : layoutId === 'grid2' ? 2 : 1)));
+
+  const ratioRaw = String(devCfg.imageRatio || (sec.kind === 'farm_banner' ? '16/9' : '16/10')).trim();
+  const [rwRaw, rhRaw] = ratioRaw.split('/').map((n) => Number(n));
+  const rw = Number.isFinite(rwRaw) && rwRaw > 0 ? rwRaw : 16;
+  const rh = Number.isFinite(rhRaw) && rhRaw > 0 ? rhRaw : 10;
+
+  const isStacked = layoutId === 'full-editorial' || imagePos === 'top';
+  const isSideBySide =
+    layoutId === 'horizontal' ||
+    layoutId === 'image-left' ||
+    layoutId === 'image-right' ||
+    (layoutId === 'full-editorial' && (imagePos === 'left' || imagePos === 'right'));
+
+  let width = 800;
+  if (sec.kind === 'hero' || sec.kind === 'farm_banner') {
+    if (safeDevice === 'desktop') width = isStacked ? 1600 : 1200;
+    else if (safeDevice === 'tablet') width = isStacked ? 1200 : 900;
+    else width = 800;
+  } else if (isSideBySide && layoutId !== 'full-editorial') {
+    if (safeDevice === 'desktop') width = cols >= 2 ? 640 : 800;
+    else if (safeDevice === 'tablet') width = cols >= 2 ? 520 : 640;
+    else width = 640;
+  } else if (layoutId === 'full-editorial') {
+    if (safeDevice === 'desktop') width = isSideBySide ? 1000 : 1440;
+    else if (safeDevice === 'tablet') width = isSideBySide ? 720 : 1024;
+    else width = 800;
+  } else {
+    if (safeDevice === 'desktop') width = cols >= 4 ? 600 : cols === 3 ? 800 : cols === 2 ? 960 : 1280;
+    else if (safeDevice === 'tablet') width = cols >= 3 ? 640 : cols === 2 ? 720 : 960;
+    else width = cols >= 2 ? 540 : 760;
+  }
+
+  const height = Math.max(200, Math.round(((width * rh) / rw) / 2) * 2);
+
+  return {
+    device: safeDevice,
+    deviceLabel,
+    layoutId,
+    layoutLabel,
+    width,
+    height,
+    dimensions: `${width} × ${height} px`,
+    aspectRatio: `${rw}:${rh}`,
+    imageFormats: 'JPG, PNG, WebP, AVIF',
+    imageMaxSize: '5 MB',
+    acceptVideo: Boolean(acceptVideo),
+    videoFormats: acceptVideo ? 'MP4, WebM' : null,
+    videoMaxSize: acceptVideo ? '60 MB' : null,
+  };
+}

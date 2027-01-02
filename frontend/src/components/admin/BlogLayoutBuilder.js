@@ -7,6 +7,7 @@ import {
   IMAGE_RATIO_OPTIONS,
   createDefaultBlogLayout,
   normalizeBlogLayout,
+  getBlogMediaRecommendation,
 } from '../../lib/blogLayout';
 import { compressImageForUpload } from '../../lib/homeLayout';
 import BlogJournalClient from '../blog/BlogJournalClient';
@@ -484,6 +485,39 @@ export default function BlogLayoutBuilder({
 
   const devCfg = selectedSection ? (selectedSection[deviceTab] || selectedSection.desktop || {}) : {};
   const secLabels = SECTION_LABELS[selectedSection?.key] || SECTION_LABELS.benefits;
+  const primaryBannerDevice = deviceTab === 'tablet' ? 'tablet' : 'desktop';
+  const heroPrimarySpec = getBlogMediaRecommendation({ section: selectedSection, device: primaryBannerDevice, acceptVideo: false });
+  const heroMobileSpec = getBlogMediaRecommendation({ section: selectedSection, device: 'mobile', acceptVideo: false });
+  const farmPrimarySpec = getBlogMediaRecommendation({ section: selectedSection, device: primaryBannerDevice, acceptVideo: true });
+  const farmMobileSpec = getBlogMediaRecommendation({ section: selectedSection, device: 'mobile', acceptVideo: false });
+  const articleCardSpec = getBlogMediaRecommendation({ section: selectedSection, device: deviceTab, acceptVideo: selectedSection?.key === 'traditional' });
+  const batchUploadSpec = getBlogMediaRecommendation({ section: selectedSection, device: deviceTab, acceptVideo: false });
+
+  const renderDeviceSwitch = () => (
+    <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#f5efe6] border border-[#dfcbba]">
+      {[
+        { id: 'desktop', label: 'Desktop', icon: Monitor },
+        { id: 'tablet', label: 'Tablet', icon: Tablet },
+        { id: 'mobile', label: 'Mobile', icon: Smartphone },
+      ].map((d) => {
+        const Icon = d.icon;
+        const active = deviceTab === d.id;
+        return (
+          <button
+            key={d.id}
+            type="button"
+            onClick={() => setDeviceTab(d.id)}
+            className={`px-2 py-1 rounded-md text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer transition ${
+              active ? 'bg-[#01422e] text-white' : 'text-[#01422e] hover:bg-white/60'
+            }`}
+          >
+            <Icon className="w-3 h-3" />
+            <span>{d.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div className="space-y-4 text-xs">
@@ -652,15 +686,19 @@ export default function BlogLayoutBuilder({
                 {/* --- HERO BANNER (Shares pageConfig.hero with Blog Hero & SEO) --- */}
                 {selectedSection.kind === 'hero' && (
                   <div className="space-y-4 p-4 rounded-2xl bg-[#fcfbf9] border border-[#dfcbba]">
-                    <p className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5">
-                      Synced with <strong>Blog Hero &amp; SEO</strong> — changes here update the same shared Hero Banner data. Default desktop layout: 50:50 split image &amp; text.
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5">
+                      <p className="text-[11px] font-semibold text-emerald-800">
+                        Synced with <strong>Blog Hero &amp; SEO</strong> — changes here update the same shared Hero Banner data. Default desktop layout: 50:50 split image &amp; text.
+                      </p>
+                      {renderDeviceSwitch()}
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <BlogImageUploader
                         label="Upload Desktop Image"
                         value={pageConfig.hero?.desktopImageUrl || ''}
                         alt={pageConfig.hero?.imageAlt || ''}
                         mediaLibrary={mediaLibrary}
+                        spec={heroPrimarySpec}
                         onChange={(url) => updateHeroField({ desktopImageUrl: url })}
                         onAltChange={(alt) => updateHeroField({ imageAlt: alt })}
                       />
@@ -669,6 +707,7 @@ export default function BlogLayoutBuilder({
                         value={pageConfig.hero?.mobileImageUrl || ''}
                         alt={pageConfig.hero?.imageAlt || ''}
                         mediaLibrary={mediaLibrary}
+                        spec={heroMobileSpec}
                         onChange={(url) => updateHeroField({ mobileImageUrl: url })}
                         onAltChange={(alt) => updateHeroField({ imageAlt: alt })}
                       />
@@ -759,6 +798,10 @@ export default function BlogLayoutBuilder({
                 {/* --- FARM TO KITCHEN (Shares pageConfig.farmBanner) --- */}
                 {selectedSection.kind === 'farm_banner' && (
                   <div className="space-y-4 p-4 rounded-2xl bg-[#fcfbf9] border border-[#dfcbba]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-[#01422e]">Media Specs Device</span>
+                      {renderDeviceSwitch()}
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <BlogImageUploader
                         label="Upload Desktop Image / Video"
@@ -766,6 +809,7 @@ export default function BlogLayoutBuilder({
                         value={pageConfig.farmBanner?.desktopImageUrl || ''}
                         alt={pageConfig.farmBanner?.imageAlt || ''}
                         mediaLibrary={mediaLibrary}
+                        spec={farmPrimarySpec}
                         onChange={(url) => updateFarmField({ desktopImageUrl: url, visible: true })}
                         onAltChange={(alt) => updateFarmField({ imageAlt: alt })}
                       />
@@ -774,6 +818,7 @@ export default function BlogLayoutBuilder({
                         value={pageConfig.farmBanner?.mobileImageUrl || ''}
                         alt={pageConfig.farmBanner?.imageAlt || ''}
                         mediaLibrary={mediaLibrary}
+                        spec={farmMobileSpec}
                         onChange={(url) => updateFarmField({ mobileImageUrl: url, visible: true })}
                         onAltChange={(alt) => updateFarmField({ imageAlt: alt })}
                       />
@@ -883,9 +928,12 @@ export default function BlogLayoutBuilder({
 
                     {/* Article Cards Toolbar */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h4 className="font-serif font-bold text-sm text-[#01422e]">
-                        Article Cards ({activeSectionCards.length})
-                      </h4>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <h4 className="font-serif font-bold text-sm text-[#01422e]">
+                          Article Cards ({activeSectionCards.length})
+                        </h4>
+                        {renderDeviceSwitch()}
+                      </div>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -954,6 +1002,7 @@ export default function BlogLayoutBuilder({
                                   value={displayImg}
                                   alt={ov.imageAlt || blog.imageAlt || displayTitle}
                                   mediaLibrary={mediaLibrary}
+                                  spec={articleCardSpec}
                                   onChange={(url) => updateCardOverride(selectedSection.key, bid, { imageUrl: url })}
                                 />
 
@@ -1303,11 +1352,33 @@ export default function BlogLayoutBuilder({
               <button type="button" onClick={() => setMultiUploadOpen(false)} className="p-1 text-gray-400 hover:text-gray-700 cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
 
-            <label className="w-full py-6 rounded-2xl border-2 border-dashed border-[#01422e]/35 hover:border-[#01422e] bg-[#fcfbf9] flex flex-col items-center justify-center gap-1.5 text-[#01422e] font-bold cursor-pointer">
-              <Upload className="w-5 h-5" />
-              <span>{multiUploading ? 'Optimising & uploading images...' : 'Select one or multiple images (JPG / PNG / WebP)'}</span>
-              <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif" onChange={handleBatchUpload} disabled={multiUploading} className="sr-only" />
-            </label>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-[#01422e]">Recommended for:</span>
+                {renderDeviceSwitch()}
+              </div>
+              <label className="w-full py-6 rounded-2xl border-2 border-dashed border-[#01422e]/35 hover:border-[#01422e] bg-[#fcfbf9] flex flex-col items-center justify-center gap-1.5 text-[#01422e] font-bold cursor-pointer">
+                <Upload className="w-5 h-5" />
+                <span>{multiUploading ? 'Optimising & uploading images...' : 'Select one or multiple images (JPG / PNG / WebP / AVIF)'}</span>
+                <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif" onChange={handleBatchUpload} disabled={multiUploading} className="sr-only" />
+              </label>
+              <div
+                data-testid="batch-media-spec-hint"
+                className="rounded-lg bg-[#f5efe6]/70 border border-[#dfcbba]/80 px-3 py-2 text-[11px] leading-snug text-[#01422e]/90 space-y-0.5"
+              >
+                <p className="font-semibold text-[#01422e]">
+                  {batchUploadSpec.deviceLabel} · {batchUploadSpec.layoutLabel}
+                </p>
+                <p>
+                  <span className="font-semibold">Size:</span> {batchUploadSpec.dimensions}
+                  {' · '}
+                  <span className="font-semibold">Ratio:</span> {batchUploadSpec.aspectRatio}
+                </p>
+                <p>
+                  <span className="font-semibold">Formats:</span> {batchUploadSpec.imageFormats} (max {batchUploadSpec.imageMaxSize})
+                </p>
+              </div>
+            </div>
 
             {uploadedBatch.length > 0 && (
               <div className="space-y-2">

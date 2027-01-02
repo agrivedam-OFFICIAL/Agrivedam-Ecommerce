@@ -17,6 +17,7 @@ export default function BlogImageUploader({
   label = 'Upload Image',
   compact = false,
   aspectClass = 'aspect-[16/10]',
+  spec = null,
 }) {
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
@@ -118,6 +119,31 @@ export default function BlogImageUploader({
           </button>
         )}
       </div>
+
+      {spec && (
+        <div
+          data-testid="media-spec-hint"
+          className="rounded-lg bg-[#f5efe6]/70 border border-[#dfcbba]/80 px-2.5 py-1.5 text-[10.5px] leading-snug text-[#01422e]/90 space-y-0.5"
+        >
+          <p className="font-semibold text-[#01422e]">
+            {spec.deviceLabel} · {spec.layoutLabel}
+          </p>
+          <p>
+            <span className="font-semibold">Size:</span> {spec.dimensions}
+            {' · '}
+            <span className="font-semibold">Ratio:</span> {spec.aspectRatio}
+          </p>
+          <p>
+            <span className="font-semibold">{spec.acceptVideo ? 'Image:' : 'Formats:'}</span>{' '}
+            {spec.imageFormats} (max {spec.imageMaxSize})
+          </p>
+          {spec.acceptVideo && spec.videoFormats && (
+            <p>
+              <span className="font-semibold">Video:</span> {spec.videoFormats} (max {spec.videoMaxSize})
+            </p>
+          )}
+        </div>
+      )}
 
       {!compact && onAltChange && (
         <input
