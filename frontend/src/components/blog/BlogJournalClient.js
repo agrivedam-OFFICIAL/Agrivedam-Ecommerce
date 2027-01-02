@@ -56,10 +56,57 @@ function blogMatchesCategory(blog, slug) {
   );
 }
 
+function isVideoUrl(url) {
+  return /\.(mp4|webm|mov|m4v)(\?|$)/i.test(String(url || '').trim());
+}
+
+function getDeviceVisibilityClass(section) {
+  const showM = section.showOnMobile !== false;
+  const showT = section.showOnTablet !== false;
+  const showD = section.showOnDesktop !== false;
+  if (showM && showT && showD) return '';
+  if (!showM && !showT && !showD) return 'hidden';
+  return `${showM ? 'block' : 'hidden'} ${showT ? 'sm:block' : 'sm:hidden'} ${showD ? 'lg:block' : 'lg:hidden'}`;
+}
+
+function isVisibleOnDevice(section, device) {
+  if (device === 'mobile') return section.showOnMobile !== false;
+  if (device === 'tablet') return section.showOnTablet !== false;
+  return section.showOnDesktop !== false;
+}
+
+function applyCardOverride(blog, section) {
+  if (!blog || !section || !section.cardOverrides || typeof section.cardOverrides !== 'object') {
+    return blog;
+  }
+  const bid = String(blog._id || blog.id || '');
+  const ov = bid ? section.cardOverrides[bid] : null;
+  if (!ov || typeof ov !== 'object') return blog;
+
+  const hasImgOverride = ov.imageUrl !== undefined;
+  const nextMediaUrl = hasImgOverride ? String(ov.imageUrl || '') : blog.mediaUrl;
+  const nextMediaType = hasImgOverride
+    ? (isVideoUrl(nextMediaUrl) ? 'video' : 'image')
+    : blog.mediaType;
+
+  return {
+    ...blog,
+    mediaUrl: nextMediaUrl,
+    mediaType: nextMediaType,
+    mobileMediaUrl: hasImgOverride ? '' : blog.mobileMediaUrl,
+    imageAlt: ov.imageAlt !== undefined ? String(ov.imageAlt) : blog.imageAlt,
+    title: ov.title !== undefined && String(ov.title).trim() !== '' ? String(ov.title) : blog.title,
+    excerpt: ov.excerpt !== undefined ? String(ov.excerpt) : blog.excerpt,
+    _customLink: ov.link !== undefined && String(ov.link).trim() !== '' ? String(ov.link).trim() : '',
+    _myth: ov.myth !== undefined ? String(ov.myth).trim() : '',
+    _fact: ov.fact !== undefined ? String(ov.fact).trim() : '',
+  };
+}
+
 function BlogCardMedia({ blog, className = '', priority = false, aspectStyle = {} }) {
   const deskUrl = String(blog.mediaUrl || '').trim();
   const mobUrl = String(blog.mobileMediaUrl || '').trim();
-  const isVideo = blog.mediaType === 'video' || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(deskUrl);
+  const isVideo = blog.mediaType === 'video' || isVideoUrl(deskUrl);
 
   if (!deskUrl && !mobUrl) {
     return (
@@ -105,8 +152,9 @@ function BlogCardMedia({ blog, className = '', priority = false, aspectStyle = {
   );
 }
 
-function ArticleCard({ blog, devCfg, isDark, isPreview, cardBg, textColor }) {
-  const href = `/blogs/${encodeURIComponent(blog.slug || blog._id || blog.id)}`;
+function ArticleCard({ blog, devCfg, isDark, isPreview, cardBg, textColor, sectionKey = '' }) {
+  const href = blog._customLink || `/blogs/${encodeURIComponent(blog.slug || blog._id || blog.id)}`;
+  const isMythCard = sectionKey === 'myths' && (blog._myth || blog._fact);
   const layout = devCfg?.layout || 'grid3';
   const imagePos = devCfg?.imagePosition || (layout === 'image-right' ? 'right' : layout === 'image-left' || layout === 'horizontal' ? 'left' : 'top');
   const ratio = devCfg?.imageRatio || '16/10';
@@ -152,10 +200,27 @@ function ArticleCard({ blog, devCfg, isDark, isPreview, cardBg, textColor }) {
             <h3 className="font-heading font-bold text-base sm:text-lg leading-snug line-clamp-2">
               {blog.title}
             </h3>
-            {blog.excerpt && (
-              <p className="text-xs sm:text-sm opacity-80 line-clamp-2 leading-relaxed">
-                {blog.excerpt}
-              </p>
+            {isMythCard ? (
+              <div className="space-y-1 pt-0.5 text-xs sm:text-sm leading-snug">
+                {blog._myth && (
+                  <p className="line-clamp-2">
+                    <span className="font-bold text-rose-700 mr-1">Myth:</span>
+                    <span className="opacity-85">{blog._myth}</span>
+                  </p>
+                )}
+                {blog._fact && (
+                  <p className="line-clamp-2">
+                    <span className="font-bold text-emerald-700 mr-1">Fact:</span>
+                    <span className="opacity-90">{blog._fact}</span>
+                  </p>
+                )}
+              </div>
+            ) : (
+              blog.excerpt && (
+                <p className="text-xs sm:text-sm opacity-80 line-clamp-2 leading-relaxed">
+                  {blog.excerpt}
+                </p>
+              )
             )}
             <div className="flex items-center gap-2 text-[11px] opacity-65 pt-0.5">
               <span>{blog.readTime || '3 min read'}</span>
@@ -186,10 +251,27 @@ function ArticleCard({ blog, devCfg, isDark, isPreview, cardBg, textColor }) {
           <h3 className="font-heading font-bold text-xs sm:text-sm lg:text-base leading-snug line-clamp-2">
             {blog.title}
           </h3>
-          {layout === 'full-editorial' && blog.excerpt && (
-            <p className="text-xs sm:text-sm opacity-80 line-clamp-2 leading-relaxed">
-              {blog.excerpt}
-            </p>
+          {isMythCard ? (
+            <div className="space-y-0.5 text-[11px] sm:text-xs leading-snug">
+              {blog._myth && (
+                <p className="line-clamp-2">
+                  <span className="font-bold text-rose-700 mr-1">Myth:</span>
+                  <span className="opacity-85">{blog._myth}</span>
+                </p>
+              )}
+              {blog._fact && (
+                <p className="line-clamp-2">
+                  <span className="font-bold text-emerald-700 mr-1">Fact:</span>
+                  <span className="opacity-90">{blog._fact}</span>
+                </p>
+              )}
+            </div>
+          ) : (
+            layout === 'full-editorial' && blog.excerpt && (
+              <p className="text-xs sm:text-sm opacity-80 line-clamp-2 leading-relaxed">
+                {blog.excerpt}
+              </p>
+            )
           )}
         </div>
         <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 group-hover:translate-x-1 transition-transform" />
@@ -341,7 +423,14 @@ export default function BlogJournalClient({
   const hasHeroData = Boolean(
     hero.heading || hero.description || hero.desktopImageUrl || hero.mobileImageUrl
   );
-  const heroVisible = layout.sections.some((s) => s.kind === 'hero' && s.visible !== false);
+  const heroVisible = layout.sections.some(
+    (s) =>
+      s.kind === 'hero' &&
+      s.visible !== false &&
+      (isPreview
+        ? isVisibleOnDevice(s, activeDevice)
+        : s.showOnDesktop !== false || s.showOnTablet !== false || s.showOnMobile !== false)
+  );
 
   return (
     <div className="min-h-screen bg-[#EEDCCD] dark:bg-[#0C1410] text-[#01422E] dark:text-[#EEDCCD] font-sans transition-colors">
@@ -352,7 +441,12 @@ export default function BlogJournalClient({
 
       {layout.sections
         .filter((s) => s.visible !== false)
+        .filter((s) => (isPreview ? isVisibleOnDevice(s, activeDevice) : true))
         .map((section) => {
+          const visCls = isPreview ? '' : getDeviceVisibilityClass(section);
+          if (!isPreview && visCls === 'hidden' && !(section.kind === 'search_nav' && isFiltered)) {
+            return null;
+          }
           const dev = getDevCfg(section);
           const isDark = section.theme === 'dark';
           const isFullWidth = section.containerWidth === 'full' || isDark;
@@ -372,11 +466,15 @@ export default function BlogJournalClient({
             if (!hasHeroData && !isPreview) return null;
             const isStacked = (isPreview && activeDevice === 'mobile') || dev.layout === 'full-editorial' || dev.imagePosition === 'top';
             const heroReverse = dev.imagePosition === 'left';
+            const heroMediaUrl = activeDevice === 'mobile'
+              ? (hero.mobileImageUrl || hero.desktopImageUrl)
+              : (hero.desktopImageUrl || hero.mobileImageUrl);
+            const heroIsVideo = isVideoUrl(heroMediaUrl);
             return (
               <section
                 key={section.id}
                 style={sectionStyle}
-                className="w-full border-b border-[#01422E]/10 dark:border-white/10"
+                className={`w-full border-b border-[#01422E]/10 dark:border-white/10 ${visCls}`}
               >
                 <div className={`max-w-[1440px] mx-auto grid ${isStacked ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'} items-center`}>
                   <div className={`px-5 sm:px-8 lg:px-14 py-8 md:py-12 space-y-3 ${isStacked ? 'order-2' : heroReverse ? 'md:order-2 order-2' : 'md:order-1 order-2'}`}>
@@ -394,7 +492,7 @@ export default function BlogJournalClient({
                       </h1>
                     ) : isPreview ? (
                       <h1 className="font-heading font-bold text-2xl opacity-40">
-                        {section.title || 'Hero Banner'} (upload in Blog Hero &amp; SEO)
+                        {section.title || 'Hero Banner'} (upload in Content &amp; Images)
                       </h1>
                     ) : null}
                     {hero.description && (
@@ -426,19 +524,30 @@ export default function BlogJournalClient({
                     className={`relative w-full overflow-hidden bg-[#01422E]/8 ${isStacked ? 'order-1 aspect-[16/10]' : heroReverse ? 'md:order-1 order-1 aspect-[16/10] md:aspect-auto' : 'md:order-2 order-1 aspect-[16/10] md:aspect-auto'}`}
                     style={Number(dev.minHeight) > 0 && !isStacked ? { minHeight: `${Number(dev.minHeight)}px` } : undefined}
                   >
-                    {hero.desktopImageUrl || hero.mobileImageUrl ? (
-                      <picture className="block w-full h-full">
-                        {hero.mobileImageUrl && (
-                          <source media="(max-width: 767px)" srcSet={hero.mobileImageUrl} />
-                        )}
-                        <img
-                          src={activeDevice === 'mobile' ? (hero.mobileImageUrl || hero.desktopImageUrl) : (hero.desktopImageUrl || hero.mobileImageUrl)}
-                          alt={hero.imageAlt || hero.heading || ''}
-                          fetchPriority="high"
-                          loading="eager"
+                    {heroMediaUrl ? (
+                      heroIsVideo ? (
+                        <video
+                          src={heroMediaUrl}
+                          autoPlay
+                          muted
+                          loop
+                          playsInline
                           className="w-full h-full object-cover block"
                         />
-                      </picture>
+                      ) : (
+                        <picture className="block w-full h-full">
+                          {hero.mobileImageUrl && (
+                            <source media="(max-width: 767px)" srcSet={hero.mobileImageUrl} />
+                          )}
+                          <img
+                            src={heroMediaUrl}
+                            alt={hero.imageAlt || hero.heading || ''}
+                            fetchPriority="high"
+                            loading="eager"
+                            className="w-full h-full object-cover block"
+                          />
+                        </picture>
+                      )
                     ) : isPreview ? (
                       <div className="w-full h-full min-h-[160px] flex items-center justify-center text-xs opacity-45 border border-dashed border-[#01422E]/25">
                         Hero image slot
@@ -452,33 +561,47 @@ export default function BlogJournalClient({
 
           // 2. SEARCH & CATEGORY NAVIGATION
           if (section.kind === 'search_nav') {
-            return (
-              <section key={section.id} style={sectionStyle} className={innerCls}>
-                <div className="space-y-3.5">
-                  <div className="max-w-xl mx-auto relative">
-                    <Search className="w-4 h-4 opacity-55 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="search"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      disabled={isPreview}
-                      placeholder="Search articles, topics, or ingredients..."
-                      aria-label="Search blog articles"
-                      className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white/85 dark:bg-[#132019] border border-[#01422E]/25 dark:border-white/15 text-sm text-[#01422E] dark:text-[#EEDCCD] focus:outline-none focus:ring-2 focus:ring-[#01422E]"
-                    />
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchQuery('')}
-                        aria-label="Clear search"
-                        className="absolute right-3 top-1/2 -translate-y-1/2 opacity-60 hover:opacity-100 cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
+            const showSearch = section.showSearch !== false;
+            const searchPlaceholder = section.searchPlaceholder || 'Search articles, topics, or ingredients...';
+            const allowedSlugs = Array.isArray(section.selectedCategorySlugs)
+              ? section.selectedCategorySlugs.map(normalizeSlug).filter(Boolean)
+              : [];
+            const visibleContentCats = allowedSlugs.length > 0
+              ? contentCategories.filter((c) => allowedSlugs.includes(normalizeSlug(c.slug)))
+              : contentCategories;
+            const visibleProductCats = allowedSlugs.length > 0
+              ? productCategories.filter((c) => allowedSlugs.includes(normalizeSlug(c.slug)))
+              : productCategories;
 
-                  {contentCategories.length > 0 && (
+            return (
+              <section key={section.id} style={sectionStyle} className={`${innerCls} ${isFiltered ? '' : visCls}`}>
+                <div className={`space-y-3.5 ${isFiltered ? visCls : ''}`}>
+                  {showSearch && (
+                    <div className="max-w-xl mx-auto relative">
+                      <Search className="w-4 h-4 opacity-55 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        disabled={isPreview}
+                        placeholder={searchPlaceholder}
+                        aria-label="Search blog articles"
+                        className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white/85 dark:bg-[#132019] border border-[#01422E]/25 dark:border-white/15 text-sm text-[#01422E] dark:text-[#EEDCCD] focus:outline-none focus:ring-2 focus:ring-[#01422E]"
+                      />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          aria-label="Clear search"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 opacity-60 hover:opacity-100 cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {visibleContentCats.length > 0 && (
                     <nav
                       aria-label="Blog content categories"
                       className={`flex items-center gap-2 py-1 ${
@@ -487,7 +610,7 @@ export default function BlogJournalClient({
                           : 'md:justify-center overflow-x-auto no-scrollbar flex-wrap'
                       }`}
                     >
-                      {contentCategories.map((cat) => {
+                      {visibleContentCats.map((cat) => {
                         const active = selectedContentCat === cat.slug;
                         return (
                           <button
@@ -507,7 +630,7 @@ export default function BlogJournalClient({
                     </nav>
                   )}
 
-                  {productCategories.length > 0 && (
+                  {visibleProductCats.length > 0 && (
                     <nav
                       aria-label="Blog product categories"
                       className={`flex items-center gap-1.5 pb-1 ${
@@ -516,7 +639,7 @@ export default function BlogJournalClient({
                           : 'md:justify-center overflow-x-auto no-scrollbar flex-wrap'
                       }`}
                     >
-                      {productCategories.map((cat) => {
+                      {visibleProductCats.map((cat) => {
                         const active = selectedProductCat === cat.slug;
                         return (
                           <button
@@ -576,21 +699,36 @@ export default function BlogJournalClient({
             if (!hasFarmData && !isPreview) return null;
             const isStacked = (isPreview && activeDevice === 'mobile') || dev.layout === 'full-editorial' || dev.imagePosition === 'top';
             const reverse = dev.imagePosition === 'right';
+            const farmMediaUrl = activeDevice === 'mobile'
+              ? (farmBanner.mobileImageUrl || farmBanner.desktopImageUrl)
+              : (farmBanner.desktopImageUrl || farmBanner.mobileImageUrl);
+            const farmIsVideo = isVideoUrl(farmMediaUrl);
             return (
-              <section key={section.id} style={sectionStyle} className="w-full border-t border-[#01422E]/10 dark:border-white/10">
+              <section key={section.id} style={sectionStyle} className={`w-full border-t border-[#01422E]/10 dark:border-white/10 ${visCls}`}>
                 <div className={`max-w-[1440px] mx-auto grid ${isStacked ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'} items-center`}>
                   <div
                     className={`relative w-full overflow-hidden bg-[#01422E]/8 ${isStacked ? 'order-1 aspect-[16/9]' : reverse ? 'md:order-2' : 'md:order-1'}`}
                     style={Number(dev.minHeight) > 0 && !isStacked ? { minHeight: `${Number(dev.minHeight)}px` } : { aspectRatio: dev.imageRatio || '16/9' }}
                   >
-                    {farmBanner.desktopImageUrl || farmBanner.mobileImageUrl ? (
-                      <img
-                        src={activeDevice === 'mobile' ? (farmBanner.mobileImageUrl || farmBanner.desktopImageUrl) : (farmBanner.desktopImageUrl || farmBanner.mobileImageUrl)}
-                        alt={farmBanner.imageAlt || farmBanner.heading || ''}
-                        loading="lazy"
-                        decoding="async"
-                        className="w-full h-full object-cover block"
-                      />
+                    {farmMediaUrl ? (
+                      farmIsVideo ? (
+                        <video
+                          src={farmMediaUrl}
+                          autoPlay
+                          muted
+                          loop
+                          playsInline
+                          className="w-full h-full object-cover block"
+                        />
+                      ) : (
+                        <img
+                          src={farmMediaUrl}
+                          alt={farmBanner.imageAlt || farmBanner.heading || ''}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover block"
+                        />
+                      )
                     ) : isPreview ? (
                       <div className="w-full h-full min-h-[140px] flex items-center justify-center text-xs opacity-45 border border-dashed border-[#01422E]/25">
                         Farm banner image slot
@@ -600,12 +738,12 @@ export default function BlogJournalClient({
                   <div className={`px-6 sm:px-10 lg:px-14 py-8 space-y-3 ${isStacked ? 'order-2' : reverse ? 'md:order-1' : 'md:order-2'}`}>
                     {(section.title || farmBanner.heading) && (
                       <h2 style={headingStyle} className="font-heading font-bold text-2xl sm:text-3xl">
-                        {section.title || farmBanner.heading}
+                        {farmBanner.heading || section.title}
                       </h2>
                     )}
                     {(section.subtitle || farmBanner.description) && (
                       <p className="text-sm sm:text-base opacity-85 leading-relaxed max-w-lg">
-                        {section.subtitle || farmBanner.description}
+                        {farmBanner.description || section.subtitle}
                       </p>
                     )}
                     {(farmBanner.ctaText || section.viewAllLabel) && farmBanner.ctaLink && (
@@ -640,7 +778,7 @@ export default function BlogJournalClient({
                   paddingTop: `${Number(dev.padTop ?? 28)}px`,
                   paddingBottom: `${Number(dev.padBottom ?? 28)}px`,
                 }}
-                className="w-full"
+                className={`w-full ${visCls}`}
               >
                 <div className={`${innerCls} flex ${isStacked ? 'flex-col items-stretch text-center' : 'flex-col md:flex-row md:items-center justify-between'} gap-5`}>
                   <div className="space-y-1 max-w-lg">
@@ -681,7 +819,7 @@ export default function BlogJournalClient({
           }
 
           // 5. ARTICLES SECTION
-          const items = resolveSectionBlogs(section);
+          const items = resolveSectionBlogs(section).map((b) => applyCardOverride(b, section));
           if (items.length === 0 && !isPreview) return null;
 
           const cols = Math.min(4, Math.max(1, Number(dev.columns) || (dev.layout === 'grid3' ? 3 : dev.layout === 'grid2' ? 2 : 1)));
@@ -713,7 +851,7 @@ export default function BlogJournalClient({
                 paddingTop: `${Number(dev.padTop ?? 24)}px`,
                 paddingBottom: `${Number(dev.padBottom ?? 24)}px`,
               }}
-              className={isFullWidth ? 'w-full' : 'w-full'}
+              className={`w-full ${visCls}`}
             >
               <div className={`${isFullWidth ? 'max-w-[1440px]' : 'max-w-[1280px]'} mx-auto px-4 sm:px-6 lg:px-8 space-y-4`}>
                 <div className="flex items-end justify-between gap-3">
@@ -745,14 +883,14 @@ export default function BlogJournalClient({
                   <div className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1" style={{ gap: `${gapPx}px` }}>
                     {items.map((blog) => (
                       <div key={blog._id || blog.slug} className="shrink-0 snap-start w-[66%] sm:w-[46%]">
-                        <ArticleCard blog={blog} devCfg={dev} isDark={isDark} isPreview={isPreview} />
+                        <ArticleCard blog={blog} devCfg={dev} isDark={isDark} isPreview={isPreview} sectionKey={section.key} />
                       </div>
                     ))}
                   </div>
                 ) : (
                   <div className={`grid ${gridColsCls}`} style={{ gap: `${gapPx}px` }}>
                     {items.map((blog) => (
-                      <ArticleCard key={blog._id || blog.slug} blog={blog} devCfg={dev} isDark={isDark} isPreview={isPreview} />
+                      <ArticleCard key={blog._id || blog.slug} blog={blog} devCfg={dev} isDark={isDark} isPreview={isPreview} sectionKey={section.key} />
                     ))}
                   </div>
                 )}

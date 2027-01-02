@@ -18,7 +18,6 @@ import {
   Eye,
   EyeOff,
   X,
-  RefreshCw,
   ArrowUp,
   ArrowDown,
   Star,
@@ -28,7 +27,6 @@ import {
   Tag,
   Image as ImageIcon,
   ExternalLink,
-  LayoutTemplate,
   Home,
 } from 'lucide-react';
 
@@ -104,12 +102,9 @@ export default function AdminBlogsPage() {
   const [savingHomeCfg, setSavingHomeCfg] = useState(false);
   const [feedback, setFeedback] = useState({ text: '', type: '' });
 
-  // Category & section inline creation states
+  // Category inline creation state
   const [newCatLabel, setNewCatLabel] = useState('');
   const [newCatType, setNewCatType] = useState('content');
-  const [newSecTitle, setNewSecTitle] = useState('');
-  const [newSecLayout, setNewSecLayout] = useState('grid3');
-  const [newSecCatSlug, setNewSecCatSlug] = useState('');
 
   // Article modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -156,10 +151,6 @@ export default function AdminBlogsPage() {
   const productCats = useMemo(
     () => (pageConfig.categories || []).filter((c) => c.type === 'product').sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0)),
     [pageConfig.categories]
-  );
-  const sortedSections = useMemo(
-    () => [...(pageConfig.sections || [])].sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0)),
-    [pageConfig.sections]
   );
 
   const uploadImageOrVideo = async (file, fieldKey, onSuccess) => {
@@ -377,56 +368,6 @@ export default function AdminBlogsPage() {
     }));
   };
 
-  // Section CRUD helpers
-  const updateSectionField = (id, patch) => {
-    setPageConfig((prev) => ({
-      ...prev,
-      sections: (prev.sections || []).map((s) => (s.id === id ? { ...s, ...patch } : s)),
-    }));
-  };
-  const moveSection = (idx, dir) => {
-    const list = [...sortedSections];
-    const target = idx + dir;
-    if (target < 0 || target >= list.length) return;
-    const tmp = list[idx];
-    list[idx] = list[target];
-    list[target] = tmp;
-    setPageConfig((prev) => ({
-      ...prev,
-      sections: list.map((s, i) => ({ ...s, order: i })),
-    }));
-  };
-  const addSection = () => {
-    const title = newSecTitle.trim();
-    if (!title) return;
-    setPageConfig((prev) => ({
-      ...prev,
-      sections: [
-        ...(prev.sections || []),
-        {
-          id: `sec_${Date.now()}`,
-          key: slugify(title) || `section-${Date.now()}`,
-          title,
-          subtitle: '',
-          categorySlug: newSecCatSlug,
-          layout: newSecLayout,
-          theme: 'light',
-          maxItems: 3,
-          order: (prev.sections || []).length,
-          visible: true,
-        },
-      ],
-    }));
-    setNewSecTitle('');
-    setNewSecCatSlug('');
-  };
-  const deleteSection = (id) => {
-    setPageConfig((prev) => ({
-      ...prev,
-      sections: (prev.sections || []).filter((s) => s.id !== id),
-    }));
-  };
-
   // Featured blogs toggle & order
   const toggleFeaturedId = (id) => {
     setPageConfig((prev) => {
@@ -477,7 +418,6 @@ export default function AdminBlogsPage() {
               { id: 'hero', label: 'Blog Hero & SEO', icon: ImageIcon },
               { id: 'categories', label: 'Categories', icon: Tag },
               { id: 'sections', label: 'Sections', icon: Layers },
-              { id: 'layout-builder', label: 'Blog Layout Builder', icon: LayoutTemplate },
               { id: 'featured', label: 'Featured Blogs', icon: Star },
               { id: 'homepage', label: 'Homepage Display', icon: Home },
             ].map((t) => {
@@ -776,69 +716,25 @@ export default function AdminBlogsPage() {
           </div>
         )}
 
-        {/* TAB 4: MANAGE SECTIONS */}
+        {/* TAB 4: UNIFIED SECTIONS EDITOR (Content & Images | Layout | Visibility) */}
         {activeTab === 'sections' && (
-          <div className="space-y-5 text-xs">
-            <div className="bg-white rounded-3xl border border-[#dfcbba] p-5 flex flex-wrap gap-2.5 items-center">
-              <input type="text" placeholder="New section title..." value={newSecTitle} onChange={(e) => setNewSecTitle(e.target.value)} className="flex-1 min-w-[180px] px-3 py-2 rounded-xl border border-gray-300" />
-              <select value={newSecLayout} onChange={(e) => setNewSecLayout(e.target.value)} className="px-3 py-2 rounded-xl border border-gray-300 bg-white font-semibold">
-                <option value="alternating">Alternating (Latest)</option>
-                <option value="grid3">3-Col Desktop / 2-Col Mobile</option>
-                <option value="carousel">3-Col Desktop / 1.5 Scroll Mobile</option>
-                <option value="wide">Wide Editorial Cards</option>
-              </select>
-              <input type="text" placeholder="Category slug (optional)" value={newSecCatSlug} onChange={(e) => setNewSecCatSlug(e.target.value)} className="px-3 py-2 rounded-xl border border-gray-300 font-mono" />
-              <button type="button" onClick={addSection} className="px-4 py-2 rounded-xl bg-[#01422e] text-agri-gold font-bold inline-flex items-center gap-1 cursor-pointer"><Plus className="w-4 h-4" /> Add Section</button>
-              {canEditBlogs && (
-                <button type="button" disabled={savingConfig} onClick={() => savePageConfig(pageConfig, 'Blog sections saved!')} className="px-4 py-2 rounded-xl bg-agri-gold text-[#01422e] font-bold inline-flex items-center gap-1 cursor-pointer">
-                  <Save className="w-4 h-4" /> {savingConfig ? 'Saving...' : 'Save All'}
-                </button>
-              )}
-            </div>
-
-            <div className="bg-white rounded-3xl border border-[#dfcbba] p-5 space-y-2.5">
-              {sortedSections.map((s, idx) => (
-                <div key={s.id} className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center p-3 rounded-xl bg-[#fcfbf9] border border-gray-200">
-                  <div className="md:col-span-1 flex gap-1">
-                    <button type="button" disabled={idx === 0} onClick={() => moveSection(idx, -1)} className="p-1 rounded bg-gray-100 disabled:opacity-30 cursor-pointer"><ArrowUp className="w-3.5 h-3.5" /></button>
-                    <button type="button" disabled={idx === sortedSections.length - 1} onClick={() => moveSection(idx, 1)} className="p-1 rounded bg-gray-100 disabled:opacity-30 cursor-pointer"><ArrowDown className="w-3.5 h-3.5" /></button>
-                  </div>
-                  <input type="text" value={s.title} onChange={(e) => updateSectionField(s.id, { title: e.target.value })} className="md:col-span-3 px-2.5 py-1.5 rounded-lg border border-gray-300 font-bold" />
-                  <input type="text" placeholder="category slug" value={s.categorySlug || ''} onChange={(e) => updateSectionField(s.id, { categorySlug: e.target.value })} className="md:col-span-2 px-2.5 py-1.5 rounded-lg border border-gray-300 font-mono" />
-                  <select value={s.layout || 'grid3'} onChange={(e) => updateSectionField(s.id, { layout: e.target.value })} className="md:col-span-2 px-2 py-1.5 rounded-lg border border-gray-300 bg-white">
-                    <option value="alternating">Alternating</option>
-                    <option value="grid3">Grid (3 / 2)</option>
-                    <option value="carousel">Scroll (3 / 1.5)</option>
-                    <option value="wide">Wide Editorial</option>
-                  </select>
-                  <select value={s.theme || 'light'} onChange={(e) => updateSectionField(s.id, { theme: e.target.value })} className="md:col-span-1 px-2 py-1.5 rounded-lg border border-gray-300 bg-white">
-                    <option value="light">Light</option>
-                    <option value="dark">Dark</option>
-                  </select>
-                  <input type="number" min="1" max="12" value={s.maxItems ?? 3} onChange={(e) => updateSectionField(s.id, { maxItems: Number(e.target.value) })} className="md:col-span-1 px-2 py-1.5 rounded-lg border border-gray-300 font-mono text-center" title="Max cards" />
-                  <div className="md:col-span-2 flex justify-end gap-1.5">
-                    <button type="button" onClick={() => updateSectionField(s.id, { visible: s.visible === false })} className={`p-1.5 rounded-lg cursor-pointer ${s.visible === false ? 'bg-gray-200 text-gray-500' : 'bg-emerald-50 text-emerald-700'}`}>
-                      {s.visible === false ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    </button>
-                    <button type="button" onClick={() => deleteSection(s.id)} className="p-1.5 rounded-lg bg-red-50 text-red-600 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: BLOG LAYOUT BUILDER */}
-        {activeTab === 'layout-builder' && (
           <BlogLayoutBuilder
             blogs={blogs}
             pageConfig={pageConfig}
+            onPageConfigChange={(nextCfg) => setPageConfig(nextCfg)}
+            onOpenCreateArticle={(prefillCatSlug) => {
+              openCreate();
+              if (prefillCatSlug) {
+                setForm((p) => ({ ...p, contentCategories: [prefillCatSlug] }));
+              }
+            }}
+            onOpenEditArticle={(blog) => openEdit(blog)}
             canEdit={canEditBlogs}
             onFeedback={(msg) => setFeedback(msg)}
           />
         )}
 
-        {/* TAB 6: FEATURED BLOGS */}
+        {/* TAB 5: FEATURED BLOGS */}
         {activeTab === 'featured' && (
           <div className="bg-white rounded-3xl border border-[#dfcbba] p-6 space-y-4 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
