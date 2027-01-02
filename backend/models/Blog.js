@@ -20,7 +20,12 @@ const blogSchema = new mongoose.Schema({
   },
   mediaUrl: {
     type: String,
-    required: true,
+    default: '',
+    trim: true,
+  },
+  mobileMediaUrl: {
+    type: String,
+    default: '',
     trim: true,
   },
   imageAlt: {
@@ -42,15 +47,59 @@ const blogSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  metaTitle: {
+    type: String,
+    default: '',
+    trim: true,
+  },
   seoDescription: {
+    type: String,
+    default: '',
+    trim: true,
+  },
+  canonicalUrl: {
     type: String,
     default: '',
     trim: true,
   },
   category: {
     type: String,
-    default: 'Organic & Ayurveda',
+    default: '',
     trim: true,
+  },
+  contentCategories: {
+    type: [String],
+    default: [],
+  },
+  productCategories: {
+    type: [String],
+    default: [],
+  },
+  sectionKeys: {
+    type: [String],
+    default: [],
+  },
+  references: {
+    type: [
+      {
+        title: { type: String, default: '', trim: true },
+        url: { type: String, default: '', trim: true },
+      },
+    ],
+    default: [],
+  },
+  faqs: {
+    type: [
+      {
+        question: { type: String, default: '', trim: true },
+        answer: { type: String, default: '', trim: true },
+      },
+    ],
+    default: [],
+  },
+  relatedProductIds: {
+    type: [String],
+    default: [],
   },
   author: {
     type: String,

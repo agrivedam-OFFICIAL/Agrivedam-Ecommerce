@@ -1,242 +1,192 @@
-"use client";
-
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
-import { useParams, useRouter } from 'next/navigation';
+import React from 'react';
 import Navbar from '../../../components/Navbar';
 import Footer from '../../../components/Footer';
-import { api } from '../../../lib/api';
-import {
-  ArrowLeft,
-  Calendar,
-  Clock,
-  User,
-  Share2,
-  Bookmark,
-  Sparkles,
-  ShoppingBag,
-  RefreshCw,
-  Video,
-  CheckCircle2
-} from 'lucide-react';
+import BlogArticleClient from '../../../components/blog/BlogArticleClient';
 
-export default function SingleBlogPage() {
-  const params = useParams();
-  const router = useRouter();
-  const [blog, setBlog] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [copied, setCopied] = useState(false);
+const BACKEND_API = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000/api';
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://agrivedam.com').replace(/\/+$/, '');
 
-  useEffect(() => {
-    async function loadBlog() {
-      if (!params?.id) return;
-      try {
-        setLoading(true);
-        const res = await api.getBlog(params.id);
-        if (res && res.success && res.blog) {
-          setBlog(res.blog);
-        }
-      } catch (err) {
-        console.error('Error fetching blog article:', err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadBlog();
-  }, [params?.id]);
+export const dynamic = 'force-dynamic';
 
-  const handleShare = () => {
-    if (typeof window !== 'undefined') {
-      navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 3000);
-    }
-  };
+async function fetchArticleData(idOrSlug) {
+  const [blogRes, allBlogsRes, productsRes] = await Promise.allSettled([
+    fetch(`${BACKEND_API}/blogs/${encodeURIComponent(idOrSlug)}`, { cache: 'no-store' }),
+    fetch(`${BACKEND_API}/blogs`, { cache: 'no-store' }),
+    fetch(`${BACKEND_API}/products`, { cache: 'no-store' }),
+  ]);
 
-  if (loading) {
-    return (
-      <>
-        <Navbar />
-        <main className="min-h-[70vh] flex flex-col items-center justify-center bg-[#fcfbf9] py-20">
-          <RefreshCw className="w-9 h-9 text-[#01422e] animate-spin mb-3" />
-          <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Opening Article...</p>
-        </main>
-        <Footer />
-      </>
-    );
+  let blog = null;
+  if (blogRes.status === 'fulfilled' && blogRes.value.ok) {
+    try {
+      const data = await blogRes.value.json();
+      if (data?.blog) blog = data.blog;
+    } catch {}
   }
 
+  let allBlogs = [];
+  if (allBlogsRes.status === 'fulfilled' && allBlogsRes.value.ok) {
+    try {
+      const data = await allBlogsRes.value.json();
+      if (Array.isArray(data?.blogs)) allBlogs = data.blogs;
+    } catch {}
+  }
+
+  let allProducts = [];
+  if (productsRes.status === 'fulfilled' && productsRes.value.ok) {
+    try {
+      const data = await productsRes.value.json();
+      if (Array.isArray(data?.products)) allProducts = data.products;
+    } catch {}
+  }
+
+  return { blog, allBlogs, allProducts };
+}
+
+export async function generateMetadata({ params }) {
+  const { blog } = await fetchArticleData(params.id);
   if (!blog) {
-    return (
-      <>
-        <Navbar />
-        <main className="min-h-[70vh] flex flex-col items-center justify-center bg-[#fcfbf9] py-20 px-4 text-center">
-          <div className="max-w-md bg-white p-8 rounded-3xl border border-[#dfcbba] space-y-4 shadow-xs">
-            <h1 className="font-serif text-2xl font-bold text-[#01422e]">Article Not Found</h1>
-            <p className="text-xs text-gray-500">
-              The blog article you are looking for does not exist or may have been unpublished.
-            </p>
-            <Link
-              href="/blogs"
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#01422e] text-white rounded-xl text-xs font-bold hover:bg-[#025a3f] transition"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back to All Blogs</span>
-            </Link>
-          </div>
-        </main>
-        <Footer />
-      </>
-    );
+    return { title: 'Article Not Found | Agrivedam' };
+  }
+  const canonical =
+    blog.canonicalUrl || `${SITE_URL}/blogs/${encodeURIComponent(blog.slug || blog._id)}`;
+  const title = blog.metaTitle || `${blog.title} | Agrivedam`;
+  const description = blog.seoDescription || blog.excerpt || '';
+  const image = blog.mediaUrl || '';
+
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title,
+      description,
+      url: canonical,
+      type: 'article',
+      publishedTime: blog.publishDate || blog.createdAt,
+      authors: [blog.author || 'Agrivedam Team'],
+      ...(image ? { images: [{ url: image, alt: blog.imageAlt || blog.title }] } : {}),
+    },
+  };
+}
+
+export default async function SingleBlogPage({ params }) {
+  const { blog, allBlogs, allProducts } = await fetchArticleData(params.id);
+
+  let relatedProducts = [];
+  let relatedArticles = [];
+  const canonicalUrl = blog
+    ? blog.canonicalUrl || `${SITE_URL}/blogs/${encodeURIComponent(blog.slug || blog._id)}`
+    : `${SITE_URL}/blogs`;
+
+  if (blog) {
+    const prodIds = Array.isArray(blog.relatedProductIds)
+      ? blog.relatedProductIds.map(String)
+      : [];
+    if (prodIds.length > 0) {
+      relatedProducts = allProducts.filter(
+        (p) =>
+          prodIds.includes(String(p._id || '')) ||
+          prodIds.includes(String(p.id || '')) ||
+          prodIds.includes(String(p.slug || ''))
+      );
+    }
+
+    const myCats = new Set([
+      ...(Array.isArray(blog.contentCategories) ? blog.contentCategories : []),
+      ...(Array.isArray(blog.productCategories) ? blog.productCategories : []),
+      ...(blog.category ? [blog.category] : []),
+    ].map((c) => String(c).toLowerCase()));
+
+    relatedArticles = allBlogs
+      .filter((b) => String(b._id || b.slug) !== String(blog._id || blog.slug))
+      .map((b) => {
+        const cats = [
+          ...(Array.isArray(b.contentCategories) ? b.contentCategories : []),
+          ...(Array.isArray(b.productCategories) ? b.productCategories : []),
+          ...(b.category ? [b.category] : []),
+        ].map((c) => String(c).toLowerCase());
+        const overlap = cats.filter((c) => myCats.has(c)).length;
+        return { blog: b, overlap };
+      })
+      .sort((a, b) => b.overlap - a.overlap)
+      .slice(0, 3)
+      .map((x) => x.blog);
   }
 
-  // Format description into paragraphs
-  const paragraphs = (blog.description || '').split('\n').filter(p => p.trim());
+  const blogPostingLd = blog
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        headline: blog.metaTitle || blog.title,
+        description: blog.seoDescription || blog.excerpt || '',
+        image: blog.mediaUrl ? [blog.mediaUrl] : undefined,
+        datePublished: blog.publishDate || blog.createdAt,
+        dateModified: blog.updatedAt || blog.publishDate || blog.createdAt,
+        author: { '@type': 'Person', name: blog.author || 'Agrivedam Team' },
+        publisher: { '@type': 'Organization', name: 'Agrivedam', url: SITE_URL },
+        mainEntityOfPage: { '@type': 'WebPage', '@id': canonicalUrl },
+      }
+    : null;
+
+  const breadcrumbLd = blog
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+          { '@type': 'ListItem', position: 2, name: 'Blog', item: `${SITE_URL}/blogs` },
+          { '@type': 'ListItem', position: 3, name: blog.title, item: canonicalUrl },
+        ],
+      }
+    : null;
+
+  const faqList = Array.isArray(blog?.faqs)
+    ? blog.faqs.filter((f) => f && f.question && f.answer)
+    : [];
+
+  const faqLd =
+    faqList.length > 0
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: faqList.map((f) => ({
+            '@type': 'Question',
+            name: f.question,
+            acceptedAnswer: { '@type': 'Answer', text: f.answer },
+          })),
+        }
+      : null;
 
   return (
     <>
       <Navbar />
-      <main className="min-h-screen bg-[#fcfbf9] pb-20">
-      {/* Top Header / Breadcrumb Bar */}
-      <div className="bg-white border-b border-[#dfcbba]">
-        <div className="max-w-[1100px] mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
-          <Link
-            href="/blogs"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#01422e] hover:text-agri-gold-dark transition"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Stories &amp; Articles</span>
-          </Link>
-
-          <button
-            onClick={handleShare}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f5efe6] text-xs font-bold text-[#01422e] hover:bg-[#01422e] hover:text-white transition cursor-pointer"
-          >
-            {copied ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Share2 className="w-3.5 h-3.5" />}
-            <span>{copied ? 'Link Copied!' : 'Share Article'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main Blog Article Container */}
-      <article className="max-w-[1000px] mx-auto px-4 sm:px-6 pt-8 md:pt-12 space-y-8">
-        
-        {/* Header Block */}
-        <header className="space-y-4 text-center sm:text-left">
-          <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#01422e] text-agri-gold uppercase tracking-wider">
-              {blog.category || 'Vedic Living'}
-            </span>
-            <span className="text-xs text-gray-400">•</span>
-            <span className="flex items-center gap-1 text-xs text-gray-500 font-medium">
-              <Clock className="w-3.5 h-3.5" />
-              {blog.readTime || '3 min read'}
-            </span>
-          </div>
-
-          {blog.headingLine && (
-            <p className="text-xs sm:text-sm font-bold uppercase tracking-widest text-agri-gold-dark">
-              {blog.headingLine}
-            </p>
-          )}
-
-          <h1 className="font-serif text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-[#01422e] leading-tight">
-            {blog.title}
-          </h1>
-
-          <div className="flex items-center justify-center sm:justify-start gap-3 pt-2 text-xs text-gray-500 border-t border-gray-100">
-            <div className="flex items-center gap-1.5 font-bold text-gray-700">
-              <div className="w-6 h-6 rounded-full bg-[#01422e] text-agri-gold flex items-center justify-center text-[10px]">
-                A
-              </div>
-              <span>{blog.author || 'Agrivedam Team'}</span>
-            </div>
-            <span>•</span>
-            <span className="flex items-center gap-1 text-gray-500">
-              <Calendar className="w-3.5 h-3.5" />
-              {new Date(blog.publishDate || blog.createdAt).toLocaleDateString('en-IN', { dateStyle: 'long' })}
-            </span>
-          </div>
-          {blog.excerpt && (
-            <p className="text-sm sm:text-base text-gray-600 italic leading-relaxed">
-              {blog.excerpt}
-            </p>
-          )}
-        </header>
-
-        {/* Featured Media Showcase (Image or Video) */}
-        <div className="relative aspect-video w-full rounded-3xl overflow-hidden shadow-lg border border-[#dfcbba] bg-black/5">
-          {blog.mediaType === 'video' ? (
-            <video
-              src={blog.mediaUrl}
-              controls
-              autoPlay
-              muted
-              className="w-full h-full object-cover"
-              poster="/logo.png"
-            />
-          ) : (
-            <div className="relative w-full h-full">
-              <Image
-                src={blog.mediaUrl || '/logo.png'}
-                alt={blog.imageAlt || blog.title}
-                fill
-                priority
-                sizes="(max-width: 1000px) 100vw, 1000px"
-                className="object-cover"
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Blog Article Body / Paragraphs */}
-        <div className="bg-white rounded-3xl p-6 sm:p-10 md:p-12 border border-[#dfcbba] shadow-xs space-y-6">
-          {paragraphs.map((p, idx) => (
-            <p
-              key={idx}
-              className={`text-sm sm:text-base text-gray-700 leading-relaxed font-sans ${
-                idx === 0 ? 'text-base sm:text-lg font-medium text-gray-900 leading-snug first-letter:text-4xl first-letter:font-serif first-letter:font-bold first-letter:text-[#01422e] first-letter:mr-2' : ''
-              }`}
-            >
-              {p}
-            </p>
-          ))}
-        </div>
-
-        {/* Bottom CTA / Pure Staples Promotion */}
-        <div className="bg-[#01422e] text-white rounded-3xl p-8 sm:p-10 border border-[#dfcbba]/30 shadow-md flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="space-y-2 text-center md:text-left">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-agri-gold bg-white/10 px-3 py-1 rounded-full inline-block">
-              Experience Authentic Vedic Purity
-            </span>
-            <h3 className="font-serif text-xl sm:text-2xl font-bold text-white">
-              Revive Your Kitchen With Agrivedam Staples
-            </h3>
-            <p className="text-xs sm:text-sm text-gray-300 max-w-xl">
-              100% pure Bilona A2 Ghee, fresh Stone-ground Aata, and hand-pounded natural spices shipped fresh to your doorstep.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3 flex-shrink-0 flex-wrap justify-center">
-            <Link
-              href="/products?category=Aata"
-              className="px-5 py-2.5 bg-agri-gold hover:bg-[#d99c0a] text-[#01422e] font-bold text-xs rounded-xl transition shadow-xs"
-            >
-              Shop Fresh Aata
-            </Link>
-            <Link
-              href="/products?category=Ghee"
-              className="px-5 py-2.5 bg-white hover:bg-gray-100 text-[#01422e] font-bold text-xs rounded-xl transition shadow-xs"
-            >
-              Shop Pure Ghee
-            </Link>
-          </div>
-        </div>
-
-      </article>
-    </main>
-    <Footer />
-  </>
-);
+      {blogPostingLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(blogPostingLd) }}
+        />
+      )}
+      {breadcrumbLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+        />
+      )}
+      {faqLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
+        />
+      )}
+      <main>
+        <BlogArticleClient
+          blog={blog}
+          relatedProducts={relatedProducts}
+          relatedArticles={relatedArticles}
+          canonicalUrl={canonicalUrl}
+        />
+      </main>
+      <Footer />
+    </>
+  );
 }

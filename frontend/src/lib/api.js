@@ -470,6 +470,8 @@ export const api = {
   deleteAccountTransaction: (id) => fetchAPI(`/sales/transactions/${id}`, { method: 'DELETE' }),
 
   // Blog Management & Homepage Blog Config
+  getBlogPageConfig: () => fetchAPI('/blogs/page-config', { cache: 'no-store' }),
+  updateBlogPageConfig: (data) => fetchAPI('/blogs/page-config', { method: 'PUT', body: JSON.stringify(data) }),
   getBlogHomepageConfig: () => fetchAPI('/blogs/homepage-config'),
   updateBlogHomepageConfig: (data) => fetchAPI('/blogs/homepage-config', { method: 'PUT', body: JSON.stringify(data) }),
   getBlogs: (all = false) => fetchAPI(`/blogs${all ? '?all=true' : ''}`),

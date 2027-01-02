@@ -15,6 +15,7 @@ const AboutContentModel = require('../models/AboutContent');
 const OnlyForYouModel = require('../models/OnlyForYou');
 const PolicyModel = require('../models/Policy');
 const BlogModel = require('../models/Blog');
+const BlogConfigModel = require('../models/BlogConfig');
 const DeliverySettingsModel = require('../models/DeliverySettings');
 const crypto = require('crypto');
 const AdminActivityLogModel = require('../models/AdminActivityLog');
@@ -3933,6 +3934,221 @@ const Storage = {
     }
     if (st === 'published') return true;
     return b.isPublished !== false;
+  },
+
+  async getBlogPageConfig() {
+    const defaultCategories = [
+      // Content categories
+      { id: 'cc_all', label: 'All Posts', slug: 'all-posts', type: 'content', order: 0, visible: true },
+      { id: 'cc_benefits', label: 'Benefits', slug: 'benefits', type: 'content', order: 1, visible: true },
+      { id: 'cc_myths', label: 'Myths & Facts', slug: 'myths-facts', type: 'content', order: 2, visible: true },
+      { id: 'cc_comparisons', label: 'Food Comparisons', slug: 'food-comparisons', type: 'content', order: 3, visible: true },
+      { id: 'cc_traditional', label: 'Traditional Methods', slug: 'traditional-methods', type: 'content', order: 4, visible: true },
+      { id: 'cc_recipes', label: 'Recipes', slug: 'recipes', type: 'content', order: 5, visible: true },
+      { id: 'cc_farm', label: 'Farm Stories', slug: 'farm-stories', type: 'content', order: 6, visible: true },
+      { id: 'cc_buying', label: 'Buying Guides', slug: 'buying-guides', type: 'content', order: 7, visible: true },
+      // Product categories
+      { id: 'pc_all', label: 'All Products', slug: 'all-products', type: 'product', order: 0, visible: true },
+      { id: 'pc_ghee', label: 'Ghee', slug: 'ghee', type: 'product', order: 1, visible: true },
+      { id: 'pc_atta', label: 'Atta', slug: 'atta', type: 'product', order: 2, visible: true },
+      { id: 'pc_oils', label: 'Oils', slug: 'oils', type: 'product', order: 3, visible: true },
+      { id: 'pc_pulses', label: 'Pulses', slug: 'pulses', type: 'product', order: 4, visible: true },
+      { id: 'pc_spices', label: 'Spices', slug: 'spices', type: 'product', order: 5, visible: true },
+    ];
+    const defaultSections = [
+      { id: 'sec_latest', key: 'latest', title: 'Latest Articles', subtitle: '', categorySlug: '', layout: 'alternating', theme: 'light', maxItems: 2, order: 0, visible: true },
+      { id: 'sec_benefits', key: 'benefits', title: 'Know the Benefits', subtitle: '', categorySlug: 'benefits', layout: 'grid3', theme: 'light', maxItems: 3, order: 1, visible: true },
+      { id: 'sec_myths', key: 'myths', title: 'Myths vs Facts', subtitle: '', categorySlug: 'myths-facts', layout: 'carousel', theme: 'dark', maxItems: 3, order: 2, visible: true },
+      { id: 'sec_comparisons', key: 'comparisons', title: 'Food Comparisons', subtitle: '', categorySlug: 'food-comparisons', layout: 'grid3', theme: 'light', maxItems: 3, order: 3, visible: true },
+      { id: 'sec_traditional', key: 'traditional', title: 'Traditional Food Wisdom', subtitle: '', categorySlug: 'traditional-methods', layout: 'alternating', theme: 'light', maxItems: 2, order: 4, visible: true },
+      { id: 'sec_recipes', key: 'recipes', title: 'From Our Kitchen', subtitle: '', categorySlug: 'recipes', layout: 'grid3', theme: 'light', maxItems: 3, order: 5, visible: true },
+      { id: 'sec_farm', key: 'farm_stories', title: 'Farm Stories', subtitle: '', categorySlug: 'farm-stories', layout: 'wide', theme: 'light', maxItems: 2, order: 6, visible: true },
+    ];
+    const defaults = {
+      key: 'default',
+      hero: {
+        badge: '',
+        heading: '',
+        description: '',
+        desktopImageUrl: '',
+        mobileImageUrl: '',
+        imageAlt: '',
+        ctaText: '',
+        ctaLink: '',
+      },
+      farmBanner: {
+        visible: false,
+        heading: '',
+        description: '',
+        desktopImageUrl: '',
+        mobileImageUrl: '',
+        imageAlt: '',
+        ctaText: '',
+        ctaLink: '/farm-life',
+      },
+      seo: {
+        metaTitle: '',
+        metaDescription: '',
+        canonicalUrl: '',
+        ogImageUrl: '',
+      },
+      categories: defaultCategories,
+      sections: defaultSections,
+      featuredBlogIds: [],
+    };
+
+    const mergeDoc = (raw) => {
+      if (!raw) return defaults;
+      return {
+        key: 'default',
+        hero: { ...defaults.hero, ...(raw.hero || {}) },
+        farmBanner: { ...defaults.farmBanner, ...(raw.farmBanner || {}) },
+        seo: { ...defaults.seo, ...(raw.seo || {}) },
+        categories: Array.isArray(raw.categories) && raw.categories.length > 0 ? raw.categories : defaultCategories,
+        sections: Array.isArray(raw.sections) && raw.sections.length > 0 ? raw.sections : defaultSections,
+        featuredBlogIds: Array.isArray(raw.featuredBlogIds) ? raw.featuredBlogIds.map(String) : [],
+      };
+    };
+
+    if (getIsConnected()) {
+      try {
+        const doc = await BlogConfigModel.findOne({ key: 'default' }).lean();
+        if (doc) return mergeDoc(doc);
+      } catch (e) {
+        console.warn('getBlogPageConfig Mongo warning:', e.message);
+      }
+    }
+    if (localDB.blogPageConfig) return mergeDoc(localDB.blogPageConfig);
+    return defaults;
+  },
+
+  async updateBlogPageConfig(patch = {}, actor = {}) {
+    const current = await this.getBlogPageConfig();
+    const slugify = (s) =>
+      String(s || '')
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-+|-+$/g, '');
+
+    const nextHero = patch.hero && typeof patch.hero === 'object'
+      ? {
+          badge: String(patch.hero.badge ?? current.hero.badge ?? '').trim(),
+          heading: String(patch.hero.heading ?? current.hero.heading ?? '').trim(),
+          description: String(patch.hero.description ?? current.hero.description ?? '').trim(),
+          desktopImageUrl: String(patch.hero.desktopImageUrl ?? current.hero.desktopImageUrl ?? '').trim(),
+          mobileImageUrl: String(patch.hero.mobileImageUrl ?? current.hero.mobileImageUrl ?? '').trim(),
+          imageAlt: String(patch.hero.imageAlt ?? current.hero.imageAlt ?? '').trim(),
+          ctaText: String(patch.hero.ctaText ?? current.hero.ctaText ?? '').trim(),
+          ctaLink: String(patch.hero.ctaLink ?? current.hero.ctaLink ?? '').trim(),
+        }
+      : current.hero;
+
+    const nextFarmBanner = patch.farmBanner && typeof patch.farmBanner === 'object'
+      ? {
+          visible: patch.farmBanner.visible !== undefined ? Boolean(patch.farmBanner.visible) : Boolean(current.farmBanner.visible),
+          heading: String(patch.farmBanner.heading ?? current.farmBanner.heading ?? '').trim(),
+          description: String(patch.farmBanner.description ?? current.farmBanner.description ?? '').trim(),
+          desktopImageUrl: String(patch.farmBanner.desktopImageUrl ?? current.farmBanner.desktopImageUrl ?? '').trim(),
+          mobileImageUrl: String(patch.farmBanner.mobileImageUrl ?? current.farmBanner.mobileImageUrl ?? '').trim(),
+          imageAlt: String(patch.farmBanner.imageAlt ?? current.farmBanner.imageAlt ?? '').trim(),
+          ctaText: String(patch.farmBanner.ctaText ?? current.farmBanner.ctaText ?? '').trim(),
+          ctaLink: String(patch.farmBanner.ctaLink ?? current.farmBanner.ctaLink ?? '/farm-life').trim(),
+        }
+      : current.farmBanner;
+
+    const nextSeo = patch.seo && typeof patch.seo === 'object'
+      ? {
+          metaTitle: String(patch.seo.metaTitle ?? current.seo.metaTitle ?? '').trim(),
+          metaDescription: String(patch.seo.metaDescription ?? current.seo.metaDescription ?? '').trim(),
+          canonicalUrl: String(patch.seo.canonicalUrl ?? current.seo.canonicalUrl ?? '').trim(),
+          ogImageUrl: String(patch.seo.ogImageUrl ?? current.seo.ogImageUrl ?? '').trim(),
+        }
+      : current.seo;
+
+    const nextCategories = Array.isArray(patch.categories)
+      ? patch.categories
+          .filter((c) => c && String(c.label || '').trim())
+          .map((c, idx) => ({
+            id: String(c.id || `cat_${Date.now()}_${idx}`),
+            label: String(c.label).trim(),
+            slug: slugify(c.slug || c.label) || `category-${idx}`,
+            type: c.type === 'product' ? 'product' : 'content',
+            order: Number.isFinite(Number(c.order)) ? Number(c.order) : idx,
+            visible: c.visible !== false,
+          }))
+      : current.categories;
+
+    const validLayouts = ['alternating', 'grid3', 'carousel', 'comparison', 'wide'];
+    const nextSections = Array.isArray(patch.sections)
+      ? patch.sections
+          .filter((s) => s && String(s.title || s.key || '').trim())
+          .map((s, idx) => ({
+            id: String(s.id || `sec_${Date.now()}_${idx}`),
+            key: slugify(s.key || s.title) || `section-${idx}`,
+            title: String(s.title || s.key).trim(),
+            subtitle: String(s.subtitle || '').trim(),
+            categorySlug: String(s.categorySlug || '').trim(),
+            layout: validLayouts.includes(s.layout) ? s.layout : 'grid3',
+            theme: s.theme === 'dark' ? 'dark' : 'light',
+            maxItems: Math.min(24, Math.max(1, Number(s.maxItems) || 3)),
+            order: Number.isFinite(Number(s.order)) ? Number(s.order) : idx,
+            visible: s.visible !== false,
+          }))
+      : current.sections;
+
+    const nextFeaturedIds = Array.isArray(patch.featuredBlogIds)
+      ? [...new Set(patch.featuredBlogIds.map(String).filter(Boolean))]
+      : current.featuredBlogIds;
+
+    const nextConfig = {
+      key: 'default',
+      hero: nextHero,
+      farmBanner: nextFarmBanner,
+      seo: nextSeo,
+      categories: nextCategories,
+      sections: nextSections,
+      featuredBlogIds: nextFeaturedIds,
+    };
+
+    if (getIsConnected()) {
+      try {
+        let doc = await BlogConfigModel.findOne({ key: 'default' });
+        if (!doc) {
+          doc = new BlogConfigModel(nextConfig);
+        } else {
+          doc.hero = nextHero;
+          doc.farmBanner = nextFarmBanner;
+          doc.seo = nextSeo;
+          doc.categories = nextCategories;
+          doc.sections = nextSections;
+          doc.featuredBlogIds = nextFeaturedIds;
+          doc.markModified('hero');
+          doc.markModified('farmBanner');
+          doc.markModified('seo');
+          doc.markModified('categories');
+          doc.markModified('sections');
+        }
+        await doc.save();
+      } catch (e) {
+        console.warn('updateBlogPageConfig Mongo error:', e.message);
+      }
+    }
+    localDB.blogPageConfig = nextConfig;
+    saveLocalDB(localDB);
+
+    await this.logAdminActivity({
+      actionType: 'BLOG_PAGE_CONFIG_UPDATED',
+      actorId: String(actor._id || ''),
+      actorName: actor.name || 'Admin',
+      actorRole: actor.role || 'admin',
+      entityType: 'BlogSettings',
+      entityId: 'page-config',
+      entityRef: 'Blog Journal Layout & SEO',
+      summary: `Updated Blog Journal config (${nextCategories.length} categories, ${nextSections.length} sections)`,
+    });
+    return nextConfig;
   },
 
   async getBlogHomepageConfig() {

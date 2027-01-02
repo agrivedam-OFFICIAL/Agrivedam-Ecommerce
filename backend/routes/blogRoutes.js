@@ -20,6 +20,57 @@ async function resolveAdminCaller(req) {
   return null;
 }
 
+// Helper to sanitize blog array fields
+const sanitizeStringList = (arr) =>
+  Array.isArray(arr)
+    ? [...new Set(arr.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))]
+    : [];
+
+const sanitizeIdList = (arr) =>
+  Array.isArray(arr)
+    ? [...new Set(arr.map((s) => String(s || '').trim()).filter(Boolean))]
+    : [];
+
+const sanitizeReferences = (arr) =>
+  Array.isArray(arr)
+    ? arr
+        .filter((r) => r && (String(r.title || '').trim() || String(r.url || '').trim()))
+        .map((r) => ({
+          title: String(r.title || r.url || '').trim(),
+          url: String(r.url || '').trim(),
+        }))
+    : [];
+
+const sanitizeFaqs = (arr) =>
+  Array.isArray(arr)
+    ? arr
+        .filter((f) => f && String(f.question || '').trim() && String(f.answer || '').trim())
+        .map((f) => ({
+          question: String(f.question).trim(),
+          answer: String(f.answer).trim(),
+        }))
+    : [];
+
+// @route GET /api/blogs/page-config
+router.get('/page-config', async (req, res) => {
+  try {
+    const config = await Storage.getBlogPageConfig();
+    return res.json({ success: true, config });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Failed to load blog page configuration' });
+  }
+});
+
+// @route PUT /api/blogs/page-config
+router.put('/page-config', protect, adminOnly, requirePermission('content', 'edit'), async (req, res) => {
+  try {
+    const config = await Storage.updateBlogPageConfig(req.body || {}, req.user);
+    return res.json({ success: true, message: 'Blog page configuration saved!', config });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message || 'Failed to save blog page configuration' });
+  }
+});
+
 // @route GET /api/blogs/homepage-config
 router.get('/homepage-config', async (req, res) => {
   try {
@@ -65,7 +116,32 @@ router.get('/', async (req, res) => {
       isAuthorizedAdmin = Boolean(adminUser);
     }
 
-    const blogs = await Storage.getBlogs({ publishedOnly: !isAuthorizedAdmin });
+    let blogs = await Storage.getBlogs({ publishedOnly: !isAuthorizedAdmin });
+
+    const qContentCat = String(req.query.contentCategory || '').trim().toLowerCase();
+    const qProductCat = String(req.query.productCategory || '').trim().toLowerCase();
+    const qSearch = String(req.query.q || '').trim().toLowerCase();
+
+    if (qContentCat && qContentCat !== 'all-posts' && qContentCat !== 'all') {
+      blogs = blogs.filter((b) => {
+        const list = Array.isArray(b.contentCategories) ? b.contentCategories.map((c) => String(c).toLowerCase()) : [];
+        const legacy = String(b.category || '').toLowerCase();
+        return list.includes(qContentCat) || legacy.includes(qContentCat.replace(/-/g, ' '));
+      });
+    }
+    if (qProductCat && qProductCat !== 'all-products' && qProductCat !== 'all') {
+      blogs = blogs.filter((b) => {
+        const list = Array.isArray(b.productCategories) ? b.productCategories.map((c) => String(c).toLowerCase()) : [];
+        return list.includes(qProductCat);
+      });
+    }
+    if (qSearch) {
+      blogs = blogs.filter((b) => {
+        const hay = `${b.title || ''} ${b.headingLine || ''} ${b.excerpt || ''} ${b.description || ''} ${b.category || ''} ${(b.contentCategories || []).join(' ')} ${(b.productCategories || []).join(' ')}`.toLowerCase();
+        return hay.includes(qSearch);
+      });
+    }
+
     return res.json({
       success: true,
       count: blogs.length,
@@ -116,11 +192,20 @@ router.post('/', protect, adminOnly, requirePermission('content', 'add'), async 
       headingLine,
       excerpt,
       description,
+      metaTitle,
       seoDescription,
+      canonicalUrl,
       mediaUrl,
+      mobileMediaUrl,
       mediaType,
       imageAlt,
       category,
+      contentCategories,
+      productCategories,
+      sectionKeys,
+      references,
+      faqs,
+      relatedProductIds,
       author,
       readTime,
       publishDate,
@@ -131,10 +216,17 @@ router.post('/', protect, adminOnly, requirePermission('content', 'add'), async 
       displayOrder
     } = req.body;
 
-    if (!title || !description || !mediaUrl) {
+    const effectiveStatus = status || (isPublished === false ? 'draft' : 'published');
+    if (!title || !description) {
       return res.status(400).json({
         success: false,
-        message: 'Title, media (image or video), and full content are required.'
+        message: 'Title and article content are required.'
+      });
+    }
+    if (effectiveStatus === 'published' && !mediaUrl) {
+      return res.status(400).json({
+        success: false,
+        message: 'Featured image or video is required to publish an article.'
       });
     }
     if (status === 'scheduled' && !scheduledAt) {
@@ -151,21 +243,33 @@ router.post('/', protect, adminOnly, requirePermission('content', 'add'), async 
       }
     }
 
+    const cleanContentCats = sanitizeStringList(contentCategories);
+    const cleanProductCats = sanitizeStringList(productCategories);
+
     const newBlog = await Storage.createBlog({
       title: title.trim(),
       ...(slug ? { slug: slug.trim() } : {}),
       headingLine: headingLine ? headingLine.trim() : '',
       excerpt: excerpt ? excerpt.trim() : '',
       description: description.trim(),
+      metaTitle: metaTitle ? String(metaTitle).trim() : '',
       seoDescription: seoDescription ? seoDescription.trim() : '',
-      mediaUrl: mediaUrl.trim(),
+      canonicalUrl: canonicalUrl ? String(canonicalUrl).trim() : '',
+      mediaUrl: mediaUrl ? mediaUrl.trim() : '',
+      mobileMediaUrl: mobileMediaUrl ? String(mobileMediaUrl).trim() : '',
       mediaType: detectedType,
       imageAlt: imageAlt ? imageAlt.trim() : title.trim(),
-      category: category ? category.trim() : 'Organic & Ayurveda',
+      category: category ? category.trim() : (cleanContentCats[0] || cleanProductCats[0] || ''),
+      contentCategories: cleanContentCats,
+      productCategories: cleanProductCats,
+      sectionKeys: sanitizeStringList(sectionKeys),
+      references: sanitizeReferences(references),
+      faqs: sanitizeFaqs(faqs),
+      relatedProductIds: sanitizeIdList(relatedProductIds),
       author: author ? author.trim() : 'Agrivedam Team',
       readTime: readTime ? readTime.trim() : '3 min read',
       publishDate: publishDate || new Date().toISOString(),
-      status: status || (isPublished === false ? 'draft' : 'published'),
+      status: effectiveStatus,
       scheduledAt: scheduledAt || null,
       isPublished: status ? status === 'published' : isPublished !== false,
       isFeatured: Boolean(isFeatured),
@@ -202,11 +306,20 @@ router.put('/:id', protect, adminOnly, requirePermission('content', 'edit'), asy
       headingLine,
       excerpt,
       description,
+      metaTitle,
       seoDescription,
+      canonicalUrl,
       mediaUrl,
+      mobileMediaUrl,
       mediaType,
       imageAlt,
       category,
+      contentCategories,
+      productCategories,
+      sectionKeys,
+      references,
+      faqs,
+      relatedProductIds,
       author,
       readTime,
       publishDate,
@@ -237,11 +350,20 @@ router.put('/:id', protect, adminOnly, requirePermission('content', 'edit'), asy
       ...(headingLine !== undefined && { headingLine: headingLine.trim() }),
       ...(excerpt !== undefined && { excerpt: excerpt.trim() }),
       ...(description !== undefined && { description: description.trim() }),
+      ...(metaTitle !== undefined && { metaTitle: String(metaTitle).trim() }),
       ...(seoDescription !== undefined && { seoDescription: seoDescription.trim() }),
+      ...(canonicalUrl !== undefined && { canonicalUrl: String(canonicalUrl).trim() }),
       ...(mediaUrl !== undefined && { mediaUrl: mediaUrl.trim() }),
+      ...(mobileMediaUrl !== undefined && { mobileMediaUrl: String(mobileMediaUrl).trim() }),
       mediaType: detectedType,
       ...(imageAlt !== undefined && { imageAlt: imageAlt.trim() }),
       ...(category !== undefined && { category: category.trim() }),
+      ...(contentCategories !== undefined && { contentCategories: sanitizeStringList(contentCategories) }),
+      ...(productCategories !== undefined && { productCategories: sanitizeStringList(productCategories) }),
+      ...(sectionKeys !== undefined && { sectionKeys: sanitizeStringList(sectionKeys) }),
+      ...(references !== undefined && { references: sanitizeReferences(references) }),
+      ...(faqs !== undefined && { faqs: sanitizeFaqs(faqs) }),
+      ...(relatedProductIds !== undefined && { relatedProductIds: sanitizeIdList(relatedProductIds) }),
       ...(author !== undefined && { author: author.trim() }),
       ...(readTime !== undefined && { readTime: readTime.trim() }),
       ...(publishDate !== undefined && { publishDate }),
